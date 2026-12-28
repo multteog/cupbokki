@@ -6,19 +6,69 @@
 
 # CUPBOKKI
 
-Go 실행 파일 하나로 **bokki script**와 **WebAssembly 텍스트**를 Wasm으로 컴파일합니다.<br>별도 런타임이나 JavaScript 래퍼 없이 호스트에서 함수를 바로 호출하세요.
+웹 앱에서 계산을 맡는 부분만 따로 작성해 WebAssembly로 옮기려고 만든 컴파일러입니다.<br>실행 파일 하나가 **bokki script** 또는 **WAT**를 `.wasm`으로 변환합니다.
 
-**[▶ 예제 13개 실행](https://multteog.github.io/cupbokki/?lang=ko)** · [특징과 장점](#cupbokki를-쓰면-좋은-점) · [벤치마크](#예제로-측정한-성능) · [언어 명세](docs/language.md) · [명령줄과 Go API](docs/command-line.md)
+[실행 파일 다운로드](#실행-파일-다운로드) · [예제 13개](https://multteog.github.io/cupbokki/?lang=ko) · [벤치마크](#예제로-측정한-성능) · [언어 명세](docs/language.md) · [명령줄과 Go API](docs/command-line.md)
 
 </div>
+
+## 실행 파일 다운로드
+
+표준 모듈은 실행 파일에 포함되어 있습니다. Wasm을 만드는 데 Go, C 컴파일러, Node.js는 필요하지 않습니다.
+
+| 운영체제 | 실행 파일 |
+| --- | --- |
+| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/cupbokki.exe) |
+| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/cupbokki) |
+
+[v0.1.0-rc.1](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.1) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/SHA256SUMS)
+
+## 첫 Wasm 모듈
+
+실행 파일과 같은 폴더에 아래 코드를 `speed.bokki`로 저장합니다. 이 함수는 가로와 세로 방향의 속도에서 속력을 구합니다.
+
+```bokki
+export f32 speed(f32 vx, f32 vy) {
+    return f32.sqrt(vx * vx + vy * vy);
+}
+```
+
+그 폴더에서 운영체제에 맞는 명령을 실행하면 `speed.wasm`이 생성됩니다. 이 예제의 결과는 **64바이트**이며 외부에서 가져오는 함수나 값이 없습니다.
+
+**Windows · PowerShell**
+
+```powershell
+.\cupbokki.exe speed.bokki
+```
+
+**Linux**
+
+```sh
+chmod +x cupbokki
+./cupbokki speed.bokki
+```
+
+<details>
+<summary>Node.js에서 결과 확인하기</summary>
+
+다음 코드를 같은 폴더에 `speed.cjs`로 저장하고 `node speed.cjs`를 실행하면 `5`가 출력됩니다.
+
+```js
+const { readFileSync } = require('node:fs');
+const bytes = readFileSync('speed.wasm');
+const instance = new WebAssembly.Instance(new WebAssembly.Module(bytes));
+console.log(instance.exports.speed(3, 4));
+```
+
+</details>
+
+## 예제 13개
 
 | 2D 유체 · 입자 16,000개 | 3D 천 · 입자 16,384개 |
 | :---: | :---: |
 | [![2D 유체 · 입자 16,000개](docs/screenshots/fluid-2d.png)](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ko) | [![3D 천 · 입자 16,384개](docs/screenshots/cloth-3d.png)](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ko) |
 
 왼쪽의 유체를 계산하는 Wasm 모듈은 **6,981바이트**, 오른쪽의 천을 계산하는 모듈은 **9,268바이트**입니다. 각 모듈은 계산 결과를 선형 메모리에 쓰고, WebGL2 렌더러는 형식화 배열로 그 값을 읽습니다. 용량은 시뮬레이션 모듈만 측정했습니다.
-
-## 예제 13개
 
 **[웹 예제 모음 열기](https://multteog.github.io/cupbokki/?lang=ko)** · 미리보기나 제목을 누르면 WebGL2를 지원하는 브라우저에서 바로 실행됩니다. 설치할 필요가 없습니다.
 
@@ -38,58 +88,6 @@ Go 실행 파일 하나로 **bokki script**와 **WebAssembly 텍스트**를 Wasm
 | <a href="https://multteog.github.io/cupbokki/example-template/index.html?lang=ko"><img src="docs/screenshots/template.png" width="144" alt="2D 중력"></a> | [▶ 2D 중력](https://multteog.github.io/cupbokki/example-template/index.html?lang=ko) | 입자 2,000개의 중력 상호작용을 담은 시작 예제 | [bokki](examples/example-template/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-template-3d/index.html?lang=ko"><img src="docs/screenshots/template-3d.png" width="144" alt="3D 입체 도형"></a> | [▶ 3D 입체 도형](https://multteog.github.io/cupbokki/example-template-3d/index.html?lang=ko) | 입체 도형이 튀어 오르는 시작 예제 | [bokki](examples/example-template-3d/scene.bokki) |
 
-## CUPBOKKI를 쓰면 좋은 점
-
-**필요한 계산만 Wasm으로 옮길 수 있습니다.** 아래 64바이트 예제처럼 함수 하나를 내보내 바로 호출할 수 있습니다. 유체 예제처럼 데이터가 많을 때는 호스트가 선형 메모리를 형식화 배열로 읽습니다. 입자 16,000개의 위치를 가져오려고 함수를 16,000번 호출할 필요가 없습니다.
-
-**빌드 결과를 직접 확인하고 재현할 수 있습니다.** Wasm과 읽기 쉬운 WAT를 한 번에 출력해 생성된 명령을 확인하세요. 같은 컴파일러를 CLI와 [Go API](docs/command-line.md#go-api)에서 사용할 수 있고, 실행 파일 하나에 표준 모듈도 들어 있습니다.
-
-## 실수 두 개로 속력을 구하는 64바이트 모듈
-
-저장소 루트에서 **Go 1.27 이상**으로 빌드합니다. CUPBOKKI는 Go 표준 라이브러리만 사용하므로 C 컴파일러가 필요 없습니다. 아래 예제를 실행하려면 Node.js도 필요합니다.
-
-[CI](.github/workflows/verify.yml)는 Linux, macOS, Windows에서 `CGO_ENABLED=0`으로 빌드하고 시험합니다. 같은 설정을 적용하려면 POSIX 셸에서 `export CGO_ENABLED=0`을, PowerShell에서 `$env:CGO_ENABLED = '0'`을 실행하세요.
-
-```sh
-go build ./command/cupbokki
-```
-
-CLI를 설치하려면 다음 명령을 실행하세요.
-
-```sh
-go install github.com/multteog/cupbokki/command/cupbokki@latest
-```
-
-다음 코드를 `speed.bokki`로 저장합니다. `f32.sqrt`는 WebAssembly의 제곱근 명령으로 바로 변환됩니다.
-
-```bokki
-export f32 speed(f32 vx, f32 vy) {
-    return f32.sqrt(vx * vx + vy * vy);
-}
-```
-
-바이너리와 사람이 읽을 수 있는 `.wat` 파일을 함께 만듭니다. PowerShell에서는 `./cupbokki` 대신 `.\cupbokki.exe`를 사용합니다.
-
-```sh
-./cupbokki speed.bokki --validate --wasm --wat
-```
-
-다음 코드를 `speed.cjs`로 저장하고 `node speed.cjs`를 실행하면 `5`가 출력됩니다. 0.1.0으로 만든 이 모듈의 크기는 64바이트이며 외부에서 가져오는 함수나 값은 없습니다.
-
-```js
-const { readFileSync } = require('node:fs');
-const bytes = readFileSync('speed.wasm');
-const instance = new WebAssembly.Instance(new WebAssembly.Module(bytes));
-console.log(instance.exports.speed(3, 4));
-```
-
-## 언어와 도구의 특징
-
-- **키워드 10개.** 정적 타입을 사용하는 함수, 구조체, 포인터, 배열 뷰를 지원합니다. 숫자 타입을 바꿀 때는 변환을 명시합니다.
-- **SIMD와 메모리 관리.** 128비트 벡터로 계산하고, `heap`으로 메모리를 한꺼번에 비우거나 `allocator`로 개별 할당을 해제합니다. 표준 모듈은 실행 파일에 포함됩니다.
-- **두 가지 입력 형식.** `.wat`를 직접 조립하거나 bokki가 생성한 명령을 확인할 수 있습니다. `--jobs`로 작업자 수를 바꿔도 출력 바이트는 같습니다.
-- **개발 도구.** [간결한 참조 문서](docs/reference.txt)로 문법과 API를 확인할 수 있습니다. `./cupbokki speed.bokki --check --diagnostics json`은 파일을 만들지 않고 표준 오류로 JSON 진단을 출력합니다.
-
 ## 예제로 측정한 성능
 
 | 3D 물리 · 강체 4,000개 | 2D 길 찾기 · 내비게이션 메시 |
@@ -105,6 +103,9 @@ console.log(instance.exports.speed(3, 4));
 
 AMD Ryzen AI Max+ 395, Windows x64, Node.js 26.12.1에서 한 번 측정했습니다. 시드 1로 50단계 예열 후 200단계를 측정했습니다. 시간은 초기화와 렌더링을 제외한 시뮬레이션 한 단계 기준이며 환경에 따라 달라집니다. [측정 원자료](docs/benchmarks.json)
 
+<details>
+<summary>측정 재현 방법</summary>
+
 루트에서 예제를 빌드한 뒤 벤치를 실행하거나 [127.0.0.1:8377](http://127.0.0.1:8377/?lang=ko)에서 예제를 열어 보세요. macOS와 Linux에서는 먼저 `export CUPBOKKI="$PWD/cupbokki"`를 실행합니다.
 
 ```sh
@@ -113,6 +114,8 @@ node examples/tools/bench_wasm.js
 node examples/tools/serve.js
 ```
 
+</details>
+
 ## WebGL2로 부드럽게 표현한 표면
 
 이웃한 삼각형이 공유하는 정점에서 법선과 색을 보간합니다. 아래 지형과 천 예제에는 같은 조명을 적용했습니다.
@@ -120,6 +123,32 @@ node examples/tools/serve.js
 [![3D 지형](docs/screenshots/terrain-3d.png)](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ko)
 
 Chrome 헤드리스의 SwiftShader에서 880 × 504로 측정한 렌더링 시간 중앙값은 천 **15.65 ms**, 물리 **90.29 ms**입니다. 5프레임 예열 후 30프레임을 측정했으며 화면 동기화 비용을 포함하고 시뮬레이션은 제외했습니다. [렌더링 원자료](docs/render-benchmarks.json)
+
+## 언어와 도구의 특징
+
+- **키워드 10개.** 정적 타입을 사용하는 함수, 구조체, 포인터, 배열 뷰를 지원합니다. 숫자 타입을 바꿀 때는 변환을 명시합니다.
+- **SIMD와 메모리 관리.** 128비트 벡터로 계산하고, `heap`으로 메모리를 한꺼번에 비우거나 `allocator`로 개별 할당을 해제합니다. 표준 모듈은 실행 파일에 포함됩니다.
+- **두 가지 입력 형식.** `.wat`를 직접 조립하거나 bokki가 생성한 명령을 확인할 수 있습니다. `--jobs`로 작업자 수를 바꿔도 출력 바이트는 같습니다.
+- **개발 도구.** [간결한 참조 문서](docs/reference.txt)로 문법과 API를 확인할 수 있습니다. `./cupbokki speed.bokki --check --diagnostics json`은 파일을 만들지 않고 표준 오류로 JSON 진단을 출력합니다.
+
+<details>
+<summary>소스에서 빌드하기</summary>
+
+저장소 루트에서 **Go 1.27 이상**으로 빌드합니다.
+
+[CI](.github/workflows/verify.yml)는 Linux, macOS, Windows에서 `CGO_ENABLED=0`으로 빌드하고 시험합니다. 같은 설정을 적용하려면 POSIX 셸에서 `export CGO_ENABLED=0`을, PowerShell에서 `$env:CGO_ENABLED = '0'`을 실행하세요.
+
+```sh
+go build ./command/cupbokki
+```
+
+CLI를 설치하려면 다음 명령을 실행하세요.
+
+```sh
+go install github.com/multteog/cupbokki/command/cupbokki@latest
+```
+
+</details>
 
 ## 검증과 참고 자료
 

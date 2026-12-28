@@ -6,19 +6,69 @@
 
 # CUPBOKKI
 
-只需一个 Go 可执行文件，即可将 **bokki script** 或 **WebAssembly 文本格式**的代码编译为 Wasm。<br>宿主可直接调用导出的函数，无需额外的运行时或 JavaScript 包装代码。
+开发 CUPBOKKI 的初衷是把 Web 应用中的计算部分单独编译为 WebAssembly。<br>一个可执行文件即可将 **bokki script** 或 **WAT** 转换为 `.wasm` 文件。
 
-**[▶ 运行 13 个示例](https://multteog.github.io/cupbokki/?lang=zh-CN)** · [工具优势](#为什么使用-cupbokki) · [基准测试](#示例实测数据) · [语言规范](docs/language.md) · [命令行和 Go API](docs/command-line.md)
+[下载](#下载) · [13 个示例](https://multteog.github.io/cupbokki/?lang=zh-CN) · [实测数据](#示例实测数据) · [语言规范](docs/language.md) · [命令行和 Go API](docs/command-line.md)
 
 </div>
+
+## 下载
+
+可执行文件内含标准模块。生成 Wasm 无需安装 Go、C 编译器或 Node.js。
+
+| 系统 | 可执行文件 |
+| --- | --- |
+| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/cupbokki.exe) |
+| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/cupbokki) |
+
+[v0.1.0-rc.1](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.1) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/SHA256SUMS)
+
+## 第一个 Wasm 模块
+
+将以下代码保存为 `speed.bokki`，与可执行文件放在同一目录。这个函数根据水平和垂直方向的速度分量计算速率。
+
+```bokki
+export f32 speed(f32 vx, f32 vy) {
+    return f32.sqrt(vx * vx + vy * vy);
+}
+```
+
+在该目录中运行对应系统的命令，即可生成 `speed.wasm`。本例生成的模块为 **64 字节**，没有导入项。
+
+**Windows · PowerShell**
+
+```powershell
+.\cupbokki.exe speed.bokki
+```
+
+**Linux**
+
+```sh
+chmod +x cupbokki
+./cupbokki speed.bokki
+```
+
+<details>
+<summary>用 Node.js 验证结果</summary>
+
+将以下代码保存为同一目录下的 `speed.cjs`，运行 `node speed.cjs`，输出为 `5`。
+
+```js
+const { readFileSync } = require('node:fs');
+const bytes = readFileSync('speed.wasm');
+const instance = new WebAssembly.Instance(new WebAssembly.Module(bytes));
+console.log(instance.exports.speed(3, 4));
+```
+
+</details>
+
+## 13 个示例
 
 | 二维流体 · 16,000 个粒子 | 三维布料 · 16,384 个粒子 |
 | :---: | :---: |
 | [![二维流体 · 16,000 个粒子](docs/screenshots/fluid-2d.png)](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=zh-CN) | [![三维布料 · 16,384 个粒子](docs/screenshots/cloth-3d.png)](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=zh-CN) |
 
 流体模拟的 Wasm 模块只有 **6,981 字节**，布料模拟的模块为 **9,268 字节**。模块将计算结果写入线性内存，WebGL2 渲染器通过类型化数组读取这些数据。这里的大小只计算模拟模块。
-
-## 13 个示例
 
 **[打开在线示例列表](https://multteog.github.io/cupbokki/?lang=zh-CN)** · 点击预览图或标题，即可在支持 WebGL2 的浏览器中运行，无需安装。
 
@@ -38,58 +88,6 @@
 | <a href="https://multteog.github.io/cupbokki/example-template/index.html?lang=zh-CN"><img src="docs/screenshots/template.png" width="144" alt="二维引力"></a> | [▶ 二维引力](https://multteog.github.io/cupbokki/example-template/index.html?lang=zh-CN) | 以 2,000 个粒子的引力相互作用为入门示例 | [bokki](examples/example-template/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-template-3d/index.html?lang=zh-CN"><img src="docs/screenshots/template-3d.png" width="144" alt="三维立体"></a> | [▶ 三维立体](https://multteog.github.io/cupbokki/example-template-3d/index.html?lang=zh-CN) | 以弹跳的立体为入门示例 | [bokki](examples/example-template-3d/scene.bokki) |
 
-## 为什么使用 CUPBOKKI
-
-**只把需要的计算交给 Wasm。** 下方的 64 字节示例只导出一个函数，宿主可以直接调用。流体示例则通过类型化数组读取线性内存，获取 16,000 个粒子的位置无需调用 16,000 次函数。
-
-**便于检查和复现构建结果。** 同时输出 Wasm 和可读的 WAT，直接查看生成的指令。命令行和 [Go API](docs/command-line.md#go-api) 使用同一个编译器，标准模块也已内置于可执行文件中。
-
-## 用 64 字节的模块从两个速度分量计算速率
-
-在仓库根目录使用 **Go 1.27 或更高版本**构建。CUPBOKKI 只依赖 Go 标准库，无需 C 编译器。运行下面的示例还需要 Node.js。
-
-[CI](.github/workflows/verify.yml) 在 Linux、macOS 和 Windows 上均使用 `CGO_ENABLED=0` 构建和测试。要使用相同的设置，请在 POSIX shell 中执行 `export CGO_ENABLED=0`，或在 PowerShell 中执行 `$env:CGO_ENABLED = '0'`。
-
-```sh
-go build ./command/cupbokki
-```
-
-可用以下命令安装 CLI。
-
-```sh
-go install github.com/multteog/cupbokki/command/cupbokki@latest
-```
-
-将以下代码保存为 `speed.bokki`。编译器会把 `f32.sqrt` 直接转换为 WebAssembly 的平方根指令。
-
-```bokki
-export f32 speed(f32 vx, f32 vy) {
-    return f32.sqrt(vx * vx + vy * vy);
-}
-```
-
-同时生成二进制文件和便于阅读的 `.wat` 文本文件。使用 PowerShell 时，请将 `./cupbokki` 替换为 `.\cupbokki.exe`。
-
-```sh
-./cupbokki speed.bokki --validate --wasm --wat
-```
-
-将以下代码保存为 `speed.cjs`，运行 `node speed.cjs`，输出为 `5`。使用 0.1.0 编译的这个模块大小为 64 字节，没有导入项。
-
-```js
-const { readFileSync } = require('node:fs');
-const bytes = readFileSync('speed.wasm');
-const instance = new WebAssembly.Instance(new WebAssembly.Module(bytes));
-console.log(instance.exports.speed(3, 4));
-```
-
-## 语言和工具特性
-
-- **10 个关键字。** 支持静态类型函数、结构体、指针和数组视图。数值类型转换需要显式指定。
-- **SIMD 和内存管理。** 支持 128 位向量运算。可以使用 `heap` 批量释放内存，也可以使用 `allocator` 逐块释放。标准模块内置于可执行文件中。
-- **两种输入格式。** 可以直接汇编 `.wat` 文件，也可以查看 bokki 生成的指令。用 `--jobs` 改变并行度后，输出仍逐字节一致。
-- **开发工具。** [精简参考手册](docs/reference.txt)汇总了语法和 API。`./cupbokki speed.bokki --check --diagnostics json` 将 JSON 诊断信息写入标准错误流，不生成文件。
-
 ## 示例实测数据
 
 | 三维物理 · 4,000 个刚体 | 二维寻路 · 导航网格 |
@@ -105,6 +103,9 @@ console.log(instance.exports.speed(3, 4));
 
 本次测量使用 AMD Ryzen AI Max+ 395、Windows x64 和 Node.js 26.12.1。随机种子为 1，预热 50 步后测量 200 步。表中时间为单步模拟耗时，不含初始化和渲染。实际结果因运行环境而异。[原始数据](docs/benchmarks.json)
 
+<details>
+<summary>复现测量结果</summary>
+
 在仓库根目录构建示例后，可运行基准测试，或启动服务并访问 [127.0.0.1:8377](http://127.0.0.1:8377/?lang=zh-CN)。使用 macOS 或 Linux 时，请先执行 `export CUPBOKKI="$PWD/cupbokki"`。
 
 ```sh
@@ -113,6 +114,8 @@ node examples/tools/bench_wasm.js
 node examples/tools/serve.js
 ```
 
+</details>
+
 ## WebGL2 平滑着色
 
 渲染器在相邻三角形的共享顶点间插值法线和颜色。下方的地形与布料示例采用相同的光照模型。
@@ -120,6 +123,32 @@ node examples/tools/serve.js
 [![三维地形](docs/screenshots/terrain-3d.png)](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=zh-CN)
 
 在无头 Chrome 的 SwiftShader 环境下，以 880 × 504 渲染时，布料和物理示例的单帧耗时中位数分别为 **15.65 ms** 和 **90.29 ms**。预热 5 帧后测量 30 帧，包含同步开销，不含模拟时间。 [渲染原始数据](docs/render-benchmarks.json)
+
+## 语言和工具特性
+
+- **10 个关键字。** 支持静态类型函数、结构体、指针和数组视图。数值类型转换需要显式指定。
+- **SIMD 和内存管理。** 支持 128 位向量运算。可以使用 `heap` 批量释放内存，也可以使用 `allocator` 逐块释放。标准模块内置于可执行文件中。
+- **两种输入格式。** 可以直接汇编 `.wat` 文件，也可以查看 bokki 生成的指令。用 `--jobs` 改变并行度后，输出仍逐字节一致。
+- **开发工具。** [精简参考手册](docs/reference.txt)汇总了语法和 API。`./cupbokki speed.bokki --check --diagnostics json` 将 JSON 诊断信息写入标准错误流，不生成文件。
+
+<details>
+<summary>从源码构建</summary>
+
+在仓库根目录使用 **Go 1.27 或更高版本**构建。
+
+[CI](.github/workflows/verify.yml) 在 Linux、macOS 和 Windows 上均使用 `CGO_ENABLED=0` 构建和测试。要使用相同的设置，请在 POSIX shell 中执行 `export CGO_ENABLED=0`，或在 PowerShell 中执行 `$env:CGO_ENABLED = '0'`。
+
+```sh
+go build ./command/cupbokki
+```
+
+可用以下命令安装 CLI。
+
+```sh
+go install github.com/multteog/cupbokki/command/cupbokki@latest
+```
+
+</details>
 
 ## 测试与参考资料
 

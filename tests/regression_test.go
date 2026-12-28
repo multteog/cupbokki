@@ -55,7 +55,7 @@ func TestRegressionMemoryHeapAsStatement(test *testing.T) {
 	}
 }
 
-// Only a constant expression may be refused for dividing by zero (design, chapter 6: a
+// Only a constant expression may be refused for dividing by zero (a
 // constant expression is made of literals, constants, size, cast and operators). A division
 // whose divisor names a variable is computed when the program runs, and traps there.
 // Found by the random program tests (tests/differential).
@@ -83,7 +83,7 @@ func TestRegressionDivisionByFoldedAddressComparison(test *testing.T) {
 }
 
 // The range of a small integer is checked for constants only; any other value is cut down
-// to the low bits when it is stored (design, chapter 6).
+// to the low bits when it is stored.
 func TestRegressionSmallIntegerRangeAfterFoldedLogicalOperator(test *testing.T) {
 	result := compileChecked(test, `u8[4] cells;
 export u32 run(u32 value) {
@@ -98,7 +98,7 @@ export u32 run(u32 value) {
 	}
 }
 
-// A call of a built-in function is no constant expression (design, chapter 6; the compiler
+// A call of a built-in function is no constant expression (the compiler
 // itself says so with B0222 when one is used in a const). Its value is therefore cut down
 // when it is stored into a small integer, not checked against the range.
 func TestRegressionSmallIntegerRangeAfterFoldedBuiltin(test *testing.T) {
@@ -116,7 +116,7 @@ export u32 run() {
 	}
 }
 
-// A literal without an expected type is an i32 (design, chapter 6). f32.reinterpret takes an
+// A literal without an expected type is an i32. f32.reinterpret takes an
 // i32 as well as a u32, so a negative literal is a valid argument.
 func TestRegressionNegativeLiteralForReinterpret(test *testing.T) {
 	result := compileChecked(test, `export f32 single() { return f32.reinterpret(-1); }
