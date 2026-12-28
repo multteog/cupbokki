@@ -72,13 +72,13 @@ console.log(instance.exports.speed(3, 4));
 
 **[웹 예제 모음 열기](https://multteog.github.io/cupbokki/?lang=ko)** · 미리보기나 제목을 누르면 WebGL2를 지원하는 브라우저에서 바로 실행됩니다. 설치할 필요가 없습니다.
 
-레이 트레이싱과 패스 트레이싱에서는 드래그로 시점을 회전하고, Shift를 누른 채 드래그하면 화면이 이동합니다. 휠이나 두 손가락으로 확대·축소하고, 더블클릭이나 `Home`으로 시점을 초기화합니다.
+레이 트레이싱과 패스 트레이싱에서는 구체나 빛나는 광원을 드래그하면 반사와 그림자가 실시간으로 바뀝니다. 빈 곳을 드래그하면 회전하고, Shift + 드래그로 화면을 이동합니다. 휠이나 두 손가락으로 확대·축소합니다. 더블클릭이나 `Home`은 시점만, **장면 초기화**는 물체와 광원까지 원래 위치로 되돌립니다.
 각 크기에서 같은 작업을 50회 예열하고 200회 측정했습니다. **JS ÷ Wasm**은 단계당 시간 중앙값의 비율이며, 표에는 크기별 최솟값과 최댓값을 표시합니다. 2×는 Wasm의 계산 시간이 JS의 절반이라는 뜻입니다. 화면 출력은 제외했습니다. [측정 원자료](examples/results.json)
 
 | 미리보기 | 실행 | 관찰할 내용 | JS ÷ Wasm | 소스 |
 | :---: | --- | --- | ---: | :---: |
-| <a href="https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=ko"><img src="docs/screenshots/raytracing.png" width="144" alt="레이 트레이싱"></a> | [▶ 레이 트레이싱](https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=ko) | 거울 구의 반사와 부드러운 그림자 | 2.65–3.41× | [bokki](examples/example-raytracing/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ko"><img src="docs/screenshots/pathtracing.png" width="144" alt="패스 트레이싱"></a> | [▶ 패스 트레이싱](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ko) | 간접광의 색 번짐과 노이즈 감소 | 1.96–1.98× | [bokki](examples/example-pathtracing/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=ko"><img src="docs/screenshots/raytracing.png" width="144" alt="레이 트레이싱"></a> | [▶ 레이 트레이싱](https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=ko) | 거울 구의 반사와 부드러운 그림자 | 4.12–4.15× | [bokki](examples/example-raytracing/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ko"><img src="docs/screenshots/pathtracing.png" width="144" alt="패스 트레이싱"></a> | [▶ 패스 트레이싱](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ko) | 간접광의 색 번짐과 노이즈 감소 | 2.24–2.27× | [bokki](examples/example-pathtracing/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ko"><img src="docs/screenshots/fluid-2d.png" width="144" alt="2D 유체"></a> | [▶ 2D 유체](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ko) | 입자 16,000개가 만드는 파도 | 7.25–7.53× | [bokki](examples/example-fluid-2d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ko"><img src="docs/screenshots/cloth-3d.png" width="144" alt="3D 천"></a> | [▶ 3D 천](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ko) | 바람과 장력, 구체와의 충돌 | 5.09–5.38× | [bokki](examples/example-cloth-3d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=ko"><img src="docs/screenshots/physics-2d.png" width="144" alt="2D 물리"></a> | [▶ 2D 물리](https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=ko) | 강체 10,000개의 충돌 | 2.75–2.88× | [bokki](examples/example-physics-2d/scene.bokki) |

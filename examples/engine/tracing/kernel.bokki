@@ -23,6 +23,16 @@ f64 zoom = 0.0;
 f64 offsetX = 0.0;
 f64 offsetY = 0.0;
 
+// Five solid spheres and one spherical emitter, packed as x, y, z, radius.
+f64[24] balls;
+export void place(u32 index, f64 x, f64 y, f64 z, f64 radius) {
+    u32 base = index * 4;
+    balls[base] = x;
+    balls[base+1] = y;
+    balls[base+2] = z;
+    balls[base+3] = radius;
+}
+
 export void camera(f64 p0, f64 p1, f64 p2, f64 p3, f64 p4, f64 p5, f64 p6, f64 p7, f64 p8, f64 p9) {
     eyeX = p0;
     eyeY = p1;
@@ -70,11 +80,11 @@ void sphere(f64 x, f64 y, f64 z, f64 dx, f64 dy, f64 dz, f64 radius, u32 id) {
 }
 
 void objects(f64 x, f64 y, f64 z, f64 dx, f64 dy, f64 dz) {
-    sphere(x + 1.45, y - 0.88, z + 0.27, dx, dy, dz, 0.88, 2);
-    sphere(x - 0.55, y - 1.15, z + 0.84, dx, dy, dz, 1.15, 3);
-    sphere(x - 1.85, y - 0.58, z - 0.33, dx, dy, dz, 0.58, 4);
-    sphere(x + 0.36, y - 0.43, z - 1.02, dx, dy, dz, 0.43, 5);
-    sphere(x + 1.95, y - 0.22, z - 1.08, dx, dy, dz, 0.22, 4);
+    sphere(x - balls[0], y - balls[1], z - balls[2], dx, dy, dz, balls[3], 2);
+    sphere(x - balls[4], y - balls[5], z - balls[6], dx, dy, dz, balls[7], 3);
+    sphere(x - balls[8], y - balls[9], z - balls[10], dx, dy, dz, balls[11], 4);
+    sphere(x - balls[12], y - balls[13], z - balls[14], dx, dy, dz, balls[15], 5);
+    sphere(x - balls[16], y - balls[17], z - balls[18], dx, dy, dz, balls[19], 4);
 }
 
 void trace(u32 index, f64 u, f64 v, u32 indirect) {
@@ -95,6 +105,7 @@ void trace(u32 index, f64 u, f64 v, u32 indirect) {
     f64 green = 1.0;
     f64 blue = 1.0;
     u32 bounce = 0;
+    i32 visibleEmitter = true;
     while (bounce < 5) {
         bounce += 1;
         material = 0;
@@ -105,6 +116,16 @@ void trace(u32 index, f64 u, f64 v, u32 indirect) {
             nx = 0.0; ny = 1.0; nz = 0.0;
         }
         objects(x, y, z, dx, dy, dz);
+        if (visibleEmitter) {
+            sphere(x - balls[20], y - balls[21], z - balls[22], dx, dy, dz, balls[23], 6);
+            if (material == 6) {
+                f64 facing = -(nx * dx + ny * dy + nz * dz);
+                r += red * 2.6;
+                g += green * (0.52 + facing * 1.35);
+                b += blue * (0.09 + facing * 0.55);
+                break;
+            }
+        }
         if (material == 0) {
             r += red * (0.78 - 0.43 * dy);
             g += green * (0.85 - 0.34 * dy);
@@ -133,14 +154,19 @@ void trace(u32 index, f64 u, f64 v, u32 indirect) {
         f64 a = nx;
         f64 h = ny;
         f64 c = nz;
-        f64 lx = -0.65 + 0.48 * (random() - 0.5);
-        f64 lz = 0.5 + 0.48 * (random() - 0.5);
-        f64 scale = 1.0 / f64.sqrt(1.0 + lx*lx + lz*lz);
-        f64 light = (a * lx + h + c * lz) * scale;
+        // Sample a point within the lamp. Stop shadow tests at the light.
+        visibleEmitter = false;
+        f64 lx = balls[20] - x + balls[23] * (2.0 * random() - 1.0);
+        f64 ly = balls[21] - y + balls[23] * (2.0 * random() - 1.0);
+        f64 lz = balls[22] - z + balls[23] * (2.0 * random() - 1.0);
+        f64 squared = lx*lx + ly*ly + lz*lz;
+        f64 length = f64.sqrt(squared + 0.000001);
+        f64 scale = 1.0 / length;
+        f64 light = (a * lx + h * ly + c * lz) * scale * (10.0 / (3.0 + squared));
         if (light > 0.0) {
             material = 0;
-            distance = 1000.0;
-            objects(x, y, z, lx * scale, scale, lz * scale);
+            distance = length;
+            objects(x, y, z, lx * scale, ly * scale, lz * scale);
             if (material == 0) {
                 r += red * light * 0.84;
                 g += green * light * 0.75;

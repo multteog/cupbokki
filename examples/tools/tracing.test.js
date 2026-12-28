@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BackendSwitcher, createConfiguration } from '../engine/core/backend.js';
-import { attachCamera } from '../engine/tracing/camera.js';
+import { initialObjects, pointerRay, pickObject, dragObject } from '../engine/tracing/objects.js';
+import { attachCamera, viewParameters } from '../engine/tracing/camera.js';
 import { loadWasmModule } from '../engine/core/wasm_loader.js';
 import { sceneDefinition as ray } from '../example-raytracing/scene.js';
 import { sceneDefinition as path } from '../example-pathtracing/scene.js';
@@ -72,6 +73,7 @@ test('input coalesces orbit, pan and pinch, then leaves preview and resets', t =
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const handlers = {};
   const canvas = {
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 960, height: 540 }),
     clientWidth: 960, clientHeight: 540, style: {},
     addEventListener: (name, fn) => { handlers[name] = fn; },
   };
@@ -83,7 +85,7 @@ test('input coalesces orbit, pan and pinch, then leaves preview and resets', t =
     onKeyDown(key, fn) { handlers[key] = fn; },
   };
   const changes = [];
-  const panel = { addButton() {} };
+  const panel = { addButton(label, fn) { handlers[label] = fn; } };
   attachCamera({
     canvas, input, panel, reconfigure: change => changes.push(change),
     requestFrame: fn => setTimeout(fn, 16), cancelFrame: clearTimeout,
@@ -103,10 +105,85 @@ test('input coalesces orbit, pan and pinch, then leaves preview and resets', t =
   handlers.up(null, event(1, 0, 0));
   assert.equal(canvas.style.cursor, 'grab');
   t.mock.timers.tick(150);
-  assert.deepEqual(changes.at(-1), { camera, preview: false });
+  assert.deepEqual(changes.at(-1), { camera, objects: initialObjects, preview: false });
   handlers.wheel(120, null, { deltaMode: 0 });
   handlers.Home();
   t.mock.timers.tick(200);
   assert.equal(changes.length, 3);
-  assert.deepEqual(changes.at(-1), { camera: {}, preview: false });
+  assert.deepEqual(changes.at(-1), { camera: {}, objects: initialObjects, preview: false });
+
+  // Verify two distinct frames while the mouse is still held down.
+  for (const [index, x, y] of [[0, 278, 255], [5, 146, 60]]) {
+    handlers.down(null, event(1, x, y));
+    assert.equal(canvas.style.cursor, 'move');
+    handlers.move(null, event(1, x + 30, y));
+    t.mock.timers.tick(16);
+    const first = changes.at(-1);
+    handlers.move(null, event(1, x + 60, y));
+    t.mock.timers.tick(16);
+    const second = changes.at(-1);
+    assert.ok(first.preview && second.preview);
+    assert.ok(second.objects[index][0] > first.objects[index][0]);
+    assert.deepEqual(second.camera, {});
+    handlers.up(null, event(1, x + 60, y));
+    t.mock.timers.tick(150);
+    assert.equal(changes.at(-1).preview, false);
+    handlers.Home();
+    assert.deepEqual(changes.at(-1).objects, second.objects);
+    handlers['Reset scene']();
+    assert.deepEqual(changes.at(-1).objects, initialObjects);
+  }
 });
+
+test('picking accounts for letterboxing, camera transforms and occlusion', () => {
+  const canvas = { getBoundingClientRect: () => ({ left: 50, top: 20, width: 960, height: 740 }) };
+  const view = viewParameters({ yaw: 0.7, pitch: 0.4, zoom: 0.8, panX: 0.15 });
+  const ray = pointerRay(canvas, view, { clientX: 490, clientY: 370 });
+  const ball = depth => [...ray.eye.map((v, i) => v + depth * ray.direction[i]), 0.4];
+  const balls = [ball(6), ball(4)];
+  const pick = pickObject(balls, ray);
+  assert.equal(pick.index, 1);
+  const moved = dragObject(balls, pick, pointerRay(canvas, view, { clientX: 550, clientY: 350 }));
+  assert.deepEqual(moved[0], balls[0]);
+  assert.notDeepEqual(moved[1], balls[1]);
+  assert.equal(pickObject(balls, pointerRay(canvas, view, { clientX: 490, clientY: 40 })), null);
+});
+
+for (const scene of [ray, path]) {
+  test(scene.name + ' updates reflected objects and floor lighting in both engines', async () => {
+    const wasm = scene.createWasmBackend(await loadWasmModule(
+      readFileSync(new URL('../' + scene.name + '/scene.wasm', import.meta.url))));
+    const js = scene.createJsBackend();
+    const render = objects => {
+      const config = createConfiguration(scene, { count: 9216, objects });
+      for (const backend of [js, wasm]) {
+        backend.initialize(config);
+        for (let i = 0; i < 4; i++) { backend.step(); }
+      }
+      assert.deepEqual(wasm.buffers.pixels, js.buffers.pixels);
+      return wasm.buffers.pixels.slice();
+    };
+    const original = render(initialObjects);
+    const changed = (image, x0, y0, size) => {
+      let count = 0;
+      for (let y = y0; y < y0 + size; y++) {
+        for (let x = x0; x < x0 + size; x++) {
+          const i = (y * 128 + x) * 3;
+          if (Math.abs(image[i] - original[i]) > 0.3) { count++; }
+        }
+      }
+      return count;
+    };
+    const moved = initialObjects.slice();
+    moved[3] = [-1.3, 0.43, 1.45, 0.43];
+    const sphere = render(moved);
+    const lit = initialObjects.slice();
+    lit[5] = [1.78, 2.34, 1.48, 0.17];
+    const light = render(lit);
+    // Within the mirror silhouette, then on the ground below it.
+    for (const image of [sphere, light]) {
+      assert.ok(changed(image, 63, 24, 18) > 8);
+      assert.ok(changed(image, 70, 54, 15) > 8);
+    }
+  });
+}

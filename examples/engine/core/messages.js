@@ -1,5 +1,8 @@
 // English UI keys followed by Korean, Japanese and Simplified Chinese.
 export const messages = {
+  "Reset scene": ["장면 초기화", "シーンをリセット", "重置场景"],
+  "Sphere / light": ["구체 / 광원", "球 / 光源", "球体 / 光源"],
+  "Drag background": ["배경 드래그", "背景をドラッグ", "拖动背景"],
   "Reset view": ["시점 초기화", "視点をリセット", "重置视角"],
   "Wheel / pinch": ["휠 / 핀치", "ホイール / ピンチ", "滚轮 / 双指"],
   "Zoom": ["확대·축소", "ズーム", "缩放"],

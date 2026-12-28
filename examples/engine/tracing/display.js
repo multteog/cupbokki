@@ -58,7 +58,8 @@ export function showTrace(definition, baseUrl) {
           gl.drawArrays(gl.TRIANGLES, 0, 3);
         },
         onStatus(panel) {
-          panel.setValue('Orbit', 'Drag');
+          panel.setValue('Sphere / light', 'Drag');
+          panel.setValue('Orbit', 'Drag background');
           panel.setValue('Pan', 'Shift + drag');
           panel.setValue('Zoom', 'Wheel / pinch');
         },

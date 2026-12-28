@@ -72,13 +72,13 @@ console.log(instance.exports.speed(3, 4));
 
 **[打开在线示例列表](https://multteog.github.io/cupbokki/?lang=zh-CN)** · 点击预览图或标题，即可在支持 WebGL2 的浏览器中运行，无需安装。
 
-在光线追踪和路径追踪示例中，拖动可旋转视角，按住 Shift 拖动可平移，滚轮或双指捏合可缩放。双击或按 `Home` 可重置视角。
+在光线追踪和路径追踪示例中，拖动球体或发光的光源，反射和阴影会实时更新。拖动背景旋转视角，按住 Shift 拖动平移，滚轮或双指捏合缩放。双击或按 `Home` 仅重置视角，选择**重置场景**还会还原球体和光源的位置。
 每种规模预热 50 步，测量 200 步。**JS ÷ Wasm** 表示相同工作量下单步耗时中位数之比，每行列出不同规模的最小值和最大值。2× 表示 Wasm 耗时为 JS 的一半。测量不计屏幕显示耗时。 [测量数据](examples/results.json)
 
 | 预览 | 运行 | 看点 | JS ÷ Wasm | 源码 |
 | :---: | --- | --- | ---: | :---: |
-| <a href="https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=zh-CN"><img src="docs/screenshots/raytracing.png" width="144" alt="光线追踪"></a> | [▶ 光线追踪](https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=zh-CN) | 镜面反射和柔和的阴影 | 2.65–3.41× | [bokki](examples/example-raytracing/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=zh-CN"><img src="docs/screenshots/pathtracing.png" width="144" alt="路径追踪"></a> | [▶ 路径追踪](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=zh-CN) | 间接光产生的色溢与噪点的减少 | 1.96–1.98× | [bokki](examples/example-pathtracing/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=zh-CN"><img src="docs/screenshots/raytracing.png" width="144" alt="光线追踪"></a> | [▶ 光线追踪](https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=zh-CN) | 镜面反射和柔和的阴影 | 4.12–4.15× | [bokki](examples/example-raytracing/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=zh-CN"><img src="docs/screenshots/pathtracing.png" width="144" alt="路径追踪"></a> | [▶ 路径追踪](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=zh-CN) | 间接光产生的色溢与噪点的减少 | 2.24–2.27× | [bokki](examples/example-pathtracing/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=zh-CN"><img src="docs/screenshots/fluid-2d.png" width="144" alt="二维流体"></a> | [▶ 二维流体](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=zh-CN) | 16,000 个粒子形成的波浪 | 7.25–7.53× | [bokki](examples/example-fluid-2d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=zh-CN"><img src="docs/screenshots/cloth-3d.png" width="144" alt="三维布料"></a> | [▶ 三维布料](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=zh-CN) | 风力、张力与球体碰撞 | 5.09–5.38× | [bokki](examples/example-cloth-3d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=zh-CN"><img src="docs/screenshots/physics-2d.png" width="144" alt="二维物理"></a> | [▶ 二维物理](https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=zh-CN) | 10,000 个刚体的碰撞 | 2.75–2.88× | [bokki](examples/example-physics-2d/scene.bokki) |

@@ -1,3 +1,4 @@
+import { initialObjects } from './objects.js';
 import { viewParameters } from './camera.js';
 import { BACKEND_JS, copyBuffers, createWasmBackend } from '../core/backend.js';
 
@@ -14,6 +15,7 @@ function createJsBackend(indirect) {
 
   let eyeX, eyeY, eyeZ, cy, sy, cp, sp, zoom, offsetX, offsetY;
   let pixels = null;
+  const balls = new Float64Array(24);
   let width = 0;
   let height = 0;
   let sample = 0;
@@ -52,11 +54,11 @@ function createJsBackend(indirect) {
   }
 
   function objects(x, y, z, dx, dy, dz) {
-    sphere(x + 1.45, y - 0.88, z + 0.27, dx, dy, dz, 0.88, 2);
-    sphere(x - 0.55, y - 1.15, z + 0.84, dx, dy, dz, 1.15, 3);
-    sphere(x - 1.85, y - 0.58, z - 0.33, dx, dy, dz, 0.58, 4);
-    sphere(x + 0.36, y - 0.43, z - 1.02, dx, dy, dz, 0.43, 5);
-    sphere(x + 1.95, y - 0.22, z - 1.08, dx, dy, dz, 0.22, 4);
+    sphere(x - balls[0], y - balls[1], z - balls[2], dx, dy, dz, balls[3], 2);
+    sphere(x - balls[4], y - balls[5], z - balls[6], dx, dy, dz, balls[7], 3);
+    sphere(x - balls[8], y - balls[9], z - balls[10], dx, dy, dz, balls[11], 4);
+    sphere(x - balls[12], y - balls[13], z - balls[14], dx, dy, dz, balls[15], 5);
+    sphere(x - balls[16], y - balls[17], z - balls[18], dx, dy, dz, balls[19], 4);
   }
 
   function trace(index, u, v, indirect) {
@@ -77,6 +79,7 @@ function createJsBackend(indirect) {
     let green = 1.0;
     let blue = 1.0;
     let bounce = 0;
+    let visibleEmitter = true;
     while (bounce < 5) {
       bounce += 1;
       material = 0;
@@ -87,6 +90,16 @@ function createJsBackend(indirect) {
         nx = 0.0; ny = 1.0; nz = 0.0;
       }
       objects(x, y, z, dx, dy, dz);
+      if (visibleEmitter) {
+        sphere(x - balls[20], y - balls[21], z - balls[22], dx, dy, dz, balls[23], 6);
+        if (material == 6) {
+          const facing = -(nx * dx + ny * dy + nz * dz);
+          r += red * 2.6;
+          g += green * (0.52 + facing * 1.35);
+          b += blue * (0.09 + facing * 0.55);
+          break;
+        }
+      }
       if (material == 0) {
         r += red * (0.78 - 0.43 * dy);
         g += green * (0.85 - 0.34 * dy);
@@ -115,14 +128,19 @@ function createJsBackend(indirect) {
       let a = nx;
       let h = ny;
       let c = nz;
-      let lx = -0.65 + 0.48 * (random() - 0.5);
-      let lz = 0.5 + 0.48 * (random() - 0.5);
-      let scale = 1.0 / Math.sqrt(1.0 + lx*lx + lz*lz);
-      let light = (a * lx + h + c * lz) * scale;
+      // Sample a point within the lamp. Stop shadow tests at the light.
+      visibleEmitter = false;
+      const lx = balls[20] - x + balls[23] * (2.0 * random() - 1.0);
+      const ly = balls[21] - y + balls[23] * (2.0 * random() - 1.0);
+      const lz = balls[22] - z + balls[23] * (2.0 * random() - 1.0);
+      const squared = lx*lx + ly*ly + lz*lz;
+      const length = Math.sqrt(squared + 0.000001);
+      const scale = 1.0 / length;
+      const light = (a * lx + h * ly + c * lz) * scale * (10.0 / (3.0 + squared));
       if (light > 0.0) {
         material = 0;
-        distance = 1000.0;
-        objects(x, y, z, lx * scale, scale, lz * scale);
+        distance = length;
+        objects(x, y, z, lx * scale, ly * scale, lz * scale);
         if (material == 0) {
           r += red * light * 0.84;
           g += green * light * 0.75;
@@ -178,6 +196,7 @@ function createJsBackend(indirect) {
     values: { get samples() { return sample; } },
     initialize(config) {
       initialize(renderWidth(config), config.seed);
+      (config.objects ?? initialObjects).forEach((ball, i) => balls.set(ball, i * 4));
       [eyeX, eyeY, eyeZ, cy, sy, cp, sp, zoom, offsetX, offsetY] = viewParameters(config.camera);
     },
     step() { step(indirect); },
@@ -205,6 +224,7 @@ export function tracingScene(name, title, indirect) {
       initialize(e, config) {
         e.initialize(renderWidth(config), config.seed);
         e.camera(...viewParameters(config.camera));
+        (config.objects ?? initialObjects).forEach((ball, i) => e.place(i, ...ball));
       },
       step(e) { e.step(); },
       exportScalars: e => ({ sample: e.samples(), rng: e.state() >>> 0 }),
