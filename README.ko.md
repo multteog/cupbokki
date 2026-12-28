@@ -8,7 +8,7 @@
 
 웹 앱에서 계산을 맡는 부분만 따로 작성해 WebAssembly로 옮기려고 만든 컴파일러입니다.<br>실행 파일 하나가 **bokki script** 또는 **WAT**를 `.wasm`으로 변환합니다.
 
-[실행 파일 다운로드](#실행-파일-다운로드) · [예제 13개](https://multteog.github.io/cupbokki/?lang=ko) · [벤치마크](#예제로-측정한-성능) · [언어 명세](docs/language.md) · [명령줄과 Go API](docs/command-line.md)
+[실행 파일 다운로드](#실행-파일-다운로드) · [예제 15개](https://multteog.github.io/cupbokki/?lang=ko) · [벤치마크](#예제로-측정한-성능) · [언어 명세](docs/language.md) · [명령줄과 Go API](docs/command-line.md)
 
 </div>
 
@@ -62,7 +62,7 @@ console.log(instance.exports.speed(3, 4));
 
 </details>
 
-## 예제 13개
+## 예제 15개
 
 | 2D 유체 · 입자 16,000개 | 3D 천 · 입자 16,384개 |
 | :---: | :---: |
@@ -71,22 +71,25 @@ console.log(instance.exports.speed(3, 4));
 왼쪽의 유체를 계산하는 Wasm 모듈은 **6,981바이트**, 오른쪽의 천을 계산하는 모듈은 **9,268바이트**입니다. 각 모듈은 계산 결과를 선형 메모리에 쓰고, WebGL2 렌더러는 형식화 배열로 그 값을 읽습니다. 용량은 시뮬레이션 모듈만 측정했습니다.
 
 **[웹 예제 모음 열기](https://multteog.github.io/cupbokki/?lang=ko)** · 미리보기나 제목을 누르면 WebGL2를 지원하는 브라우저에서 바로 실행됩니다. 설치할 필요가 없습니다.
+각 크기에서 같은 작업을 50회 예열하고 200회 측정했습니다. **JS ÷ Wasm**은 단계당 시간 중앙값의 비율이며, 표에는 크기별 최솟값과 최댓값을 표시합니다. 2×는 Wasm의 계산 시간이 JS의 절반이라는 뜻입니다. 화면 출력은 제외했습니다. [측정 원자료](examples/results.json)
 
-| 미리보기 | 실행 | 관찰할 내용 | 소스 |
-| :---: | --- | --- | :---: |
-| <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ko"><img src="docs/screenshots/fluid-2d.png" width="144" alt="2D 유체"></a> | [▶ 2D 유체](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ko) | 입자 16,000개가 만드는 파도 | [bokki](examples/example-fluid-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ko"><img src="docs/screenshots/cloth-3d.png" width="144" alt="3D 천"></a> | [▶ 3D 천](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ko) | 바람과 장력, 구체와의 충돌 | [bokki](examples/example-cloth-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=ko"><img src="docs/screenshots/physics-2d.png" width="144" alt="2D 물리"></a> | [▶ 2D 물리](https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=ko) | 강체 10,000개의 충돌 | [bokki](examples/example-physics-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=ko"><img src="docs/screenshots/physics-3d.png" width="144" alt="3D 물리"></a> | [▶ 3D 물리](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=ko) | 구와 상자 4,000개가 부딪히며 쌓이는 모습 | [bokki](examples/example-physics-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ko"><img src="docs/screenshots/crowd-2d.png" width="144" alt="2D 군중"></a> | [▶ 2D 군중](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ko) | 교차로에서 서로를 피하는 20,000명 | [bokki](examples/example-crowd-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-crowd-3d/index.html?lang=ko"><img src="docs/screenshots/crowd-3d.png" width="144" alt="3D 군집"></a> | [▶ 3D 군집](https://multteog.github.io/cupbokki/example-crowd-3d/index.html?lang=ko) | 장애물과 포식자를 피하는 무리 | [bokki](examples/example-crowd-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=ko&amp;variant=mesh"><img src="docs/screenshots/pathfinding-2d.png" width="144" alt="2D 길 찾기"></a> | [▶ 2D 길 찾기](https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=ko&variant=mesh) | 벽을 그려 내비게이션 메시 위의 경로 변경 | [bokki](examples/example-pathfinding-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-pathfinding-3d/index.html?lang=ko"><img src="docs/screenshots/pathfinding-3d.png" width="144" alt="3D 길 찾기"></a> | [▶ 3D 길 찾기](https://multteog.github.io/cupbokki/example-pathfinding-3d/index.html?lang=ko) | 높낮이가 있는 지형 위의 이동 경로 | [bokki](examples/example-pathfinding-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=ko"><img src="docs/screenshots/raycasting-2d.png" width="144" alt="2D 빛과 그림자"></a> | [▶ 2D 빛과 그림자](https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=ko) | 광선 65,536개로 계산한 그림자 경계 | [bokki](examples/example-raycasting-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=ko"><img src="docs/screenshots/raycasting-3d.png" width="144" alt="3D 광선 추적"></a> | [▶ 3D 광선 추적](https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=ko) | CPU로 그리는 움직이는 물체와 그림자 | [bokki](examples/example-raycasting-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ko"><img src="docs/screenshots/terrain-3d.png" width="144" alt="3D 지형"></a> | [▶ 3D 지형](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ko) | 프랙털 노이즈로 만든 부드러운 지형 | [bokki](examples/example-terrain-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-template/index.html?lang=ko"><img src="docs/screenshots/template.png" width="144" alt="2D 중력"></a> | [▶ 2D 중력](https://multteog.github.io/cupbokki/example-template/index.html?lang=ko) | 입자 2,000개의 중력 상호작용을 담은 시작 예제 | [bokki](examples/example-template/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-template-3d/index.html?lang=ko"><img src="docs/screenshots/template-3d.png" width="144" alt="3D 입체 도형"></a> | [▶ 3D 입체 도형](https://multteog.github.io/cupbokki/example-template-3d/index.html?lang=ko) | 입체 도형이 튀어 오르는 시작 예제 | [bokki](examples/example-template-3d/scene.bokki) |
+| 미리보기 | 실행 | 관찰할 내용 | JS ÷ Wasm | 소스 |
+| :---: | --- | --- | ---: | :---: |
+| <a href="https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=ko"><img src="docs/screenshots/raytracing.png" width="144" alt="레이 트레이싱"></a> | [▶ 레이 트레이싱](https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=ko) | 거울 구의 반사와 부드러운 그림자 | 3.34–3.38× | [bokki](examples/example-raytracing/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ko"><img src="docs/screenshots/pathtracing.png" width="144" alt="패스 트레이싱"></a> | [▶ 패스 트레이싱](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ko) | 간접광의 색 번짐과 노이즈 감소 | 1.96–2.07× | [bokki](examples/example-pathtracing/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ko"><img src="docs/screenshots/fluid-2d.png" width="144" alt="2D 유체"></a> | [▶ 2D 유체](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ko) | 입자 16,000개가 만드는 파도 | 7.25–7.53× | [bokki](examples/example-fluid-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ko"><img src="docs/screenshots/cloth-3d.png" width="144" alt="3D 천"></a> | [▶ 3D 천](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ko) | 바람과 장력, 구체와의 충돌 | 5.09–5.38× | [bokki](examples/example-cloth-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=ko"><img src="docs/screenshots/physics-2d.png" width="144" alt="2D 물리"></a> | [▶ 2D 물리](https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=ko) | 강체 10,000개의 충돌 | 2.75–2.88× | [bokki](examples/example-physics-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=ko"><img src="docs/screenshots/physics-3d.png" width="144" alt="3D 물리"></a> | [▶ 3D 물리](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=ko) | 구와 상자 4,000개가 부딪히며 쌓이는 모습 | 2.92–3.36× | [bokki](examples/example-physics-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ko"><img src="docs/screenshots/crowd-2d.png" width="144" alt="2D 군중"></a> | [▶ 2D 군중](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ko) | 교차로에서 서로를 피하는 20,000명 | 2.00–2.41× | [bokki](examples/example-crowd-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-crowd-3d/index.html?lang=ko"><img src="docs/screenshots/crowd-3d.png" width="144" alt="3D 군집"></a> | [▶ 3D 군집](https://multteog.github.io/cupbokki/example-crowd-3d/index.html?lang=ko) | 장애물과 포식자를 피하는 무리 | 4.17–4.93× | [bokki](examples/example-crowd-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=ko&amp;variant=mesh"><img src="docs/screenshots/pathfinding-2d.png" width="144" alt="2D 길 찾기"></a> | [▶ 2D 길 찾기](https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=ko&variant=mesh) | 벽을 그려 내비게이션 메시 위의 경로 변경 | 1.15–1.17× | [bokki](examples/example-pathfinding-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-pathfinding-3d/index.html?lang=ko"><img src="docs/screenshots/pathfinding-3d.png" width="144" alt="3D 길 찾기"></a> | [▶ 3D 길 찾기](https://multteog.github.io/cupbokki/example-pathfinding-3d/index.html?lang=ko) | 높낮이가 있는 지형 위의 이동 경로 | 1.15–1.20× | [bokki](examples/example-pathfinding-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=ko"><img src="docs/screenshots/raycasting-2d.png" width="144" alt="2D 빛과 그림자"></a> | [▶ 2D 빛과 그림자](https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=ko) | 광선 65,536개로 계산한 그림자 경계 | 2.60–2.65× | [bokki](examples/example-raycasting-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=ko"><img src="docs/screenshots/raycasting-3d.png" width="144" alt="3D 광선 추적"></a> | [▶ 3D 광선 추적](https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=ko) | CPU로 그리는 움직이는 물체와 그림자 | 2.11–3.20× | [bokki](examples/example-raycasting-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ko"><img src="docs/screenshots/terrain-3d.png" width="144" alt="3D 지형"></a> | [▶ 3D 지형](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ko) | 프랙털 노이즈로 만든 부드러운 지형 | 2.49–2.58× | [bokki](examples/example-terrain-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-template/index.html?lang=ko"><img src="docs/screenshots/template.png" width="144" alt="2D 중력"></a> | [▶ 2D 중력](https://multteog.github.io/cupbokki/example-template/index.html?lang=ko) | 입자 2,000개의 중력 상호작용을 담은 시작 예제 | 6.04–6.12× | [bokki](examples/example-template/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-template-3d/index.html?lang=ko"><img src="docs/screenshots/template-3d.png" width="144" alt="3D 입체 도형"></a> | [▶ 3D 입체 도형](https://multteog.github.io/cupbokki/example-template-3d/index.html?lang=ko) | 입체 도형이 튀어 오르는 시작 예제 | 2.01–3.51× | [bokki](examples/example-template-3d/scene.bokki) |
 
 ## 예제로 측정한 성능
 

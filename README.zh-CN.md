@@ -8,7 +8,7 @@
 
 开发 CUPBOKKI 的初衷是把 Web 应用中的计算部分单独编译为 WebAssembly。<br>一个可执行文件即可将 **bokki script** 或 **WAT** 转换为 `.wasm` 文件。
 
-[下载](#下载) · [13 个示例](https://multteog.github.io/cupbokki/?lang=zh-CN) · [实测数据](#示例实测数据) · [语言规范](docs/language.md) · [命令行和 Go API](docs/command-line.md)
+[下载](#下载) · [15 个示例](https://multteog.github.io/cupbokki/?lang=zh-CN) · [实测数据](#示例实测数据) · [语言规范](docs/language.md) · [命令行和 Go API](docs/command-line.md)
 
 </div>
 
@@ -62,7 +62,7 @@ console.log(instance.exports.speed(3, 4));
 
 </details>
 
-## 13 个示例
+## 15 个示例
 
 | 二维流体 · 16,000 个粒子 | 三维布料 · 16,384 个粒子 |
 | :---: | :---: |
@@ -71,22 +71,25 @@ console.log(instance.exports.speed(3, 4));
 流体模拟的 Wasm 模块只有 **6,981 字节**，布料模拟的模块为 **9,268 字节**。模块将计算结果写入线性内存，WebGL2 渲染器通过类型化数组读取这些数据。这里的大小只计算模拟模块。
 
 **[打开在线示例列表](https://multteog.github.io/cupbokki/?lang=zh-CN)** · 点击预览图或标题，即可在支持 WebGL2 的浏览器中运行，无需安装。
+每种规模预热 50 步，测量 200 步。**JS ÷ Wasm** 表示相同工作量下单步耗时中位数之比，每行列出不同规模的最小值和最大值。2× 表示 Wasm 耗时为 JS 的一半。测量不计屏幕显示耗时。 [测量数据](examples/results.json)
 
-| 预览 | 运行 | 看点 | 源码 |
-| :---: | --- | --- | :---: |
-| <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=zh-CN"><img src="docs/screenshots/fluid-2d.png" width="144" alt="二维流体"></a> | [▶ 二维流体](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=zh-CN) | 16,000 个粒子形成的波浪 | [bokki](examples/example-fluid-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=zh-CN"><img src="docs/screenshots/cloth-3d.png" width="144" alt="三维布料"></a> | [▶ 三维布料](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=zh-CN) | 风力、张力与球体碰撞 | [bokki](examples/example-cloth-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=zh-CN"><img src="docs/screenshots/physics-2d.png" width="144" alt="二维物理"></a> | [▶ 二维物理](https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=zh-CN) | 10,000 个刚体的碰撞 | [bokki](examples/example-physics-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=zh-CN"><img src="docs/screenshots/physics-3d.png" width="144" alt="三维物理"></a> | [▶ 三维物理](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=zh-CN) | 4,000 个球体和箱子的掉落与堆叠 | [bokki](examples/example-physics-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=zh-CN"><img src="docs/screenshots/crowd-2d.png" width="144" alt="二维人群"></a> | [▶ 二维人群](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=zh-CN) | 20,000 个智能体在交叉路口相互避让 | [bokki](examples/example-crowd-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-crowd-3d/index.html?lang=zh-CN"><img src="docs/screenshots/crowd-3d.png" width="144" alt="三维群集"></a> | [▶ 三维群集](https://multteog.github.io/cupbokki/example-crowd-3d/index.html?lang=zh-CN) | 群体绕开障碍物和捕食者 | [bokki](examples/example-crowd-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=zh-CN&amp;variant=mesh"><img src="docs/screenshots/pathfinding-2d.png" width="144" alt="二维寻路"></a> | [▶ 二维寻路](https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=zh-CN&variant=mesh) | 绘制墙壁，观察导航网格上的路径变化 | [bokki](examples/example-pathfinding-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-pathfinding-3d/index.html?lang=zh-CN"><img src="docs/screenshots/pathfinding-3d.png" width="144" alt="三维寻路"></a> | [▶ 三维寻路](https://multteog.github.io/cupbokki/example-pathfinding-3d/index.html?lang=zh-CN) | 穿越起伏地形的路线 | [bokki](examples/example-pathfinding-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=zh-CN"><img src="docs/screenshots/raycasting-2d.png" width="144" alt="二维光影"></a> | [▶ 二维光影](https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=zh-CN) | 65,536 条射线勾勒阴影边缘 | [bokki](examples/example-raycasting-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=zh-CN"><img src="docs/screenshots/raycasting-3d.png" width="144" alt="三维光线追踪"></a> | [▶ 三维光线追踪](https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=zh-CN) | 用 CPU 追踪运动物体及其阴影 | [bokki](examples/example-raycasting-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=zh-CN"><img src="docs/screenshots/terrain-3d.png" width="144" alt="三维地形"></a> | [▶ 三维地形](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=zh-CN) | 用分形噪声生成平滑地形 | [bokki](examples/example-terrain-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-template/index.html?lang=zh-CN"><img src="docs/screenshots/template.png" width="144" alt="二维引力"></a> | [▶ 二维引力](https://multteog.github.io/cupbokki/example-template/index.html?lang=zh-CN) | 以 2,000 个粒子的引力相互作用为入门示例 | [bokki](examples/example-template/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-template-3d/index.html?lang=zh-CN"><img src="docs/screenshots/template-3d.png" width="144" alt="三维立体"></a> | [▶ 三维立体](https://multteog.github.io/cupbokki/example-template-3d/index.html?lang=zh-CN) | 以弹跳的立体为入门示例 | [bokki](examples/example-template-3d/scene.bokki) |
+| 预览 | 运行 | 看点 | JS ÷ Wasm | 源码 |
+| :---: | --- | --- | ---: | :---: |
+| <a href="https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=zh-CN"><img src="docs/screenshots/raytracing.png" width="144" alt="光线追踪"></a> | [▶ 光线追踪](https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=zh-CN) | 镜面反射和柔和的阴影 | 3.34–3.38× | [bokki](examples/example-raytracing/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=zh-CN"><img src="docs/screenshots/pathtracing.png" width="144" alt="路径追踪"></a> | [▶ 路径追踪](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=zh-CN) | 间接光产生的色溢与噪点的减少 | 1.96–2.07× | [bokki](examples/example-pathtracing/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=zh-CN"><img src="docs/screenshots/fluid-2d.png" width="144" alt="二维流体"></a> | [▶ 二维流体](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=zh-CN) | 16,000 个粒子形成的波浪 | 7.25–7.53× | [bokki](examples/example-fluid-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=zh-CN"><img src="docs/screenshots/cloth-3d.png" width="144" alt="三维布料"></a> | [▶ 三维布料](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=zh-CN) | 风力、张力与球体碰撞 | 5.09–5.38× | [bokki](examples/example-cloth-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=zh-CN"><img src="docs/screenshots/physics-2d.png" width="144" alt="二维物理"></a> | [▶ 二维物理](https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=zh-CN) | 10,000 个刚体的碰撞 | 2.75–2.88× | [bokki](examples/example-physics-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=zh-CN"><img src="docs/screenshots/physics-3d.png" width="144" alt="三维物理"></a> | [▶ 三维物理](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=zh-CN) | 4,000 个球体和箱子的掉落与堆叠 | 2.92–3.36× | [bokki](examples/example-physics-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=zh-CN"><img src="docs/screenshots/crowd-2d.png" width="144" alt="二维人群"></a> | [▶ 二维人群](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=zh-CN) | 20,000 个智能体在交叉路口相互避让 | 2.00–2.41× | [bokki](examples/example-crowd-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-crowd-3d/index.html?lang=zh-CN"><img src="docs/screenshots/crowd-3d.png" width="144" alt="三维群集"></a> | [▶ 三维群集](https://multteog.github.io/cupbokki/example-crowd-3d/index.html?lang=zh-CN) | 群体绕开障碍物和捕食者 | 4.17–4.93× | [bokki](examples/example-crowd-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=zh-CN&amp;variant=mesh"><img src="docs/screenshots/pathfinding-2d.png" width="144" alt="二维寻路"></a> | [▶ 二维寻路](https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=zh-CN&variant=mesh) | 绘制墙壁，观察导航网格上的路径变化 | 1.15–1.17× | [bokki](examples/example-pathfinding-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-pathfinding-3d/index.html?lang=zh-CN"><img src="docs/screenshots/pathfinding-3d.png" width="144" alt="三维寻路"></a> | [▶ 三维寻路](https://multteog.github.io/cupbokki/example-pathfinding-3d/index.html?lang=zh-CN) | 穿越起伏地形的路线 | 1.15–1.20× | [bokki](examples/example-pathfinding-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=zh-CN"><img src="docs/screenshots/raycasting-2d.png" width="144" alt="二维光影"></a> | [▶ 二维光影](https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=zh-CN) | 65,536 条射线勾勒阴影边缘 | 2.60–2.65× | [bokki](examples/example-raycasting-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=zh-CN"><img src="docs/screenshots/raycasting-3d.png" width="144" alt="三维光线追踪"></a> | [▶ 三维光线追踪](https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=zh-CN) | 用 CPU 追踪运动物体及其阴影 | 2.11–3.20× | [bokki](examples/example-raycasting-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=zh-CN"><img src="docs/screenshots/terrain-3d.png" width="144" alt="三维地形"></a> | [▶ 三维地形](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=zh-CN) | 用分形噪声生成平滑地形 | 2.49–2.58× | [bokki](examples/example-terrain-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-template/index.html?lang=zh-CN"><img src="docs/screenshots/template.png" width="144" alt="二维引力"></a> | [▶ 二维引力](https://multteog.github.io/cupbokki/example-template/index.html?lang=zh-CN) | 以 2,000 个粒子的引力相互作用为入门示例 | 6.04–6.12× | [bokki](examples/example-template/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-template-3d/index.html?lang=zh-CN"><img src="docs/screenshots/template-3d.png" width="144" alt="三维立体"></a> | [▶ 三维立体](https://multteog.github.io/cupbokki/example-template-3d/index.html?lang=zh-CN) | 以弹跳的立体为入门示例 | 2.01–3.51× | [bokki](examples/example-template-3d/scene.bokki) |
 
 ## 示例实测数据
 

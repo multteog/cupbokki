@@ -1,0 +1,204 @@
+import { BACKEND_JS, copyBuffers, createWasmBackend } from '../core/backend.js';
+
+const names = ['pixels'];
+const widths = [128, 192, 256, 320, 480, 640, 960];
+const area = w => w * w * 9 / 16;
+const widthFor = count => widths.reduce((a, b) => Math.abs(area(a) - count) <= Math.abs(area(b) - count) ? a : b);
+
+// Same intersection order, double precision and random sequence as kernel.bokki.
+function createJsBackend(indirect) {
+  // One jittered camera pass per step. Accumulate linear RGB before displaying it.
+
+  let pixels = null;
+  let width = 0;
+  let height = 0;
+  let sample = 0;
+  let rng = 1;
+  let distance = 0.0;
+  let material = 0;
+  let nx = 0.0;
+  let ny = 0.0;
+  let nz = 0.0;
+
+  function initialize(w, seed) {
+    width = w;
+    height = w * 9 / 16;
+    pixels = new Float64Array(width * height * 3);
+    sample = 0;
+    rng = seed >>> 0;
+  }
+
+  function random() {
+    rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0;
+    return (rng >>> 8) / 16777216.0;
+  }
+
+  function sphere(x, y, z, dx, dy, dz, radius, id) {
+    let b = x * dx + y * dy + z * dz;
+    let d = b * b - (x * x + y * y + z * z - radius * radius);
+    if (d <= 0.0 || b >= 0.0) { return; }
+    let t = -b - Math.sqrt(d);
+    if (t < 0.0001 || t >= distance) { return; }
+    distance = t;
+    material = id;
+    nx = (x + dx * t) / radius;
+    ny = (y + dy * t) / radius;
+    nz = (z + dz * t) / radius;
+  }
+
+  function objects(x, y, z, dx, dy, dz) {
+    sphere(x + 1.45, y - 0.88, z + 0.27, dx, dy, dz, 0.88, 2);
+    sphere(x - 0.55, y - 1.15, z + 0.84, dx, dy, dz, 1.15, 3);
+    sphere(x - 1.85, y - 0.58, z - 0.33, dx, dy, dz, 0.58, 4);
+    sphere(x + 0.36, y - 0.43, z - 1.02, dx, dy, dz, 0.43, 5);
+    sphere(x + 1.95, y - 0.22, z - 1.08, dx, dy, dz, 0.22, 4);
+  }
+
+  function trace(index, u, v, indirect) {
+    let x = 0.0;
+    let y = 2.45;
+    let z = 6.4;
+    let inv = 1.0 / Math.sqrt(1.0 + u*u + v*v);
+    let dx = u * inv;
+    let dy = v * inv;
+    let dz = -inv;
+    let r = 0.0;
+    let g = 0.0;
+    let b = 0.0;
+    let red = 1.0;
+    let green = 1.0;
+    let blue = 1.0;
+    let bounce = 0;
+    while (bounce < 5) {
+      bounce += 1;
+      material = 0;
+      distance = 1000.0;
+      if (dy < -0.0001) {
+        distance = -y / dy;
+        material = 1;
+        nx = 0.0; ny = 1.0; nz = 0.0;
+      }
+      objects(x, y, z, dx, dy, dz);
+      if (material == 0) {
+        r += red * (0.78 - 0.43 * dy);
+        g += green * (0.85 - 0.34 * dy);
+        b += blue * (0.98 - 0.23 * dy);
+        break;
+      }
+      x += dx * distance + nx * 0.0002;
+      y += dy * distance + ny * 0.0002;
+      z += dz * distance + nz * 0.0002;
+      if (material == 3) {
+        let twice = 2.0 * (dx * nx + dy * ny + dz * nz);
+        dx -= twice * nx; dy -= twice * ny; dz -= twice * nz;
+        red *= 0.87; green *= 0.92; blue *= 0.98;
+        continue;
+      }
+      if (material == 1) {
+        red *= 0.74; green *= 0.69; blue *= 0.66;
+      } else if (material == 2) {
+        red *= 0.95; green *= 0.34; blue *= 0.22;
+      } else if (material == 4) {
+        red *= 0.18; green *= 0.67; blue *= 0.54;
+      } else {
+        red *= 0.99; green *= 0.64; blue *= 0.13;
+      }
+      // Shadow queries overwrite the hit record. Keep this surface normal.
+      let a = nx;
+      let h = ny;
+      let c = nz;
+      let lx = -0.65 + 0.48 * (random() - 0.5);
+      let lz = 0.5 + 0.48 * (random() - 0.5);
+      let scale = 1.0 / Math.sqrt(1.0 + lx*lx + lz*lz);
+      let light = (a * lx + h + c * lz) * scale;
+      if (light > 0.0) {
+        material = 0;
+        distance = 1000.0;
+        objects(x, y, z, lx * scale, scale, lz * scale);
+        if (material == 0) {
+          r += red * light * 0.84;
+          g += green * light * 0.75;
+          b += blue * light * 0.66;
+        }
+      }
+      if (indirect == 0) {
+        let ambient = 0.26 + 0.16 * h;
+        r += red * ambient; g += green * ambient; b += blue * ambient;
+        break;
+      }
+      // Normal plus a uniform sphere direction gives a cosine-weighted hemisphere.
+      let len = 2.0;
+      while (len >= 1.0 || len < 0.000001) {
+        dx = random() * 2.0 - 1.0;
+        dy = random() * 2.0 - 1.0;
+        dz = random() * 2.0 - 1.0;
+        len = dx*dx + dy*dy + dz*dz;
+      }
+      inv = 1.0 / Math.sqrt(len);
+      dx = a + dx * inv; dy = h + dy * inv; dz = c + dz * inv;
+      len = dx*dx + dy*dy + dz*dz;
+      if (len < 0.000001) { break; }
+      inv = 1.0 / Math.sqrt(len);
+      dx *= inv; dy *= inv; dz *= inv;
+    }
+    if (sample == 0) {
+      pixels[index] = r; pixels[index+1] = g; pixels[index+2] = b;
+    } else {
+      pixels[index] += r; pixels[index+1] += g; pixels[index+2] += b;
+    }
+  }
+
+  function step(indirect) {
+    let unit = 1.04 / (width);
+    let row = 0;
+    while (row < height) {
+      let col = 0;
+      while (col < width) {
+        let u = ((col) + random()) * unit - 0.52;
+        let v = 0.0425 - ((row) + random()) * unit;
+        trace((row * width + col) * 3, u, v, indirect);
+        col += 1;
+      }
+      row += 1;
+    }
+    sample += 1;
+  }
+
+  const buffers = { get pixels() { return pixels; } };
+  return {
+    name: BACKEND_JS, buffers, counts: {}, stateBufferNames: names,
+    values: { get samples() { return sample; } },
+    initialize(config) { initialize(widthFor(config.count), config.seed); },
+    step() { step(indirect); },
+    exportState() { return { buffers, scalars: { sample, rng } }; },
+    importState(state) {
+      copyBuffers(state.buffers, buffers, names);
+      ({ sample, rng } = state.scalars);
+    },
+  };
+}
+
+export function tracingScene(name, title, indirect) {
+  return {
+    name, title, entityLabel: 'pixels', counts: widths.map(area),
+    defaultCount: area(480), benchmarkCounts: [128, 192, 256].map(area),
+    snapCount: count => area(widthFor(count)), widthFor,
+    fixedDeltaSeconds: 1 / 60, configuration: {}, wasmFile: 'scene.wasm',
+    createJsBackend: () => createJsBackend(indirect ? 1 : 0),
+    createWasmBackend: module => createWasmBackend({
+      module, stateBufferNames: names,
+      buffers: { pixels: {
+        type: Float64Array, address: e => e.image(), length: (_, config) => config.count * 3,
+      } },
+      counts: {}, values: { samples: e => e.samples() },
+      initialize(e, config) { e.initialize(widthFor(config.count), config.seed); },
+      step(e) { e.step(); },
+      exportScalars: e => ({ sample: e.samples(), rng: e.state() >>> 0 }),
+      importScalars(e, scalars) { e.restore(scalars.sample, scalars.rng); },
+    }),
+    agreement: {
+      count: area(128), steps: 8,
+      buffers: { pixels: { absoluteTolerance: 0, relativeTolerance: 0 } },
+    },
+  };
+}

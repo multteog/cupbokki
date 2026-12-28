@@ -115,6 +115,18 @@
     "variants": []
   },
   {
+    "name": "example-pathtracing",
+    "title": "Path tracing",
+    "description": "Watch indirect light and color bleeding converge with successive samples.",
+    "computation": "Sample diffuse light paths with up to five surface interactions.",
+    "hasPage": true,
+    "entityLabel": "pixels",
+    "defaultCount": 129600,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
+  },
+  {
     "name": "example-physics-2d",
     "title": "Physics 2D · circles and boxes",
     "description": "Tens of thousands of circles and boxes of very different sizes pile up in a container: grid broadphase, separating axes, sequential impulses; two instanced draw calls.",
@@ -203,6 +215,18 @@
         "label": "still · 256k"
       }
     ]
+  },
+  {
+    "name": "example-raytracing",
+    "title": "Ray tracing",
+    "description": "Mirror reflections and soft shadows from a broad light source.",
+    "computation": "Cast camera, reflection and shadow rays for each pixel.",
+    "hasPage": true,
+    "entityLabel": "pixels",
+    "defaultCount": 129600,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
   },
   {
     "name": "example-template",

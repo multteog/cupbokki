@@ -55,7 +55,7 @@ jobs:
           if [ "$RUNNER_OS" != Windows ]; then export CUPBOKKI="$PWD/cupbokki"; fi
           node examples/tools/build.js
           node examples/common/tests/run.js
-          node --test examples/tools/render.test.js examples/tools/i18n.test.js
+          node --test examples/tools/render.test.js examples/tools/i18n.test.js examples/tools/tracing.test.js
           go test -count=1 -timeout=20m -json ./... | node tests/verify_release.mjs
       # Keep both builds independent of the hosted macOS runner queue.
       - name: Cross-compile macOS CLI and tests for Intel and Apple Silicon

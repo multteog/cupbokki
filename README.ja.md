@@ -8,7 +8,7 @@
 
 Web アプリの計算部分だけを WebAssembly に切り出すために作ったコンパイラです。<br>実行ファイルひとつで **bokki script** または **WAT** を `.wasm` に変換します。
 
-[ダウンロード](#ダウンロード) · [13 のサンプル](https://multteog.github.io/cupbokki/?lang=ja) · [実測値](#サンプルの実測値) · [言語仕様](docs/language.md) · [CLI と Go API](docs/command-line.md)
+[ダウンロード](#ダウンロード) · [15 のサンプル](https://multteog.github.io/cupbokki/?lang=ja) · [実測値](#サンプルの実測値) · [言語仕様](docs/language.md) · [CLI と Go API](docs/command-line.md)
 
 </div>
 
@@ -62,7 +62,7 @@ console.log(instance.exports.speed(3, 4));
 
 </details>
 
-## 13 のサンプル
+## 15 のサンプル
 
 | 2D 流体 · 粒子 16,000 個 | 3D クロス · 粒子 16,384 個 |
 | :---: | :---: |
@@ -71,22 +71,25 @@ console.log(instance.exports.speed(3, 4));
 流体を計算する Wasm モジュールは **6,981 バイト**、布の動きを計算するモジュールは **9,268 バイト**です。各モジュールが線形メモリに書き込んだ状態を、WebGL2 レンダラーが型付き配列で読み取ります。サイズはシミュレーション用モジュールのみの値です。
 
 **[サンプル一覧を開く](https://multteog.github.io/cupbokki/?lang=ja)** · 画像またはタイトルを選ぶと、WebGL2 対応ブラウザでそのまま実行できます。インストールは不要です。
+規模ごとに 50 回の予備実行後、同じ処理を 200 回測定しました。**JS ÷ Wasm** はステップ時間の中央値の比で、各行に規模別の最小値と最大値を示します。2× の場合、Wasm の計算時間は JS の半分です。画面表示は含みません。 [測定データ](examples/results.json)
 
-| プレビュー | 実行 | 見どころ | ソース |
-| :---: | --- | --- | :---: |
-| <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ja"><img src="docs/screenshots/fluid-2d.png" width="144" alt="2D 流体"></a> | [▶ 2D 流体](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ja) | 粒子 16,000 個で表現する波 | [bokki](examples/example-fluid-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ja"><img src="docs/screenshots/cloth-3d.png" width="144" alt="3D クロス"></a> | [▶ 3D クロス](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ja) | 風や張力、球との衝突 | [bokki](examples/example-cloth-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=ja"><img src="docs/screenshots/physics-2d.png" width="144" alt="2D 物理"></a> | [▶ 2D 物理](https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=ja) | 剛体 10,000 個の衝突 | [bokki](examples/example-physics-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=ja"><img src="docs/screenshots/physics-3d.png" width="144" alt="3D 物理"></a> | [▶ 3D 物理](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=ja) | 球と箱 4,000 個の落下と積み重なり | [bokki](examples/example-physics-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ja"><img src="docs/screenshots/crowd-2d.png" width="144" alt="2D 群衆"></a> | [▶ 2D 群衆](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ja) | 交差点ですれ違う 20,000 人 | [bokki](examples/example-crowd-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-crowd-3d/index.html?lang=ja"><img src="docs/screenshots/crowd-3d.png" width="144" alt="3D 群れ"></a> | [▶ 3D 群れ](https://multteog.github.io/cupbokki/example-crowd-3d/index.html?lang=ja) | 障害物や捕食者を避ける群れ | [bokki](examples/example-crowd-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=ja&amp;variant=mesh"><img src="docs/screenshots/pathfinding-2d.png" width="144" alt="2D 経路探索"></a> | [▶ 2D 経路探索](https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=ja&variant=mesh) | 壁を描いてナビメッシュ上の経路を変更 | [bokki](examples/example-pathfinding-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-pathfinding-3d/index.html?lang=ja"><img src="docs/screenshots/pathfinding-3d.png" width="144" alt="3D 経路探索"></a> | [▶ 3D 経路探索](https://multteog.github.io/cupbokki/example-pathfinding-3d/index.html?lang=ja) | 起伏のある地形を横断する経路 | [bokki](examples/example-pathfinding-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=ja"><img src="docs/screenshots/raycasting-2d.png" width="144" alt="2D 光と影"></a> | [▶ 2D 光と影](https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=ja) | 光線 65,536 本で描く影の輪郭 | [bokki](examples/example-raycasting-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=ja"><img src="docs/screenshots/raycasting-3d.png" width="144" alt="3D レイトレーシング"></a> | [▶ 3D レイトレーシング](https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=ja) | CPU で描く動く物体と影 | [bokki](examples/example-raycasting-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ja"><img src="docs/screenshots/terrain-3d.png" width="144" alt="3D 地形"></a> | [▶ 3D 地形](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ja) | フラクタルノイズから滑らかな地形を生成 | [bokki](examples/example-terrain-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-template/index.html?lang=ja"><img src="docs/screenshots/template.png" width="144" alt="2D 重力"></a> | [▶ 2D 重力](https://multteog.github.io/cupbokki/example-template/index.html?lang=ja) | 粒子 2,000 個の重力相互作用を使った入門例 | [bokki](examples/example-template/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-template-3d/index.html?lang=ja"><img src="docs/screenshots/template-3d.png" width="144" alt="3D 立体"></a> | [▶ 3D 立体](https://multteog.github.io/cupbokki/example-template-3d/index.html?lang=ja) | 立体が跳ねる入門例 | [bokki](examples/example-template-3d/scene.bokki) |
+| プレビュー | 実行 | 見どころ | JS ÷ Wasm | ソース |
+| :---: | --- | --- | ---: | :---: |
+| <a href="https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=ja"><img src="docs/screenshots/raytracing.png" width="144" alt="レイトレーシング"></a> | [▶ レイトレーシング](https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=ja) | 鏡面反射と柔らかな影 | 3.34–3.38× | [bokki](examples/example-raytracing/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ja"><img src="docs/screenshots/pathtracing.png" width="144" alt="パストレーシング"></a> | [▶ パストレーシング](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ja) | 間接光による色移りとノイズの減少 | 1.96–2.07× | [bokki](examples/example-pathtracing/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ja"><img src="docs/screenshots/fluid-2d.png" width="144" alt="2D 流体"></a> | [▶ 2D 流体](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ja) | 粒子 16,000 個で表現する波 | 7.25–7.53× | [bokki](examples/example-fluid-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ja"><img src="docs/screenshots/cloth-3d.png" width="144" alt="3D クロス"></a> | [▶ 3D クロス](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ja) | 風や張力、球との衝突 | 5.09–5.38× | [bokki](examples/example-cloth-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=ja"><img src="docs/screenshots/physics-2d.png" width="144" alt="2D 物理"></a> | [▶ 2D 物理](https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=ja) | 剛体 10,000 個の衝突 | 2.75–2.88× | [bokki](examples/example-physics-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=ja"><img src="docs/screenshots/physics-3d.png" width="144" alt="3D 物理"></a> | [▶ 3D 物理](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=ja) | 球と箱 4,000 個の落下と積み重なり | 2.92–3.36× | [bokki](examples/example-physics-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ja"><img src="docs/screenshots/crowd-2d.png" width="144" alt="2D 群衆"></a> | [▶ 2D 群衆](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ja) | 交差点ですれ違う 20,000 人 | 2.00–2.41× | [bokki](examples/example-crowd-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-crowd-3d/index.html?lang=ja"><img src="docs/screenshots/crowd-3d.png" width="144" alt="3D 群れ"></a> | [▶ 3D 群れ](https://multteog.github.io/cupbokki/example-crowd-3d/index.html?lang=ja) | 障害物や捕食者を避ける群れ | 4.17–4.93× | [bokki](examples/example-crowd-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=ja&amp;variant=mesh"><img src="docs/screenshots/pathfinding-2d.png" width="144" alt="2D 経路探索"></a> | [▶ 2D 経路探索](https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=ja&variant=mesh) | 壁を描いてナビメッシュ上の経路を変更 | 1.15–1.17× | [bokki](examples/example-pathfinding-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-pathfinding-3d/index.html?lang=ja"><img src="docs/screenshots/pathfinding-3d.png" width="144" alt="3D 経路探索"></a> | [▶ 3D 経路探索](https://multteog.github.io/cupbokki/example-pathfinding-3d/index.html?lang=ja) | 起伏のある地形を横断する経路 | 1.15–1.20× | [bokki](examples/example-pathfinding-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=ja"><img src="docs/screenshots/raycasting-2d.png" width="144" alt="2D 光と影"></a> | [▶ 2D 光と影](https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=ja) | 光線 65,536 本で描く影の輪郭 | 2.60–2.65× | [bokki](examples/example-raycasting-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=ja"><img src="docs/screenshots/raycasting-3d.png" width="144" alt="3D レイトレーシング"></a> | [▶ 3D レイトレーシング](https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=ja) | CPU で描く動く物体と影 | 2.11–3.20× | [bokki](examples/example-raycasting-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ja"><img src="docs/screenshots/terrain-3d.png" width="144" alt="3D 地形"></a> | [▶ 3D 地形](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ja) | フラクタルノイズから滑らかな地形を生成 | 2.49–2.58× | [bokki](examples/example-terrain-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-template/index.html?lang=ja"><img src="docs/screenshots/template.png" width="144" alt="2D 重力"></a> | [▶ 2D 重力](https://multteog.github.io/cupbokki/example-template/index.html?lang=ja) | 粒子 2,000 個の重力相互作用を使った入門例 | 6.04–6.12× | [bokki](examples/example-template/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-template-3d/index.html?lang=ja"><img src="docs/screenshots/template-3d.png" width="144" alt="3D 立体"></a> | [▶ 3D 立体](https://multteog.github.io/cupbokki/example-template-3d/index.html?lang=ja) | 立体が跳ねる入門例 | 2.01–3.51× | [bokki](examples/example-template-3d/scene.bokki) |
 
 ## サンプルの実測値
 

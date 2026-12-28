@@ -48,3 +48,23 @@ test('navigation preserves the selected language, variant and benchmark options'
     }
   }
 });
+
+test('README ratios use the linked variant and matching median step times', () => {
+  const { entries } = JSON.parse(readFileSync(new URL('../results.json', import.meta.url)));
+  for (const file of ['README.md', 'README.ko.md', 'README.ja.md', 'README.zh-CN.md']) {
+    const rows = readFileSync(new URL('../../' + file, import.meta.url), 'utf8')
+      .split('\n').filter(line => line.startsWith('| <a href='));
+    assert.equal(rows.length, examples.length);
+    for (const example of examples) {
+      const row = rows.find(line => line.includes('/' + example.name + '/index.html'));
+      assert.ok(row, example.name);
+      const url = new URL(row.split('"')[1].replaceAll('&amp;', '&'));
+      const variant = url.searchParams.get('variant') ?? example.defaultVariant ?? 'default';
+      const entry = entries.find(e => e.example === example.name && e.variant === variant);
+      assert.ok(entry?.agreement.passed, example.name);
+      const times = entry.counts.map(c => c.js.median / c.wasm.median);
+      const range = `${Math.min(...times).toFixed(2)}–${Math.max(...times).toFixed(2)}×`;
+      assert.equal(row.split('|')[4].trim(), range, file + ' ' + example.name);
+    }
+  }
+});

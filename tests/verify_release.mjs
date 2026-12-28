@@ -50,5 +50,5 @@ for await (const line of createInterface({ input: process.stdin })) {
 }
 assert.equal(failures, 0);
 assert.deepEqual([...required], []);
-assert.deepEqual({ files, commands, binaries, modules }, { files: 155, commands: 54099, binaries: 788, modules: 41 });
+assert.deepEqual({ files, commands, binaries, modules }, { files: 155, commands: 54099, binaries: 788, modules: 43 });
 console.log({ files, commands, binaries, modules });

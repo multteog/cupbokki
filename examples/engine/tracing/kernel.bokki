@@ -1,0 +1,164 @@
+// One jittered camera pass per step. Accumulate linear RGB before displaying it.
+import heap "heap.bokki";
+
+f64* pixels = null;
+u32 width = 0;
+u32 height = 0;
+u32 sample = 0;
+u32 rng = 1;
+f64 distance = 0.0;
+u32 material = 0;
+f64 nx = 0.0;
+f64 ny = 0.0;
+f64 nz = 0.0;
+
+export void initialize(u32 w, u32 seed) {
+    heap.reset();
+    width = w;
+    height = w * 9 / 16;
+    pixels = cast(f64*, heap.allocate(width * height * 24, 16));
+    memory.fill(pixels, 0, width * height * 24);
+    sample = 0;
+    rng = seed;
+}
+
+export f64* image() { return pixels; }
+export u32 samples() { return sample; }
+export u32 state() { return rng; }
+export void restore(u32 n, u32 seed) { sample = n; rng = seed; }
+
+f64 random() {
+    rng = rng * 1664525 + 1013904223;
+    return cast(f64, rng >> 8) / 16777216.0;
+}
+
+void sphere(f64 x, f64 y, f64 z, f64 dx, f64 dy, f64 dz, f64 radius, u32 id) {
+    f64 b = x * dx + y * dy + z * dz;
+    f64 d = b * b - (x * x + y * y + z * z - radius * radius);
+    if (d <= 0.0 || b >= 0.0) { return; }
+    f64 t = -b - f64.sqrt(d);
+    if (t < 0.0001 || t >= distance) { return; }
+    distance = t;
+    material = id;
+    nx = (x + dx * t) / radius;
+    ny = (y + dy * t) / radius;
+    nz = (z + dz * t) / radius;
+}
+
+void objects(f64 x, f64 y, f64 z, f64 dx, f64 dy, f64 dz) {
+    sphere(x + 1.45, y - 0.88, z + 0.27, dx, dy, dz, 0.88, 2);
+    sphere(x - 0.55, y - 1.15, z + 0.84, dx, dy, dz, 1.15, 3);
+    sphere(x - 1.85, y - 0.58, z - 0.33, dx, dy, dz, 0.58, 4);
+    sphere(x + 0.36, y - 0.43, z - 1.02, dx, dy, dz, 0.43, 5);
+    sphere(x + 1.95, y - 0.22, z - 1.08, dx, dy, dz, 0.22, 4);
+}
+
+void trace(u32 index, f64 u, f64 v, u32 indirect) {
+    f64 x = 0.0;
+    f64 y = 2.45;
+    f64 z = 6.4;
+    f64 inv = 1.0 / f64.sqrt(1.0 + u*u + v*v);
+    f64 dx = u * inv;
+    f64 dy = v * inv;
+    f64 dz = -inv;
+    f64 r = 0.0;
+    f64 g = 0.0;
+    f64 b = 0.0;
+    f64 red = 1.0;
+    f64 green = 1.0;
+    f64 blue = 1.0;
+    u32 bounce = 0;
+    while (bounce < 5) {
+        bounce += 1;
+        material = 0;
+        distance = 1000.0;
+        if (dy < -0.0001) {
+            distance = -y / dy;
+            material = 1;
+            nx = 0.0; ny = 1.0; nz = 0.0;
+        }
+        objects(x, y, z, dx, dy, dz);
+        if (material == 0) {
+            r += red * (0.78 - 0.43 * dy);
+            g += green * (0.85 - 0.34 * dy);
+            b += blue * (0.98 - 0.23 * dy);
+            break;
+        }
+        x += dx * distance + nx * 0.0002;
+        y += dy * distance + ny * 0.0002;
+        z += dz * distance + nz * 0.0002;
+        if (material == 3) {
+            f64 twice = 2.0 * (dx * nx + dy * ny + dz * nz);
+            dx -= twice * nx; dy -= twice * ny; dz -= twice * nz;
+            red *= 0.87; green *= 0.92; blue *= 0.98;
+            continue;
+        }
+        if (material == 1) {
+            red *= 0.74; green *= 0.69; blue *= 0.66;
+        } else if (material == 2) {
+            red *= 0.95; green *= 0.34; blue *= 0.22;
+        } else if (material == 4) {
+            red *= 0.18; green *= 0.67; blue *= 0.54;
+        } else {
+            red *= 0.99; green *= 0.64; blue *= 0.13;
+        }
+        // Shadow queries overwrite the hit record. Keep this surface normal.
+        f64 a = nx;
+        f64 h = ny;
+        f64 c = nz;
+        f64 lx = -0.65 + 0.48 * (random() - 0.5);
+        f64 lz = 0.5 + 0.48 * (random() - 0.5);
+        f64 scale = 1.0 / f64.sqrt(1.0 + lx*lx + lz*lz);
+        f64 light = (a * lx + h + c * lz) * scale;
+        if (light > 0.0) {
+            material = 0;
+            distance = 1000.0;
+            objects(x, y, z, lx * scale, scale, lz * scale);
+            if (material == 0) {
+                r += red * light * 0.84;
+                g += green * light * 0.75;
+                b += blue * light * 0.66;
+            }
+        }
+        if (indirect == 0) {
+            f64 ambient = 0.26 + 0.16 * h;
+            r += red * ambient; g += green * ambient; b += blue * ambient;
+            break;
+        }
+        // Normal plus a uniform sphere direction gives a cosine-weighted hemisphere.
+        f64 len = 2.0;
+        while (len >= 1.0 || len < 0.000001) {
+            dx = random() * 2.0 - 1.0;
+            dy = random() * 2.0 - 1.0;
+            dz = random() * 2.0 - 1.0;
+            len = dx*dx + dy*dy + dz*dz;
+        }
+        inv = 1.0 / f64.sqrt(len);
+        dx = a + dx * inv; dy = h + dy * inv; dz = c + dz * inv;
+        len = dx*dx + dy*dy + dz*dz;
+        if (len < 0.000001) { break; }
+        inv = 1.0 / f64.sqrt(len);
+        dx *= inv; dy *= inv; dz *= inv;
+    }
+    if (sample == 0) {
+        pixels[index] = r; pixels[index+1] = g; pixels[index+2] = b;
+    } else {
+        pixels[index] += r; pixels[index+1] += g; pixels[index+2] += b;
+    }
+}
+
+export void step(u32 indirect) {
+    f64 unit = 1.04 / cast(f64, width);
+    u32 row = 0;
+    while (row < height) {
+        u32 col = 0;
+        while (col < width) {
+            f64 u = (cast(f64, col) + random()) * unit - 0.52;
+            f64 v = 0.0425 - (cast(f64, row) + random()) * unit;
+            trace((row * width + col) * 3, u, v, indirect);
+            col += 1;
+        }
+        row += 1;
+    }
+    sample += 1;
+}

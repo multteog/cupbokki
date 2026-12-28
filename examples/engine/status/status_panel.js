@@ -21,7 +21,7 @@ const STYLE = `
 .status-panel {
   order: -1; flex: 0 0 ${STATUS_PANEL_WIDTH_PIXELS}px; width: ${STATUS_PANEL_WIDTH_PIXELS}px; height: 100%;
   overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #dce1ee #fcfcff;
-  font: 12px/1.45 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+  font: 13px/1.5 system-ui, sans-serif; font-variant-numeric: tabular-nums;
   color: #273550; background: #fcfcff; border-right: 1px solid #dce1ee;
   padding: 10px 12px 14px; user-select: none; font-variant-numeric: tabular-nums;
 }
@@ -34,10 +34,10 @@ const STYLE = `
   font: 12px/1 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
   color: #273550; background: #fcfcff; border: 1px solid #dce1ee; border-left: 0; border-radius: 6px;
 }
-.status-tab:hover { background: #e4ebfa; }
+
 .status-tab[hidden] { display: none; }
 .status-panel * { box-sizing: border-box; }
-.status-panel h1 { font-size: 12px; line-height: 1.3; font-weight: 600; margin: 0 0 8px; letter-spacing: 0.02em; }
+.status-panel h1 { font-size: 16px; line-height: 1.35; font-weight: 650; margin: 0 0 14px; }
 .status-panel .status-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 19px; }
 .status-panel .status-controls .status-row { min-height: 25px; }
 .status-panel .status-label { color: #596783; overflow-wrap: anywhere; }
@@ -48,7 +48,7 @@ const STYLE = `
   height: 22px; padding: 0 7px;
 }
 .status-panel button { cursor: pointer; }
-.status-panel button:hover { background: #e4ebfa; }
+
 .status-panel button:disabled { color: #666; cursor: default; background: #f0f2fa; }
 .status-panel .status-backends { display: flex; }
 .status-panel .status-backends button { width: 54px; margin-left: -1px; }

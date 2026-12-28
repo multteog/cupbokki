@@ -68,7 +68,11 @@ html, body {
   text-decoration: none;
 }
 
-.page-back:hover { color: #3356a5; }
+#stage :is(button:enabled, .page-back, .language-picker):is(:hover, :focus-visible) {
+  color: #232c35;
+  background: linear-gradient(-2deg, transparent 20%, #fff08b 21% 65%, transparent 66%), #fff;
+}
+#stage :focus-visible { outline: 2px solid #256462; outline-offset: 2px; }
 
 /* ?bench=1 */
 .benchmark {

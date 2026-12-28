@@ -1,5 +1,6 @@
 // English UI keys followed by Korean, Japanese and Simplified Chinese.
 export const messages = {
+  "samples per pixel": ["픽셀당 샘플", "ピクセルあたりのサンプル数", "每像素采样数"],
   "Language": ["언어", "言語", "语言"],
   "examples": ["예제 목록", "サンプル一覧", "示例列表"],
   "CUPBOKKI examples": ["CUPBOKKI 예제", "CUPBOKKI サンプル", "CUPBOKKI 示例"],
@@ -184,7 +185,7 @@ export const messages = {
   "WebGL2 is not available": ["WebGL2를 사용할 수 없습니다", "WebGL2 を利用できません", "无法使用 WebGL2"],
   "Could not start the example": ["예제를 시작할 수 없습니다", "サンプルを開始できません", "无法启动示例"],
   "The WebGL context was lost. The page reloads when the browser restores it.": ["WebGL 연결이 끊겼습니다. 복구되면 페이지가 다시 열립니다.", "WebGL が切断されました。復旧時に再読み込みします。", "WebGL 上下文已丢失，恢复后将重新加载页面。"],
-  "Run 13 examples in your browser. Press B to switch between WebAssembly and JavaScript, Space to pause, and H to hide the panel.": ["브라우저에서 예제 13개를 실행해 보세요. B로 WebAssembly와 JavaScript를 전환하고 스페이스로 일시 정지하며 H로 패널을 숨깁니다.", "ブラウザで 13 のサンプルを実行できます。B で WebAssembly と JavaScript の切り替え、スペースで一時停止、H でパネルを非表示にします。", "在浏览器中运行 13 个示例。按 B 切换 WebAssembly 与 JavaScript，按空格暂停，按 H 隐藏面板。"],
+  "Run 15 examples in your browser. Press B to switch between WebAssembly and JavaScript, Space to pause, and H to hide the panel.": ["브라우저에서 예제 15개를 실행해 보세요. B로 WebAssembly와 JavaScript를 전환하고 스페이스로 일시 정지하며 H로 패널을 숨깁니다.", "ブラウザで 15 のサンプルを実行できます。B で WebAssembly と JavaScript の切り替え、スペースで一時停止、H でパネルを非表示にします。", "在浏览器中运行 15 个示例。按 B 切换 WebAssembly 与 JavaScript，按空格暂停，按 H 隐藏面板。"],
   "One Go binary compiles bokki script and WAT. These examples read the Wasm memory directly and draw with WebGL2.": ["Go로 만든 실행 파일 하나가 bokki script와 WAT를 컴파일합니다. 예제는 Wasm 메모리에서 계산 결과를 직접 읽어 WebGL2로 그립니다.", "Go 製の実行ファイルひとつで bokki script と WAT をコンパイルします。サンプルは Wasm メモリから結果を直接読み、WebGL2 で描画します。", "一个 Go 可执行文件即可编译 bokki script 和 WAT。示例直接读取 Wasm 内存中的计算结果，用 WebGL2 绘制。"],
   "Ratios show median JS step time divided by Wasm step time across tested sizes in Node.js. Benchmarks exclude rendering.": ["배율은 Node.js에서 측정한 JS와 Wasm의 단계당 시간 중앙값을 JS ÷ Wasm으로 계산한 범위입니다. 렌더링 시간은 제외했습니다.", "倍率は Node.js で測った各規模のステップ時間の中央値の比（JS ÷ Wasm）です。描画時間は含みません。", "倍率为 Node.js 下各规模的单步耗时中位数之比（JS ÷ Wasm），不含渲染时间。"],
   "Source": ["소스", "ソース", "源码"],
@@ -194,6 +195,16 @@ export const messages = {
 
 // Keep the original English scene metadata in the scene modules and examples.json.
 export const scenes = {
+  'example-raytracing': {
+    title: ["레이 트레이싱", "レイトレーシング", "光线追踪"],
+    description: ["거울 구에 비치는 주변 물체와 넓은 광원이 만드는 부드러운 그림자입니다.", "鏡面に映る周囲の球と、面光源による柔らかな影を描きます。", "镜面球映出周围的物体，面光源投下柔和的阴影。"],
+    computation: ["픽셀마다 시선과 반사광을 추적하고 광원까지 가려진 경로를 검사합니다.", "画素ごとに視線と反射光を追跡し、光源の遮蔽を調べます。", "逐像素追踪视线和反射光线，检测光源是否被遮挡。"],
+  },
+  'example-pathtracing': {
+    title: ["패스 트레이싱", "パストレーシング", "路径追踪"],
+    description: ["샘플이 쌓이면 잔노이즈가 줄어들고 주변 물체의 색이 바닥에 번집니다.", "サンプルが増えるとノイズが減り、床に周囲の物体の色が映り込みます。", "随着采样累积，噪点逐渐减少，地面呈现周围物体的反射色。"],
+    computation: ["최대 다섯 번의 표면 충돌을 따라 간접광을 누적합니다.", "最大 5 回の表面との交差を追跡し、間接光を蓄積します。", "每条路径最多与表面相交五次，累积间接光。"],
+  },
   'example-cloth-3d': {
     title: ["3D 천 · 위치 기반 제약", "3D クロス・位置ベースの拘束", "三维布料 · 基于位置的约束"],
     description: ["바람을 조절하거나 모서리를 풀어 천이 구체 위로 떨어지는 모습을 살펴보세요.", "風を変えたり角を放したりして、球の上に布が落ちる様子を観察できます。", "调节风力或松开角点，观察布料落在球体上的形态。"],
