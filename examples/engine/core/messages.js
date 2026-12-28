@@ -1,6 +1,13 @@
 // English UI keys followed by Korean, Japanese and Simplified Chinese.
 export const messages = {
-  "samples per pixel": ["픽셀당 샘플", "ピクセルあたりのサンプル数", "每像素采样数"],
+  "Reset view": ["시점 초기화", "視点をリセット", "重置视角"],
+  "Wheel / pinch": ["휠 / 핀치", "ホイール / ピンチ", "滚轮 / 双指"],
+  "Zoom": ["확대·축소", "ズーム", "缩放"],
+  "Shift + drag": ["Shift + 드래그", "Shift + ドラッグ", "Shift + 拖动"],
+  "Drag": ["드래그", "ドラッグ", "拖动"],
+  "Pan": ["이동", "移動", "平移"],
+  "Orbit": ["회전", "回転", "旋转"],
+  "samples": ["픽셀당 샘플", "ピクセルあたりのサンプル数", "每像素采样数"],
   "Language": ["언어", "言語", "语言"],
   "examples": ["예제 목록", "サンプル一覧", "示例列表"],
   "CUPBOKKI examples": ["CUPBOKKI 예제", "CUPBOKKI サンプル", "CUPBOKKI 示例"],

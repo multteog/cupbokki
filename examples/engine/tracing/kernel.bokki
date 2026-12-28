@@ -12,6 +12,30 @@ f64 nx = 0.0;
 f64 ny = 0.0;
 f64 nz = 0.0;
 
+f64 eyeX = 0.0;
+f64 eyeY = 0.0;
+f64 eyeZ = 0.0;
+f64 cy = 0.0;
+f64 sy = 0.0;
+f64 cp = 0.0;
+f64 sp = 0.0;
+f64 zoom = 0.0;
+f64 offsetX = 0.0;
+f64 offsetY = 0.0;
+
+export void camera(f64 p0, f64 p1, f64 p2, f64 p3, f64 p4, f64 p5, f64 p6, f64 p7, f64 p8, f64 p9) {
+    eyeX = p0;
+    eyeY = p1;
+    eyeZ = p2;
+    cy = p3;
+    sy = p4;
+    cp = p5;
+    sp = p6;
+    zoom = p7;
+    offsetX = p8;
+    offsetY = p9;
+}
+
 export void initialize(u32 w, u32 seed) {
     heap.reset();
     width = w;
@@ -54,13 +78,16 @@ void objects(f64 x, f64 y, f64 z, f64 dx, f64 dy, f64 dz) {
 }
 
 void trace(u32 index, f64 u, f64 v, u32 indirect) {
-    f64 x = 0.0;
-    f64 y = 2.45;
-    f64 z = 6.4;
+    f64 x = eyeX;
+    f64 y = eyeY;
+    f64 z = eyeZ;
+    u = u * zoom + offsetX;
+    v = v * zoom + offsetY;
     f64 inv = 1.0 / f64.sqrt(1.0 + u*u + v*v);
-    f64 dx = u * inv;
-    f64 dy = v * inv;
-    f64 dz = -inv;
+    f64 forward = cp + v * sp;
+    f64 dx = (u * cy - forward * sy) * inv;
+    f64 dy = (v * cp - sp) * inv;
+    f64 dz = (-u * sy - forward * cy) * inv;
     f64 r = 0.0;
     f64 g = 0.0;
     f64 b = 0.0;

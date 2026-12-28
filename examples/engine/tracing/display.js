@@ -1,3 +1,4 @@
+import { attachCamera } from './camera.js';
 import { runExample } from '../core/application.js';
 import { createContext, createProgram } from '../render/webgl.js';
 
@@ -5,7 +6,9 @@ import { createContext, createProgram } from '../render/webgl.js';
 export function showTrace(definition, baseUrl) {
   runExample({
     definition, baseUrl, maximumStepsPerFrame: 1,
-    setup({ canvas }) {
+    setup(context) {
+      const { canvas } = context;
+      attachCamera(context);
       const { gl } = createContext(canvas);
       const { program, uniforms } = createProgram(gl, `#version 300 es
         out vec2 uv;
@@ -24,7 +27,7 @@ export function showTrace(definition, baseUrl) {
           color = vec4(sqrt(radiance / (0.82 + 0.46 * radiance)), 1.0);
         }`, {});
       canvas.style.objectFit = 'contain';
-      canvas.style.cursor = 'default';
+      canvas.style.cursor = 'grab';
       gl.useProgram(program);
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -33,15 +36,19 @@ export function showTrace(definition, baseUrl) {
       let lastSample = -1;
       return {
         onInitialize(_, config) {
-          canvas.width = definition.widthFor(config.count);
+          lastSample = -1;
+          const width = definition.renderWidth(config);
+          if (image && width === canvas.width) { return; }
+          canvas.width = width;
           canvas.height = canvas.width * 9 / 16;
           gl.viewport(0, 0, canvas.width, canvas.height);
-          image = new Float32Array(config.count * 3);
+          image = new Float32Array(canvas.width * canvas.height * 3);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB32F, canvas.width, canvas.height,
             0, gl.RGB, gl.FLOAT, null);
-          lastSample = -1;
         },
         render({ backend }) {
+          // Camera edits also need a sample when paused or above the 60 Hz step rate.
+          if (backend.values.samples === 0) { backend.step(); }
           const n = backend.values.samples;
           if (n === lastSample) { return; }
           lastSample = n;
@@ -50,8 +57,10 @@ export function showTrace(definition, baseUrl) {
           gl.uniform1f(uniforms.exposure, 1 / Math.max(1, n));
           gl.drawArrays(gl.TRIANGLES, 0, 3);
         },
-        onStatus(panel, backend) {
-          panel.setValue('samples per pixel', backend.values.samples);
+        onStatus(panel) {
+          panel.setValue('Orbit', 'Drag');
+          panel.setValue('Pan', 'Shift + drag');
+          panel.setValue('Zoom', 'Wheel / pinch');
         },
       };
     },

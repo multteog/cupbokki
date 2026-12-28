@@ -1,3 +1,4 @@
+import { viewParameters } from './camera.js';
 import { BACKEND_JS, copyBuffers, createWasmBackend } from '../core/backend.js';
 
 const names = ['pixels'];
@@ -5,10 +6,13 @@ const widths = [128, 192, 256, 320, 480, 640, 960];
 const area = w => w * w * 9 / 16;
 const widthFor = count => widths.reduce((a, b) => Math.abs(area(a) - count) <= Math.abs(area(b) - count) ? a : b);
 
+const renderWidth = config => Math.min(widthFor(config.count), config.preview ? 256 : Infinity);
+
 // Same intersection order, double precision and random sequence as kernel.bokki.
 function createJsBackend(indirect) {
   // One jittered camera pass per step. Accumulate linear RGB before displaying it.
 
+  let eyeX, eyeY, eyeZ, cy, sy, cp, sp, zoom, offsetX, offsetY;
   let pixels = null;
   let width = 0;
   let height = 0;
@@ -23,7 +27,8 @@ function createJsBackend(indirect) {
   function initialize(w, seed) {
     width = w;
     height = w * 9 / 16;
-    pixels = new Float64Array(width * height * 3);
+    if (pixels?.length === width * height * 3) { pixels.fill(0); }
+    else { pixels = new Float64Array(width * height * 3); }
     sample = 0;
     rng = seed >>> 0;
   }
@@ -55,13 +60,16 @@ function createJsBackend(indirect) {
   }
 
   function trace(index, u, v, indirect) {
-    let x = 0.0;
-    let y = 2.45;
-    let z = 6.4;
+    let x = eyeX;
+    let y = eyeY;
+    let z = eyeZ;
+    u = u * zoom + offsetX;
+    v = v * zoom + offsetY;
     let inv = 1.0 / Math.sqrt(1.0 + u*u + v*v);
-    let dx = u * inv;
-    let dy = v * inv;
-    let dz = -inv;
+    let forward = cp + v * sp;
+    let dx = (u * cy - forward * sy) * inv;
+    let dy = (v * cp - sp) * inv;
+    let dz = (-u * sy - forward * cy) * inv;
     let r = 0.0;
     let g = 0.0;
     let b = 0.0;
@@ -168,7 +176,10 @@ function createJsBackend(indirect) {
   return {
     name: BACKEND_JS, buffers, counts: {}, stateBufferNames: names,
     values: { get samples() { return sample; } },
-    initialize(config) { initialize(widthFor(config.count), config.seed); },
+    initialize(config) {
+      initialize(renderWidth(config), config.seed);
+      [eyeX, eyeY, eyeZ, cy, sy, cp, sp, zoom, offsetX, offsetY] = viewParameters(config.camera);
+    },
     step() { step(indirect); },
     exportState() { return { buffers, scalars: { sample, rng } }; },
     importState(state) {
@@ -182,16 +193,19 @@ export function tracingScene(name, title, indirect) {
   return {
     name, title, entityLabel: 'pixels', counts: widths.map(area),
     defaultCount: area(480), benchmarkCounts: [128, 192, 256].map(area),
-    snapCount: count => area(widthFor(count)), widthFor,
+    snapCount: count => area(widthFor(count)), renderWidth,
     fixedDeltaSeconds: 1 / 60, configuration: {}, wasmFile: 'scene.wasm',
     createJsBackend: () => createJsBackend(indirect ? 1 : 0),
     createWasmBackend: module => createWasmBackend({
       module, stateBufferNames: names,
       buffers: { pixels: {
-        type: Float64Array, address: e => e.image(), length: (_, config) => config.count * 3,
+        type: Float64Array, address: e => e.image(), length: (_, config) => area(renderWidth(config)) * 3,
       } },
       counts: {}, values: { samples: e => e.samples() },
-      initialize(e, config) { e.initialize(widthFor(config.count), config.seed); },
+      initialize(e, config) {
+        e.initialize(renderWidth(config), config.seed);
+        e.camera(...viewParameters(config.camera));
+      },
       step(e) { e.step(); },
       exportScalars: e => ({ sample: e.samples(), rng: e.state() >>> 0 }),
       importScalars(e, scalars) { e.restore(scalars.sample, scalars.rng); },

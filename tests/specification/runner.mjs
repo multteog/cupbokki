@@ -1,6 +1,7 @@
 'use strict'
-const assert = require('node:assert/strict')
-const commands = require('./commands.json')
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+const commands = JSON.parse(readFileSync(new URL('./commands.json', import.meta.url), 'utf8'))
 const references = new Map()
 const instances = new Map()
 const imports = Object.create(null)

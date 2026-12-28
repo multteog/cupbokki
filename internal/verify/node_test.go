@@ -3,7 +3,8 @@ package verify
 import "testing"
 
 func TestNodeRunsScriptAndReadsFiles(test *testing.T) {
-	output := Node(test, `console.log(require('fs').readFileSync('greeting.txt', 'utf8') + '!')`, map[string][]byte{
+	output := Node(test, `import { readFileSync } from 'node:fs';
+console.log(readFileSync('greeting.txt', 'utf8') + '!')`, map[string][]byte{
 		"greeting.txt": []byte("hello"),
 	})
 	if output != "hello!" {

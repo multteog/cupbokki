@@ -94,7 +94,7 @@ func TestCorpusStaysSmall(test *testing.T) {
 // with and without the size optimizations and with and without inlining.
 func TestCorpusBehavesTheSameInEveryConfiguration(test *testing.T) {
 	test.Parallel()
-	script, readFailure := os.ReadFile("fingerprint.js")
+	script, readFailure := os.ReadFile("fingerprint.mjs")
 	if readFailure != nil {
 		test.Fatal(readFailure)
 	}

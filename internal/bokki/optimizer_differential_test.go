@@ -542,8 +542,9 @@ func randomProgram(seed uint64) string {
 // differentialScript runs every module named in the list "modules" and prints one line for each:
 // its name and a digest of what it returned, of the calls of the imported function and of its memory.
 const differentialScript = `
-const fs = require('fs'), crypto = require('crypto');
-const { Worker, isMainThread, parentPort } = require('worker_threads');
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 const show = (value) => typeof value === 'bigint' ? value + 'n' : Object.is(value, -0) ? '-0' : String(value);
 const runAll = () => {
   for (const name of modules) {
@@ -565,7 +566,7 @@ const runAll = () => {
 // A wrongly compiled loop may never end, so the programs run on a second thread that this one gives up on.
 if (isMainThread) {
   let current = '';
-  const worker = new Worker(__filename);
+  const worker = new Worker(new URL(import.meta.url));
   const watchdog = setTimeout(() => { console.error('no end after two minutes; the program that was running: ' + current); process.exit(1); }, 120000);
   worker.on('message', (name) => { current = name; });
   worker.on('error', (failure) => { console.error(failure); process.exit(1); });

@@ -51,10 +51,10 @@ chmod +x cupbokki
 <details>
 <summary>Node.js で結果を確認する</summary>
 
-同じフォルダに次のコードを `speed.cjs` として保存し、`node speed.cjs` を実行すると `5` が表示されます。
+同じフォルダに次のコードを `speed.mjs` として保存し、`node speed.mjs` を実行すると `5` が表示されます。
 
 ```js
-const { readFileSync } = require('node:fs');
+import { readFileSync } from 'node:fs';
 const bytes = readFileSync('speed.wasm');
 const instance = new WebAssembly.Instance(new WebAssembly.Module(bytes));
 console.log(instance.exports.speed(3, 4));
@@ -71,12 +71,14 @@ console.log(instance.exports.speed(3, 4));
 流体を計算する Wasm モジュールは **6,981 バイト**、布の動きを計算するモジュールは **9,268 バイト**です。各モジュールが線形メモリに書き込んだ状態を、WebGL2 レンダラーが型付き配列で読み取ります。サイズはシミュレーション用モジュールのみの値です。
 
 **[サンプル一覧を開く](https://multteog.github.io/cupbokki/?lang=ja)** · 画像またはタイトルを選ぶと、WebGL2 対応ブラウザでそのまま実行できます。インストールは不要です。
+
+レイトレーシングとパストレーシングでは、ドラッグで回転、Shift キーを押しながらドラッグで移動、ホイールまたはピンチでズームできます。ダブルクリックか `Home` で視点が元に戻ります。
 規模ごとに 50 回の予備実行後、同じ処理を 200 回測定しました。**JS ÷ Wasm** はステップ時間の中央値の比で、各行に規模別の最小値と最大値を示します。2× の場合、Wasm の計算時間は JS の半分です。画面表示は含みません。 [測定データ](examples/results.json)
 
 | プレビュー | 実行 | 見どころ | JS ÷ Wasm | ソース |
 | :---: | --- | --- | ---: | :---: |
-| <a href="https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=ja"><img src="docs/screenshots/raytracing.png" width="144" alt="レイトレーシング"></a> | [▶ レイトレーシング](https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=ja) | 鏡面反射と柔らかな影 | 3.34–3.38× | [bokki](examples/example-raytracing/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ja"><img src="docs/screenshots/pathtracing.png" width="144" alt="パストレーシング"></a> | [▶ パストレーシング](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ja) | 間接光による色移りとノイズの減少 | 1.96–2.07× | [bokki](examples/example-pathtracing/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=ja"><img src="docs/screenshots/raytracing.png" width="144" alt="レイトレーシング"></a> | [▶ レイトレーシング](https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=ja) | 鏡面反射と柔らかな影 | 2.65–3.41× | [bokki](examples/example-raytracing/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ja"><img src="docs/screenshots/pathtracing.png" width="144" alt="パストレーシング"></a> | [▶ パストレーシング](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ja) | 間接光による色移りとノイズの減少 | 1.96–1.98× | [bokki](examples/example-pathtracing/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ja"><img src="docs/screenshots/fluid-2d.png" width="144" alt="2D 流体"></a> | [▶ 2D 流体](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ja) | 粒子 16,000 個で表現する波 | 7.25–7.53× | [bokki](examples/example-fluid-2d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ja"><img src="docs/screenshots/cloth-3d.png" width="144" alt="3D クロス"></a> | [▶ 3D クロス](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ja) | 風や張力、球との衝突 | 5.09–5.38× | [bokki](examples/example-cloth-3d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=ja"><img src="docs/screenshots/physics-2d.png" width="144" alt="2D 物理"></a> | [▶ 2D 物理](https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=ja) | 剛体 10,000 個の衝突 | 2.75–2.88× | [bokki](examples/example-physics-2d/scene.bokki) |

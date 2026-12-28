@@ -1,6 +1,8 @@
 // Behaviour fingerprints of the size corpus: for every program a digest of all results and of the whole linear memory.
 // The test puts the modules next to this script as <prefix><name>.wasm and sets the global prefixes.
-const fs=require('fs'),path=require('path'),crypto=require('crypto');
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
 let prefix="";
 function load(name,imports){const b=fs.readFileSync(prefix+name+'.wasm');return new WebAssembly.Instance(new WebAssembly.Module(b),imports||{}).exports}
 function dig(name,results,e){const h=crypto.createHash('sha1');h.update(JSON.stringify(results,(k,v)=>typeof v==='bigint'?v.toString()+'n':(typeof v==='number'&&!Number.isFinite(v)?String(v):(Object.is(v,-0)?'-0':v))));h.update(new Uint8Array(e.memory.buffer));console.log(prefix+name,results.length,h.digest('hex').slice(0,16))}

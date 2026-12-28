@@ -38,7 +38,8 @@ func engineVerdicts(test *testing.T, encodedModules [][]byte) []bool {
 		packed = append(packed, encoded...)
 	}
 	script := `
-const packed = require('fs').readFileSync('modules.bin');
+import { readFileSync } from 'node:fs';
+const packed = readFileSync('modules.bin');
 let offset = 0;
 let verdicts = '';
 while (offset < packed.length) {

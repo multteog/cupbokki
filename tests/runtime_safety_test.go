@@ -304,7 +304,7 @@ func TestRuntimeSafetyOperandShapes(test *testing.T) {
 	outcomes := map[string]string{}
 	var script strings.Builder
 	script.WriteString(safetyScript)
-	script.WriteString("const load = (name) => new WebAssembly.Instance(new WebAssembly.Module(require('fs').readFileSync(name)), {}).exports;\n")
+	script.WriteString("import { readFileSync } from 'node:fs';\nconst load = (name) => new WebAssembly.Instance(new WebAssembly.Module(readFileSync(name)), {}).exports;\n")
 	for caseIndex, item := range cases {
 		sources := item.sources()
 		calls := item.calls()

@@ -321,7 +321,7 @@ function makeRuntime(log) {
 // harnessScript runs every program of a batch: the model first, then each binary, and prints
 // one line of JSON for each program that names the differences.
 const harnessScript = `
-const fileSystem = require('fs');
+import fileSystem from 'node:fs';
 const manifest = JSON.parse(fileSystem.readFileSync('manifest.json', 'utf8'));
 
 // flatten lists the scalars of a value in the order they cross the module boundary.

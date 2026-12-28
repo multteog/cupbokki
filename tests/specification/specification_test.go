@@ -132,7 +132,7 @@ func prepare(value expression, path string) (command, string) {
 }
 
 func TestSpecification(test *testing.T) {
-	runner, failure := os.ReadFile("runner.cjs")
+	runner, failure := os.ReadFile("runner.mjs")
 	if failure != nil {
 		test.Fatal(failure)
 	}

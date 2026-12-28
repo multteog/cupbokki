@@ -57,7 +57,7 @@ const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(),
 Node.js:
 
 ```js
-const fs = require("node:fs");
+import fs from "node:fs";
 const { instance } = await WebAssembly.instantiate(fs.readFileSync("kernel.wasm"), importObject);
 ```
 

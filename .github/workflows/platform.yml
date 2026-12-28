@@ -58,7 +58,7 @@ jobs:
             cd "$RUNNER_TEMP/standalone"
             echo 'export f32 speed(f32 vx, f32 vy) { return f32.sqrt(vx * vx + vy * vy); }' > speed.bokki
             "./$cli" speed.bokki
-            node -e "const bytes = require('fs').readFileSync('speed.wasm'); const instance = new WebAssembly.Instance(new WebAssembly.Module(bytes)); if (bytes.length !== 64 || instance.exports.speed(3, 4) !== 5) process.exit(1)"
+            node --input-type=module -e "import { readFileSync } from 'node:fs'; const bytes = readFileSync('speed.wasm'); const instance = new WebAssembly.Instance(new WebAssembly.Module(bytes)); if (bytes.length !== 64 || instance.exports.speed(3, 4) !== 5) process.exit(1)"
           )
           if [ "$RUNNER_OS" != Windows ]; then export CUPBOKKI="$PWD/cupbokki"; fi
           node examples/tools/build.js

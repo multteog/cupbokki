@@ -14,12 +14,12 @@ import (
 
 const moduleFileName = "module.wasm"
 
-// Node runs a CommonJS script with Node.js and returns what it printed to standard output,
+// Node runs an ECMAScript module with Node.js and returns what it printed to standard output,
 // without surrounding white space.
 //
 // Every entry of files is written into a fresh temporary directory under its key (a plain file
 // name), and the script runs with that directory as its working directory, so it can read them
-// with require('fs').readFileSync('name'). The test fails when the script throws or exits with
+// with readFileSync from node:fs. The test fails when the script throws or exits with
 // a non-zero status; the failure message carries standard error. The test is skipped when
 // Node.js is not installed.
 func Node(test testing.TB, script string, files map[string][]byte) string {
@@ -32,7 +32,7 @@ func Node(test testing.TB, script string, files map[string][]byte) string {
 	for name, content := range files {
 		writeFile(test, filepath.Join(directory, name), content)
 	}
-	scriptPath := filepath.Join(directory, "verify_script.cjs")
+	scriptPath := filepath.Join(directory, "verify_script.mjs")
 	writeFile(test, scriptPath, []byte(script))
 
 	var standardOutput bytes.Buffer
@@ -53,7 +53,7 @@ func Node(test testing.TB, script string, files map[string][]byte) string {
 //
 // Inside script these names are in scope: bytes (the module as a Buffer), compiled (the
 // WebAssembly.Module), instance (the WebAssembly.Instance), exports (instance.exports) and
-// assert (require('assert')). The module is instantiated with the import object produced by the
+// assert (node:assert). The module is instantiated with the import object produced by the
 // JavaScript expression imports; pass "" when the module imports nothing.
 // The test fails when the module does not validate, does not instantiate, or the script throws.
 func Module(test testing.TB, module []byte, imports string, script string) string {
@@ -61,8 +61,9 @@ func Module(test testing.TB, module []byte, imports string, script string) strin
 	if imports == "" {
 		imports = "{}"
 	}
-	wrapped := `const assert = require('assert');
-const bytes = require('fs').readFileSync('` + moduleFileName + `');
+	wrapped := `import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
+const bytes = readFileSync('` + moduleFileName + `');
 assert.ok(WebAssembly.validate(bytes), 'WebAssembly.validate rejected the module');
 const compiled = new WebAssembly.Module(bytes);
 const instance = new WebAssembly.Instance(compiled, ` + imports + `);

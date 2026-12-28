@@ -33,7 +33,7 @@ func TestEveryFixedSignatureValidatesInEngine(test *testing.T) {
 		files[instruction.Name+".wasm"] = Encode(module, EncodeOptions{}, nil)
 	}
 	script := `
-const fs = require('fs');
+import fs from 'node:fs';
 const modules = fs.readdirSync('.').filter(name => name.endsWith('.wasm'));
 const rejected = modules.filter(name => !WebAssembly.validate(fs.readFileSync(name))).sort();
 console.log(modules.length + ' checked, rejected: ' + rejected.join(' '));
@@ -54,7 +54,8 @@ func TestEngineRejectsWrongSignature(test *testing.T) {
 		Types:     []FunctionType{{Parameters: []ValueType{I64}, Results: []ValueType{I64}}},
 		Functions: []Function{{Code: body.Bytes()}},
 	}
-	output := verify.Node(test, `console.log(WebAssembly.validate(require('fs').readFileSync('wrong.wasm')))`,
+	output := verify.Node(test, `import { readFileSync } from 'node:fs';
+console.log(WebAssembly.validate(readFileSync('wrong.wasm')))`,
 		map[string][]byte{"wrong.wasm": Encode(module, EncodeOptions{}, nil)})
 	if output != "false" {
 		test.Fatalf("engine answered %q", output)

@@ -196,10 +196,10 @@ func runCandidates(test testing.TB, nodePath string, candidates []*candidate) {
 		test.Fatalf("cannot encode the manifest: %v", failure)
 	}
 	write("manifest.json", encoded)
-	write("harness.cjs", []byte(modelRuntime+vectorRuntime+harnessScript))
+	write("harness.mjs", []byte(modelRuntime+vectorRuntime+harnessScript))
 	limit, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
-	command := exec.CommandContext(limit, nodePath, "harness.cjs")
+	command := exec.CommandContext(limit, nodePath, "harness.mjs")
 	command.Dir = directory
 	var standardOutput bytes.Buffer
 	var standardError bytes.Buffer
