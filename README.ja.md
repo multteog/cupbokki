@@ -139,7 +139,7 @@ node examples/tools/serve.js
 
 リポジトリのルートで **Go 1.27 以降**を使ってビルドします。
 
-[CI](.github/workflows/verify.yml) では Linux、macOS、Windows のすべてで `CGO_ENABLED=0` に設定してビルドとテストを行います。同じ設定を使うには、POSIX シェルで `export CGO_ENABLED=0`、PowerShell で `$env:CGO_ENABLED = '0'` を実行してください。
+[CI](.github/workflows/verify.yml) は Linux と Windows で `CGO_ENABLED=0` に設定してテストします。[macOS のテスト](.github/workflows/macos.yml)は別に実行し、対象のアーキテクチャで検証したファイルだけを[リリース](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.1)に追加します。
 
 ```sh
 go build ./command/cupbokki

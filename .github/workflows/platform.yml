@@ -1,0 +1,91 @@
+name: Platform tests
+on:
+  workflow_call:
+    inputs:
+      os:
+        type: string
+        required: true
+      revision:
+        type: string
+        required: true
+      save:
+        type: boolean
+        default: false
+permissions:
+  contents: read
+env:
+  CGO_ENABLED: '0'
+
+jobs:
+  test:
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.revision }}
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: WebAssembly/testsuite
+          ref: a8101597d3c3c660086c3cd1eedee608ff18d3c3
+          path: tests/specification/testdata/testsuite
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+      - name: Build and verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(go env CGO_ENABLED)" = 0
+          unformatted=$(gofmt -l command internal library tests cupbokki.go)
+          if [ -n "$unformatted" ]; then
+            echo "$unformatted"
+            exit 1
+          fi
+          go vet ./...
+          go build -trimpath -buildvcs=false ./command/cupbokki
+          cli="cupbokki$(go env GOEXE)"
+          echo "CLI=$cli" >> "$GITHUB_ENV"
+          mkdir "$RUNNER_TEMP/standalone"
+          cp "$cli" "$RUNNER_TEMP/standalone/"
+          (
+            cd "$RUNNER_TEMP/standalone"
+            echo 'export f32 speed(f32 vx, f32 vy) { return f32.sqrt(vx * vx + vy * vy); }' > speed.bokki
+            "./$cli" speed.bokki
+            node -e "const bytes = require('fs').readFileSync('speed.wasm'); const instance = new WebAssembly.Instance(new WebAssembly.Module(bytes)); if (bytes.length !== 64 || instance.exports.speed(3, 4) !== 5) process.exit(1)"
+          )
+          if [ "$RUNNER_OS" != Windows ]; then export CUPBOKKI="$PWD/cupbokki"; fi
+          node examples/tools/build.js
+          node examples/common/tests/run.js
+          node --test examples/tools/*.test.js
+          go test -count=1 -timeout=20m -json ./... | node tests/verify_release.mjs
+      # Keep both builds independent of the hosted macOS runner queue.
+      - name: Cross-compile macOS CLI and tests for Intel and Apple Silicon
+        if: runner.os == 'Linux'
+        env:
+          GOOS: darwin
+        run: |
+          for arch in amd64 arm64; do
+            export GOARCH="$arch"
+            go build -trimpath -o "$RUNNER_TEMP/cupbokki-$arch" ./command/cupbokki
+            go test -c -o /dev/null ./...
+          done
+      - name: Exercise large inputs
+        if: runner.os == 'Linux'
+        env:
+          CUPBOKKI_STRESS: '1'
+        run: go test -count=1 -timeout=25m ./tests -run 'TestLimits|TestRegression(LongChainEndsTheProcess|SuperLinearCompileTime)'
+      - name: Save tested executable
+        if: inputs.save || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        uses: actions/upload-artifact@v7
+        with:
+          name: cupbokki-${{ runner.os }}-${{ runner.arch }}
+          path: ${{ env.CLI }}
+          if-no-files-found: error
+          retention-days: 7

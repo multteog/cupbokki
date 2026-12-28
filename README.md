@@ -139,7 +139,7 @@ Median draw times were **15.65 ms** for cloth and **90.29 ms** for physics at 88
 
 Build from the repository root with **Go 1.27+**.
 
-[CI](.github/workflows/verify.yml) builds and tests with `CGO_ENABLED=0` on Linux, macOS and Windows. To match CI, run `export CGO_ENABLED=0` in a POSIX shell or `$env:CGO_ENABLED = '0'` in PowerShell.
+[CI](.github/workflows/verify.yml) tests Linux and Windows with `CGO_ENABLED=0`. [macOS](.github/workflows/macos.yml) runs separately. Only builds tested on their target architecture are added to the [release](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.1).
 
 ```sh
 go build ./command/cupbokki

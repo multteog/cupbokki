@@ -1,0 +1,91 @@
+name: Native macOS verification
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-macos-${{ inputs.tag || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    outputs:
+      revision: ${{ steps.resolve.outputs.revision }}
+      arm: ${{ steps.resolve.outputs.arm }}
+      intel: ${{ steps.resolve.outputs.intel }}
+    steps:
+      - id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          ref=main
+          assets=''
+          if [[ -n "$TAG" ]]; then
+            [[ "$TAG" =~ ^v[0-9][0-9a-zA-Z.+-]*$ ]]
+            ref="tags/$TAG"
+            release=$(gh release view "$TAG" --json assets,isDraft)
+            jq -e '.isDraft == false' <<< "$release"
+            assets=$(jq -r '.assets[].name' <<< "$release")
+          fi
+          sha=$(gh api "repos/$GH_REPO/commits/$ref" --jq .sha)
+          echo "revision=$sha" >> "$GITHUB_OUTPUT"
+          if ! grep -qx 'cupbokki-macos-arm64' <<< "$assets"; then echo 'arm=yes' >> "$GITHUB_OUTPUT"; fi
+          if ! grep -qx 'cupbokki-macos-amd64' <<< "$assets"; then echo 'intel=yes' >> "$GITHUB_OUTPUT"; fi
+
+  arm:
+    needs: source
+    if: needs.source.outputs.arm == 'yes'
+    uses: ./.github/workflows/platform.yml
+    with:
+      os: macos-15
+      revision: ${{ needs.source.outputs.revision }}
+      save: true
+
+  intel:
+    needs: source
+    if: needs.source.outputs.intel == 'yes'
+    uses: ./.github/workflows/platform.yml
+    with:
+      os: macos-15-intel
+      revision: ${{ needs.source.outputs.revision }}
+      save: true
+
+  publish:
+    needs: [source, arm, intel]
+    if: always() && inputs.tag != '' && needs.source.result == 'success' && (needs.arm.result == 'success' || needs.intel.result == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cupbokki-macOS-*
+          path: tested
+      - name: Add only verified architectures to the unchanged release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          REVISION: ${{ needs.source.outputs.revision }}
+          ARM: ${{ needs.arm.result }}
+          INTEL: ${{ needs.intel.result }}
+        run: |
+          [[ "$(gh api "repos/$GH_REPO/commits/tags/$TAG" --jq .sha)" == "$REVISION" ]]
+          publish() {
+            local file="cupbokki-macos-$2"
+            cp "tested/cupbokki-macOS-$1/cupbokki" "$file"
+            file "$file" | grep -F 'Mach-O' | grep -F "$3" | grep -F 'executable'
+            sha256sum "$file" > "$file.sha256"
+            gh release upload "$TAG" "$file" "$file.sha256"
+          }
+          if [[ "$ARM" == success ]]; then publish ARM64 arm64 arm64; fi
+          if [[ "$INTEL" == success ]]; then publish X64 amd64 x86_64; fi

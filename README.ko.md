@@ -139,7 +139,7 @@ Chrome 헤드리스의 SwiftShader에서 880 × 504로 측정한 렌더링 시�
 
 저장소 루트에서 **Go 1.27 이상**으로 빌드합니다.
 
-[CI](.github/workflows/verify.yml)는 Linux, macOS, Windows에서 `CGO_ENABLED=0`으로 빌드하고 시험합니다. 같은 설정을 적용하려면 POSIX 셸에서 `export CGO_ENABLED=0`을, PowerShell에서 `$env:CGO_ENABLED = '0'`을 실행하세요.
+[기본 CI](.github/workflows/verify.yml)는 Linux와 Windows에서 `CGO_ENABLED=0`으로 시험합니다. [macOS 시험](.github/workflows/macos.yml)은 별도로 실행하며, 해당 아키텍처에서 검증한 파일만 [릴리스](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.1)에 추가합니다.
 
 ```sh
 go build ./command/cupbokki
