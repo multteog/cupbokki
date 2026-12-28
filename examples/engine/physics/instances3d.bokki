@@ -1,0 +1,55 @@
+// instances3d.bokki: writes the bodies of a World3 in the instance layout of the 3D renderer.
+//
+// exports  pack(world, boxes, spheres, hotColor, inverseSpeedScale) -> u32   the number of boxes written
+//          both arrays take SOLID_FLOATS floats per body: position xyz, color | half extents xyz, 0 | quaternion xyzw;
+//          boxes and spheres are written in body order, the number of spheres is count - result
+//
+// The color is the body's base color blended toward hotColor by its speed (speed * inverseSpeedScale, at most 1);
+// colors are 0xRRGGBB held in a float.
+
+import bodies "physics/body3d.bokki";
+
+export const u32 SOLID_FLOATS = 12;
+
+u32 blendChannel(u32 base, u32 hot, u32 weight) {
+    return (base * (256 - weight) + hot * weight) >> 8;
+}
+
+export u32 pack(bodies.World3* world, f32* boxes, f32* spheres, u32 hotColor, f32 inverseSpeedScale) {
+    f32* box = boxes;
+    f32* sphere = spheres;
+    u32 boxCount = 0;
+    u32 count = world.count;
+    u32 index = 0;
+    while (index < count) {
+        f32 speedX = world.velocityX[index];
+        f32 speedY = world.velocityY[index];
+        f32 speedZ = world.velocityZ[index];
+        u32 weight = cast(u32, f32.min(f32.sqrt(speedX * speedX + speedY * speedY + speedZ * speedZ) * inverseSpeedScale, 1.0) * 256.0);
+        u32 base = cast(u32, world.baseColor[index]);
+        f32* solid = sphere;
+        if (world.shapeKind[index] == bodies.SHAPE_BOX) {
+            solid = box;
+            box += SOLID_FLOATS;
+            boxCount += 1;
+        } else {
+            sphere += SOLID_FLOATS;
+        }
+        solid[0] = world.positionX[index];
+        solid[1] = world.positionY[index];
+        solid[2] = world.positionZ[index];
+        solid[3] = cast(f32, (blendChannel(base >> 16, hotColor >> 16, weight) << 16)
+            | (blendChannel((base >> 8) & 255, (hotColor >> 8) & 255, weight) << 8)
+            | blendChannel(base & 255, hotColor & 255, weight));
+        solid[4] = world.halfExtentX[index];
+        solid[5] = world.halfExtentY[index];
+        solid[6] = world.halfExtentZ[index];
+        solid[7] = 0.0;
+        solid[8] = world.quaternionX[index];
+        solid[9] = world.quaternionY[index];
+        solid[10] = world.quaternionZ[index];
+        solid[11] = world.quaternionW[index];
+        index += 1;
+    }
+    return boxCount;
+}

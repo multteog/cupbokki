@@ -1,0 +1,273 @@
+// avoidance2.bokki: local collision avoidance between agents by optimal reciprocal collision avoidance (ORCA, van den Berg et al. 2011) — one half-plane of permitted velocities per neighbor, then a small linear program per agent.
+//
+// Every neighbor within the time horizon forbids the velocities that would lead to a collision; both agents take half
+// of the change. The new velocity is the permitted one closest to the preferred velocity (solvePlanes); when the
+// half-planes leave nothing, the one that violates them least (solveRelaxed). All agents read the old velocities and
+// write new ones, so the order of agents does not matter.
+
+const f32 EPSILON = 0.00001;
+const f32 SMALLEST_LENGTH_SQUARED = 0.000000000001;
+
+f32* linePointX = null;
+f32* linePointY = null;
+f32* lineDirectionX = null;
+f32* lineDirectionY = null;
+f32* projectedPointX = null;
+f32* projectedPointY = null;
+f32* projectedDirectionX = null;
+f32* projectedDirectionY = null;
+f32 solutionX = 0.0;
+f32 solutionY = 0.0;
+
+export const u32 SCRATCH_FLOATS_PER_NEIGHBOR = 8;
+
+// Gives the solver its working memory: limit * SCRATCH_FLOATS_PER_NEIGHBOR floats, limit being the most neighbors per agent.
+export void setScratch(f32* scratch, u32 limit) {
+    linePointX = scratch;
+    linePointY = scratch + limit;
+    lineDirectionX = scratch + limit * 2;
+    lineDirectionY = scratch + limit * 3;
+    projectedPointX = scratch + limit * 4;
+    projectedPointY = scratch + limit * 5;
+    projectedDirectionX = scratch + limit * 6;
+    projectedDirectionY = scratch + limit * 7;
+}
+
+// The best velocity on one line inside the speed circle that satisfies the lines before it; false when there is none.
+i32 solveOnLine(f32* pointX, f32* pointY, f32* directionX, f32* directionY, u32 line, f32 radius,
+                f32 optimalX, f32 optimalY, i32 optimizeDirection) {
+    f32 anchorX = pointX[line];
+    f32 anchorY = pointY[line];
+    f32 alongX = directionX[line];
+    f32 alongY = directionY[line];
+    f32 projection = anchorX * alongX + anchorY * alongY;
+    f32 discriminant = projection * projection + radius * radius - (anchorX * anchorX + anchorY * anchorY);
+    if (discriminant < 0.0) {
+        return false;
+    }
+    f32 root = f32.sqrt(discriminant);
+    f32 lowest = -projection - root;
+    f32 highest = -projection + root;
+    u32 other = 0;
+    while (other < line) {
+        f32 otherAlongX = directionX[other];
+        f32 otherAlongY = directionY[other];
+        f32 denominator = alongX * otherAlongY - alongY * otherAlongX;
+        f32 numerator = otherAlongX * (anchorY - pointY[other]) - otherAlongY * (anchorX - pointX[other]);
+        if (f32.abs(denominator) <= EPSILON) {
+            if (numerator < 0.0) {
+                return false;
+            }
+        } else {
+            f32 crossing = numerator / denominator;
+            if (denominator >= 0.0) {
+                highest = f32.min(highest, crossing);
+            } else {
+                lowest = f32.max(lowest, crossing);
+            }
+            if (lowest > highest) {
+                return false;
+            }
+        }
+        other += 1;
+    }
+    f32 chosen = 0.0;
+    if (optimizeDirection) {
+        if (optimalX * alongX + optimalY * alongY > 0.0) {
+            chosen = highest;
+        } else {
+            chosen = lowest;
+        }
+    } else {
+        chosen = f32.min(f32.max(alongX * (optimalX - anchorX) + alongY * (optimalY - anchorY), lowest), highest);
+    }
+    solutionX = anchorX + chosen * alongX;
+    solutionY = anchorY + chosen * alongY;
+    return true;
+}
+
+// The velocity inside the speed circle and all half-planes that is closest to the optimal one (or farthest along it,
+// when optimizeDirection). Returns lineCount on success, else the number of the line that could not be satisfied.
+u32 solvePlanes(f32* pointX, f32* pointY, f32* directionX, f32* directionY, u32 lineCount, f32 radius,
+                f32 optimalX, f32 optimalY, i32 optimizeDirection) {
+    f32 optimalSquared = optimalX * optimalX + optimalY * optimalY;
+    if (optimizeDirection) {
+        solutionX = optimalX * radius;
+        solutionY = optimalY * radius;
+    } else if (optimalSquared > radius * radius) {
+        f32 shrink = radius / f32.sqrt(optimalSquared);
+        solutionX = optimalX * shrink;
+        solutionY = optimalY * shrink;
+    } else {
+        solutionX = optimalX;
+        solutionY = optimalY;
+    }
+    u32 line = 0;
+    while (line < lineCount) {
+        if (directionX[line] * (pointY[line] - solutionY) - directionY[line] * (pointX[line] - solutionX) > 0.0) {
+            f32 keptX = solutionX;
+            f32 keptY = solutionY;
+            if (!solveOnLine(pointX, pointY, directionX, directionY, line, radius, optimalX, optimalY, optimizeDirection)) {
+                solutionX = keptX;
+                solutionY = keptY;
+                return line;
+            }
+        }
+        line += 1;
+    }
+    return lineCount;
+}
+
+// When the half-planes have no common point: moves the solution to where the deepest violation is smallest.
+void solveRelaxed(u32 lineCount, u32 firstLine, f32 radius) {
+    f32 depth = 0.0;
+    u32 line = firstLine;
+    while (line < lineCount) {
+        f32 alongX = lineDirectionX[line];
+        f32 alongY = lineDirectionY[line];
+        f32 anchorX = linePointX[line];
+        f32 anchorY = linePointY[line];
+        if (alongX * (anchorY - solutionY) - alongY * (anchorX - solutionX) > depth) {
+            u32 projectedCount = 0;
+            u32 other = 0;
+            while (other < line) {
+                f32 otherAlongX = lineDirectionX[other];
+                f32 otherAlongY = lineDirectionY[other];
+                f32 otherAnchorX = linePointX[other];
+                f32 otherAnchorY = linePointY[other];
+                f32 determinant = alongX * otherAlongY - alongY * otherAlongX;
+                f32 crossX = 0.0;
+                f32 crossY = 0.0;
+                i32 kept = true;
+                if (f32.abs(determinant) <= EPSILON) {
+                    if (alongX * otherAlongX + alongY * otherAlongY > 0.0) {
+                        kept = false;
+                    } else {
+                        crossX = 0.5 * (anchorX + otherAnchorX);
+                        crossY = 0.5 * (anchorY + otherAnchorY);
+                    }
+                } else {
+                    f32 distance = (otherAlongX * (anchorY - otherAnchorY) - otherAlongY * (anchorX - otherAnchorX)) / determinant;
+                    crossX = anchorX + distance * alongX;
+                    crossY = anchorY + distance * alongY;
+                }
+                if (kept) {
+                    f32 bisectorX = otherAlongX - alongX;
+                    f32 bisectorY = otherAlongY - alongY;
+                    f32 inverse = 1.0 / f32.sqrt(f32.max(bisectorX * bisectorX + bisectorY * bisectorY, SMALLEST_LENGTH_SQUARED));
+                    projectedPointX[projectedCount] = crossX;
+                    projectedPointY[projectedCount] = crossY;
+                    projectedDirectionX[projectedCount] = bisectorX * inverse;
+                    projectedDirectionY[projectedCount] = bisectorY * inverse;
+                    projectedCount += 1;
+                }
+                other += 1;
+            }
+            f32 keptX = solutionX;
+            f32 keptY = solutionY;
+            if (solvePlanes(projectedPointX, projectedPointY, projectedDirectionX, projectedDirectionY, projectedCount, radius,
+                            -alongY, alongX, true) < projectedCount) {
+                solutionX = keptX;
+                solutionY = keptY;
+            }
+            depth = alongX * (anchorY - solutionY) - alongY * (anchorX - solutionX);
+        }
+        line += 1;
+    }
+}
+
+// Writes the half-plane that neighbor imposes on agent as line number line.
+void buildLine(u32 line, f32 relativeX, f32 relativeY, f32 relativeVelocityX, f32 relativeVelocityY, f32 velocityX, f32 velocityY,
+               f32 combinedRadius, f32 inverseHorizon, f32 inverseStep, i32 agentIsFirst) {
+    f32 distanceSquared = relativeX * relativeX + relativeY * relativeY;
+    f32 combinedSquared = combinedRadius * combinedRadius;
+    f32 directionX = 0.0;
+    f32 directionY = 0.0;
+    f32 changeX = 0.0;
+    f32 changeY = 0.0;
+    f32 inverseTime = inverseHorizon;
+    i32 useCircle = false;
+    if (distanceSquared <= combinedSquared) {
+        inverseTime = inverseStep;
+        useCircle = true;
+    }
+    f32 cutX = relativeVelocityX - inverseTime * relativeX;
+    f32 cutY = relativeVelocityY - inverseTime * relativeY;
+    f32 cutSquared = cutX * cutX + cutY * cutY;
+    if (!useCircle) {
+        f32 along = cutX * relativeX + cutY * relativeY;
+        useCircle = along < 0.0 && along * along > combinedSquared * cutSquared;
+    }
+    if (useCircle) {
+        f32 unitX = 1.0;
+        f32 unitY = 0.0;
+        f32 cutLength = 0.0;
+        if (cutSquared > SMALLEST_LENGTH_SQUARED) {
+            cutLength = f32.sqrt(cutSquared);
+            unitX = cutX / cutLength;
+            unitY = cutY / cutLength;
+        } else if (!agentIsFirst) {
+            unitX = -1.0;
+        }
+        directionX = unitY;
+        directionY = -unitX;
+        f32 amount = combinedRadius * inverseTime - cutLength;
+        changeX = amount * unitX;
+        changeY = amount * unitY;
+    } else {
+        f32 leg = f32.sqrt(distanceSquared - combinedSquared);
+        if (relativeX * cutY - relativeY * cutX > 0.0) {
+            directionX = (relativeX * leg - relativeY * combinedRadius) / distanceSquared;
+            directionY = (relativeX * combinedRadius + relativeY * leg) / distanceSquared;
+        } else {
+            directionX = -(relativeX * leg + relativeY * combinedRadius) / distanceSquared;
+            directionY = -(relativeY * leg - relativeX * combinedRadius) / distanceSquared;
+        }
+        f32 onLeg = relativeVelocityX * directionX + relativeVelocityY * directionY;
+        changeX = onLeg * directionX - relativeVelocityX;
+        changeY = onLeg * directionY - relativeVelocityY;
+    }
+    linePointX[line] = velocityX + 0.5 * changeX;
+    linePointY[line] = velocityY + 0.5 * changeY;
+    lineDirectionX[line] = directionX;
+    lineDirectionY[line] = directionY;
+}
+
+// For every agent: the velocity closest to its preferred velocity that avoids its listed neighbors for timeHorizon seconds,
+// no faster than its speed limit. neighborIndex holds limit entries per agent. Returns the number of half-planes built.
+export u32 solve(u32 count, f32* positionX, f32* positionY, f32* velocityX, f32* velocityY, f32* preferredX, f32* preferredY,
+                 f32* radius, f32* speedLimit, u32* neighborCount, u32* neighborIndex, u32 limit,
+                 f32 timeHorizon, f32 deltaSeconds, f32* nextX, f32* nextY) {
+    f32 inverseHorizon = 1.0 / timeHorizon;
+    f32 inverseStep = 1.0 / deltaSeconds;
+    u32 built = 0;
+    u32 agent = 0;
+    while (agent < count) {
+        u32 lineCount = neighborCount[agent];
+        u32* list = neighborIndex + agent * limit;
+        f32 x = positionX[agent];
+        f32 y = positionY[agent];
+        f32 ownVelocityX = velocityX[agent];
+        f32 ownVelocityY = velocityY[agent];
+        f32 ownRadius = radius[agent];
+        u32 line = 0;
+        while (line < lineCount) {
+            u32 neighbor = list[line];
+            buildLine(line, positionX[neighbor] - x, positionY[neighbor] - y,
+                      ownVelocityX - velocityX[neighbor], ownVelocityY - velocityY[neighbor], ownVelocityX, ownVelocityY,
+                      ownRadius + radius[neighbor], inverseHorizon, inverseStep, agent < neighbor);
+            line += 1;
+        }
+        built += lineCount;
+        f32 topSpeed = speedLimit[agent];
+        u32 failed = solvePlanes(linePointX, linePointY, lineDirectionX, lineDirectionY, lineCount, topSpeed,
+                                 preferredX[agent], preferredY[agent], false);
+        if (failed < lineCount) {
+            solveRelaxed(lineCount, failed, topSpeed);
+        }
+        nextX[agent] = solutionX;
+        nextY[agent] = solutionY;
+        agent += 1;
+    }
+    return built;
+}

@@ -1,0 +1,270 @@
+// flock3.bokki: a whole flock in space, one per module — boids as structure of arrays among rounded-box obstacles inside a box, hunted by a few predators; the step strings the boids3 kernels together.
+//
+// A step: sort boids into the grid → boids rules → push away from obstacles and predators → pull back into the box →
+// move → predators chase the middle of the boids they sense → write the renderer's instances.
+//
+// state buffers   positionX positionY positionZ velocityX velocityY velocityZ (f32, capacity each; capacity is the count
+//                 rounded up to four and the unused places are parked at neighbors2.FAR_AWAY) · obstacles (f32,
+//                 MAXIMUM_OBSTACLES × boids3.OBSTACLE_FLOATS) · predators (f32, 6 × MAXIMUM_PREDATORS: all x, all y, all z,
+//                 then the velocities the same way; unused ones parked far away) · colors (f32, COLOR_COUNT, slowest to
+//                 fastest) · parameters (f32, PARAMETER_COUNT)
+// derived         solids: 12 floats per boid for the 3D renderer; urgency: how frightened each boid is, 0 … 1
+// flock3.js is the same flock in JavaScript.
+
+import heap "heap.bokki";
+import uniformGrid "collections/uniform_grid3.bokki";
+import neighbors "crowd/neighbors2.bokki";
+import boids "crowd/boids3.bokki";
+
+export const u32 SEPARATION_WEIGHT = 0;
+export const u32 ALIGNMENT_WEIGHT = 1;
+export const u32 COHESION_WEIGHT = 2;
+export const u32 NEIGHBOR_RADIUS = 3;
+export const u32 MINIMUM_SPEED = 4;
+export const u32 MAXIMUM_SPEED = 5;
+export const u32 MAXIMUM_ACCELERATION = 6;
+export const u32 OBSTACLE_MARGIN = 7;
+export const u32 OBSTACLE_WEIGHT = 8;
+export const u32 BOUNDS_MARGIN = 9;
+export const u32 BOUNDS_WEIGHT = 10;
+export const u32 FEAR_RADIUS = 11;
+export const u32 FEAR_WEIGHT = 12;
+export const u32 PREDATOR_SPEED = 13;
+export const u32 PREDATOR_SENSE_RADIUS = 14;
+export const u32 PREDATOR_ACCELERATION = 15;
+export const u32 OBSTACLE_COUNT = 16;
+export const u32 PREDATOR_COUNT = 17;
+export const u32 BOUNDS_LOW_X = 18;
+export const u32 BOUNDS_LOW_Y = 19;
+export const u32 BOUNDS_LOW_Z = 20;
+export const u32 BOUNDS_HIGH_X = 21;
+export const u32 BOUNDS_HIGH_Y = 22;
+export const u32 BOUNDS_HIGH_Z = 23;
+export const u32 BODY_HALF_WIDTH = 24;
+export const u32 BODY_HALF_HEIGHT = 25;
+export const u32 BODY_HALF_LENGTH = 26;
+export const u32 FEAR_COLOR = 27;
+export const u32 PARAMETER_COUNT = 32;
+
+export const u32 MAXIMUM_OBSTACLES = 32;
+export const u32 MAXIMUM_PREDATORS = 8;
+export const u32 COLOR_COUNT = 16;
+export const u32 SOLID_FLOATS = 12;
+
+const f32 GRID_CELL_MARGIN = 1.02;
+const f32 PARKED = 1000000.0;
+
+export u32 boidCount = 0;
+export u32 capacity = 0;
+export f32[32] parameters;
+export f32[16] colors;
+export f32[256] obstacles;
+export f32[48] predators;
+export f32* positionX = null;
+export f32* positionY = null;
+export f32* positionZ = null;
+export f32* velocityX = null;
+export f32* velocityY = null;
+export f32* velocityZ = null;
+export f32* solids = null;
+export f32* urgency = null;
+
+f32* accelerationX = null;
+f32* accelerationY = null;
+f32* accelerationZ = null;
+f32* sortedX = null;
+f32* sortedY = null;
+f32* sortedZ = null;
+f32* sortedVelocityX = null;
+f32* sortedVelocityY = null;
+f32* sortedVelocityZ = null;
+uniformGrid.UniformGrid3 cells;
+u32[1] neighborTotal;
+f32[64] predatorShapes;
+f32[24] predatorAcceleration;
+f32[4] nearSum;
+
+export u32 pairsExamined = 0;
+export u32 neighborLinks = 0;
+export u32 frightened = 0;
+
+f32* allocateFloats(u32 count) {
+    u32 byteCount = count * size(f32);
+    u8* block = heap.allocate(byteCount, 16);
+    if (block == null) {
+        unreachable();
+    }
+    memory.fill(block, 0, byteCount);
+    return cast(f32*, block);
+}
+
+u32* allocateUnsigned(u32 count) {
+    return cast(u32*, allocateFloats(count));
+}
+
+u32 cellsAlong(f32 length, f32 cellSize) {
+    u32 cellCount = cast(u32, length / cellSize) + 1;
+    if (cellCount < 4) {
+        cellCount = 4;
+    }
+    return cellCount;
+}
+
+// Takes memory from the heap module for count boids that live in the box from (lowX, lowY, lowZ) to (highX, highY, highZ)
+// and see each other up to searchDistance, the largest NEIGHBOR_RADIUS that may be set later. Does not reset the heap.
+export void allocate(u32 count, f32 lowX, f32 lowY, f32 lowZ, f32 highX, f32 highY, f32 highZ, f32 searchDistance) {
+    boidCount = count;
+    capacity = (count + 3) & ~3;
+    pairsExamined = 0;
+    neighborLinks = 0;
+    frightened = 0;
+    positionX = allocateFloats(capacity);
+    positionY = allocateFloats(capacity);
+    positionZ = allocateFloats(capacity);
+    velocityX = allocateFloats(capacity);
+    velocityY = allocateFloats(capacity);
+    velocityZ = allocateFloats(capacity);
+    accelerationX = allocateFloats(capacity);
+    accelerationY = allocateFloats(capacity);
+    accelerationZ = allocateFloats(capacity);
+    urgency = allocateFloats(capacity);
+    sortedX = allocateFloats(capacity + neighbors.PADDING);
+    sortedY = allocateFloats(capacity + neighbors.PADDING);
+    sortedZ = allocateFloats(capacity + neighbors.PADDING);
+    sortedVelocityX = allocateFloats(capacity + neighbors.PADDING);
+    sortedVelocityY = allocateFloats(capacity + neighbors.PADDING);
+    sortedVelocityZ = allocateFloats(capacity + neighbors.PADDING);
+    solids = allocateFloats(capacity * SOLID_FLOATS);
+    f32 cellSize = searchDistance * GRID_CELL_MARGIN;
+    u32 columns = cellsAlong(highX - lowX, cellSize);
+    u32 rows = cellsAlong(highY - lowY, cellSize);
+    u32 layers = cellsAlong(highZ - lowZ, cellSize);
+    uniformGrid.initialize(&cells, lowX, lowY, lowZ, cellSize, columns, rows, layers,
+                           allocateUnsigned(columns * rows * layers + 1), allocateUnsigned(capacity), allocateUnsigned(capacity), count);
+}
+
+void gatherPadded(f32* source, f32* target) {
+    uniformGrid.gather(&cells, source, target);
+    f32x4.store(target + cells.itemCount, f32x4.splat(neighbors.FAR_AWAY));
+}
+
+// Puts the unused places of the boid and predator arrays far outside the box, standing still, so that the kernels,
+// which work on whole arrays, never count them. Call after the host wrote a state.
+export void parkUnused() {
+    u32 index = boidCount;
+    while (index < capacity) {
+        positionX[index] = PARKED;
+        positionY[index] = PARKED;
+        positionZ[index] = PARKED;
+        velocityX[index] = 0.0;
+        velocityY[index] = 0.0;
+        velocityZ[index] = 0.0;
+        index += 1;
+    }
+    u32 predator = cast(u32, parameters[PREDATOR_COUNT]);
+    while (predator < MAXIMUM_PREDATORS) {
+        predators[predator] = PARKED;
+        predators[MAXIMUM_PREDATORS + predator] = PARKED;
+        predators[MAXIMUM_PREDATORS * 2 + predator] = PARKED;
+        predators[MAXIMUM_PREDATORS * 3 + predator] = 0.0;
+        predators[MAXIMUM_PREDATORS * 4 + predator] = 0.0;
+        predators[MAXIMUM_PREDATORS * 5 + predator] = 0.0;
+        predator += 1;
+    }
+}
+
+// The instances of the renderer again, from positions and velocities.
+export void refreshSolids() {
+    boids.writeSolids(solids, positionX, positionY, positionZ, velocityX, velocityY, velocityZ, urgency, colors, COLOR_COUNT,
+                      parameters[FEAR_COLOR], parameters[MINIMUM_SPEED], parameters[MAXIMUM_SPEED],
+                      parameters[BODY_HALF_WIDTH], parameters[BODY_HALF_HEIGHT], parameters[BODY_HALF_LENGTH], boidCount);
+}
+
+void containAll(f32* x, f32* y, f32* z, f32* pullX, f32* pullY, f32* pullZ, u32 length) {
+    f32 margin = parameters[BOUNDS_MARGIN];
+    f32 weight = parameters[BOUNDS_WEIGHT];
+    boids.contain(x, pullX, parameters[BOUNDS_LOW_X], parameters[BOUNDS_HIGH_X], margin, weight, length);
+    boids.contain(y, pullY, parameters[BOUNDS_LOW_Y], parameters[BOUNDS_HIGH_Y], margin, weight, length);
+    boids.contain(z, pullZ, parameters[BOUNDS_LOW_Z], parameters[BOUNDS_HIGH_Z], margin, weight, length);
+}
+
+// Every predator turns toward the middle of the boids it senses, keeps clear of obstacles and stays in the box.
+void movePredators(f32 deltaSeconds, u32 predatorCount, u32 obstacleCount) {
+    f32* x = predators;
+    f32* y = predators + MAXIMUM_PREDATORS;
+    f32* z = predators + MAXIMUM_PREDATORS * 2;
+    f32* pullX = predatorAcceleration;
+    f32* pullY = predatorAcceleration + MAXIMUM_PREDATORS;
+    f32* pullZ = predatorAcceleration + MAXIMUM_PREDATORS * 2;
+    f32 chase = parameters[PREDATOR_ACCELERATION];
+    u32 predator = 0;
+    while (predator < MAXIMUM_PREDATORS) {
+        pullX[predator] = 0.0;
+        pullY[predator] = 0.0;
+        pullZ[predator] = 0.0;
+        if (predator < predatorCount) {
+            boids.sumNear(positionX, positionY, positionZ, x[predator], y[predator], z[predator],
+                          parameters[PREDATOR_SENSE_RADIUS], nearSum, capacity);
+            if (nearSum[3] > 0.0) {
+                f32 towardX = nearSum[0] / nearSum[3] - x[predator];
+                f32 towardY = nearSum[1] / nearSum[3] - y[predator];
+                f32 towardZ = nearSum[2] / nearSum[3] - z[predator];
+                f32 pull = chase / f32.sqrt(f32.max(towardX * towardX + towardY * towardY + towardZ * towardZ, 0.0001));
+                pullX[predator] = towardX * pull;
+                pullY[predator] = towardY * pull;
+                pullZ[predator] = towardZ * pull;
+            }
+        }
+        predator += 1;
+    }
+    boids.avoidObstacles(x, y, z, pullX, pullY, pullZ, obstacles, obstacleCount, parameters[OBSTACLE_MARGIN],
+                         parameters[OBSTACLE_WEIGHT], null, MAXIMUM_PREDATORS);
+    containAll(x, y, z, pullX, pullY, pullZ, MAXIMUM_PREDATORS);
+    boids.integrate(x, y, z, predators + MAXIMUM_PREDATORS * 3, predators + MAXIMUM_PREDATORS * 4, predators + MAXIMUM_PREDATORS * 5,
+                    pullX, pullY, pullZ, chase * 4.0, parameters[PREDATOR_SPEED] * 0.5, parameters[PREDATOR_SPEED],
+                    deltaSeconds, MAXIMUM_PREDATORS);
+}
+
+export void step(f32 deltaSeconds) {
+    u32 obstacleCount = cast(u32, parameters[OBSTACLE_COUNT]);
+    u32 predatorCount = cast(u32, parameters[PREDATOR_COUNT]);
+    uniformGrid.build(&cells, positionX, positionY, positionZ, boidCount);
+    gatherPadded(positionX, sortedX);
+    gatherPadded(positionY, sortedY);
+    gatherPadded(positionZ, sortedZ);
+    gatherPadded(velocityX, sortedVelocityX);
+    gatherPadded(velocityY, sortedVelocityY);
+    gatherPadded(velocityZ, sortedVelocityZ);
+    pairsExamined = boids.accumulate(&cells, sortedX, sortedY, sortedZ, sortedVelocityX, sortedVelocityY, sortedVelocityZ,
+                                     parameters[NEIGHBOR_RADIUS], parameters[SEPARATION_WEIGHT], parameters[ALIGNMENT_WEIGHT],
+                                     parameters[COHESION_WEIGHT], accelerationX, accelerationY, accelerationZ, neighborTotal);
+    neighborLinks = neighborTotal[0];
+
+    boids.avoidObstacles(positionX, positionY, positionZ, accelerationX, accelerationY, accelerationZ, obstacles, obstacleCount,
+                         parameters[OBSTACLE_MARGIN], parameters[OBSTACLE_WEIGHT], null, capacity);
+    u32 predator = 0;
+    while (predator < predatorCount) {
+        f32* shape = predatorShapes + predator * boids.OBSTACLE_FLOATS;
+        shape[0] = predators[predator];
+        shape[1] = predators[MAXIMUM_PREDATORS + predator];
+        shape[2] = predators[MAXIMUM_PREDATORS * 2 + predator];
+        predator += 1;
+    }
+    memory.fill(urgency, 0, capacity * size(f32));
+    boids.avoidObstacles(positionX, positionY, positionZ, accelerationX, accelerationY, accelerationZ, predatorShapes, predatorCount,
+                         parameters[FEAR_RADIUS], parameters[FEAR_WEIGHT], urgency, capacity);
+    containAll(positionX, positionY, positionZ, accelerationX, accelerationY, accelerationZ, capacity);
+    boids.integrate(positionX, positionY, positionZ, velocityX, velocityY, velocityZ, accelerationX, accelerationY, accelerationZ,
+                    parameters[MAXIMUM_ACCELERATION], parameters[MINIMUM_SPEED], parameters[MAXIMUM_SPEED], deltaSeconds, capacity);
+    movePredators(deltaSeconds, predatorCount, obstacleCount);
+    parkUnused();
+
+    u32 afraid = 0;
+    u32 boid = 0;
+    while (boid < boidCount) {
+        afraid += cast(u32, urgency[boid] > 0.1);
+        boid += 1;
+    }
+    frightened = afraid;
+    refreshSolids();
+}

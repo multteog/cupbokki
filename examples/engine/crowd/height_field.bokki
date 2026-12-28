@@ -1,0 +1,91 @@
+// height_field.bokki: a crowd on uneven ground — the height of a terrain grid under any point, and the renderer's instances for walkers standing on it: a box for the body and a sphere for the head.
+//
+// heights holds (columns + 1) × (rows + 1) values at the corners of the cells of a flow_field.Layout; corner number =
+// row * (columns + 1) + column. The plane of the crowd is the ground plane of the world: its x is the world's x, its y
+// the world's z; height is the world's y.
+
+import flowField "crowd/flow_field.bokki";
+import appearance "crowd/appearance.bokki";
+
+export const u32 SOLID_FLOATS = 12;
+const f32 BODY_HALF_WIDTH = 0.85;
+const f32 BODY_HALF_HEIGHT = 1.9;
+const f32 BODY_HALF_DEPTH = 0.6;
+const f32 HEAD_RADIUS = 0.75;
+const f32 STANDING_SPEED_SQUARED = 0.0001;
+
+// The height of the ground at a point of the plane, blended from the four corners of its cell.
+export f32 sample(flowField.Layout layout, f32* heights, f32 x, f32 y) {
+    f32 column = f32.min(f32.max((x - layout.originX) * layout.inverseCellSize, 0.0), cast(f32, layout.columns) - 0.001);
+    f32 row = f32.min(f32.max((y - layout.originY) * layout.inverseCellSize, 0.0), cast(f32, layout.rows) - 0.001);
+    u32 baseColumn = cast(u32, column);
+    u32 baseRow = cast(u32, row);
+    f32 shareX = column - cast(f32, baseColumn);
+    f32 shareY = row - cast(f32, baseRow);
+    u32 corner = baseRow * (layout.columns + 1) + baseColumn;
+    u32 upper = corner + layout.columns + 1;
+    f32 lower = heights[corner] + (heights[corner + 1] - heights[corner]) * shareX;
+    f32 higher = heights[upper] + (heights[upper + 1] - heights[upper]) * shareX;
+    return lower + (higher - lower) * shareY;
+}
+
+// bodies and heads: 12 floats per agent in the solid layout of the 3D renderer. A walker is as wide as its radius
+// says, faces the way it moves and stands on the ground; the body takes its color from the palette (appearance.colorOf).
+export void writeWalkers(f32* bodies, f32* heads, flowField.Layout layout, f32* heights, f32* positionX, f32* positionY,
+                         f32* velocityX, f32* velocityY, f32* radius, u32* group, u32* state, f32* palette,
+                         u32 colorMode, f32 inverseTopSpeed, f32 headColor, u32 count) {
+    u32 agent = 0;
+    while (agent < count) {
+        f32* body = bodies + agent * SOLID_FLOATS;
+        f32* head = heads + agent * SOLID_FLOATS;
+        f32 x = positionX[agent];
+        f32 z = positionY[agent];
+        f32 ground = sample(layout, heights, x, z);
+        f32 width = radius[agent];
+        f32 directionX = velocityX[agent];
+        f32 directionZ = velocityY[agent];
+        f32 speedSquared = directionX * directionX + directionZ * directionZ;
+        f32 speed = f32.sqrt(speedSquared);
+        f32 halfHeight = width * BODY_HALF_HEIGHT;
+        body[0] = x;
+        body[1] = ground + halfHeight;
+        body[2] = z;
+        body[3] = appearance.colorOf(palette, colorMode, group[agent], state[agent], speed, inverseTopSpeed);
+        body[4] = width * BODY_HALF_WIDTH;
+        body[5] = halfHeight;
+        body[6] = width * BODY_HALF_DEPTH;
+        body[7] = 0.0;
+        // A turn about the vertical axis that takes the z axis to the walking direction; none while standing.
+        f32 turn = 0.0;
+        f32 real = 1.0;
+        if (speedSquared > STANDING_SPEED_SQUARED) {
+            turn = directionX / speed;
+            real = 1.0 + directionZ / speed;
+            if (real < 0.0001) {
+                turn = 1.0;
+                real = 0.0;
+            }
+            f32 inverseLength = 1.0 / f32.sqrt(turn * turn + real * real);
+            turn = turn * inverseLength;
+            real = real * inverseLength;
+        }
+        body[8] = 0.0;
+        body[9] = turn;
+        body[10] = 0.0;
+        body[11] = real;
+        f32 headRadius = width * HEAD_RADIUS;
+        head[0] = x;
+        head[1] = ground + halfHeight * 2.0 + headRadius * 0.8;
+        head[2] = z;
+        head[3] = headColor;
+        head[4] = headRadius;
+        head[5] = headRadius;
+        head[6] = headRadius;
+        head[7] = 0.0;
+        head[8] = 0.0;
+        head[9] = 0.0;
+        head[10] = 0.0;
+        head[11] = 1.0;
+        agent += 1;
+    }
+}

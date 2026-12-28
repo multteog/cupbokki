@@ -1,0 +1,72 @@
+// grid_line_of_sight.bokki: integer visibility between cell centers and string pulling of a cell path.
+//
+// hasLineOfSight walks every cell the segment between two cell centers passes through; where the segment goes exactly
+// through a corner, both cells beside the corner must be free, the rule grid_search has for diagonal steps.
+// smoothPath keeps a cell of the path only where the next one cannot be seen from the last kept cell. output may be the
+// path itself. Consecutive cells of the path must see each other, as the cells of grid_search and the jump points do.
+// exports  hasLineOfSight smoothPath
+
+export i32 hasLineOfSight(u8* cells, u32 width, u32 fromCell, u32 toCell) {
+    i32 distanceX = cast(i32, toCell % width) - cast(i32, fromCell % width);
+    i32 distanceY = cast(i32, toCell / width) - cast(i32, fromCell / width);
+    u32 stepX = 1;
+    u32 stepY = width;
+    if (distanceX < 0) {
+        distanceX = -distanceX;
+        stepX = 0xFFFFFFFF;
+    }
+    if (distanceY < 0) {
+        distanceY = -distanceY;
+        stepY = 0 - width;
+    }
+    u32 cell = fromCell;
+    i32 remaining = distanceX + distanceY;
+    i32 error = distanceX - distanceY;
+    distanceX *= 2;
+    distanceY *= 2;
+    while (remaining > 0) {
+        if (error > 0) {
+            cell += stepX;
+            error -= distanceY;
+            remaining -= 1;
+        } else if (error < 0) {
+            cell += stepY;
+            error += distanceX;
+            remaining -= 1;
+        } else {
+            if (cells[cell + stepX] == 0 || cells[cell + stepY] == 0) {
+                return 0;
+            }
+            cell += stepX + stepY;
+            error += distanceX - distanceY;
+            remaining -= 2;
+        }
+        if (cells[cell] == 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+export u32 smoothPath(u8* cells, u32 width, u32* path, u32 pathLength, u32* output) {
+    if (pathLength == 0) {
+        return 0;
+    }
+    u32 anchor = path[0];
+    u32 count = 1;
+    output[0] = anchor;
+    u32 index = 2;
+    while (index < pathLength) {
+        if (hasLineOfSight(cells, width, anchor, path[index]) == 0) {
+            anchor = path[index - 1];
+            output[count] = anchor;
+            count += 1;
+        }
+        index += 1;
+    }
+    if (pathLength > 1) {
+        output[count] = path[pathLength - 1];
+        count += 1;
+    }
+    return count;
+}

@@ -1,0 +1,103 @@
+// contact_coloring.bokki: gives every contact a slot so that the four contacts of a group never share a moving body.
+//
+// struct   Coloring  contactSlot[contact] is the slot of a contact; slots 0 … groupCount * 4 - 1 form groups of four that
+//                    a solver may process as one vector; slots from there up to slotCount hold the contacts that found
+//                    no free color and are solved one at a time. paddingSlots lists the paddingCount slots of the groups
+//                    that hold no contact; a solver fills them with a contact that does nothing.
+// exports  create(bodySlots, contactCapacity)   slotCapacity(contactCapacity)
+//          assign(coloring, contactBodies, contactCount, inverseMass)
+//
+// A color is a set of contacts in which every moving body appears at most once (greedy: the lowest color both bodies still
+// have free, as a bit mask of COLOR_COUNT bits per body). Bodies without mass never change, so they block nothing. The
+// contacts of a color are laid out consecutively and each color is padded to a multiple of four.
+
+import arena "memory/arena.bokki";
+
+export const u32 COLOR_COUNT = 32;
+export const u32 LANE_COUNT = 4;
+export const u32 PADDING_LIMIT = 96;
+
+export struct Coloring {
+    u32* bodyColors;
+    u32* contactSlot;
+    u32* paddingSlots;
+    u32 bodySlots;
+    u32 paddingCount;
+    u32 groupCount;
+    u32 slotCount;
+}
+
+u32[33] colorCursor;
+
+export u32 slotCapacity(u32 contactCapacity) {
+    return (contactCapacity + PADDING_LIMIT + 2 * LANE_COUNT) & ~3;
+}
+
+export Coloring* create(u32 bodySlots, u32 contactCapacity) {
+    Coloring* coloring = cast(Coloring*, arena.allocateZeroed(size(Coloring), 16));
+    coloring.bodyColors = arena.allocateUnsigned(bodySlots);
+    coloring.contactSlot = arena.allocateUnsigned(contactCapacity);
+    coloring.paddingSlots = arena.allocateUnsigned(PADDING_LIMIT);
+    coloring.bodySlots = bodySlots;
+    return coloring;
+}
+
+export void assign(Coloring* coloring, u32* contactBodies, u32 contactCount, f32* inverseMass) {
+    u32* bodyColors = coloring.bodyColors;
+    u32* contactSlot = coloring.contactSlot;
+    memory.fill(bodyColors, 0, coloring.bodySlots * size(u32));
+    u32 color = 0;
+    while (color <= COLOR_COUNT) {
+        colorCursor[color] = 0;
+        color += 1;
+    }
+
+    u32 contactIndex = 0;
+    while (contactIndex < contactCount) {
+        u32 bodyA = contactBodies[contactIndex * 2];
+        u32 bodyB = contactBodies[contactIndex * 2 + 1];
+        u32 free = ~(bodyColors[bodyA] | bodyColors[bodyB]);
+        color = COLOR_COUNT;
+        if (free != 0) {
+            color = u32.ctz(free);
+            u32 bit = cast(u32, 1) << color;
+            if (inverseMass[bodyA] > 0.0) {
+                bodyColors[bodyA] = bodyColors[bodyA] | bit;
+            }
+            if (inverseMass[bodyB] > 0.0) {
+                bodyColors[bodyB] = bodyColors[bodyB] | bit;
+            }
+        }
+        contactSlot[contactIndex] = color;
+        colorCursor[color] += 1;
+        contactIndex += 1;
+    }
+
+    u32* paddingSlots = coloring.paddingSlots;
+    u32 paddingCount = 0;
+    u32 running = 0;
+    color = 0;
+    while (color < COLOR_COUNT) {
+        u32 end = running + colorCursor[color];
+        colorCursor[color] = running;
+        running = (end + 3) & ~3;
+        while (end < running) {
+            paddingSlots[paddingCount] = end;
+            paddingCount += 1;
+            end += 1;
+        }
+        color += 1;
+    }
+    coloring.paddingCount = paddingCount;
+    coloring.groupCount = running / LANE_COUNT;
+    coloring.slotCount = running + colorCursor[COLOR_COUNT];
+    colorCursor[COLOR_COUNT] = running;
+
+    contactIndex = 0;
+    while (contactIndex < contactCount) {
+        color = contactSlot[contactIndex];
+        contactSlot[contactIndex] = colorCursor[color];
+        colorCursor[color] += 1;
+        contactIndex += 1;
+    }
+}

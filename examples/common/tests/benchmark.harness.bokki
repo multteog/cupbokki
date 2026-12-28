@@ -1,0 +1,150 @@
+// benchmark.harness.bokki: the kernels that benchmark.js times, each with its whole loop inside WebAssembly.
+import arena "memory/arena.bokki";
+import simd "math/simd.bokki";
+import matrix4 "math/matrix4.bokki";
+import trigonometry "math/trigonometry.bokki";
+import vector3 "math/vector3.bokki";
+import random "random/random.bokki";
+import binaryHeap "collections/binary_heap.bokki";
+import sort "collections/sort.bokki";
+import uniformGrid2 "collections/uniform_grid2.bokki";
+import uniformGrid3 "collections/uniform_grid3.bokki";
+import ray3 "geometry/ray3.bokki";
+
+export u32 allocateFloats(u32 count) {
+    return cast(u32, arena.allocateFloats(count));
+}
+
+export u32 allocateUnsigned(u32 count) {
+    return cast(u32, arena.allocateUnsigned(count));
+}
+
+export void addScaled(f32* target, f32* source, f32 factor, u32 count) {
+    simd.addScaled(target, source, factor, count);
+}
+
+// The same kernel without f32x4, to show what the vector instructions alone are worth.
+export void addScaledScalar(f32* target, f32* source, f32 factor, u32 count) {
+    u32 index = 0;
+    while (index < count) {
+        target[index] = target[index] + source[index] * factor;
+        index += 1;
+    }
+}
+
+export f32 dot(f32* left, f32* right, u32 count) {
+    return simd.dot(left, right, count);
+}
+
+export void integrate(f32* positions, f32* velocities, f32* accelerations, f32 timeStep, u32 count) {
+    simd.integrate(positions, velocities, accelerations, timeStep, count);
+}
+
+export void radixSort(u32* keys, u32* values, u32* scratchKeys, u32* scratchValues, u32 count) {
+    sort.radixSort(keys, values, scratchKeys, scratchValues, count);
+}
+
+export void quickSortFloat(f32* keys, u32* values, u32 count) {
+    sort.quickSortFloat(keys, values, count);
+}
+
+// Pushes every key, then pops everything; the result mixes the order of the popped values.
+export u32 heapPushPop(f32* keys, u32 count, f32* heapKeys, u32* heapValues) {
+    binaryHeap.BinaryHeap heap;
+    binaryHeap.initialize(&heap, heapKeys, heapValues, count);
+    u32 index = 0;
+    while (index < count) {
+        binaryHeap.push(&heap, keys[index], index);
+        index += 1;
+    }
+    u32 checksum = 0;
+    while (!binaryHeap.isEmpty(&heap)) {
+        checksum = checksum * 31 + binaryHeap.pop(&heap);
+    }
+    return checksum;
+}
+
+// Builds the grid and counts, for every point, the points within radius of it.
+export u32 gridNeighbors2(f32* positionsX, f32* positionsY, u32 count, f32 cellSize, u32 columns, u32 rows, f32 radius,
+                          u32* cellStart, u32* cellItems, u32* itemCell, u32* results, u32 limit) {
+    uniformGrid2.UniformGrid2 grid;
+    uniformGrid2.initialize(&grid, 0.0, 0.0, cellSize, columns, rows, cellStart, cellItems, itemCell, count);
+    uniformGrid2.build(&grid, positionsX, positionsY, count);
+    u32 total = 0;
+    u32 index = 0;
+    while (index < count) {
+        total += uniformGrid2.queryCircle(&grid, positionsX[index], positionsY[index], radius, positionsX, positionsY, results, limit);
+        index += 1;
+    }
+    return total;
+}
+
+export void gridBuild2(f32* positionsX, f32* positionsY, u32 count, f32 cellSize, u32 columns, u32 rows,
+                       u32* cellStart, u32* cellItems, u32* itemCell) {
+    uniformGrid2.UniformGrid2 grid;
+    uniformGrid2.initialize(&grid, 0.0, 0.0, cellSize, columns, rows, cellStart, cellItems, itemCell, count);
+    uniformGrid2.build(&grid, positionsX, positionsY, count);
+}
+
+export u32 gridNeighbors3(f32* positionsX, f32* positionsY, f32* positionsZ, u32 count, f32 cellSize, u32 cellsPerSide, f32 radius,
+                          u32* cellStart, u32* cellItems, u32* itemCell, u32* results, u32 limit) {
+    uniformGrid3.UniformGrid3 grid;
+    uniformGrid3.initialize(&grid, 0.0, 0.0, 0.0, cellSize, cellsPerSide, cellsPerSide, cellsPerSide, cellStart, cellItems, itemCell, count);
+    uniformGrid3.build(&grid, positionsX, positionsY, positionsZ, count);
+    u32 total = 0;
+    u32 index = 0;
+    while (index < count) {
+        total += uniformGrid3.querySphere(&grid, positionsX[index], positionsY[index], positionsZ[index], radius,
+                                          positionsX, positionsY, positionsZ, results, limit);
+        index += 1;
+    }
+    return total;
+}
+
+// rays hold 6 floats each (origin, direction), triangles 9 floats each; the result is the sum of the nearest hits.
+export f32 rayTriangles(f32* rays, u32 rayCount, f32* triangles, u32 triangleCount) {
+    f32 total = 0.0;
+    u32 rayIndex = 0;
+    while (rayIndex < rayCount) {
+        f32* ray = rays + rayIndex * 6;
+        vector3.Vector3 origin = vector3.load(ray);
+        vector3.Vector3 direction = vector3.load(ray + 3);
+        f32 nearest = 1.0 / 0.0;
+        u32 triangleIndex = 0;
+        while (triangleIndex < triangleCount) {
+            f32* corner = triangles + triangleIndex * 9;
+            nearest = f32.min(nearest, ray3.intersectTriangle(origin, direction, vector3.load(corner), vector3.load(corner + 3), vector3.load(corner + 6)));
+            triangleIndex += 1;
+        }
+        if (nearest < 1.0 / 0.0) {
+            total += nearest;
+        }
+        rayIndex += 1;
+    }
+    return total;
+}
+
+// accumulator = accumulator * matrices[i] for every matrix; all are 16 floats.
+export void matrixChain(f32* accumulator, f32* matrices, u32 count) {
+    u32 index = 0;
+    while (index < count) {
+        matrix4.multiply(accumulator, accumulator, matrices + index * 16);
+        index += 1;
+    }
+}
+
+export f32 sineSum(f32* angles, u32 count) {
+    f32 total = 0.0;
+    u32 index = 0;
+    while (index < count) {
+        total += trigonometry.sin(angles[index]);
+        index += 1;
+    }
+    return total;
+}
+
+export void randomFill(u32 seedValue, f32* target, u32 count) {
+    random.Generator generator;
+    random.seed(&generator, seedValue);
+    random.fillFloats(&generator, target, count, 0.0, 1.0);
+}

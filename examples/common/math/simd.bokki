@@ -1,0 +1,381 @@
+// simd.bokki: whole-array f32 kernels, four elements at a time with f32x4 and one at a time for the rest.
+//
+// elementwise  fill copy add subtract multiply scale addScaled multiplyAdd clamp
+// reductions   sum dot sumOfSquares minimumOf maximumOf countBelow
+// geometry     squaredDistances2 squaredDistances3 lengths2 lengths3 normalize2 normalize3 integrate
+//
+// count is a number of elements. Arrays need no alignment. A target may be the same array as a source, but must not
+// overlap one in any other way. simd.js computes in the same order, so results are the same bit for bit: reductions keep
+// four running values (elements 0 4 8 …, 1 5 9 …, and so on), join them as (first + second) + (third + fourth) and
+// then add the remaining elements one by one.
+
+export void fill(f32* target, f32 value, u32 count) {
+    f32x4 values = f32x4.splat(value);
+    u32 index = 0;
+    u32 vectorEnd = count & ~3;
+    while (index < vectorEnd) {
+        f32x4.store(target + index, values);
+        index += 4;
+    }
+    while (index < count) {
+        target[index] = value;
+        index += 1;
+    }
+}
+
+export void copy(f32* target, f32* source, u32 count) {
+    memory.copy(target, source, count * size(f32));
+}
+
+// target = left + right
+export void add(f32* target, f32* left, f32* right, u32 count) {
+    u32 index = 0;
+    u32 vectorEnd = count & ~3;
+    while (index < vectorEnd) {
+        f32x4.store(target + index, f32x4.load(left + index) + f32x4.load(right + index));
+        index += 4;
+    }
+    while (index < count) {
+        target[index] = left[index] + right[index];
+        index += 1;
+    }
+}
+
+// target = left - right
+export void subtract(f32* target, f32* left, f32* right, u32 count) {
+    u32 index = 0;
+    u32 vectorEnd = count & ~3;
+    while (index < vectorEnd) {
+        f32x4.store(target + index, f32x4.load(left + index) - f32x4.load(right + index));
+        index += 4;
+    }
+    while (index < count) {
+        target[index] = left[index] - right[index];
+        index += 1;
+    }
+}
+
+// target = left * right
+export void multiply(f32* target, f32* left, f32* right, u32 count) {
+    u32 index = 0;
+    u32 vectorEnd = count & ~3;
+    while (index < vectorEnd) {
+        f32x4.store(target + index, f32x4.load(left + index) * f32x4.load(right + index));
+        index += 4;
+    }
+    while (index < count) {
+        target[index] = left[index] * right[index];
+        index += 1;
+    }
+}
+
+// target = source * factor
+export void scale(f32* target, f32* source, f32 factor, u32 count) {
+    f32x4 factors = f32x4.splat(factor);
+    u32 index = 0;
+    u32 vectorEnd = count & ~3;
+    while (index < vectorEnd) {
+        f32x4.store(target + index, f32x4.load(source + index) * factors);
+        index += 4;
+    }
+    while (index < count) {
+        target[index] = source[index] * factor;
+        index += 1;
+    }
+}
+
+// target += source * factor
+export void addScaled(f32* target, f32* source, f32 factor, u32 count) {
+    f32x4 factors = f32x4.splat(factor);
+    u32 index = 0;
+    u32 vectorEnd = count & ~3;
+    while (index < vectorEnd) {
+        f32x4.store(target + index, f32x4.load(target + index) + f32x4.load(source + index) * factors);
+        index += 4;
+    }
+    while (index < count) {
+        target[index] = target[index] + source[index] * factor;
+        index += 1;
+    }
+}
+
+// target += left * right
+export void multiplyAdd(f32* target, f32* left, f32* right, u32 count) {
+    u32 index = 0;
+    u32 vectorEnd = count & ~3;
+    while (index < vectorEnd) {
+        f32x4.store(target + index, f32x4.load(target + index) + f32x4.load(left + index) * f32x4.load(right + index));
+        index += 4;
+    }
+    while (index < count) {
+        target[index] = target[index] + left[index] * right[index];
+        index += 1;
+    }
+}
+
+// target = min(max(source, low), high)
+export void clamp(f32* target, f32* source, f32 low, f32 high, u32 count) {
+    f32x4 lows = f32x4.splat(low);
+    f32x4 highs = f32x4.splat(high);
+    u32 index = 0;
+    u32 vectorEnd = count & ~3;
+    while (index < vectorEnd) {
+        f32x4.store(target + index, f32x4.min(f32x4.max(f32x4.load(source + index), lows), highs));
+        index += 4;
+    }
+    while (index < count) {
+        target[index] = f32.min(f32.max(source[index], low), high);
+        index += 1;
+    }
+}
+
+export f32 sum(f32* source, u32 count) {
+    f32x4 totals = f32x4.splat(0.0);
+    u32 index = 0;
+    u32 vectorEnd = count & ~3;
+    while (index < vectorEnd) {
+        totals += f32x4.load(source + index);
+        index += 4;
+    }
+    f32 total = f32x4.reduce_add(totals);
+    while (index < count) {
+        total += source[index];
+        index += 1;
+    }
+    return total;
+}
+
+export f32 dot(f32* left, f32* right, u32 count) {
+    f32x4 totals = f32x4.splat(0.0);
+    u32 index = 0;
+    u32 vectorEnd = count & ~3;
+    while (index < vectorEnd) {
+        totals += f32x4.load(left + index) * f32x4.load(right + index);
+        index += 4;
+    }
+    f32 total = f32x4.reduce_add(totals);
+    while (index < count) {
+        total += left[index] * right[index];
+        index += 1;
+    }
+    return total;
+}
+
+export f32 sumOfSquares(f32* source, u32 count) {
+    f32x4 totals = f32x4.splat(0.0);
+    u32 index = 0;
+    u32 vectorEnd = count & ~3;
+    while (index < vectorEnd) {
+        f32x4 values = f32x4.load(source + index);
+        totals += values * values;
+        index += 4;
+    }
+    f32 total = f32x4.reduce_add(totals);
+    while (index < count) {
+        total += source[index] * source[index];
+        index += 1;
+    }
+    return total;
+}
+
+// Positive infinity for an empty array.
+export f32 minimumOf(f32* source, u32 count) {
+    f32x4 lowest = f32x4.splat(1.0 / 0.0);
+    u32 index = 0;
+    u32 vectorEnd = count & ~3;
+    while (index < vectorEnd) {
+        lowest = f32x4.min(lowest, f32x4.load(source + index));
+        index += 4;
+    }
+    f32 result = f32x4.reduce_min(lowest);
+    while (index < count) {
+        result = f32.min(result, source[index]);
+        index += 1;
+    }
+    return result;
+}
+
+// Negative infinity for an empty array.
+export f32 maximumOf(f32* source, u32 count) {
+    f32x4 highest = f32x4.splat(-1.0 / 0.0);
+    u32 index = 0;
+    u32 vectorEnd = count & ~3;
+    while (index < vectorEnd) {
+        highest = f32x4.max(highest, f32x4.load(source + index));
+        index += 4;
+    }
+    f32 result = f32x4.reduce_max(highest);
+    while (index < count) {
+        result = f32.max(result, source[index]);
+        index += 1;
+    }
+    return result;
+}
+
+// How many elements are below limit.
+export u32 countBelow(f32* source, f32 limit, u32 count) {
+    f32x4 limits = f32x4.splat(limit);
+    u32 found = 0;
+    u32 index = 0;
+    u32 vectorEnd = count & ~3;
+    while (index < vectorEnd) {
+        found += u32.popcnt(i32x4.bitmask(f32x4.load(source + index) < limits));
+        index += 4;
+    }
+    while (index < count) {
+        if (source[index] < limit) {
+            found += 1;
+        }
+        index += 1;
+    }
+    return found;
+}
+
+// target[i] = squared distance from (pointX, pointY) to (sourceX[i], sourceY[i])
+export void squaredDistances2(f32* target, f32* sourceX, f32* sourceY, f32 pointX, f32 pointY, u32 count) {
+    f32x4 pointsX = f32x4.splat(pointX);
+    f32x4 pointsY = f32x4.splat(pointY);
+    u32 index = 0;
+    u32 vectorEnd = count & ~3;
+    while (index < vectorEnd) {
+        f32x4 differencesX = f32x4.load(sourceX + index) - pointsX;
+        f32x4 differencesY = f32x4.load(sourceY + index) - pointsY;
+        f32x4.store(target + index, differencesX * differencesX + differencesY * differencesY);
+        index += 4;
+    }
+    while (index < count) {
+        f32 differenceX = sourceX[index] - pointX;
+        f32 differenceY = sourceY[index] - pointY;
+        target[index] = differenceX * differenceX + differenceY * differenceY;
+        index += 1;
+    }
+}
+
+export void squaredDistances3(f32* target, f32* sourceX, f32* sourceY, f32* sourceZ, f32 pointX, f32 pointY, f32 pointZ, u32 count) {
+    f32x4 pointsX = f32x4.splat(pointX);
+    f32x4 pointsY = f32x4.splat(pointY);
+    f32x4 pointsZ = f32x4.splat(pointZ);
+    u32 index = 0;
+    u32 vectorEnd = count & ~3;
+    while (index < vectorEnd) {
+        f32x4 differencesX = f32x4.load(sourceX + index) - pointsX;
+        f32x4 differencesY = f32x4.load(sourceY + index) - pointsY;
+        f32x4 differencesZ = f32x4.load(sourceZ + index) - pointsZ;
+        f32x4.store(target + index, differencesX * differencesX + differencesY * differencesY + differencesZ * differencesZ);
+        index += 4;
+    }
+    while (index < count) {
+        f32 differenceX = sourceX[index] - pointX;
+        f32 differenceY = sourceY[index] - pointY;
+        f32 differenceZ = sourceZ[index] - pointZ;
+        target[index] = differenceX * differenceX + differenceY * differenceY + differenceZ * differenceZ;
+        index += 1;
+    }
+}
+
+// target[i] = length of (sourceX[i], sourceY[i])
+export void lengths2(f32* target, f32* sourceX, f32* sourceY, u32 count) {
+    u32 index = 0;
+    u32 vectorEnd = count & ~3;
+    while (index < vectorEnd) {
+        f32x4 valuesX = f32x4.load(sourceX + index);
+        f32x4 valuesY = f32x4.load(sourceY + index);
+        f32x4.store(target + index, f32x4.sqrt(valuesX * valuesX + valuesY * valuesY));
+        index += 4;
+    }
+    while (index < count) {
+        target[index] = f32.sqrt(sourceX[index] * sourceX[index] + sourceY[index] * sourceY[index]);
+        index += 1;
+    }
+}
+
+export void lengths3(f32* target, f32* sourceX, f32* sourceY, f32* sourceZ, u32 count) {
+    u32 index = 0;
+    u32 vectorEnd = count & ~3;
+    while (index < vectorEnd) {
+        f32x4 valuesX = f32x4.load(sourceX + index);
+        f32x4 valuesY = f32x4.load(sourceY + index);
+        f32x4 valuesZ = f32x4.load(sourceZ + index);
+        f32x4.store(target + index, f32x4.sqrt(valuesX * valuesX + valuesY * valuesY + valuesZ * valuesZ));
+        index += 4;
+    }
+    while (index < count) {
+        target[index] = f32.sqrt(sourceX[index] * sourceX[index] + sourceY[index] * sourceY[index] + sourceZ[index] * sourceZ[index]);
+        index += 1;
+    }
+}
+
+// Makes every (valuesX[i], valuesY[i]) a unit vector in place; a vector of length zero stays zero.
+export void normalize2(f32* valuesX, f32* valuesY, u32 count) {
+    f32x4 zeros = f32x4.splat(0.0);
+    f32x4 ones = f32x4.splat(1.0);
+    u32 index = 0;
+    u32 vectorEnd = count & ~3;
+    while (index < vectorEnd) {
+        f32x4 lanesX = f32x4.load(valuesX + index);
+        f32x4 lanesY = f32x4.load(valuesY + index);
+        f32x4 magnitudes = f32x4.sqrt(lanesX * lanesX + lanesY * lanesY);
+        f32x4 inverses = f32x4.reinterpret(i32x4.reinterpret(ones / magnitudes) & (magnitudes > zeros));
+        f32x4.store(valuesX + index, lanesX * inverses);
+        f32x4.store(valuesY + index, lanesY * inverses);
+        index += 4;
+    }
+    while (index < count) {
+        f32 magnitude = f32.sqrt(valuesX[index] * valuesX[index] + valuesY[index] * valuesY[index]);
+        f32 inverse = 0.0;
+        if (magnitude > 0.0) {
+            inverse = 1.0 / magnitude;
+        }
+        valuesX[index] = valuesX[index] * inverse;
+        valuesY[index] = valuesY[index] * inverse;
+        index += 1;
+    }
+}
+
+export void normalize3(f32* valuesX, f32* valuesY, f32* valuesZ, u32 count) {
+    f32x4 zeros = f32x4.splat(0.0);
+    f32x4 ones = f32x4.splat(1.0);
+    u32 index = 0;
+    u32 vectorEnd = count & ~3;
+    while (index < vectorEnd) {
+        f32x4 lanesX = f32x4.load(valuesX + index);
+        f32x4 lanesY = f32x4.load(valuesY + index);
+        f32x4 lanesZ = f32x4.load(valuesZ + index);
+        f32x4 magnitudes = f32x4.sqrt(lanesX * lanesX + lanesY * lanesY + lanesZ * lanesZ);
+        f32x4 inverses = f32x4.reinterpret(i32x4.reinterpret(ones / magnitudes) & (magnitudes > zeros));
+        f32x4.store(valuesX + index, lanesX * inverses);
+        f32x4.store(valuesY + index, lanesY * inverses);
+        f32x4.store(valuesZ + index, lanesZ * inverses);
+        index += 4;
+    }
+    while (index < count) {
+        f32 magnitude = f32.sqrt(valuesX[index] * valuesX[index] + valuesY[index] * valuesY[index] + valuesZ[index] * valuesZ[index]);
+        f32 inverse = 0.0;
+        if (magnitude > 0.0) {
+            inverse = 1.0 / magnitude;
+        }
+        valuesX[index] = valuesX[index] * inverse;
+        valuesY[index] = valuesY[index] * inverse;
+        valuesZ[index] = valuesZ[index] * inverse;
+        index += 1;
+    }
+}
+
+// One step of motion: velocities += accelerations * timeStep, then positions += velocities * timeStep.
+export void integrate(f32* positions, f32* velocities, f32* accelerations, f32 timeStep, u32 count) {
+    f32x4 steps = f32x4.splat(timeStep);
+    u32 index = 0;
+    u32 vectorEnd = count & ~3;
+    while (index < vectorEnd) {
+        f32x4 moved = f32x4.load(velocities + index) + f32x4.load(accelerations + index) * steps;
+        f32x4.store(velocities + index, moved);
+        f32x4.store(positions + index, f32x4.load(positions + index) + moved * steps);
+        index += 4;
+    }
+    while (index < count) {
+        f32 velocity = velocities[index] + accelerations[index] * timeStep;
+        velocities[index] = velocity;
+        positions[index] = positions[index] + velocity * timeStep;
+        index += 1;
+    }
+}

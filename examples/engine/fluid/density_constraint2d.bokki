@@ -1,0 +1,194 @@
+// density_constraint2d.bokki: one Jacobi iteration of the density constraint over the sorted particles, four neighbors per f32x4.
+//
+// kernel      weight = 1 - distance / radius inside the radius; density = sum of weight², gradient = 2 weight / radius toward the neighbor
+// constraint  C = max(density / restDensity - 1, 0);  lambda = -C / (sum of squared gradients + relaxation)
+// correction  delta = sum over neighbors of (lambda + neighbor lambda) * gradient
+//
+// A run of neighbor slots is read four at a time; the lanes past the end of the run are switched off by a lane mask, and
+// the sorted arrays carry four spare elements so the last read stays inside them.
+
+import fluid2d "fluid2d.bokki";
+
+const f32 MINIMUM_DISTANCE = 0.000001;
+
+// lambdas[slot] for every particle, and the number of neighbor pairs within the radius in fluid.pairCount.
+export void computeLambdas(fluid2d.Fluid2* fluid) {
+    f32* sortedX = fluid.sortedX;
+    f32* sortedY = fluid.sortedY;
+    f32* lambdas = fluid.lambdas;
+    u32* cellStart = fluid.grid.cellStart;
+    u32 columns = fluid.columns;
+    u32 rows = fluid.rows;
+    f32 restDensity = fluid.restDensity;
+    f32 gradientScale = 2.0 / (fluid.radius * restDensity);
+    f32 gradientScaleSquared = gradientScale * gradientScale;
+    f32 inverseRestDensity = 1.0 / restDensity;
+    f32 relaxation = fluid.relaxation;
+    f32x4 inverseRadius = f32x4.splat(1.0 / fluid.radius);
+    f32x4 ones = f32x4.splat(1.0);
+    f32x4 zeros = f32x4.splat(0.0);
+    f32x4 minimumDistance = f32x4.splat(MINIMUM_DISTANCE);
+    i32x4 laneNumbers = i32x4.make(0, 1, 2, 3);
+    u32 inRange = 0;
+    u32 row = 0;
+    while (row < rows) {
+        u32 firstRow = row;
+        if (row > 0) {
+            firstRow = row - 1;
+        }
+        u32 lastRow = row;
+        if (row + 1 < rows) {
+            lastRow = row + 1;
+        }
+        u32 column = 0;
+        while (column < columns) {
+            u32 cell = row * columns + column;
+            u32 slotEnd = cellStart[cell + 1];
+            u32 firstColumn = column;
+            if (column > 0) {
+                firstColumn = column - 1;
+            }
+            u32 lastColumn = column;
+            if (column + 1 < columns) {
+                lastColumn = column + 1;
+            }
+            u32 slot = cellStart[cell];
+            while (slot < slotEnd) {
+                f32x4 centerX = f32x4.splat(sortedX[slot]);
+                f32x4 centerY = f32x4.splat(sortedY[slot]);
+                f32x4 densities = zeros;
+                f32x4 gradientsX = zeros;
+                f32x4 gradientsY = zeros;
+                f32x4 squares = zeros;
+                u32 neighborRow = firstRow;
+                while (neighborRow <= lastRow) {
+                    u32 rowBase = neighborRow * columns;
+                    u32 end = cellStart[rowBase + lastColumn + 1];
+                    u32 neighbor = cellStart[rowBase + firstColumn];
+                    while (neighbor < end) {
+                        f32x4 differenceX = centerX - f32x4.load(sortedX + neighbor);
+                        f32x4 differenceY = centerY - f32x4.load(sortedY + neighbor);
+                        f32x4 distance = f32x4.sqrt(differenceX * differenceX + differenceY * differenceY);
+                        i32x4 insideRun = i32x4.splat(cast(i32, end - neighbor)) > laneNumbers;
+                        f32x4 weight = f32x4.reinterpret(i32x4.reinterpret(f32x4.pmax(ones - distance * inverseRadius, zeros)) & insideRun);
+                        f32x4 directionWeight = weight / f32x4.pmax(distance, minimumDistance);
+                        f32x4 pullX = differenceX * directionWeight;
+                        f32x4 pullY = differenceY * directionWeight;
+                        densities += weight * weight;
+                        gradientsX += pullX;
+                        gradientsY += pullY;
+                        squares += pullX * pullX + pullY * pullY;
+                        inRange += u32.popcnt(i32x4.bitmask(weight > zeros));
+                        neighbor += 4;
+                    }
+                    neighborRow += 1;
+                }
+                f32 gradientX = f32x4.reduce_add(gradientsX);
+                f32 gradientY = f32x4.reduce_add(gradientsY);
+                f32 constraint = f32.max(f32x4.reduce_add(densities) * inverseRestDensity - 1.0, 0.0);
+                f32 gradientSum = gradientScaleSquared * (f32x4.reduce_add(squares) + gradientX * gradientX + gradientY * gradientY);
+                lambdas[slot] = -constraint / (gradientSum + relaxation);
+                slot += 1;
+            }
+            column += 1;
+        }
+        row += 1;
+    }
+    fluid.pairCount = (inRange - fluid.count) / 2;
+}
+
+// deltaX[slot], deltaY[slot]: the position correction of every particle from the lambdas.
+export void computeDeltas(fluid2d.Fluid2* fluid) {
+    f32* sortedX = fluid.sortedX;
+    f32* sortedY = fluid.sortedY;
+    f32* lambdas = fluid.lambdas;
+    f32* deltaX = fluid.deltaX;
+    f32* deltaY = fluid.deltaY;
+    u32* cellStart = fluid.grid.cellStart;
+    u32 columns = fluid.columns;
+    u32 rows = fluid.rows;
+    f32 gradientScale = 2.0 / (fluid.radius * fluid.restDensity);
+    f32x4 inverseRadius = f32x4.splat(1.0 / fluid.radius);
+    f32x4 ones = f32x4.splat(1.0);
+    f32x4 zeros = f32x4.splat(0.0);
+    f32x4 minimumDistance = f32x4.splat(MINIMUM_DISTANCE);
+    i32x4 laneNumbers = i32x4.make(0, 1, 2, 3);
+    u32 row = 0;
+    while (row < rows) {
+        u32 firstRow = row;
+        if (row > 0) {
+            firstRow = row - 1;
+        }
+        u32 lastRow = row;
+        if (row + 1 < rows) {
+            lastRow = row + 1;
+        }
+        u32 column = 0;
+        while (column < columns) {
+            u32 cell = row * columns + column;
+            u32 slotEnd = cellStart[cell + 1];
+            u32 firstColumn = column;
+            if (column > 0) {
+                firstColumn = column - 1;
+            }
+            u32 lastColumn = column;
+            if (column + 1 < columns) {
+                lastColumn = column + 1;
+            }
+            u32 slot = cellStart[cell];
+            while (slot < slotEnd) {
+                f32x4 centerX = f32x4.splat(sortedX[slot]);
+                f32x4 centerY = f32x4.splat(sortedY[slot]);
+                f32x4 centerLambda = f32x4.splat(lambdas[slot]);
+                f32x4 sumsX = zeros;
+                f32x4 sumsY = zeros;
+                u32 neighborRow = firstRow;
+                while (neighborRow <= lastRow) {
+                    u32 rowBase = neighborRow * columns;
+                    u32 end = cellStart[rowBase + lastColumn + 1];
+                    u32 neighbor = cellStart[rowBase + firstColumn];
+                    while (neighbor < end) {
+                        f32x4 differenceX = centerX - f32x4.load(sortedX + neighbor);
+                        f32x4 differenceY = centerY - f32x4.load(sortedY + neighbor);
+                        f32x4 distance = f32x4.sqrt(differenceX * differenceX + differenceY * differenceY);
+                        i32x4 insideRun = i32x4.splat(cast(i32, end - neighbor)) > laneNumbers;
+                        f32x4 weight = f32x4.reinterpret(i32x4.reinterpret(f32x4.pmax(ones - distance * inverseRadius, zeros)) & insideRun);
+                        f32x4 push = (centerLambda + f32x4.load(lambdas + neighbor)) * weight / f32x4.pmax(distance, minimumDistance);
+                        sumsX += differenceX * push;
+                        sumsY += differenceY * push;
+                        neighbor += 4;
+                    }
+                    neighborRow += 1;
+                }
+                deltaX[slot] = -f32x4.reduce_add(sumsX) * gradientScale;
+                deltaY[slot] = -f32x4.reduce_add(sumsY) * gradientScale;
+                slot += 1;
+            }
+            column += 1;
+        }
+        row += 1;
+    }
+}
+
+// Adds the corrections, each axis limited to maximumCorrection, to the sorted positions and keeps them inside the container.
+export void applyDeltas(fluid2d.Fluid2* fluid) {
+    f32* sortedX = fluid.sortedX;
+    f32* sortedY = fluid.sortedY;
+    f32* deltaX = fluid.deltaX;
+    f32* deltaY = fluid.deltaY;
+    f32x4 minimumX = f32x4.splat(fluid.wallMargin);
+    f32x4 minimumY = f32x4.splat(fluid.wallMargin);
+    f32x4 maximumX = f32x4.splat(fluid.width - fluid.wallMargin);
+    f32x4 maximumY = f32x4.splat(fluid.height - fluid.wallMargin);
+    f32x4 limit = f32x4.splat(fluid.maximumCorrection);
+    f32x4 negativeLimit = f32x4.splat(-fluid.maximumCorrection);
+    u32 capacity = fluid.capacity;
+    u32 slot = 0;
+    while (slot < capacity) {
+        f32x4 moveX = f32x4.pmin(f32x4.pmax(f32x4.load(deltaX + slot), negativeLimit), limit);
+        f32x4 moveY = f32x4.pmin(f32x4.pmax(f32x4.load(deltaY + slot), negativeLimit), limit);
+        f32x4.store(sortedX + slot, f32x4.pmin(f32x4.pmax(f32x4.load(sortedX + slot) + moveX, minimumX), maximumX));
+        f32x4.store(sortedY + slot, f32x4.pmin(f32x4.pmax(f32x4.load(sortedY + slot) + moveY, minimumY), maximumY));
+        slot += 4;
+    }
+}

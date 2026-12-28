@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CUPBOKKI examples</title>
+<link rel="icon" href="./paper-cup.svg" type="image/svg+xml">
+<style>
+  html { background: #f5f6fb; color: #273550; font: 14px/1.55 system-ui, "Cascadia Mono", Consolas, Menlo, monospace; }
+  body { max-width: 1080px; margin: 44px auto 64px; padding: 0 28px; }
+  .project { display: flex; gap: 12px; align-items: center; }
+  header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+  .language-picker { padding: 7px 11px; font: inherit; border: 1px solid #cbd3e3; background: white; color: #273550; border-radius: 8px; }
+  .links a, .variants a { border-radius: 6px; }
+  .links { flex-wrap: wrap; }
+  h1 { font-size: 26px; font-weight: 600; margin: 0; letter-spacing: 0.02em; }
+  p { color: #52607b; margin: 0 0 10px; max-width: 86ch; }
+  a { color: #273550; text-underline-offset: 3px; }
+  a:hover { color: #3356a5; }
+  code { color: #394967; background: #eaedf7; padding: 1px 5px; }
+  .record { color: #606f89; font-size: 12px; margin: 14px 0 26px; }
+  .examples { border-top: 1px solid #dee3ef; }
+  .example { display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: 6px 32px; padding: 18px 0 19px; border-bottom: 1px solid #dee3ef; }
+  .example h2 { font-size: 15px; font-weight: 600; margin: 0 0 5px; }
+  .example h2 a { text-decoration: none; }
+  .example h2 a:hover { text-decoration: underline; }
+  .description { color: #44546b; margin: 0 0 6px; }
+  .computation { color: #606f89; margin: 0 0 9px; font-size: 13px; }
+  .variants { display: flex; flex-wrap: wrap; gap: 5px 6px; align-items: baseline; font-size: 12px; color: #606f89; }
+  .variants a { color: #43516d; text-decoration: none; border: 1px solid #cbd2e3; padding: 1px 7px; }
+  .variants a:hover { color: #3356a5; border-color: #606f89; background: #f0f2fa; }
+  .side { text-align: right; }
+  .speedup { font-size: 22px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .speedup.is-missing { color: #5d6067; }
+  .speedup-detail { color: #606f89; font-size: 12px; margin: 2px 0 10px; font-variant-numeric: tabular-nums; }
+  .speedup-detail.is-failed { color: #ad3b55; }
+  .links { display: flex; justify-content: flex-end; gap: 6px; font-size: 13px; }
+  .links a { text-decoration: none; border: 1px solid #cbd3e3; padding: 3px 10px; background: #f0f2fa; }
+  .links a.primary { background: #273550; color: #ffffff; border-color: #273550; }
+  .links a:hover { background: #e4ebfa; color: #273550; }
+  .links a.primary:hover { background: #fff; color: #000; }
+  .notice { color: #52607b; padding: 18px 0; }
+  @media (max-width: 760px) {
+    .example { grid-template-columns: 1fr; }
+    .side { text-align: left; }
+    .links { justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="project"><img src="./paper-cup.svg" width="52" height="52" alt=""><h1></h1></div>
+  <div class="project"><a id="readme">README</a></div>
+</header>
+<p id="intro"></p>
+<p id="controls"></p>
+<p id="timing"></p>
+<div class="record" id="record"></div>
+<div class="examples" id="list"></div>
+<script type="module">
+  import { language, languagePicker, localizedUrl, sceneText, t, variantText } from './engine/core/i18n.js';
+
+  document.getElementById('readme').after(languagePicker());
+  const readme = language === 'en' ? 'README.md' : 'README.' + language + '.md';
+  document.getElementById('readme').href = 'https://github.com/multteog/cupbokki/blob/main/' + readme;
+  document.title = t('CUPBOKKI examples');
+  document.querySelector('h1').textContent = document.title;
+  document.getElementById('intro').textContent = t('One Go binary compiles bokki script and WAT. These examples read the Wasm memory directly and draw with WebGL2.');
+  document.getElementById('controls').textContent = t('Run 13 examples in your browser. Press B to switch between WebAssembly and JavaScript, Space to pause, and H to hide the panel.');
+  document.getElementById('timing').textContent = t('Ratios show median JS step time divided by Wasm step time across tested sizes in Node.js. Benchmarks exclude rendering.');
+  document.getElementById('list').textContent = t('loading examples…');
+
+  /**
+   * @param {string} tagName
+   * @param {string} [className]
+   * @param {string} [text]
+   * @returns {HTMLElement}
+   */
+  function createElement(tagName, className = '', text = '') {
+    const element = document.createElement(tagName);
+    if (className) { element.className = className; }
+    if (text) { element.textContent = text; }
+    return element;
+  }
+
+  /**
+   * @param {string} href
+   * @param {string} text
+   * @param {string} [className]
+   * @returns {HTMLAnchorElement}
+   */
+  function createLink(href, text, className = '') {
+    const link = /** @type {HTMLAnchorElement} */ (createElement('a', className, text));
+    link.href = localizedUrl(href);
+    return link;
+  }
+
+  /**
+   * @param {string} url
+   * @returns {Promise<any | null>} null when the file is not there
+   */
+  async function fetchJson(url) {
+    try {
+      const response = await fetch(url, { cache: 'no-store' });
+      return response.ok ? await response.json() : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * The measured entry of an example: its default variant, which is the first one written for it.
+   *
+   * @param {any} results results.json or null
+   * @param {any} example an entry of examples.json
+   * @returns {any | null}
+   */
+  function findMeasurement(results, example) {
+    if (!results) { return null; }
+    const entries = results.entries.filter((entry) => entry.example === example.name);
+    const defaultName = example.defaultVariant ?? (example.variants.length > 0 ? example.variants[0].name : 'default');
+    return entries.find((entry) => entry.variant === defaultName) ?? entries[0] ?? null;
+  }
+
+  /**
+   * @param {any} example
+   * @param {any} results
+   * @returns {HTMLElement}
+   */
+  function createSide(example, results) {
+    const side = createElement('div', 'side');
+    const measurement = findMeasurement(results, example);
+    const ratios = measurement ? measurement.counts.map((row) => row.ratio).filter((ratio) => ratio > 0) : [];
+    if (ratios.length > 0) {
+      const lowest = Math.min(...ratios);
+      const highest = Math.max(...ratios);
+      const text = highest - lowest < 0.15 ? `${((lowest + highest) / 2).toFixed(1)}×` : `${lowest.toFixed(1)}–${highest.toFixed(1)}×`;
+      side.appendChild(createElement('div', 'speedup', text));
+      const counts = measurement.counts.map((row) => row.count);
+      const detail = createElement('div', 'speedup-detail',
+        `${Math.min(...counts).toLocaleString(language)}–${Math.max(...counts).toLocaleString(language)} ${t(measurement.entityLabel)}`
+        + (measurement.variant !== 'default' ? ` · ${variantText(example, measurement.variant)}` : ''));
+      if (measurement.agreement && !measurement.agreement.passed) {
+        detail.textContent += ' · ' + t('backends disagree');
+        detail.classList.add('is-failed');
+      }
+      side.appendChild(detail);
+    } else {
+      side.appendChild(createElement('div', 'speedup is-missing', '— ×'));
+      side.appendChild(createElement('div', 'speedup-detail', t('not measured yet')));
+    }
+    const links = createElement('div', 'links');
+    links.append(createLink(`./${example.name}/`, t('open'), 'primary'), createLink(`./${example.name}/?bench=1`, t('benchmark')));
+    side.appendChild(links);
+    return side;
+  }
+
+  const list = document.getElementById('list');
+  const [examples, results] = await Promise.all([fetchJson('./examples.json'), fetchJson('./results.json')]);
+  if (examples) {
+    list.textContent = '';
+    for (const example of examples) {
+      if (!example.hasPage) { continue; }
+      const row = createElement('div', 'example');
+      const main = createElement('div');
+      const heading = createElement('h2');
+      heading.appendChild(createLink(`./${example.name}/`, sceneText(example)));
+      main.appendChild(heading);
+      main.appendChild(createElement('p', 'description', sceneText(example, 'description')));
+      if (example.computation) {
+        main.appendChild(createElement('p', 'computation', sceneText(example, 'computation')));
+      }
+      if (example.variants && example.variants.length > 0) {
+        const variants = createElement('div', 'variants');
+        variants.appendChild(createElement('span', '', `${t(example.variantLabel)}:`));
+        for (const variant of example.variants) {
+          const link = createLink(`./${example.name}/?variant=${encodeURIComponent(variant.name)}`, t(variant.label));
+          link.title = `?variant=${variant.name}`;
+          variants.appendChild(link);
+        }
+        main.appendChild(variants);
+      }
+      row.append(main, createSide(example, results));
+      list.appendChild(row);
+    }
+  }
+  if (!examples) { list.textContent = t('Could not load examples.json'); }
+  const record = document.getElementById('record');
+  record.textContent = results
+    ? `${t('measured')} ${results.timestamp.slice(0, 16).replace('T', ' ')} UTC · ${results.cpu} · Node ${results.node} · ${results.steps} ${t('steps per measurement')}`
+      + (results.busyShareBefore > 0.12 ? ' · ' + t('high system load') : '')
+    : t('not measured yet');
+</script>
+</body>
+</html>

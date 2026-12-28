@@ -1,0 +1,105 @@
+// SIMD vector / matrix math
+struct Mat4 { f32x4 x; f32x4 y; f32x4 z; f32x4 w; }
+
+f32x4 cross(f32x4 a, f32x4 b) {
+    f32x4 p = f32x4.shuffle(a, a, 1, 2, 0, 3);
+    f32x4 q = f32x4.shuffle(b, b, 1, 2, 0, 3);
+    f32x4 c = a * q - p * b;
+    return f32x4.shuffle(c, c, 1, 2, 0, 3);
+}
+f32 dot3(f32x4 a, f32x4 b) {
+    f32x4 m = a * b;
+    return m[0] + m[1] + m[2];
+}
+f32x4 transform(Mat4* m, f32x4 v) {
+    return m.x * f32x4.splat(v[0]) + m.y * f32x4.splat(v[1]) + m.z * f32x4.splat(v[2]) + m.w * f32x4.splat(v[3]);
+}
+void multiply(Mat4* out, Mat4* left, Mat4* right) {
+    out.x = transform(left, right.x);
+    out.y = transform(left, right.y);
+    out.z = transform(left, right.z);
+    out.w = transform(left, right.w);
+}
+f32x4 normalize(f32x4 v) {
+    f32 len = f32.sqrt(dot3(v, v));
+    if (len == 0.0) {
+        return v;
+    }
+    return v / f32x4.splat(len);
+}
+
+Mat4[3] matrices;
+f32[1024] positions;
+f32[1024] velocities;
+
+export void identity(u32 index) {
+    Mat4* m = &matrices[index];
+    m.x = f32x4.make(1.0, 0.0, 0.0, 0.0);
+    m.y = f32x4.make(0.0, 1.0, 0.0, 0.0);
+    m.z = f32x4.make(0.0, 0.0, 1.0, 0.0);
+    m.w = f32x4.make(0.0, 0.0, 0.0, 1.0);
+}
+export void translate(u32 index, f32 x, f32 y, f32 z) {
+    matrices[index].w = f32x4.make(x, y, z, 1.0);
+}
+export void scaleMatrix(u32 index, f32 s) {
+    Mat4* m = &matrices[index];
+    f32x4 factor = f32x4.splat(s);
+    m.x *= factor;
+    m.y *= factor;
+    m.z *= factor;
+}
+export void combine() {
+    multiply(&matrices[2], &matrices[0], &matrices[1]);
+}
+export f32* positionBuffer() { return &positions[0]; }
+export f32* velocityBuffer() { return &velocities[0]; }
+
+export void integrate(u32 count, f32 dt) {
+    f32x4 step = f32x4.splat(dt);
+    f32x4 gravity = f32x4.make(0.0, -9.81, 0.0, 0.0);
+    f32x4 damping = f32x4.splat(0.99);
+    u32 index = 0;
+    while (index + 4 <= count * 4) {
+        f32x4 v = f32x4.load(&velocities[index]);
+        f32x4 p = f32x4.load(&positions[index]);
+        v = (v + gravity * step) * damping;
+        p += v * step;
+        f32x4.store(&velocities[index], v);
+        f32x4.store(&positions[index], p);
+        index += 4;
+    }
+}
+export void transformAll(u32 count) {
+    u32 index = 0;
+    while (index < count) {
+        f32* at = &positions[index * 4];
+        f32x4 p = f32x4.load(at);
+        f32x4.store(at, transform(&matrices[2], p));
+        index += 1;
+    }
+}
+export f32 sumLengths(u32 count) {
+    f32 total = 0.0;
+    u32 index = 0;
+    while (index < count) {
+        f32x4 p = f32x4.load(&positions[index * 4]);
+        f32x4 n = normalize(cross(p, f32x4.make(0.0, 1.0, 0.0, 0.0)));
+        total += f32.sqrt(dot3(p, p)) + n[0];
+        index += 1;
+    }
+    return total;
+}
+export u32 countInside(u32 count, f32 radius) {
+    f32x4 limit = f32x4.splat(radius * radius);
+    u32 inside = 0;
+    u32 index = 0;
+    while (index < count) {
+        f32x4 p = f32x4.load(&positions[index * 4]);
+        if (dot3(p, p) < limit[0]) {
+            inside += 1;
+        }
+        index += 1;
+    }
+    return inside;
+}

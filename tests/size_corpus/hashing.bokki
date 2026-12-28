@@ -1,0 +1,126 @@
+// hash functions and PRNGs (integer ops)
+u64[2] state = { 0x9E3779B97F4A7C15, 0xBF58476D1CE4E5B9 };
+u32[256] crcTable;
+i32 crcReady = 0;
+
+export u32 fnv1a(u8[] data) {
+    u32 hash = 2166136261;
+    u32 index = 0;
+    while (index < data.length) {
+        hash = (hash ^ data[index]) * 16777619;
+        index += 1;
+    }
+    return hash;
+}
+u32 scramble(u32 k) {
+    k *= 0xCC9E2D51;
+    k = u32.rotl(k, 15);
+    k *= 0x1B873593;
+    return k;
+}
+export u32 murmur3(u8[] data, u32 seed) {
+    u32 hash = seed;
+    u32 index = 0;
+    while (index + 4 <= data.length) {
+        u32 k = *cast(u32*, data.address + index);
+        hash ^= scramble(k);
+        hash = u32.rotl(hash, 13);
+        hash = hash * 5 + 0xE6546B64;
+        index += 4;
+    }
+    u32 k1 = 0;
+    u32 remaining = data.length - index;
+    if (remaining == 3) { k1 ^= cast(u32, data[index + 2]) << 16; }
+    if (remaining >= 2) { k1 ^= cast(u32, data[index + 1]) << 8; }
+    if (remaining >= 1) {
+        k1 ^= data[index];
+        hash ^= scramble(k1);
+    }
+    hash ^= data.length;
+    hash ^= hash >> 16;
+    hash *= 0x85EBCA6B;
+    hash ^= hash >> 13;
+    hash *= 0xC2B2AE35;
+    hash ^= hash >> 16;
+    return hash;
+}
+void buildCrc() {
+    u32 n = 0;
+    while (n < 256) {
+        u32 c = n;
+        u32 k = 0;
+        while (k < 8) {
+            if ((c & 1) != 0) {
+                c = 0xEDB88320 ^ (c >> 1);
+            } else {
+                c = c >> 1;
+            }
+            k += 1;
+        }
+        crcTable[n] = c;
+        n += 1;
+    }
+    crcReady = 1;
+}
+export u32 crc32(u8[] data) {
+    if (!crcReady) {
+        buildCrc();
+    }
+    u32 crc = 0xFFFFFFFF;
+    u32 index = 0;
+    while (index < data.length) {
+        crc = crcTable[(crc ^ data[index]) & 0xFF] ^ (crc >> 8);
+        index += 1;
+    }
+    return ~crc;
+}
+u64 splitmix(u64 x) {
+    x += 0x9E3779B97F4A7C15;
+    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9;
+    x = (x ^ (x >> 27)) * 0x94D049BB133111EB;
+    return x ^ (x >> 31);
+}
+export void seedRandom(u64 seed) {
+    state[0] = splitmix(seed);
+    state[1] = splitmix(state[0]);
+}
+export u64 nextRandom() {
+    u64 s0 = state[0];
+    u64 s1 = state[1];
+    u64 result = u64.rotl(s0 + s1, 17) + s0;
+    s1 ^= s0;
+    state[0] = u64.rotl(s0, 49) ^ s1 ^ (s1 << 21);
+    state[1] = u64.rotl(s1, 28);
+    return result;
+}
+export f64 nextUnit() {
+    return cast(f64, nextRandom() >> 11) * (1.0 / 9007199254740992.0);
+}
+export u32 nextBelow(u32 limit) {
+    if (limit == 0) {
+        return 0;
+    }
+    u64 product = (nextRandom() >> 32) * cast(u64, limit);
+    return cast(u32, product >> 32);
+}
+export void shuffle(u32[] items) {
+    u32 index = items.length;
+    while (index > 1) {
+        u32 other = nextBelow(index);
+        index -= 1;
+        u32 held = items[index];
+        items[index] = items[other];
+        items[other] = held;
+    }
+}
+export u64 hash64(u8[] data) {
+    u64 hash = 0xCBF29CE484222325;
+    u32 index = 0;
+    while (index < data.length) {
+        hash ^= cast(u64, data[index]);
+        hash *= 0x100000001B3;
+        index += 1;
+    }
+    return splitmix(hash);
+}
+export u8* buffer() { return memory.heap(); }

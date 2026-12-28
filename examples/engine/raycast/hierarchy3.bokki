@@ -1,0 +1,398 @@
+// hierarchy3.bokki: a bounding volume hierarchy over triangles — binned surface-area build into flat two-child nodes, triangles packed in leaf order.
+//
+// struct    Hierarchy3 — the triangles it is built over, the scratch of the build, the nodes and the packed triangles
+// allocate  reserves every array for up to triangleCapacity triangles from the standard heap
+// build     builds the hierarchy over the first triangleCount triangles of hierarchy.vertices; may be called every frame
+//
+// vertices  9 floats per triangle: first corner xyz, second corner xyz, third corner xyz (one float of padding at the end)
+// node      16 words: bounds of both children as [minimum0, minimum1, maximum0, maximum1] for x, then y, then z — three
+//           f32x4 that test both children at once —, then child references 0 and 1 as i32, then two unused words.
+//           A reference >= 0 is a node index; a negative one is a leaf: ~reference = (first slot << 3) | triangle count.
+// packed    nine arrays of packedStride floats, indexed by leaf slot: first corner x y z, edge to the second corner
+//           x y z, edge to the third corner x y z. A leaf holds at most 4 triangles in neighboring slots, so one
+//           f32x4 load per array reads a whole leaf. order[slot] is the triangle that sits in that slot.
+//
+// The build takes 8 bins on each axis over the centers of the triangle boxes and the split with the smallest
+// surface-area cost; when no split separates the triangles, or below depth 40, it halves the range instead.
+// hierarchy3.js makes the same decisions with the same single-precision arithmetic, so both build the same tree.
+
+import heap "heap.bokki";
+
+export const u32 NODE_WORDS = 16;
+export const u32 TRIANGLE_FLOATS = 9;
+export const u32 BOUNDS_FLOATS = 8;
+export const u32 CENTER_FLOATS = 4;
+export const u32 PACKED_ARRAYS = 9;
+export const u32 LEAF_TRIANGLES = 4;
+
+const u32 BIN_COUNT = 8;
+const u32 ALL_BINS = 24;
+const f32 BIN_SCALE = 7.992;
+const u32 HALVING_DEPTH = 40;
+const u32 TASK_WORDS = 4;
+const f32 INFINITE = 1.0 / 0.0;
+
+export struct Hierarchy3 {
+    f32* vertices;
+    u32 triangleCapacity;
+    u32 triangleCount;
+    f32* bounds;
+    f32* centers;
+    u32* order;
+    f32* nodes;
+    u32 nodeCount;
+    f32* packed;
+    u32 packedStride;
+    u32 deepestLevel;
+}
+
+f32[96] binMinimum;
+f32[96] binMaximum;
+u32[24] binCount;
+f32[8] suffixArea;
+u32[8] suffixCount;
+f32[4] splitOrigin;
+f32[4] splitScale;
+u32[512] tasks;
+
+f32* allocateFloats(u32 count) {
+    u32 byteCount = count * size(f32);
+    u8* block = heap.allocate(byteCount, 16);
+    if (block == null) {
+        unreachable();
+    }
+    memory.fill(block, 0, byteCount);
+    return cast(f32*, block);
+}
+
+export void allocate(Hierarchy3* hierarchy, u32 triangleCapacity) {
+    u32 nodeCapacity = triangleCapacity;
+    if (nodeCapacity < 1) {
+        nodeCapacity = 1;
+    }
+    hierarchy.triangleCapacity = triangleCapacity;
+    hierarchy.triangleCount = 0;
+    hierarchy.vertices = allocateFloats(triangleCapacity * TRIANGLE_FLOATS + 4);
+    hierarchy.bounds = allocateFloats(triangleCapacity * BOUNDS_FLOATS + 4);
+    hierarchy.centers = allocateFloats(triangleCapacity * CENTER_FLOATS + 4);
+    hierarchy.order = cast(u32*, allocateFloats(triangleCapacity + 4));
+    hierarchy.nodes = allocateFloats(nodeCapacity * NODE_WORDS);
+    hierarchy.nodeCount = 0;
+    hierarchy.packedStride = (triangleCapacity + 4 + 3) & ~3;
+    hierarchy.packed = allocateFloats(hierarchy.packedStride * PACKED_ARRAYS);
+    hierarchy.deepestLevel = 0;
+}
+
+// The box of every triangle (lowest corner, then highest, four floats each) and twice its center.
+void computeBounds(Hierarchy3* hierarchy) {
+    f32* vertex = hierarchy.vertices;
+    f32* box = hierarchy.bounds;
+    f32* center = hierarchy.centers;
+    u32 remaining = hierarchy.triangleCount;
+    while (remaining > 0) {
+        f32x4 first = f32x4.load(vertex);
+        f32x4 second = f32x4.load(vertex + 3);
+        f32x4 third = f32x4.load(vertex + 6);
+        f32x4 lowest = f32x4.pmin(f32x4.pmin(first, second), third);
+        f32x4 highest = f32x4.pmax(f32x4.pmax(first, second), third);
+        lowest[3] = 0.0;
+        highest[3] = 0.0;
+        f32x4.store(box, lowest);
+        f32x4.store(box + 4, highest);
+        f32x4.store(center, lowest + highest);
+        vertex = vertex + TRIANGLE_FLOATS;
+        box = box + BOUNDS_FLOATS;
+        center = center + CENTER_FLOATS;
+        remaining -= 1;
+    }
+}
+
+f32 halfArea(f32x4 lowest, f32x4 highest) {
+    f32x4 extent = highest - lowest;
+    return extent[0] * extent[1] + extent[1] * extent[2] + extent[2] * extent[0];
+}
+
+i32 leafReference(u32 firstSlot, u32 count) {
+    return ~cast(i32, (firstSlot << 3) | count);
+}
+
+void writeChildBounds(f32* node, f32x4 leftLowest, f32x4 leftHighest, f32x4 rightLowest, f32x4 rightHighest) {
+    node[0] = leftLowest[0];
+    node[1] = rightLowest[0];
+    node[2] = leftHighest[0];
+    node[3] = rightHighest[0];
+    node[4] = leftLowest[1];
+    node[5] = rightLowest[1];
+    node[6] = leftHighest[1];
+    node[7] = rightHighest[1];
+    node[8] = leftLowest[2];
+    node[9] = rightLowest[2];
+    node[10] = leftHighest[2];
+    node[11] = rightHighest[2];
+}
+
+void pushTask(u32 taskCount, u32 node, u32 first, u32 count, u32 level) {
+    u32* task = tasks + taskCount * TASK_WORDS;
+    task[0] = node;
+    task[1] = first;
+    task[2] = count;
+    task[3] = level;
+}
+
+// Sorts the triangles of the range into the 8 bins of each axis.
+void fillBins(Hierarchy3* hierarchy, u32 first, u32 count, f32x4 origin, f32x4 scale) {
+    f32* boxes = hierarchy.bounds;
+    f32* centerList = hierarchy.centers;
+    u32* order = hierarchy.order;
+    memory.fill(binCount, 0, ALL_BINS * size(u32));
+    f32x4 infinite = f32x4.splat(INFINITE);
+    u32 bin = 0;
+    while (bin < ALL_BINS) {
+        f32x4.store(binMinimum + bin * 4, infinite);
+        f32x4.store(binMaximum + bin * 4, -infinite);
+        bin += 1;
+    }
+    u32 slot = first;
+    u32 end = first + count;
+    while (slot < end) {
+        u32 triangle = order[slot];
+        u32x4 bins = cast(u32x4, (f32x4.load(centerList + triangle * CENTER_FLOATS) - origin) * scale);
+        f32x4 lowest = f32x4.load(boxes + triangle * BOUNDS_FLOATS);
+        f32x4 highest = f32x4.load(boxes + triangle * BOUNDS_FLOATS + 4);
+        u32 binX = bins[0];
+        u32 binY = BIN_COUNT + bins[1];
+        u32 binZ = BIN_COUNT * 2 + bins[2];
+        binCount[binX] += 1;
+        binCount[binY] += 1;
+        binCount[binZ] += 1;
+        f32x4.store(binMinimum + binX * 4, f32x4.pmin(f32x4.load(binMinimum + binX * 4), lowest));
+        f32x4.store(binMaximum + binX * 4, f32x4.pmax(f32x4.load(binMaximum + binX * 4), highest));
+        f32x4.store(binMinimum + binY * 4, f32x4.pmin(f32x4.load(binMinimum + binY * 4), lowest));
+        f32x4.store(binMaximum + binY * 4, f32x4.pmax(f32x4.load(binMaximum + binY * 4), highest));
+        f32x4.store(binMinimum + binZ * 4, f32x4.pmin(f32x4.load(binMinimum + binZ * 4), lowest));
+        f32x4.store(binMaximum + binZ * 4, f32x4.pmax(f32x4.load(binMaximum + binZ * 4), highest));
+        slot += 1;
+    }
+}
+
+// The cheapest split over the three axes as axis * 8 + first bin of the right side, or 0 when no split separates the triangles.
+u32 findBestSplit() {
+    f32 bestCost = INFINITE;
+    u32 bestSplit = 0;
+    u32 axis = 0;
+    while (axis < 3) {
+        u32 base = axis * BIN_COUNT;
+        f32x4 lowest = f32x4.splat(INFINITE);
+        f32x4 highest = f32x4.splat(-INFINITE);
+        u32 count = 0;
+        u32 bin = BIN_COUNT - 1;
+        while (bin >= 1) {
+            lowest = f32x4.pmin(lowest, f32x4.load(binMinimum + (base + bin) * 4));
+            highest = f32x4.pmax(highest, f32x4.load(binMaximum + (base + bin) * 4));
+            count += binCount[base + bin];
+            suffixArea[bin] = halfArea(lowest, highest);
+            suffixCount[bin] = count;
+            bin -= 1;
+        }
+        lowest = f32x4.splat(INFINITE);
+        highest = f32x4.splat(-INFINITE);
+        count = 0;
+        bin = 1;
+        while (bin < BIN_COUNT) {
+            lowest = f32x4.pmin(lowest, f32x4.load(binMinimum + (base + bin - 1) * 4));
+            highest = f32x4.pmax(highest, f32x4.load(binMaximum + (base + bin - 1) * 4));
+            count += binCount[base + bin - 1];
+            if (count > 0 && suffixCount[bin] > 0) {
+                f32 cost = halfArea(lowest, highest) * cast(f32, count) + suffixArea[bin] * cast(f32, suffixCount[bin]);
+                if (cost < bestCost) {
+                    bestCost = cost;
+                    bestSplit = base + bin;
+                }
+            }
+            bin += 1;
+        }
+        axis += 1;
+    }
+    return bestSplit;
+}
+
+// Moves the triangles whose bin on the axis lies before splitBin to the front of the range; returns the first slot of the rest.
+u32 partitionByBin(Hierarchy3* hierarchy, u32 first, u32 count, u32 axis, u32 splitBin) {
+    f32* centerList = hierarchy.centers + axis;
+    u32* order = hierarchy.order;
+    f32 origin = splitOrigin[axis];
+    f32 scale = splitScale[axis];
+    u32 low = first;
+    u32 high = first + count;
+    while (low < high) {
+        u32 triangle = order[low];
+        u32 bin = cast(u32, (centerList[triangle * CENTER_FLOATS] - origin) * scale);
+        if (bin < splitBin) {
+            low += 1;
+        } else {
+            high -= 1;
+            order[low] = order[high];
+            order[high] = triangle;
+        }
+    }
+    return low;
+}
+
+// Splits the range of one node, writes the node and queues the children that are no leaves; returns the new task count.
+u32 splitNode(Hierarchy3* hierarchy, u32 taskCount, u32 nodeIndex, u32 first, u32 count, u32 level) {
+    f32* boxes = hierarchy.bounds;
+    f32* centerList = hierarchy.centers;
+    u32* order = hierarchy.order;
+    u32 end = first + count;
+    f32x4 centerLowest = f32x4.splat(INFINITE);
+    f32x4 centerHighest = f32x4.splat(-INFINITE);
+    u32 slot = first;
+    while (slot < end) {
+        f32x4 center = f32x4.load(centerList + order[slot] * CENTER_FLOATS);
+        centerLowest = f32x4.pmin(centerLowest, center);
+        centerHighest = f32x4.pmax(centerHighest, center);
+        slot += 1;
+    }
+    u32 middle = first + (count >> 1);
+    u32 bestSplit = 0;
+    if (level < HALVING_DEPTH) {
+        f32x4 extent = centerHighest - centerLowest;
+        f32x4 scale = v128.bitselect(f32x4.splat(BIN_SCALE) / extent, f32x4.splat(0.0), extent > f32x4.splat(0.0));
+        fillBins(hierarchy, first, count, centerLowest, scale);
+        bestSplit = findBestSplit();
+        if (bestSplit != 0) {
+            f32x4.store(splitOrigin, centerLowest);
+            f32x4.store(splitScale, scale);
+            middle = partitionByBin(hierarchy, first, count, bestSplit >> 3, bestSplit & 7);
+        }
+    }
+    f32x4 leftLowest = f32x4.splat(INFINITE);
+    f32x4 leftHighest = f32x4.splat(-INFINITE);
+    f32x4 rightLowest = f32x4.splat(INFINITE);
+    f32x4 rightHighest = f32x4.splat(-INFINITE);
+    if (bestSplit != 0) {
+        u32 base = bestSplit & ~7;
+        u32 splitBin = bestSplit & 7;
+        u32 bin = 0;
+        while (bin < splitBin) {
+            leftLowest = f32x4.pmin(leftLowest, f32x4.load(binMinimum + (base + bin) * 4));
+            leftHighest = f32x4.pmax(leftHighest, f32x4.load(binMaximum + (base + bin) * 4));
+            bin += 1;
+        }
+        while (bin < BIN_COUNT) {
+            rightLowest = f32x4.pmin(rightLowest, f32x4.load(binMinimum + (base + bin) * 4));
+            rightHighest = f32x4.pmax(rightHighest, f32x4.load(binMaximum + (base + bin) * 4));
+            bin += 1;
+        }
+    } else {
+        slot = first;
+        while (slot < middle) {
+            leftLowest = f32x4.pmin(leftLowest, f32x4.load(boxes + order[slot] * BOUNDS_FLOATS));
+            leftHighest = f32x4.pmax(leftHighest, f32x4.load(boxes + order[slot] * BOUNDS_FLOATS + 4));
+            slot += 1;
+        }
+        while (slot < end) {
+            rightLowest = f32x4.pmin(rightLowest, f32x4.load(boxes + order[slot] * BOUNDS_FLOATS));
+            rightHighest = f32x4.pmax(rightHighest, f32x4.load(boxes + order[slot] * BOUNDS_FLOATS + 4));
+            slot += 1;
+        }
+    }
+    f32* node = hierarchy.nodes + nodeIndex * NODE_WORDS;
+    i32* children = cast(i32*, node + 12);
+    writeChildBounds(node, leftLowest, leftHighest, rightLowest, rightHighest);
+    children[2] = 0;
+    children[3] = 0;
+    u32 pending = taskCount;
+    u32 leftCount = middle - first;
+    u32 rightCount = end - middle;
+    if (leftCount <= LEAF_TRIANGLES) {
+        children[0] = leafReference(first, leftCount);
+    } else {
+        children[0] = cast(i32, hierarchy.nodeCount);
+        pushTask(pending, hierarchy.nodeCount, first, leftCount, level + 1);
+        hierarchy.nodeCount += 1;
+        pending += 1;
+    }
+    if (rightCount <= LEAF_TRIANGLES) {
+        children[1] = leafReference(middle, rightCount);
+    } else {
+        children[1] = cast(i32, hierarchy.nodeCount);
+        pushTask(pending, hierarchy.nodeCount, middle, rightCount, level + 1);
+        hierarchy.nodeCount += 1;
+        pending += 1;
+    }
+    if (level + 1 > hierarchy.deepestLevel) {
+        hierarchy.deepestLevel = level + 1;
+    }
+    return pending;
+}
+
+// Copies the triangles into the nine packed arrays in leaf order and clears the four slots after the last one.
+void packTriangles(Hierarchy3* hierarchy) {
+    f32* vertices = hierarchy.vertices;
+    u32* order = hierarchy.order;
+    u32 stride = hierarchy.packedStride;
+    f32* firstX = hierarchy.packed;
+    f32* firstY = firstX + stride;
+    f32* firstZ = firstY + stride;
+    f32* secondX = firstZ + stride;
+    f32* secondY = secondX + stride;
+    f32* secondZ = secondY + stride;
+    f32* thirdX = secondZ + stride;
+    f32* thirdY = thirdX + stride;
+    f32* thirdZ = thirdY + stride;
+    u32 count = hierarchy.triangleCount;
+    u32 slot = 0;
+    while (slot < count) {
+        f32* vertex = vertices + order[slot] * TRIANGLE_FLOATS;
+        f32 cornerX = vertex[0];
+        f32 cornerY = vertex[1];
+        f32 cornerZ = vertex[2];
+        firstX[slot] = cornerX;
+        firstY[slot] = cornerY;
+        firstZ[slot] = cornerZ;
+        secondX[slot] = vertex[3] - cornerX;
+        secondY[slot] = vertex[4] - cornerY;
+        secondZ[slot] = vertex[5] - cornerZ;
+        thirdX[slot] = vertex[6] - cornerX;
+        thirdY[slot] = vertex[7] - cornerY;
+        thirdZ[slot] = vertex[8] - cornerZ;
+        slot += 1;
+    }
+    u32 array = 0;
+    while (array < PACKED_ARRAYS) {
+        memory.fill(hierarchy.packed + array * stride + count, 0, 4 * size(f32));
+        array += 1;
+    }
+}
+
+export void build(Hierarchy3* hierarchy, u32 triangleCount) {
+    hierarchy.triangleCount = triangleCount;
+    hierarchy.nodeCount = 1;
+    hierarchy.deepestLevel = 0;
+    computeBounds(hierarchy);
+    u32* order = hierarchy.order;
+    u32 index = 0;
+    while (index < triangleCount) {
+        order[index] = index;
+        index += 1;
+    }
+    if (triangleCount <= LEAF_TRIANGLES) {
+        f32* root = hierarchy.nodes;
+        i32* children = cast(i32*, root + 12);
+        f32x4 everything = f32x4.splat(1.0e30);
+        memory.fill(root, 0, NODE_WORDS * size(f32));
+        writeChildBounds(root, -everything, everything, f32x4.splat(0.0), f32x4.splat(0.0));
+        children[0] = leafReference(0, triangleCount);
+        children[1] = leafReference(0, 0);
+    } else {
+        pushTask(0, 0, 0, triangleCount, 0);
+        u32 taskCount = 1;
+        while (taskCount > 0) {
+            taskCount -= 1;
+            u32* task = tasks + taskCount * TASK_WORDS;
+            taskCount = splitNode(hierarchy, taskCount, task[0], task[1], task[2], task[3]);
+        }
+    }
+    packTriangles(hierarchy);
+}

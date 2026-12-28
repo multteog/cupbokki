@@ -1,0 +1,168 @@
+// scalar.bokki: small f32 and integer helpers that every other module builds on.
+//
+// constants   PI TWO_PI HALF_PI INVERSE_TWO_PI DEGREES_TO_RADIANS RADIANS_TO_DEGREES EPSILON LARGEST INFINITY
+// f32         clamp saturate lerp inverseLerp remap smoothstep sign square inverseSquareRoot fraction modulo
+//             wrapAngle moveToward approximatelyEqual toRadians toDegrees
+// integer     minimumUnsigned maximumUnsigned clampUnsigned minimumSigned maximumSigned clampSigned absoluteSigned
+//             isPowerOfTwo nextPowerOfTwo alignUp
+// f32.min f32.max f32.abs f32.sqrt f32.floor are built into the language and have no wrapper here.
+
+export const f32 PI = 3.1415927;
+export const f32 TWO_PI = 6.2831855;
+export const f32 HALF_PI = 1.5707964;
+export const f32 INVERSE_TWO_PI = 0.15915494;
+export const f32 DEGREES_TO_RADIANS = 0.017453292;
+export const f32 RADIANS_TO_DEGREES = 57.29578;
+export const f32 EPSILON = 0.000001;
+export const f32 LARGEST = 3.4028235e38;
+export const f32 INFINITY = 1.0 / 0.0;
+
+export f32 clamp(f32 value, f32 low, f32 high) {
+    return f32.min(f32.max(value, low), high);
+}
+
+export f32 saturate(f32 value) {
+    return f32.min(f32.max(value, 0.0), 1.0);
+}
+
+export f32 lerp(f32 from, f32 to, f32 ratio) {
+    return from + (to - from) * ratio;
+}
+
+export f32 inverseLerp(f32 from, f32 to, f32 value) {
+    return (value - from) / (to - from);
+}
+
+export f32 remap(f32 value, f32 fromLow, f32 fromHigh, f32 toLow, f32 toHigh) {
+    return toLow + (toHigh - toLow) * ((value - fromLow) / (fromHigh - fromLow));
+}
+
+export f32 smoothstep(f32 low, f32 high, f32 value) {
+    f32 ratio = saturate((value - low) / (high - low));
+    return ratio * ratio * (3.0 - 2.0 * ratio);
+}
+
+// -1, 0 or 1.
+export f32 sign(f32 value) {
+    if (value > 0.0) {
+        return 1.0;
+    }
+    if (value < 0.0) {
+        return -1.0;
+    }
+    return 0.0;
+}
+
+export f32 square(f32 value) {
+    return value * value;
+}
+
+export f32 inverseSquareRoot(f32 value) {
+    return 1.0 / f32.sqrt(value);
+}
+
+// The part after the point, in [0, 1).
+export f32 fraction(f32 value) {
+    return value - f32.floor(value);
+}
+
+// The remainder with the sign of the divisor, as in mathematics: modulo(-1, 3) is 2.
+export f32 modulo(f32 value, f32 divisor) {
+    return value - divisor * f32.floor(value / divisor);
+}
+
+// Brings an angle into [-PI, PI).
+export f32 wrapAngle(f32 angle) {
+    return angle - TWO_PI * f32.floor((angle + PI) * INVERSE_TWO_PI);
+}
+
+// Moves current toward target by at most maximumStep.
+export f32 moveToward(f32 current, f32 target, f32 maximumStep) {
+    f32 difference = target - current;
+    if (f32.abs(difference) <= maximumStep) {
+        return target;
+    }
+    return current + f32.copysign(maximumStep, difference);
+}
+
+export i32 approximatelyEqual(f32 left, f32 right, f32 tolerance) {
+    return f32.abs(left - right) <= tolerance;
+}
+
+export f32 toRadians(f32 degrees) {
+    return degrees * DEGREES_TO_RADIANS;
+}
+
+export f32 toDegrees(f32 radians) {
+    return radians * RADIANS_TO_DEGREES;
+}
+
+export u32 minimumUnsigned(u32 left, u32 right) {
+    if (left < right) {
+        return left;
+    }
+    return right;
+}
+
+export u32 maximumUnsigned(u32 left, u32 right) {
+    if (left > right) {
+        return left;
+    }
+    return right;
+}
+
+export u32 clampUnsigned(u32 value, u32 low, u32 high) {
+    if (value < low) {
+        return low;
+    }
+    if (value > high) {
+        return high;
+    }
+    return value;
+}
+
+export i32 minimumSigned(i32 left, i32 right) {
+    if (left < right) {
+        return left;
+    }
+    return right;
+}
+
+export i32 maximumSigned(i32 left, i32 right) {
+    if (left > right) {
+        return left;
+    }
+    return right;
+}
+
+export i32 clampSigned(i32 value, i32 low, i32 high) {
+    if (value < low) {
+        return low;
+    }
+    if (value > high) {
+        return high;
+    }
+    return value;
+}
+
+export i32 absoluteSigned(i32 value) {
+    i32 mask = value >> 31;
+    return (value ^ mask) - mask;
+}
+
+export i32 isPowerOfTwo(u32 value) {
+    return u32.popcnt(value) == 1;
+}
+
+// The smallest power of two that is not below value; 0 and 1 give 1.
+export u32 nextPowerOfTwo(u32 value) {
+    if (value <= 1) {
+        return 1;
+    }
+    return 1 << (32 - u32.clz(value - 1));
+}
+
+// Rounds value up to a multiple of alignment, which is a power of two.
+export u32 alignUp(u32 value, u32 alignment) {
+    return (value + alignment - 1) & ~(alignment - 1);
+}

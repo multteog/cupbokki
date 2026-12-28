@@ -1,0 +1,314 @@
+// matrix4.bokki: 4x4 matrices of f32 in memory, sixteen numbers column by column (element = column * 4 + row), as WebGL wants them.
+//
+// whole       identity copy multiply transpose determinant inverse inverseAffine
+// apply       transformPoint transformDirection transform
+// make        fromRotationTranslation fromTranslationRotationScale
+//
+// A matrix is always given by an f32* to its first number; no alignment is needed. In JavaScript (matrix4.js) it is
+// (array, offset): a Float32Array and the index of the first number; vector and quaternion parameters are their numbers
+// in order and a vector result is written to (output, offset) given first.
+
+import vector3 "math/vector3.bokki";
+import vector4 "math/vector4.bokki";
+import quaternion "math/quaternion.bokki";
+
+export void identity(f32* target) {
+    target[0] = 1.0;
+    target[1] = 0.0;
+    target[2] = 0.0;
+    target[3] = 0.0;
+    target[4] = 0.0;
+    target[5] = 1.0;
+    target[6] = 0.0;
+    target[7] = 0.0;
+    target[8] = 0.0;
+    target[9] = 0.0;
+    target[10] = 1.0;
+    target[11] = 0.0;
+    target[12] = 0.0;
+    target[13] = 0.0;
+    target[14] = 0.0;
+    target[15] = 1.0;
+}
+
+export void copy(f32* target, f32* source) {
+    memory.copy(target, source, 64);
+}
+
+// target = left * right; target may be left or right. Four f32x4 columns; each sum is taken left to right.
+export void multiply(f32* target, f32* left, f32* right) {
+    f32x4 column0 = f32x4.load(left);
+    f32x4 column1 = f32x4.load(left + 4);
+    f32x4 column2 = f32x4.load(left + 8);
+    f32x4 column3 = f32x4.load(left + 12);
+    f32x4 result0 = column0 * f32x4.load_splat(right) + column1 * f32x4.load_splat(right + 1) + column2 * f32x4.load_splat(right + 2) + column3 * f32x4.load_splat(right + 3);
+    f32x4 result1 = column0 * f32x4.load_splat(right + 4) + column1 * f32x4.load_splat(right + 5) + column2 * f32x4.load_splat(right + 6) + column3 * f32x4.load_splat(right + 7);
+    f32x4 result2 = column0 * f32x4.load_splat(right + 8) + column1 * f32x4.load_splat(right + 9) + column2 * f32x4.load_splat(right + 10) + column3 * f32x4.load_splat(right + 11);
+    f32x4 result3 = column0 * f32x4.load_splat(right + 12) + column1 * f32x4.load_splat(right + 13) + column2 * f32x4.load_splat(right + 14) + column3 * f32x4.load_splat(right + 15);
+    f32x4.store(target, result0);
+    f32x4.store(target + 4, result1);
+    f32x4.store(target + 8, result2);
+    f32x4.store(target + 12, result3);
+}
+
+// target may be source.
+export void transpose(f32* target, f32* source) {
+    f32 element0 = source[0];
+    f32 element1 = source[1];
+    f32 element2 = source[2];
+    f32 element3 = source[3];
+    f32 element4 = source[4];
+    f32 element5 = source[5];
+    f32 element6 = source[6];
+    f32 element7 = source[7];
+    f32 element8 = source[8];
+    f32 element9 = source[9];
+    f32 element10 = source[10];
+    f32 element11 = source[11];
+    f32 element12 = source[12];
+    f32 element13 = source[13];
+    f32 element14 = source[14];
+    f32 element15 = source[15];
+    target[0] = element0;
+    target[1] = element4;
+    target[2] = element8;
+    target[3] = element12;
+    target[4] = element1;
+    target[5] = element5;
+    target[6] = element9;
+    target[7] = element13;
+    target[8] = element2;
+    target[9] = element6;
+    target[10] = element10;
+    target[11] = element14;
+    target[12] = element3;
+    target[13] = element7;
+    target[14] = element11;
+    target[15] = element15;
+}
+
+// matrix * (value, 1) without the division by w: for transforms whose last row is 0 0 0 1.
+export vector3.Vector3 transformPoint(f32* matrix, vector3.Vector3 value) {
+    return vector3.Vector3.make(
+        matrix[0] * value.x + matrix[4] * value.y + matrix[8] * value.z + matrix[12],
+        matrix[1] * value.x + matrix[5] * value.y + matrix[9] * value.z + matrix[13],
+        matrix[2] * value.x + matrix[6] * value.y + matrix[10] * value.z + matrix[14]);
+}
+
+// matrix * (value, 0): no translation.
+export vector3.Vector3 transformDirection(f32* matrix, vector3.Vector3 value) {
+    return vector3.Vector3.make(
+        matrix[0] * value.x + matrix[4] * value.y + matrix[8] * value.z,
+        matrix[1] * value.x + matrix[5] * value.y + matrix[9] * value.z,
+        matrix[2] * value.x + matrix[6] * value.y + matrix[10] * value.z);
+}
+
+// matrix * value
+export vector4.Vector4 transform(f32* matrix, vector4.Vector4 value) {
+    return vector4.Vector4.make(
+        matrix[0] * value.x + matrix[4] * value.y + matrix[8] * value.z + matrix[12] * value.w,
+        matrix[1] * value.x + matrix[5] * value.y + matrix[9] * value.z + matrix[13] * value.w,
+        matrix[2] * value.x + matrix[6] * value.y + matrix[10] * value.z + matrix[14] * value.w,
+        matrix[3] * value.x + matrix[7] * value.y + matrix[11] * value.z + matrix[15] * value.w);
+}
+
+export f32 determinant(f32* source) {
+    f32 element0 = source[0];
+    f32 element1 = source[1];
+    f32 element2 = source[2];
+    f32 element3 = source[3];
+    f32 element4 = source[4];
+    f32 element5 = source[5];
+    f32 element6 = source[6];
+    f32 element7 = source[7];
+    f32 element8 = source[8];
+    f32 element9 = source[9];
+    f32 element10 = source[10];
+    f32 element11 = source[11];
+    f32 element12 = source[12];
+    f32 element13 = source[13];
+    f32 element14 = source[14];
+    f32 element15 = source[15];
+    f32 minor0 = element0 * element5 - element1 * element4;
+    f32 minor1 = element0 * element6 - element2 * element4;
+    f32 minor2 = element0 * element7 - element3 * element4;
+    f32 minor3 = element1 * element6 - element2 * element5;
+    f32 minor4 = element1 * element7 - element3 * element5;
+    f32 minor5 = element2 * element7 - element3 * element6;
+    f32 minor6 = element8 * element13 - element9 * element12;
+    f32 minor7 = element8 * element14 - element10 * element12;
+    f32 minor8 = element8 * element15 - element11 * element12;
+    f32 minor9 = element9 * element14 - element10 * element13;
+    f32 minor10 = element9 * element15 - element11 * element13;
+    f32 minor11 = element10 * element15 - element11 * element14;
+    return minor0 * minor11 - minor1 * minor10 + minor2 * minor9 + minor3 * minor8 - minor4 * minor7 + minor5 * minor6;
+}
+
+// The inverse of any matrix. Returns 0 and leaves target alone when the determinant is zero; target may be source.
+export i32 inverse(f32* target, f32* source) {
+    f32 element0 = source[0];
+    f32 element1 = source[1];
+    f32 element2 = source[2];
+    f32 element3 = source[3];
+    f32 element4 = source[4];
+    f32 element5 = source[5];
+    f32 element6 = source[6];
+    f32 element7 = source[7];
+    f32 element8 = source[8];
+    f32 element9 = source[9];
+    f32 element10 = source[10];
+    f32 element11 = source[11];
+    f32 element12 = source[12];
+    f32 element13 = source[13];
+    f32 element14 = source[14];
+    f32 element15 = source[15];
+    f32 minor0 = element0 * element5 - element1 * element4;
+    f32 minor1 = element0 * element6 - element2 * element4;
+    f32 minor2 = element0 * element7 - element3 * element4;
+    f32 minor3 = element1 * element6 - element2 * element5;
+    f32 minor4 = element1 * element7 - element3 * element5;
+    f32 minor5 = element2 * element7 - element3 * element6;
+    f32 minor6 = element8 * element13 - element9 * element12;
+    f32 minor7 = element8 * element14 - element10 * element12;
+    f32 minor8 = element8 * element15 - element11 * element12;
+    f32 minor9 = element9 * element14 - element10 * element13;
+    f32 minor10 = element9 * element15 - element11 * element13;
+    f32 minor11 = element10 * element15 - element11 * element14;
+    f32 volume = minor0 * minor11 - minor1 * minor10 + minor2 * minor9 + minor3 * minor8 - minor4 * minor7 + minor5 * minor6;
+    if (volume == 0.0) {
+        return false;
+    }
+    f32 reciprocal = 1.0 / volume;
+    target[0] = (element5 * minor11 - element6 * minor10 + element7 * minor9) * reciprocal;
+    target[1] = (element2 * minor10 - element1 * minor11 - element3 * minor9) * reciprocal;
+    target[2] = (element13 * minor5 - element14 * minor4 + element15 * minor3) * reciprocal;
+    target[3] = (element10 * minor4 - element9 * minor5 - element11 * minor3) * reciprocal;
+    target[4] = (element6 * minor8 - element4 * minor11 - element7 * minor7) * reciprocal;
+    target[5] = (element0 * minor11 - element2 * minor8 + element3 * minor7) * reciprocal;
+    target[6] = (element14 * minor2 - element12 * minor5 - element15 * minor1) * reciprocal;
+    target[7] = (element8 * minor5 - element10 * minor2 + element11 * minor1) * reciprocal;
+    target[8] = (element4 * minor10 - element5 * minor8 + element7 * minor6) * reciprocal;
+    target[9] = (element1 * minor8 - element0 * minor10 - element3 * minor6) * reciprocal;
+    target[10] = (element12 * minor4 - element13 * minor2 + element15 * minor0) * reciprocal;
+    target[11] = (element9 * minor2 - element8 * minor4 - element11 * minor0) * reciprocal;
+    target[12] = (element5 * minor7 - element4 * minor9 - element6 * minor6) * reciprocal;
+    target[13] = (element0 * minor9 - element1 * minor7 + element2 * minor6) * reciprocal;
+    target[14] = (element13 * minor1 - element12 * minor3 - element14 * minor0) * reciprocal;
+    target[15] = (element8 * minor3 - element9 * minor1 + element10 * minor0) * reciprocal;
+    return true;
+}
+
+// The inverse of a transform whose last row is 0 0 0 1 (rotation, scale, shear, translation); cheaper than inverse.
+// Returns 0 and leaves target alone when the determinant is zero; target may be source.
+export i32 inverseAffine(f32* target, f32* source) {
+    f32 element0 = source[0];
+    f32 element1 = source[1];
+    f32 element2 = source[2];
+    f32 element4 = source[4];
+    f32 element5 = source[5];
+    f32 element6 = source[6];
+    f32 element8 = source[8];
+    f32 element9 = source[9];
+    f32 element10 = source[10];
+    f32 element12 = source[12];
+    f32 element13 = source[13];
+    f32 element14 = source[14];
+    f32 cofactor0 = element5 * element10 - element9 * element6;
+    f32 cofactor1 = element9 * element2 - element1 * element10;
+    f32 cofactor2 = element1 * element6 - element5 * element2;
+    f32 volume = element0 * cofactor0 + element4 * cofactor1 + element8 * cofactor2;
+    if (volume == 0.0) {
+        return false;
+    }
+    f32 reciprocal = 1.0 / volume;
+    f32 inverse0 = cofactor0 * reciprocal;
+    f32 inverse1 = cofactor1 * reciprocal;
+    f32 inverse2 = cofactor2 * reciprocal;
+    f32 inverse4 = (element8 * element6 - element4 * element10) * reciprocal;
+    f32 inverse5 = (element0 * element10 - element8 * element2) * reciprocal;
+    f32 inverse6 = (element4 * element2 - element0 * element6) * reciprocal;
+    f32 inverse8 = (element4 * element9 - element8 * element5) * reciprocal;
+    f32 inverse9 = (element8 * element1 - element0 * element9) * reciprocal;
+    f32 inverse10 = (element0 * element5 - element4 * element1) * reciprocal;
+    target[0] = inverse0;
+    target[1] = inverse1;
+    target[2] = inverse2;
+    target[3] = 0.0;
+    target[4] = inverse4;
+    target[5] = inverse5;
+    target[6] = inverse6;
+    target[7] = 0.0;
+    target[8] = inverse8;
+    target[9] = inverse9;
+    target[10] = inverse10;
+    target[11] = 0.0;
+    target[12] = -(inverse0 * element12 + inverse4 * element13 + inverse8 * element14);
+    target[13] = -(inverse1 * element12 + inverse5 * element13 + inverse9 * element14);
+    target[14] = -(inverse2 * element12 + inverse6 * element13 + inverse10 * element14);
+    target[15] = 1.0;
+    return true;
+}
+
+// The transform that turns by the unit quaternion rotation and then moves by translation.
+export void fromRotationTranslation(f32* target, quaternion.Quaternion rotation, vector3.Vector3 translation) {
+    f32 twiceX = rotation.x + rotation.x;
+    f32 twiceY = rotation.y + rotation.y;
+    f32 twiceZ = rotation.z + rotation.z;
+    f32 productXX = rotation.x * twiceX;
+    f32 productXY = rotation.x * twiceY;
+    f32 productXZ = rotation.x * twiceZ;
+    f32 productYY = rotation.y * twiceY;
+    f32 productYZ = rotation.y * twiceZ;
+    f32 productZZ = rotation.z * twiceZ;
+    f32 productWX = rotation.w * twiceX;
+    f32 productWY = rotation.w * twiceY;
+    f32 productWZ = rotation.w * twiceZ;
+    target[0] = 1.0 - (productYY + productZZ);
+    target[1] = productXY + productWZ;
+    target[2] = productXZ - productWY;
+    target[3] = 0.0;
+    target[4] = productXY - productWZ;
+    target[5] = 1.0 - (productXX + productZZ);
+    target[6] = productYZ + productWX;
+    target[7] = 0.0;
+    target[8] = productXZ + productWY;
+    target[9] = productYZ - productWX;
+    target[10] = 1.0 - (productXX + productYY);
+    target[11] = 0.0;
+    target[12] = translation.x;
+    target[13] = translation.y;
+    target[14] = translation.z;
+    target[15] = 1.0;
+}
+
+// The transform that scales by scaling, then turns by the unit quaternion rotation, then moves by translation.
+export void fromTranslationRotationScale(f32* target, vector3.Vector3 translation, quaternion.Quaternion rotation, vector3.Vector3 scaling) {
+    f32 twiceX = rotation.x + rotation.x;
+    f32 twiceY = rotation.y + rotation.y;
+    f32 twiceZ = rotation.z + rotation.z;
+    f32 productXX = rotation.x * twiceX;
+    f32 productXY = rotation.x * twiceY;
+    f32 productXZ = rotation.x * twiceZ;
+    f32 productYY = rotation.y * twiceY;
+    f32 productYZ = rotation.y * twiceZ;
+    f32 productZZ = rotation.z * twiceZ;
+    f32 productWX = rotation.w * twiceX;
+    f32 productWY = rotation.w * twiceY;
+    f32 productWZ = rotation.w * twiceZ;
+    target[0] = (1.0 - (productYY + productZZ)) * scaling.x;
+    target[1] = (productXY + productWZ) * scaling.x;
+    target[2] = (productXZ - productWY) * scaling.x;
+    target[3] = 0.0;
+    target[4] = (productXY - productWZ) * scaling.y;
+    target[5] = (1.0 - (productXX + productZZ)) * scaling.y;
+    target[6] = (productYZ + productWX) * scaling.y;
+    target[7] = 0.0;
+    target[8] = (productXZ + productWY) * scaling.z;
+    target[9] = (productYZ - productWX) * scaling.z;
+    target[10] = (1.0 - (productXX + productYY)) * scaling.z;
+    target[11] = 0.0;
+    target[12] = translation.x;
+    target[13] = translation.y;
+    target[14] = translation.z;
+    target[15] = 1.0;
+}

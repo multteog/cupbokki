@@ -1,0 +1,490 @@
+// allocator.bokki: a general allocator with individual release (allocate, release, resize, allocateZeroed, allocateArray, allocateAligned, usableSize, bytesInUse, bytesReserved, check) for memory taken from pages.bokki: two-level segregated fit with boundary tags, every operation in constant time.
+
+import pages "pages.bokki";
+
+// Design
+//
+// Memory is taken from pages.bokki in regions that end at a page of 64 KiB, an eighth of what
+// is already held at a time when the request is smaller, and is never given back (a
+// WebAssembly memory cannot shrink). A region is a row of blocks. A block is a 4-byte header
+// followed by its bytes; the header holds the size of the whole block, a multiple of 16, and two
+// flags. The address given to the caller is the address after the header and is a multiple of
+// 16. A block of size S holds S - 4 usable bytes, so a request of n bytes takes the n + 4 bytes
+// rounded up to a multiple of 16, at least 16.
+//
+// A free block keeps two links in its bytes and, in its last 4 bytes, its own address, so that
+// the block after it can find it. Two free blocks never lie side by side: release joins a block
+// with its free neighbours at once. Free blocks are filed by size in 400 lists: one list per
+// multiple of 16 below 256, and 16 lists per power of two above. Two levels of bit maps find
+// the first list that is not empty without a loop, so allocate and release take the same short
+// time whatever the number of blocks. A request above 256 bytes is rounded up to the next list
+// when searching, so that the first block of the list found always fits (good fit).
+//
+// A region ends in a header of size 0 that is never free. When pages.bokki hands out the memory
+// right after the last region, the region is made longer instead of starting a new one.
+//
+// What it does not check
+//
+// release and resize trap (unreachable) when the address cannot be a block that is in use: not
+// a multiple of 16, outside the regions, already released, or with a header that was written
+// over. A block that was released and whose bytes were handed out again is not recognised.
+// Writing beyond the end of a block destroys the header of the next block; that is found, if at
+// all, only when that block is released. check() walks everything and reports such damage.
+//
+// With heap.bokki
+//
+// Both take memory from pages.bokki and can be used in one program. This allocator copes with
+// regions that are apart; the run of heap.bokki cannot grow once a region lies above it (see
+// heap.bokki).
+
+const u32 FREE = 1;
+const u32 PREVIOUS_FREE = 2;
+const u32 UNUSED_BITS = 12;
+const u32 SIZE_BITS = 0xFFFFFFF0;
+const u32 HEADER_BYTES = 4;
+const u32 SMALLEST_BLOCK = 16;
+const u32 SMALL_LIMIT = 256;
+const u32 LARGEST_REQUEST = 0xF0000000;
+const u32 LIST_COUNT = 400;
+const u32 LEVEL_COUNT = 25;
+const u32 REGION_SPARE = 16;
+const u64 PAGE_BYTES = 65536;
+const u64 LAST_REGION_END = 0xFFFFFFF0;
+
+struct Block {
+    u32 header;
+    Block* nextFree;
+    Block* previousFree;
+}
+
+Block*[LIST_COUNT] lists;
+u32[LEVEL_COUNT] listsInLevel;
+u32 levels = 0;
+u8* firstRegion = null;
+u8* lastRegion = null;
+u8* lastRegionEnd = null;
+u32 usedBytes = 0;
+u32 reservedBytes = 0;
+
+Block* blockAfter(Block* block, u32 byteCount) {
+    return cast(Block*, cast(u8*, block) + byteCount);
+}
+
+// The size of the block that holds byteCount usable bytes.
+u32 blockBytes(u32 byteCount) {
+    return (byteCount + (HEADER_BYTES + 15)) & SIZE_BITS;
+}
+
+// The number of the list that holds free blocks of this size.
+u32 listOf(u32 byteCount) {
+    if (byteCount < SMALL_LIMIT) {
+        return byteCount >> 4;
+    }
+    u32 magnitude = 31 - u32.clz(byteCount);
+    return ((magnitude - 7) << 4) + ((byteCount >> (magnitude - 4)) & 15);
+}
+
+void insertFree(Block* block, u32 byteCount) {
+    u32 list = listOf(byteCount);
+    Block* head = lists[list];
+    block.nextFree = head;
+    block.previousFree = null;
+    if (head != null) {
+        head.previousFree = block;
+    }
+    lists[list] = block;
+    levels |= 1 << (list >> 4);
+    listsInLevel[list >> 4] |= 1 << (list & 15);
+}
+
+void removeFree(Block* block, u32 byteCount) {
+    Block* after = block.nextFree;
+    Block* before = block.previousFree;
+    if (after != null) {
+        after.previousFree = before;
+    }
+    if (before != null) {
+        before.nextFree = after;
+        return;
+    }
+    u32 list = listOf(byteCount);
+    lists[list] = after;
+    if (after == null) {
+        u32 level = list >> 4;
+        u32 remaining = listsInLevel[level] & ~(1 << (list & 15));
+        listsInLevel[level] = remaining;
+        if (remaining == 0) {
+            levels &= ~(1 << level);
+        }
+    }
+}
+
+// Makes the byteCount bytes at block, which are in no list, a free block and joins it with the
+// free blocks on both sides. The header at block must hold its PREVIOUS_FREE flag. The result is
+// the free block that now contains the bytes.
+Block* freeRange(Block* block, u32 byteCount) {
+    u32 header = block.header;
+    block.header = header | FREE;
+    Block* after = blockAfter(block, byteCount);
+    u32 afterHeader = after.header;
+    if ((afterHeader & FREE) != 0) {
+        u32 afterBytes = afterHeader & SIZE_BITS;
+        removeFree(after, afterBytes);
+        byteCount += afterBytes;
+        after = blockAfter(after, afterBytes);
+    }
+    if ((header & PREVIOUS_FREE) != 0) {
+        Block* before = *cast(Block**, cast(u8*, block) - 4);
+        u32 beforeBytes = before.header & SIZE_BITS;
+        removeFree(before, beforeBytes);
+        byteCount += beforeBytes;
+        block = before;
+    }
+    block.header = byteCount | FREE;
+    *cast(Block**, cast(u8*, after) - 4) = block;
+    after.header |= PREVIOUS_FREE;
+    insertFree(block, byteCount);
+    return block;
+}
+
+// Makes a block of held bytes, which is in no list, a block in use of byteCount bytes and frees
+// what is left over when that is a whole block. The result is the size the block has now.
+u32 keep(Block* block, u32 held, u32 byteCount) {
+    u32 previousFlag = block.header & PREVIOUS_FREE;
+    u32 rest = held - byteCount;
+    if (rest < SMALLEST_BLOCK) {
+        block.header = held | previousFlag;
+        Block* after = blockAfter(block, held);
+        after.header &= ~PREVIOUS_FREE;
+        return held;
+    }
+    block.header = byteCount | previousFlag;
+    Block* tail = blockAfter(block, byteCount);
+    tail.header = rest;
+    freeRange(tail, rest);
+    return byteCount;
+}
+
+// A free block of at least byteCount bytes, or null when no list that is sure to fit has one.
+Block* findFit(u32 byteCount) {
+    u32 wanted = byteCount;
+    if (wanted >= SMALL_LIMIT) {
+        wanted += (1 << (27 - u32.clz(wanted))) - 1;
+    }
+    u32 list = listOf(wanted);
+    u32 level = list >> 4;
+    u32 candidates = listsInLevel[level] & (0xFFFFFFFF << (list & 15));
+    if (candidates == 0) {
+        u32 higherLevels = levels & (0xFFFFFFFE << level);
+        if (higherLevels == 0) {
+            return null;
+        }
+        level = u32.ctz(higherLevels);
+        candidates = listsInLevel[level];
+    }
+    return lists[(level << 4) + u32.ctz(candidates)];
+}
+
+// Takes memory from pages.bokki so that a free block of at least byteCount bytes exists, and
+// gives that block; null when the memory cannot grow far enough.
+Block* grow(u32 byteCount) {
+    u8* frontier = pages.end();
+    u64 base = cast(u64, cast(u32, frontier));
+    u64 start = base;
+    u64 needed = cast(u64, byteCount);
+    i32 isJoined = lastRegionEnd != null && frontier == lastRegionEnd;
+    if (isJoined) {
+        Block* joint = cast(Block*, frontier - HEADER_BYTES);
+        if ((joint.header & PREVIOUS_FREE) != 0) {
+            Block* last = *cast(Block**, frontier - 8);
+            u32 lastBytes = last.header & SIZE_BITS;
+            if (lastBytes >= byteCount) {
+                return last;
+            }
+            needed -= cast(u64, lastBytes);
+        }
+    } else {
+        start = (base + 15) & ~cast(u64, 15);
+        needed += start - base + cast(u64, REGION_SPARE);
+    }
+    u64 step = cast(u64, reservedBytes >> 3);
+    if (step < needed) {
+        step = needed;
+    }
+    u64 end = 0;
+    while (true) {
+        end = (base + step + PAGE_BYTES - 1) & ~(PAGE_BYTES - 1);
+        if (end > LAST_REGION_END) {
+            end = LAST_REGION_END;
+        }
+        if (end >= base + needed) {
+            if (pages.extend(frontier, end - base)) {
+                break;
+            }
+        }
+        if (step == needed) {
+            return null;
+        }
+        step = needed;
+    }
+    Block* block = cast(Block*, frontier - HEADER_BYTES);
+    u32 flag = 0;
+    if (isJoined) {
+        flag = block.header & PREVIOUS_FREE;
+    } else {
+        u8* region = cast(u8*, cast(u32, start));
+        *cast(u8**, region) = null;
+        if (lastRegion != null) {
+            *cast(u8**, lastRegion) = region;
+        } else {
+            firstRegion = region;
+        }
+        lastRegion = region;
+        block = cast(Block*, region + (REGION_SPARE - HEADER_BYTES));
+    }
+    lastRegionEnd = cast(u8*, cast(u32, end));
+    u32 gained = cast(u32, end - start);
+    reservedBytes += gained;
+    Block* ending = cast(Block*, lastRegionEnd - HEADER_BYTES);
+    ending.header = 0;
+    u32 blockSize = cast(u32, lastRegionEnd) - HEADER_BYTES - cast(u32, block);
+    block.header = blockSize | flag;
+    return freeRange(block, blockSize);
+}
+
+// A free block of at least byteCount bytes, taken out of its list; null when there is none and
+// the memory cannot grow.
+Block* takeFit(u32 byteCount) {
+    Block* block = findFit(byteCount);
+    if (block == null) {
+        block = grow(byteCount);
+        if (block == null) {
+            return null;
+        }
+    }
+    removeFree(block, block.header & SIZE_BITS);
+    return block;
+}
+
+// The size of the block in use at this address. Traps when the address cannot be such a block.
+u32 sizeInUse(u8* address) {
+    u32 number = cast(u32, address);
+    if ((number & 15) != 0 || address <= firstRegion || address >= lastRegionEnd) {
+        unreachable();
+    }
+    u32 header = *cast(u32*, address - HEADER_BYTES);
+    u32 byteCount = header & SIZE_BITS;
+    if ((header & (FREE | UNUSED_BITS)) != 0 || byteCount == 0 || byteCount > cast(u32, lastRegionEnd) - number) {
+        unreachable();
+    }
+    if ((*cast(u32*, address + (byteCount - HEADER_BYTES)) & PREVIOUS_FREE) != 0) {
+        unreachable();
+    }
+    return byteCount;
+}
+
+// byteCount bytes at an address that is a multiple of 16; the bytes are not cleared. null when
+// the memory cannot grow far enough or byteCount is above 0xF0000000; it never traps. A request
+// for 0 bytes gives a block of its own, like any other.
+export u8* allocate(u32 byteCount) {
+    if (byteCount > LARGEST_REQUEST) {
+        return null;
+    }
+    u32 wanted = blockBytes(byteCount);
+    Block* block = takeFit(wanted);
+    if (block == null) {
+        return null;
+    }
+    usedBytes += keep(block, block.header & SIZE_BITS, wanted);
+    return cast(u8*, block) + HEADER_BYTES;
+}
+
+// The same with every byte 0.
+export u8* allocateZeroed(u32 byteCount) {
+    u8* address = allocate(byteCount);
+    if (address != null) {
+        memory.fill(address, 0, byteCount);
+    }
+    return address;
+}
+
+// count elements of elementBytes bytes each, every byte 0 (calloc of C). null also when the
+// product does not fit.
+export u8* allocateArray(u32 count, u32 elementBytes) {
+    u64 byteCount = cast(u64, count) * cast(u64, elementBytes);
+    if (byteCount > cast(u64, LARGEST_REQUEST)) {
+        return null;
+    }
+    return allocateZeroed(cast(u32, byteCount));
+}
+
+// byteCount bytes at a multiple of alignment, which must be a power of two (aligned_alloc of
+// C); 16 or less is what allocate gives anyway. null when the alignment is not a power of two
+// or the request cannot be met. The block is released and resized like any other; a resize that
+// has to move it keeps only the alignment of 16.
+export u8* allocateAligned(u32 byteCount, u32 alignment) {
+    if (u32.popcnt(alignment) != 1) {
+        return null;
+    }
+    if (alignment <= 16) {
+        return allocate(byteCount);
+    }
+    if (byteCount > LARGEST_REQUEST || alignment > LARGEST_REQUEST - byteCount) {
+        return null;
+    }
+    u32 wanted = blockBytes(byteCount);
+    Block* block = takeFit(wanted + alignment);
+    if (block == null) {
+        return null;
+    }
+    u32 held = block.header & SIZE_BITS;
+    u32 address = cast(u32, block) + HEADER_BYTES;
+    u32 gap = ((address + alignment - 1) & ~(alignment - 1)) - address;
+    if (gap != 0) {
+        Block* head = block;
+        block = blockAfter(block, gap);
+        head.header = gap | FREE;
+        *cast(Block**, cast(u8*, block) - 4) = head;
+        insertFree(head, gap);
+        held -= gap;
+        block.header = held | PREVIOUS_FREE;
+    }
+    usedBytes += keep(block, held, wanted);
+    return cast(u8*, block) + HEADER_BYTES;
+}
+
+// Gives a block back. null is allowed and does nothing. Traps when the address is not a block
+// in use (see the top of the file for what that check can see).
+export void release(u8* block) {
+    if (block == null) {
+        return;
+    }
+    u32 byteCount = sizeInUse(block);
+    usedBytes -= byteCount;
+    freeRange(cast(Block*, block - HEADER_BYTES), byteCount);
+}
+
+// Changes the size of a block to byteCount bytes and gives its address, which is the old one
+// when the block could shrink or grow where it is; otherwise the bytes are copied to a new block
+// and the old one is released. The bytes up to the smaller of the two sizes are kept.
+// A null block is a plain allocate. When the result is null (the memory cannot grow or
+// byteCount is too large) the old block is untouched and still in use. A resize to 0 bytes
+// shrinks the block to the smallest size and does not release it.
+export u8* resize(u8* block, u32 byteCount) {
+    if (block == null) {
+        return allocate(byteCount);
+    }
+    if (byteCount > LARGEST_REQUEST) {
+        return null;
+    }
+    u32 held = sizeInUse(block);
+    u32 wanted = blockBytes(byteCount);
+    Block* current = cast(Block*, block - HEADER_BYTES);
+    usedBytes -= held;
+    if (wanted > held) {
+        Block* after = blockAfter(current, held);
+        u32 afterHeader = after.header;
+        u32 afterBytes = afterHeader & SIZE_BITS;
+        if ((afterHeader & FREE) == 0 || held + afterBytes < wanted) {
+            usedBytes += held;
+            u8* moved = allocate(byteCount);
+            if (moved != null) {
+                memory.copy(moved, block, held - HEADER_BYTES);
+                release(block);
+            }
+            return moved;
+        }
+        removeFree(after, afterBytes);
+        held += afterBytes;
+    }
+    usedBytes += keep(current, held, wanted);
+    return block;
+}
+
+// The number of bytes that can be used at this address: what was asked for, or a little more.
+// 0 for null.
+export u32 usableSize(u8* block) {
+    if (block == null) {
+        return 0;
+    }
+    return (*cast(u32*, block - HEADER_BYTES) & SIZE_BITS) - HEADER_BYTES;
+}
+
+// The bytes held by the blocks in use, their headers and the rounding of their sizes included.
+export u32 bytesInUse() {
+    return usedBytes;
+}
+
+// The bytes this allocator has taken from pages.bokki. They never become fewer.
+export u32 bytesReserved() {
+    return reservedBytes;
+}
+
+// Walks every region and every list. 1 when all headers, flags, links and counts agree; 0 when
+// something was written over or released wrongly. It takes time in proportion to the number of
+// blocks and is meant for tests and for hunting an error.
+export i32 check() {
+    u32 used = 0;
+    u32 freeBlocks = 0;
+    u32 total = 0;
+    u8* region = firstRegion;
+    while (region != null) {
+        Block* block = cast(Block*, region + (REGION_SPARE - HEADER_BYTES));
+        u32 wasFree = 0;
+        while (true) {
+            u32 header = block.header;
+            u32 byteCount = header & SIZE_BITS;
+            if ((header & UNUSED_BITS) != 0 || ((header & PREVIOUS_FREE) != 0) != (wasFree != 0)) {
+                return 0;
+            }
+            if (byteCount == 0) {
+                if ((header & FREE) != 0) {
+                    return 0;
+                }
+                break;
+            }
+            if (byteCount > cast(u32, lastRegionEnd) - cast(u32, block)) {
+                return 0;
+            }
+            wasFree = header & FREE;
+            if (wasFree != 0) {
+                if ((header & PREVIOUS_FREE) != 0 || *cast(Block**, cast(u8*, block) + (byteCount - 4)) != block) {
+                    return 0;
+                }
+                freeBlocks += 1;
+            } else {
+                used += byteCount;
+            }
+            total += byteCount;
+            block = blockAfter(block, byteCount);
+        }
+        total += REGION_SPARE;
+        region = *cast(u8**, region);
+    }
+    if (used != usedBytes || total != reservedBytes) {
+        return 0;
+    }
+    u32 list = 0;
+    while (list < LIST_COUNT) {
+        Block* listed = lists[list];
+        Block* before = null;
+        i32 isMarked = ((listsInLevel[list >> 4] >> (list & 15)) & 1) != 0;
+        if (isMarked != (listed != null) || (listsInLevel[list >> 4] != 0) != (((levels >> (list >> 4)) & 1) != 0)) {
+            return 0;
+        }
+        while (listed != null) {
+            if (freeBlocks == 0) {
+                return 0;
+            }
+            u32 listedHeader = listed.header;
+            if ((listedHeader & FREE) == 0 || listOf(listedHeader & SIZE_BITS) != list || listed.previousFree != before) {
+                return 0;
+            }
+            freeBlocks -= 1;
+            before = listed;
+            listed = listed.nextFree;
+        }
+        list += 1;
+    }
+    return cast(i32, freeBlocks == 0);
+}

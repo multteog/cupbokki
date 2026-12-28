@@ -1,0 +1,81 @@
+// camera_rays.bokki: a pinhole camera as twelve floats and the rays through its pixels, a whole row at a time.
+//
+// camera        12 floats: eye xyz, direction through the center of pixel (0, 0) xyz, step to the next column xyz,
+//               step to the next row xyz. Directions are not of length one.
+// setLookAt     fills a camera from eye, target, tan(vertical field of view / 2) and the image size; up is +y
+// generateRow   directions of the pixels of one row into three arrays (count rounded up to a multiple of 4 is written)
+// fillOrigins   the eye into three arrays, count rounded up to a multiple of 4
+//
+// Row 0 is the top of the image.
+
+export const u32 CAMERA_FLOATS = 12;
+
+export void setLookAt(f32* camera, f32 eyeX, f32 eyeY, f32 eyeZ, f32 targetX, f32 targetY, f32 targetZ,
+                      f32 tangentOfHalfAngle, u32 width, u32 height) {
+    f32 forwardX = targetX - eyeX;
+    f32 forwardY = targetY - eyeY;
+    f32 forwardZ = targetZ - eyeZ;
+    f32 inverseLength = 1.0 / f32.sqrt(forwardX * forwardX + forwardY * forwardY + forwardZ * forwardZ);
+    forwardX = forwardX * inverseLength;
+    forwardY = forwardY * inverseLength;
+    forwardZ = forwardZ * inverseLength;
+    f32 inverseSide = 1.0 / f32.sqrt(forwardZ * forwardZ + forwardX * forwardX);
+    f32 rightX = -forwardZ * inverseSide;
+    f32 rightZ = forwardX * inverseSide;
+    f32 upX = -rightZ * forwardY;
+    f32 upY = rightZ * forwardX - rightX * forwardZ;
+    f32 upZ = rightX * forwardY;
+    f32 columns = cast(f32, width);
+    f32 rows = cast(f32, height);
+    f32 halfHeight = tangentOfHalfAngle;
+    f32 halfWidth = tangentOfHalfAngle * columns / rows;
+    f32 columnStep = 2.0 * halfWidth / columns;
+    f32 rowStep = 2.0 * halfHeight / rows;
+    f32 toLeft = halfWidth - 0.5 * columnStep;
+    f32 toTop = halfHeight - 0.5 * rowStep;
+    camera[0] = eyeX;
+    camera[1] = eyeY;
+    camera[2] = eyeZ;
+    camera[3] = forwardX - rightX * toLeft + upX * toTop;
+    camera[4] = forwardY + upY * toTop;
+    camera[5] = forwardZ - rightZ * toLeft + upZ * toTop;
+    camera[6] = rightX * columnStep;
+    camera[7] = 0.0;
+    camera[8] = rightZ * columnStep;
+    camera[9] = -upX * rowStep;
+    camera[10] = -upY * rowStep;
+    camera[11] = -upZ * rowStep;
+}
+
+export void generateRow(f32* camera, u32 row, u32 count, f32* directionX, f32* directionY, f32* directionZ) {
+    f32 down = cast(f32, row);
+    f32x4 startX = f32x4.splat(camera[3] + camera[9] * down);
+    f32x4 startY = f32x4.splat(camera[4] + camera[10] * down);
+    f32x4 startZ = f32x4.splat(camera[5] + camera[11] * down);
+    f32x4 stepX = f32x4.splat(camera[6]);
+    f32x4 stepY = f32x4.splat(camera[7]);
+    f32x4 stepZ = f32x4.splat(camera[8]);
+    f32x4 column = f32x4.make(0.0, 1.0, 2.0, 3.0);
+    f32x4 four = f32x4.splat(4.0);
+    u32 index = 0;
+    while (index < count) {
+        f32x4.store(directionX + index, startX + stepX * column);
+        f32x4.store(directionY + index, startY + stepY * column);
+        f32x4.store(directionZ + index, startZ + stepZ * column);
+        column += four;
+        index += 4;
+    }
+}
+
+export void fillOrigins(f32* camera, u32 count, f32* originX, f32* originY, f32* originZ) {
+    f32x4 eyeX = f32x4.splat(camera[0]);
+    f32x4 eyeY = f32x4.splat(camera[1]);
+    f32x4 eyeZ = f32x4.splat(camera[2]);
+    u32 index = 0;
+    while (index < count) {
+        f32x4.store(originX + index, eyeX);
+        f32x4.store(originY + index, eyeY);
+        f32x4.store(originZ + index, eyeZ);
+        index += 4;
+    }
+}

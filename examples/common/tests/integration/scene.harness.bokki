@@ -1,0 +1,112 @@
+// scene.harness.bokki: a whole example in miniature, written the way an example scene uses examples/common —
+// buffers from the arena, named for JavaScript, a uniform grid for neighbors, value-struct vectors and a SIMD pass.
+import arena "memory/arena.bokki";
+import random "random/random.bokki";
+import uniformGrid2 "collections/uniform_grid2.bokki";
+import vector2 "math/vector2.bokki";
+import simd "math/simd.bokki";
+
+// Buffer numbers; scene.test.js has the same list.
+export const u32 POSITION_X = 0;
+export const u32 POSITION_Y = 1;
+export const u32 VELOCITY_X = 2;
+export const u32 VELOCITY_Y = 3;
+
+const f32 WORLD_SIZE = 32.0;
+const f32 CELL_SIZE = 1.0;
+const u32 CELLS_PER_SIDE = 32;
+const f32 REACH = 0.75;
+const f32 STIFFNESS = 40.0;
+const u32 NEIGHBOR_LIMIT = 64;
+
+u32 particleCount = 0;
+f32* positionX = null;
+f32* positionY = null;
+f32* velocityX = null;
+f32* velocityY = null;
+f32* accelerationX = null;
+f32* accelerationY = null;
+u32* neighbors = null;
+uniformGrid2.UniformGrid2 grid;
+
+export void initialize(u32 count, u32 seedValue) {
+    arena.reset();
+    particleCount = count;
+    positionX = arena.allocateFloats(count);
+    positionY = arena.allocateFloats(count);
+    velocityX = arena.allocateFloats(count);
+    velocityY = arena.allocateFloats(count);
+    accelerationX = arena.allocateFloats(count);
+    accelerationY = arena.allocateFloats(count);
+    neighbors = arena.allocateUnsigned(NEIGHBOR_LIMIT);
+    u32 cellCount = CELLS_PER_SIDE * CELLS_PER_SIDE;
+    uniformGrid2.initialize(&grid, 0.0, 0.0, CELL_SIZE, CELLS_PER_SIDE, CELLS_PER_SIDE,
+        arena.allocateUnsigned(cellCount + 1), arena.allocateUnsigned(count), arena.allocateUnsigned(count), count);
+    arena.register(POSITION_X, cast(u8*, positionX), count);
+    arena.register(POSITION_Y, cast(u8*, positionY), count);
+    arena.register(VELOCITY_X, cast(u8*, velocityX), count);
+    arena.register(VELOCITY_Y, cast(u8*, velocityY), count);
+
+    random.Generator generator;
+    random.seed(&generator, seedValue);
+    u32 index = 0;
+    while (index < count) {
+        positionX[index] = random.range(&generator, 0.0, WORLD_SIZE);
+        positionY[index] = random.range(&generator, 0.0, WORLD_SIZE);
+        vector2.Vector2 heading = random.direction2(&generator);
+        vector2.storeSplit(velocityX, velocityY, index, vector2.scale(heading, 2.0));
+        index += 1;
+    }
+}
+
+export void step(f32 timeStep) {
+    uniformGrid2.build(&grid, positionX, positionY, particleCount);
+    u32 index = 0;
+    while (index < particleCount) {
+        vector2.Vector2 place = vector2.loadSplit(positionX, positionY, index);
+        vector2.Vector2 push = vector2.zero();
+        u32 found = uniformGrid2.queryCircle(&grid, place.x, place.y, REACH, positionX, positionY, neighbors, NEIGHBOR_LIMIT);
+        u32 slot = 0;
+        while (slot < found) {
+            u32 other = neighbors[slot];
+            if (other != index) {
+                vector2.Vector2 apart = vector2.subtract(place, vector2.loadSplit(positionX, positionY, other));
+                f32 gap = vector2.length(apart);
+                if (gap > 0.0) {
+                    push = vector2.addScaled(push, apart, STIFFNESS * (REACH - gap) / gap);
+                }
+            }
+            slot += 1;
+        }
+        vector2.storeSplit(accelerationX, accelerationY, index, push);
+        index += 1;
+    }
+    simd.integrate(positionX, velocityX, accelerationX, timeStep, particleCount);
+    simd.integrate(positionY, velocityY, accelerationY, timeStep, particleCount);
+    bounce(positionX, velocityX);
+    bounce(positionY, velocityY);
+}
+
+// Keeps one coordinate inside the world and turns the velocity around at the walls.
+void bounce(f32* positions, f32* velocities) {
+    u32 index = 0;
+    while (index < particleCount) {
+        f32 position = positions[index];
+        if (position < 0.0) {
+            positions[index] = -position;
+            velocities[index] = -velocities[index];
+        } else if (position > WORLD_SIZE) {
+            positions[index] = WORLD_SIZE - (position - WORLD_SIZE);
+            velocities[index] = -velocities[index];
+        }
+        index += 1;
+    }
+}
+
+export u32 bufferAddress(u32 identifier) {
+    return arena.bufferAddress(identifier);
+}
+
+export u32 bufferLength(u32 identifier) {
+    return arena.bufferLength(identifier);
+}

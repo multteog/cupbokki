@@ -1,0 +1,358 @@
+// narrowphase2d.bokki: turns the pairs of the broadphase and the static planes into contact points.
+//
+// exports  collidePlanes(world)   circle and box corners against every plane; the second body is world.worldBody
+//          collidePairs(world)    circle–circle, circle–box, box–box (separating axes, then the incident edge clipped
+//                                 against the reference face: up to two points)
+//          Both append to world.contacts: normal (first body toward second), contact point, penetration.
+
+import bodies "physics/body2d.bokki";
+
+const u32 AXIS_FACE_A_X = 0;
+const u32 AXIS_FACE_A_Y = 1;
+const u32 AXIS_FACE_B_X = 2;
+const u32 AXIS_FACE_B_Y = 3;
+const f32 AXIS_RELATIVE_TOLERANCE = 0.95;
+const f32 AXIS_ABSOLUTE_TOLERANCE = 0.01;
+
+f32[8] clipPoints;
+
+inline void addContact(bodies.World2* world, u32 bodyA, u32 bodyB, f32 normalX, f32 normalY, f32 pointX, f32 pointY, f32 penetration) {
+    u32 contactIndex = world.contactCount;
+    if (contactIndex >= world.contactCapacity) {
+        return;
+    }
+    f32* contact = world.contacts + contactIndex * bodies.CONTACT_FLOATS;
+    contact[0] = normalX;
+    contact[1] = normalY;
+    contact[2] = pointX;
+    contact[3] = pointY;
+    contact[4] = penetration;
+    world.contactBodies[contactIndex * 2] = bodyA;
+    world.contactBodies[contactIndex * 2 + 1] = bodyB;
+    world.contactCount = contactIndex + 1;
+}
+
+export void collidePlanes(bodies.World2* world) {
+    f32* inverseMass = world.inverseMass;
+    u32* shapeKind = world.shapeKind;
+    f32* planes = world.planes;
+    u32 planeCount = world.planeCount;
+    u32 worldBody = world.worldBody;
+    f32* collider = world.colliders;
+    u32 count = world.count;
+    u32 body = 0;
+    while (body < count) {
+        f32 centerX = collider[0];
+        f32 centerY = collider[1];
+        f32 radius = collider[6];
+        u32 planeIndex = 0;
+        while (planeIndex < planeCount) {
+            f32* plane = planes + planeIndex * bodies.PLANE_FLOATS;
+            planeIndex += 1;
+            f32 normalX = plane[0];
+            f32 normalY = plane[1];
+            f32 offset = plane[2];
+            f32 distance = normalX * centerX + normalY * centerY - offset;
+            if (distance >= radius || inverseMass[body] == 0.0) {
+                continue;
+            }
+            if (shapeKind[body] == bodies.SHAPE_CIRCLE) {
+                addContact(world, body, worldBody, -normalX, -normalY,
+                    centerX - normalX * distance, centerY - normalY * distance, radius - distance);
+                continue;
+            }
+            f32 axisXX = collider[2] * collider[4];
+            f32 axisXY = collider[3] * collider[4];
+            f32 axisYX = -collider[3] * collider[5];
+            f32 axisYY = collider[2] * collider[5];
+            u32 corner = 0;
+            while (corner < 4) {
+                f32 signX = 1.0 - 2.0 * cast(f32, corner & 1);
+                f32 signY = 1.0 - cast(f32, corner & 2);
+                corner += 1;
+                f32 cornerX = centerX + signX * axisXX + signY * axisYX;
+                f32 cornerY = centerY + signX * axisXY + signY * axisYY;
+                f32 depth = offset - (normalX * cornerX + normalY * cornerY);
+                if (depth > 0.0) {
+                    addContact(world, body, worldBody, -normalX, -normalY, cornerX, cornerY, depth);
+                }
+            }
+        }
+        collider += bodies.COLLIDER_FLOATS;
+        body += 1;
+    }
+}
+
+inline void collideCircles(bodies.World2* world, u32 bodyA, u32 bodyB) {
+    f32* colliderA = world.colliders + bodyA * bodies.COLLIDER_FLOATS;
+    f32* colliderB = world.colliders + bodyB * bodies.COLLIDER_FLOATS;
+    f32 radiusA = colliderA[4];
+    f32 centerAX = colliderA[0];
+    f32 centerAY = colliderA[1];
+    f32 differenceX = colliderB[0] - centerAX;
+    f32 differenceY = colliderB[1] - centerAY;
+    f32 reach = radiusA + colliderB[4];
+    f32 distanceSquared = differenceX * differenceX + differenceY * differenceY;
+    if (distanceSquared >= reach * reach) {
+        return;
+    }
+    f32 distance = f32.sqrt(distanceSquared);
+    f32 normalX = 0.0;
+    f32 normalY = 1.0;
+    if (distance > 0.000001) {
+        normalX = differenceX / distance;
+        normalY = differenceY / distance;
+    }
+    f32 penetration = reach - distance;
+    f32 along = radiusA - 0.5 * penetration;
+    addContact(world, bodyA, bodyB, normalX, normalY, centerAX + normalX * along, centerAY + normalY * along, penetration);
+}
+
+inline void collideCircleBox(bodies.World2* world, u32 circle, u32 box) {
+    f32* colliderA = world.colliders + circle * bodies.COLLIDER_FLOATS;
+    f32* colliderB = world.colliders + box * bodies.COLLIDER_FLOATS;
+    f32 radius = colliderA[4];
+    f32 halfWidth = colliderB[4];
+    f32 halfHeight = colliderB[5];
+    f32 cosine = colliderB[2];
+    f32 sine = colliderB[3];
+    f32 boxX = colliderB[0];
+    f32 boxY = colliderB[1];
+    f32 differenceX = colliderA[0] - boxX;
+    f32 differenceY = colliderA[1] - boxY;
+    f32 localX = cosine * differenceX + sine * differenceY;
+    f32 localY = cosine * differenceY - sine * differenceX;
+    f32 closestX = f32.min(f32.max(localX, -halfWidth), halfWidth);
+    f32 closestY = f32.min(f32.max(localY, -halfHeight), halfHeight);
+    f32 outsideX = localX - closestX;
+    f32 outsideY = localY - closestY;
+    f32 distanceSquared = outsideX * outsideX + outsideY * outsideY;
+    if (distanceSquared >= radius * radius) {
+        return;
+    }
+    f32 normalLocalX = 0.0;
+    f32 normalLocalY = 0.0;
+    f32 penetration = 0.0;
+    if (distanceSquared > 0.00000001) {
+        f32 distance = f32.sqrt(distanceSquared);
+        normalLocalX = -outsideX / distance;
+        normalLocalY = -outsideY / distance;
+        penetration = radius - distance;
+    } else {
+        f32 depthX = halfWidth - f32.abs(localX);
+        f32 depthY = halfHeight - f32.abs(localY);
+        if (depthX < depthY) {
+            normalLocalX = -f32.copysign(1.0, localX);
+            closestX = f32.copysign(halfWidth, localX);
+            penetration = radius + depthX;
+        } else {
+            normalLocalY = -f32.copysign(1.0, localY);
+            closestY = f32.copysign(halfHeight, localY);
+            penetration = radius + depthY;
+        }
+    }
+    addContact(world, circle, box,
+        cosine * normalLocalX - sine * normalLocalY, sine * normalLocalX + cosine * normalLocalY,
+        boxX + cosine * closestX - sine * closestY, boxY + sine * closestX + cosine * closestY, penetration);
+}
+
+// The edge of a box that faces against the normal most, as two world points in clipPoints[0 … 3].
+void findIncidentEdge(f32 halfWidth, f32 halfHeight, f32 centerX, f32 centerY, f32 cosine, f32 sine, f32 normalX, f32 normalY) {
+    f32 localNormalX = -(cosine * normalX + sine * normalY);
+    f32 localNormalY = -(cosine * normalY - sine * normalX);
+    f32 firstX = 0.0;
+    f32 firstY = 0.0;
+    f32 secondX = 0.0;
+    f32 secondY = 0.0;
+    if (f32.abs(localNormalX) > f32.abs(localNormalY)) {
+        firstX = f32.copysign(halfWidth, localNormalX);
+        firstY = -f32.copysign(halfHeight, localNormalX);
+        secondX = firstX;
+        secondY = -firstY;
+    } else {
+        firstX = f32.copysign(halfWidth, localNormalY);
+        firstY = f32.copysign(halfHeight, localNormalY);
+        secondX = -firstX;
+        secondY = firstY;
+    }
+    clipPoints[0] = centerX + cosine * firstX - sine * firstY;
+    clipPoints[1] = centerY + sine * firstX + cosine * firstY;
+    clipPoints[2] = centerX + cosine * secondX - sine * secondY;
+    clipPoints[3] = centerY + sine * secondX + cosine * secondY;
+}
+
+// Keeps the part of the segment source[0 … 3] where normal · point <= offset, written to target[0 … 3]; returns the number of points kept.
+u32 clipSegment(f32* source, f32* target, f32 normalX, f32 normalY, f32 offset) {
+    f32 firstDistance = normalX * source[0] + normalY * source[1] - offset;
+    f32 secondDistance = normalX * source[2] + normalY * source[3] - offset;
+    u32 kept = 0;
+    if (firstDistance <= 0.0) {
+        target[0] = source[0];
+        target[1] = source[1];
+        kept = 1;
+    }
+    if (secondDistance <= 0.0) {
+        target[kept * 2] = source[2];
+        target[kept * 2 + 1] = source[3];
+        kept += 1;
+    }
+    if (firstDistance * secondDistance < 0.0) {
+        f32 ratio = firstDistance / (firstDistance - secondDistance);
+        target[kept * 2] = source[0] + ratio * (source[2] - source[0]);
+        target[kept * 2 + 1] = source[1] + ratio * (source[3] - source[1]);
+        kept += 1;
+    }
+    return kept;
+}
+
+void collideBoxes(bodies.World2* world, u32 bodyA, u32 bodyB) {
+    f32* colliderA = world.colliders + bodyA * bodies.COLLIDER_FLOATS;
+    f32* colliderB = world.colliders + bodyB * bodies.COLLIDER_FLOATS;
+    f32 halfWidthA = colliderA[4];
+    f32 halfHeightA = colliderA[5];
+    f32 halfWidthB = colliderB[4];
+    f32 halfHeightB = colliderB[5];
+    f32 centerAX = colliderA[0];
+    f32 centerAY = colliderA[1];
+    f32 centerBX = colliderB[0];
+    f32 centerBY = colliderB[1];
+    f32 cosineA = colliderA[2];
+    f32 sineA = colliderA[3];
+    f32 cosineB = colliderB[2];
+    f32 sineB = colliderB[3];
+    f32 differenceX = centerBX - centerAX;
+    f32 differenceY = centerBY - centerAY;
+    f32 localAX = cosineA * differenceX + sineA * differenceY;
+    f32 localAY = cosineA * differenceY - sineA * differenceX;
+    f32 localBX = cosineB * differenceX + sineB * differenceY;
+    f32 localBY = cosineB * differenceY - sineB * differenceX;
+    f32 absoluteCosine = f32.abs(cosineA * cosineB + sineA * sineB);
+    f32 absoluteSine = f32.abs(cosineA * sineB - sineA * cosineB);
+
+    f32 faceAX = f32.abs(localAX) - halfWidthA - (absoluteCosine * halfWidthB + absoluteSine * halfHeightB);
+    f32 faceAY = f32.abs(localAY) - halfHeightA - (absoluteSine * halfWidthB + absoluteCosine * halfHeightB);
+    if (faceAX > 0.0 || faceAY > 0.0) {
+        return;
+    }
+    f32 faceBX = f32.abs(localBX) - halfWidthB - (absoluteCosine * halfWidthA + absoluteSine * halfHeightA);
+    f32 faceBY = f32.abs(localBY) - halfHeightB - (absoluteSine * halfWidthA + absoluteCosine * halfHeightA);
+    if (faceBX > 0.0 || faceBY > 0.0) {
+        return;
+    }
+
+    u32 axis = AXIS_FACE_A_X;
+    f32 separation = faceAX;
+    if (faceAY > AXIS_RELATIVE_TOLERANCE * separation + AXIS_ABSOLUTE_TOLERANCE * halfHeightA) {
+        axis = AXIS_FACE_A_Y;
+        separation = faceAY;
+    }
+    if (faceBX > AXIS_RELATIVE_TOLERANCE * separation + AXIS_ABSOLUTE_TOLERANCE * halfWidthB) {
+        axis = AXIS_FACE_B_X;
+        separation = faceBX;
+    }
+    if (faceBY > AXIS_RELATIVE_TOLERANCE * separation + AXIS_ABSOLUTE_TOLERANCE * halfHeightB) {
+        axis = AXIS_FACE_B_Y;
+    }
+
+    f32 normalX = 0.0;
+    f32 normalY = 0.0;
+    f32 frontNormalX = 0.0;
+    f32 frontNormalY = 0.0;
+    f32 front = 0.0;
+    f32 sideNormalX = 0.0;
+    f32 sideNormalY = 0.0;
+    f32 sideCenter = 0.0;
+    f32 sideExtent = 0.0;
+    if (axis == AXIS_FACE_A_X) {
+        f32 directionAX = f32.copysign(1.0, localAX);
+        normalX = cosineA * directionAX;
+        normalY = sineA * directionAX;
+        frontNormalX = normalX;
+        frontNormalY = normalY;
+        front = centerAX * frontNormalX + centerAY * frontNormalY + halfWidthA;
+        sideNormalX = -sineA;
+        sideNormalY = cosineA;
+        sideCenter = centerAX * sideNormalX + centerAY * sideNormalY;
+        sideExtent = halfHeightA;
+        findIncidentEdge(halfWidthB, halfHeightB, centerBX, centerBY, cosineB, sineB, frontNormalX, frontNormalY);
+    } else if (axis == AXIS_FACE_A_Y) {
+        f32 directionAY = f32.copysign(1.0, localAY);
+        normalX = -sineA * directionAY;
+        normalY = cosineA * directionAY;
+        frontNormalX = normalX;
+        frontNormalY = normalY;
+        front = centerAX * frontNormalX + centerAY * frontNormalY + halfHeightA;
+        sideNormalX = cosineA;
+        sideNormalY = sineA;
+        sideCenter = centerAX * sideNormalX + centerAY * sideNormalY;
+        sideExtent = halfWidthA;
+        findIncidentEdge(halfWidthB, halfHeightB, centerBX, centerBY, cosineB, sineB, frontNormalX, frontNormalY);
+    } else if (axis == AXIS_FACE_B_X) {
+        f32 directionBX = f32.copysign(1.0, localBX);
+        normalX = cosineB * directionBX;
+        normalY = sineB * directionBX;
+        frontNormalX = -normalX;
+        frontNormalY = -normalY;
+        front = centerBX * frontNormalX + centerBY * frontNormalY + halfWidthB;
+        sideNormalX = -sineB;
+        sideNormalY = cosineB;
+        sideCenter = centerBX * sideNormalX + centerBY * sideNormalY;
+        sideExtent = halfHeightB;
+        findIncidentEdge(halfWidthA, halfHeightA, centerAX, centerAY, cosineA, sineA, frontNormalX, frontNormalY);
+    } else {
+        f32 directionBY = f32.copysign(1.0, localBY);
+        normalX = -sineB * directionBY;
+        normalY = cosineB * directionBY;
+        frontNormalX = -normalX;
+        frontNormalY = -normalY;
+        front = centerBX * frontNormalX + centerBY * frontNormalY + halfHeightB;
+        sideNormalX = cosineB;
+        sideNormalY = sineB;
+        sideCenter = centerBX * sideNormalX + centerBY * sideNormalY;
+        sideExtent = halfWidthB;
+        findIncidentEdge(halfWidthA, halfHeightA, centerAX, centerAY, cosineA, sineA, frontNormalX, frontNormalY);
+    }
+
+    if (clipSegment(clipPoints, clipPoints + 4, -sideNormalX, -sideNormalY, sideExtent - sideCenter) < 2) {
+        return;
+    }
+    if (clipSegment(clipPoints + 4, clipPoints, sideNormalX, sideNormalY, sideExtent + sideCenter) < 2) {
+        return;
+    }
+    u32 point = 0;
+    while (point < 2) {
+        f32 pointX = clipPoints[point * 2];
+        f32 pointY = clipPoints[point * 2 + 1];
+        point += 1;
+        f32 depth = front - (frontNormalX * pointX + frontNormalY * pointY);
+        if (depth >= 0.0) {
+            addContact(world, bodyA, bodyB, normalX, normalY,
+                pointX + 0.5 * depth * frontNormalX, pointY + 0.5 * depth * frontNormalY, depth);
+        }
+    }
+}
+
+export void collidePairs(bodies.World2* world) {
+    u32* pairs = world.pairs;
+    u32* shapeKind = world.shapeKind;
+    u32 pairCount = world.pairCount;
+    u32 pairIndex = 0;
+    while (pairIndex < pairCount) {
+        u32 bodyA = pairs[pairIndex * 2];
+        u32 bodyB = pairs[pairIndex * 2 + 1];
+        pairIndex += 1;
+        u32 kindA = shapeKind[bodyA];
+        u32 kindB = shapeKind[bodyB];
+        if (kindA == bodies.SHAPE_CIRCLE) {
+            if (kindB == bodies.SHAPE_CIRCLE) {
+                collideCircles(world, bodyA, bodyB);
+            } else {
+                collideCircleBox(world, bodyA, bodyB);
+            }
+        } else if (kindB == bodies.SHAPE_CIRCLE) {
+            collideCircleBox(world, bodyB, bodyA);
+        } else {
+            collideBoxes(world, bodyA, bodyB);
+        }
+    }
+}

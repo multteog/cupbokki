@@ -1,0 +1,150 @@
+// navigation_mesh.bokki: convex polygons joined by portals, with a grid that finds the polygon under a point.
+//
+// struct   NavigationMesh { polygonCount, linkCount, cornerCount, polygonFirstLink, linkTargets, linkPortals,
+//          polygonFirstCorner, polygonCorners, polygonPlanes, polygonComponents, locator… }
+// links    polygonFirstLink[polygon] … polygonFirstLink[polygon + 1] are the links that leave a polygon; linkTargets[link]
+//          is the polygon behind it. linkPortals holds PORTAL_FLOATS per link: leftX, leftY, leftHeight, rightX, rightY,
+//          rightHeight — the ends of the shared edge, left and right as seen when walking through it.
+// corners  polygonCorners holds CORNER_FLOATS per corner (x, y, height), counterclockwise, from polygonFirstCorner[polygon].
+// planes   polygonPlanes holds PLANE_FLOATS per polygon: height = planes[0] * x + planes[1] * y + planes[2].
+// locator  a uniform grid over the mesh; locatorFirst[cell] … locatorFirst[cell + 1] index locatorPolygons, the polygons
+//          that overlap the cell.
+// exports  ABSENT PORTAL_FLOATS CORNER_FLOATS PLANE_FLOATS reserve setLocator registerBuffers containsPoint heightAt locate locateTolerant
+//
+// The mesh is built once in JavaScript (mesh_builder.js) and copied into the arrays reserve has allocated.
+// x and y lie in the ground plane; positions are read as f64 so that JavaScript computes the very same values.
+
+import arena "memory/arena.bokki";
+
+export const u32 ABSENT = 0xFFFFFFFF;
+export const u32 PORTAL_FLOATS = 6;
+export const u32 CORNER_FLOATS = 3;
+export const u32 PLANE_FLOATS = 3;
+const u32 NUDGE_COUNT = 4;
+const f64 FARTHEST = 1.0e300;
+
+f64[4] nudgeX = { 1.0, -1.0, 1.0, -1.0 };
+f64[4] nudgeY = { 1.0, 1.0, -1.0, -1.0 };
+
+export struct NavigationMesh {
+    u32 polygonCount;
+    u32 linkCount;
+    u32 cornerCount;
+    u32* polygonFirstLink;
+    u32* linkTargets;
+    f32* linkPortals;
+    u32* polygonFirstCorner;
+    f32* polygonCorners;
+    f32* polygonPlanes;
+    u32* polygonComponents;
+    f64 locatorOriginX;
+    f64 locatorOriginY;
+    f64 locatorInverseCellSize;
+    u32 locatorColumns;
+    u32 locatorRows;
+    u32 locatorEntryCount;
+    u32* locatorFirst;
+    u32* locatorPolygons;
+}
+
+// Allocates every array of the mesh from the arena; the host fills them afterwards.
+export void reserve(NavigationMesh* mesh, u32 polygonCount, u32 linkCount, u32 cornerCount, u32 locatorColumns, u32 locatorRows, u32 locatorEntryCount) {
+    mesh.polygonCount = polygonCount;
+    mesh.linkCount = linkCount;
+    mesh.cornerCount = cornerCount;
+    mesh.polygonFirstLink = arena.allocateUnsigned(polygonCount + 1);
+    mesh.linkTargets = arena.allocateUnsigned(linkCount);
+    mesh.linkPortals = arena.allocateFloats(linkCount * PORTAL_FLOATS);
+    mesh.polygonFirstCorner = arena.allocateUnsigned(polygonCount + 1);
+    mesh.polygonCorners = arena.allocateFloats(cornerCount * CORNER_FLOATS);
+    mesh.polygonPlanes = arena.allocateFloats(polygonCount * PLANE_FLOATS);
+    mesh.polygonComponents = arena.allocateUnsigned(polygonCount);
+    mesh.locatorColumns = locatorColumns;
+    mesh.locatorRows = locatorRows;
+    mesh.locatorEntryCount = locatorEntryCount;
+    mesh.locatorFirst = arena.allocateUnsigned(locatorColumns * locatorRows + 1);
+    mesh.locatorPolygons = arena.allocateUnsigned(locatorEntryCount);
+}
+
+export void setLocator(NavigationMesh* mesh, f64 originX, f64 originY, f64 inverseCellSize) {
+    mesh.locatorOriginX = originX;
+    mesh.locatorOriginY = originY;
+    mesh.locatorInverseCellSize = inverseCellSize;
+}
+
+// 1 when the point is inside the polygon or on its edge.
+export i32 containsPoint(NavigationMesh* mesh, u32 polygon, f64 x, f64 y) {
+    f32* corners = mesh.polygonCorners;
+    u32 corner = mesh.polygonFirstCorner[polygon] * CORNER_FLOATS;
+    u32 end = mesh.polygonFirstCorner[polygon + 1] * CORNER_FLOATS;
+    f64 previousX = cast(f64, corners[end - CORNER_FLOATS]);
+    f64 previousY = cast(f64, corners[end - CORNER_FLOATS + 1]);
+    while (corner < end) {
+        f64 cornerX = cast(f64, corners[corner]);
+        f64 cornerY = cast(f64, corners[corner + 1]);
+        if ((cornerX - previousX) * (y - previousY) - (cornerY - previousY) * (x - previousX) < 0.0) {
+            return 0;
+        }
+        previousX = cornerX;
+        previousY = cornerY;
+        corner += CORNER_FLOATS;
+    }
+    return 1;
+}
+
+// The height of the polygon's plane above or below a point of the ground plane.
+export f64 heightAt(NavigationMesh* mesh, u32 polygon, f64 x, f64 y) {
+    f32* plane = mesh.polygonPlanes + polygon * PLANE_FLOATS;
+    return cast(f64, plane[0]) * x + cast(f64, plane[1]) * y + cast(f64, plane[2]);
+}
+
+// The polygon that contains the point; where several lie above each other, the one nearest the given height.
+export u32 locate(NavigationMesh* mesh, f64 x, f64 y, f64 height) {
+    f64 column = f64.floor((x - mesh.locatorOriginX) * mesh.locatorInverseCellSize);
+    f64 row = f64.floor((y - mesh.locatorOriginY) * mesh.locatorInverseCellSize);
+    if (column < 0.0 || row < 0.0 || column >= cast(f64, mesh.locatorColumns) || row >= cast(f64, mesh.locatorRows)) {
+        return ABSENT;
+    }
+    u32 cell = cast(u32, row) * mesh.locatorColumns + cast(u32, column);
+    u32 entry = mesh.locatorFirst[cell];
+    u32 end = mesh.locatorFirst[cell + 1];
+    u32 best = ABSENT;
+    f64 bestDistance = FARTHEST;
+    while (entry < end) {
+        u32 polygon = mesh.locatorPolygons[entry];
+        if (containsPoint(mesh, polygon, x, y) != 0) {
+            f64 distance = f64.abs(heightAt(mesh, polygon, x, y) - height);
+            if (distance < bestDistance) {
+                best = polygon;
+                bestDistance = distance;
+            }
+        }
+        entry += 1;
+    }
+    return best;
+}
+
+// locate, and when the point is just outside the mesh, the same at four points a tolerance away.
+export u32 locateTolerant(NavigationMesh* mesh, f64 x, f64 y, f64 height, f64 tolerance) {
+    u32 polygon = locate(mesh, x, y, height);
+    u32 nudge = 0;
+    while (nudge < NUDGE_COUNT && polygon == ABSENT) {
+        polygon = locate(mesh, x + nudgeX[nudge] * tolerance, y + nudgeY[nudge] * tolerance, height);
+        nudge += 1;
+    }
+    return polygon;
+}
+
+// Names the nine arrays of the mesh for the host, in the order of MESH_ARRAY_NAMES in mesh_transfer.js.
+export void registerBuffers(NavigationMesh* mesh, u32 firstIdentifier) {
+    u32 locatorCellCount = mesh.locatorColumns * mesh.locatorRows;
+    arena.register(firstIdentifier, cast(u8*, mesh.polygonFirstLink), mesh.polygonCount + 1);
+    arena.register(firstIdentifier + 1, cast(u8*, mesh.linkTargets), mesh.linkCount);
+    arena.register(firstIdentifier + 2, cast(u8*, mesh.linkPortals), mesh.linkCount * PORTAL_FLOATS);
+    arena.register(firstIdentifier + 3, cast(u8*, mesh.polygonFirstCorner), mesh.polygonCount + 1);
+    arena.register(firstIdentifier + 4, cast(u8*, mesh.polygonCorners), mesh.cornerCount * CORNER_FLOATS);
+    arena.register(firstIdentifier + 5, cast(u8*, mesh.polygonPlanes), mesh.polygonCount * PLANE_FLOATS);
+    arena.register(firstIdentifier + 6, cast(u8*, mesh.polygonComponents), mesh.polygonCount);
+    arena.register(firstIdentifier + 7, cast(u8*, mesh.locatorFirst), locatorCellCount + 1);
+    arena.register(firstIdentifier + 8, cast(u8*, mesh.locatorPolygons), mesh.locatorEntryCount);
+}

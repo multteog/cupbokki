@@ -1,0 +1,212 @@
+// hash_grid2.bokki: an unbounded 2D grid whose cells are hashed into a table of buckets; lists the points lying in every bucket.
+//
+// struct   HashGrid2 { inverseCellSize 0, mask 4, capacity 8, itemCount 12, cellStart 16, cellItems 20, itemCell 24 }   28 bytes
+// storage  cellStart: (tableSize + 1) * 4 bytes, cellItems: capacity * 4 bytes, itemCell: capacity * 4 bytes (all u32)
+// exports  initialize build cellCoordinate bucketOf bucketBegin bucketEnd cellItem
+//          queryCircle queryBox gather
+//
+// A cell is (floor(x / cellSize), floor(y / cellSize)) as i32; its bucket is ((cellX * 73856093) ^ (cellY * 19349663)) & mask.
+// After build the points of bucket b are cellItems[cellStart[b]] … cellItems[cellStart[b + 1] - 1], in ascending point index.
+// Several cells may share a bucket: whoever walks a bucket must check that a point really lies in the wanted cell
+// (the queries here do). Positions divided by cellSize must stay inside the i32 range.
+
+const i32 HASH_X = 73856093;
+const i32 HASH_Y = 19349663;
+
+export struct HashGrid2 {
+    f32 inverseCellSize;
+    u32 mask;
+    u32 capacity;
+    u32 itemCount;
+    u32* cellStart;
+    u32* cellItems;
+    u32* itemCell;
+}
+
+// tableSize is the number of buckets, a power of two; about twice the point count works well. capacity is the largest point count.
+export void initialize(HashGrid2* grid, f32 cellSize, u32 tableSize, u32* cellStart, u32* cellItems, u32* itemCell, u32 capacity) {
+    grid.inverseCellSize = 1.0 / cellSize;
+    grid.mask = tableSize - 1;
+    grid.capacity = capacity;
+    grid.itemCount = 0;
+    grid.cellStart = cellStart;
+    grid.cellItems = cellItems;
+    grid.itemCell = itemCell;
+    memory.fill(cellStart, 0, (tableSize + 1) * 4);
+}
+
+// Sorts the points 0 … count - 1 into the buckets by counting sort. At most capacity points are taken.
+export void build(HashGrid2* grid, f32* positionsX, f32* positionsY, u32 count) {
+    u32 total = count;
+    if (total > grid.capacity) {
+        total = grid.capacity;
+    }
+    u32 mask = grid.mask;
+    u32 bucketCount = mask + 1;
+    u32* cellStart = grid.cellStart;
+    u32* cellItems = grid.cellItems;
+    u32* itemCell = grid.itemCell;
+    f32 inverseCellSize = grid.inverseCellSize;
+    grid.itemCount = total;
+    memory.fill(cellStart, 0, (bucketCount + 1) * 4);
+
+    u32 index = 0;
+    f32x4 inverses = f32x4.splat(inverseCellSize);
+    i32x4 hashesX = i32x4.splat(HASH_X);
+    i32x4 hashesY = i32x4.splat(HASH_Y);
+    i32x4 masks = i32x4.splat(cast(i32, mask));
+    i32* itemBucket = cast(i32*, itemCell);
+    while (index + 4 <= total) {
+        i32x4 cellsX = cast(i32x4, f32x4.floor(f32x4.load(positionsX + index) * inverses));
+        i32x4 cellsY = cast(i32x4, f32x4.floor(f32x4.load(positionsY + index) * inverses));
+        i32x4.store(itemBucket + index, ((cellsX * hashesX) ^ (cellsY * hashesY)) & masks);
+        index += 4;
+    }
+    while (index < total) {
+        i32 cellX = cast(i32, f32.floor(positionsX[index] * inverseCellSize));
+        i32 cellY = cast(i32, f32.floor(positionsY[index] * inverseCellSize));
+        itemCell[index] = cast(u32, (cellX * HASH_X) ^ (cellY * HASH_Y)) & mask;
+        index += 1;
+    }
+
+    index = 0;
+    while (index < total) {
+        cellStart[itemCell[index]] += 1;
+        index += 1;
+    }
+    u32 running = 0;
+    u32 bucket = 0;
+    while (bucket < bucketCount) {
+        running += cellStart[bucket];
+        cellStart[bucket] = running;
+        bucket += 1;
+    }
+    cellStart[bucketCount] = running;
+    index = total;
+    while (index > 0) {
+        index -= 1;
+        u32* start = cellStart + itemCell[index];
+        u32 slot = *start - 1;
+        *start = slot;
+        cellItems[slot] = index;
+    }
+}
+
+// The cell coordinate of a position along one axis.
+export i32 cellCoordinate(HashGrid2* grid, f32 position) {
+    return cast(i32, f32.floor(position * grid.inverseCellSize));
+}
+
+// The bucket of a cell.
+export u32 bucketOf(HashGrid2* grid, i32 cellX, i32 cellY) {
+    return cast(u32, (cellX * HASH_X) ^ (cellY * HASH_Y)) & grid.mask;
+}
+
+// The first slot of a bucket in cellItems.
+export u32 bucketBegin(HashGrid2* grid, u32 bucket) {
+    return grid.cellStart[bucket];
+}
+
+// One past the last slot of a bucket in cellItems.
+export u32 bucketEnd(HashGrid2* grid, u32 bucket) {
+    return grid.cellStart[bucket + 1];
+}
+
+// The point index in a slot.
+export u32 cellItem(HashGrid2* grid, u32 slot) {
+    return grid.cellItems[slot];
+}
+
+// Writes the indices of the points within radius of (x, y) to results, at most limit of them, and returns how many.
+// Order: cells row by row, in a cell by ascending point index.
+export u32 queryCircle(HashGrid2* grid, f32 x, f32 y, f32 radius, f32* positionsX, f32* positionsY, u32* results, u32 limit) {
+    f32 inverseCellSize = grid.inverseCellSize;
+    u32 mask = grid.mask;
+    u32* cellStart = grid.cellStart;
+    u32* cellItems = grid.cellItems;
+    i32 firstX = cast(i32, f32.floor((x - radius) * inverseCellSize));
+    i32 lastX = cast(i32, f32.floor((x + radius) * inverseCellSize));
+    i32 lastY = cast(i32, f32.floor((y + radius) * inverseCellSize));
+    i32 cellY = cast(i32, f32.floor((y - radius) * inverseCellSize));
+    f32 radiusSquared = radius * radius;
+    u32 found = 0;
+    while (cellY <= lastY) {
+        i32 cellX = firstX;
+        while (cellX <= lastX) {
+            u32 bucket = cast(u32, (cellX * HASH_X) ^ (cellY * HASH_Y)) & mask;
+            u32 slot = cellStart[bucket];
+            u32 end = cellStart[bucket + 1];
+            while (slot < end) {
+                u32 item = cellItems[slot];
+                f32 itemX = positionsX[item];
+                f32 itemY = positionsY[item];
+                f32 differenceX = itemX - x;
+                f32 differenceY = itemY - y;
+                if (differenceX * differenceX + differenceY * differenceY <= radiusSquared
+                    && cast(i32, f32.floor(itemX * inverseCellSize)) == cellX
+                    && cast(i32, f32.floor(itemY * inverseCellSize)) == cellY) {
+                    if (found >= limit) {
+                        return found;
+                    }
+                    results[found] = item;
+                    found += 1;
+                }
+                slot += 1;
+            }
+            cellX += 1;
+        }
+        cellY += 1;
+    }
+    return found;
+}
+
+// Writes the indices of the points inside the box, borders included, to results, at most limit of them, and returns how many.
+export u32 queryBox(HashGrid2* grid, f32 minimumX, f32 minimumY, f32 maximumX, f32 maximumY,
+                    f32* positionsX, f32* positionsY, u32* results, u32 limit) {
+    f32 inverseCellSize = grid.inverseCellSize;
+    u32 mask = grid.mask;
+    u32* cellStart = grid.cellStart;
+    u32* cellItems = grid.cellItems;
+    i32 firstX = cast(i32, f32.floor(minimumX * inverseCellSize));
+    i32 lastX = cast(i32, f32.floor(maximumX * inverseCellSize));
+    i32 lastY = cast(i32, f32.floor(maximumY * inverseCellSize));
+    i32 cellY = cast(i32, f32.floor(minimumY * inverseCellSize));
+    u32 found = 0;
+    while (cellY <= lastY) {
+        i32 cellX = firstX;
+        while (cellX <= lastX) {
+            u32 bucket = cast(u32, (cellX * HASH_X) ^ (cellY * HASH_Y)) & mask;
+            u32 slot = cellStart[bucket];
+            u32 end = cellStart[bucket + 1];
+            while (slot < end) {
+                u32 item = cellItems[slot];
+                f32 itemX = positionsX[item];
+                f32 itemY = positionsY[item];
+                if (itemX >= minimumX && itemX <= maximumX && itemY >= minimumY && itemY <= maximumY
+                    && cast(i32, f32.floor(itemX * inverseCellSize)) == cellX
+                    && cast(i32, f32.floor(itemY * inverseCellSize)) == cellY) {
+                    if (found >= limit) {
+                        return found;
+                    }
+                    results[found] = item;
+                    found += 1;
+                }
+                slot += 1;
+            }
+            cellX += 1;
+        }
+        cellY += 1;
+    }
+    return found;
+}
+
+// Copies source into target in bucket order: target[slot] = source[cellItems[slot]]. Neighbors then lie close in memory.
+export void gather(HashGrid2* grid, f32* source, f32* target) {
+    u32* cellItems = grid.cellItems;
+    u32 total = grid.itemCount;
+    u32 slot = 0;
+    while (slot < total) {
+        target[slot] = source[cellItems[slot]];
+        slot += 1;
+    }
+}

@@ -1,0 +1,60 @@
+// scene.bokki: the WebAssembly backend of the 2D fluid example — one fluid from engine/fluid in a box, and its circle instances.
+
+import heap "heap.bokki";
+import fluid2d "fluid/fluid2d.bokki";
+import appearance2d "fluid/appearance2d.bokki";
+
+const f32 CIRCLE_RADIUS = 0.3;
+const f32 SPEED_COLOR_SCALE = 0.5;
+
+fluid2d.Fluid2 world;
+f32* circles = null;
+
+export void initialize(u32 count, f32 width, f32 height) {
+    heap.reset();
+    fluid2d.setDefaults(&world);
+    fluid2d.initialize(&world, count, width, height);
+    circles = cast(f32*, heap.allocate(count * appearance2d.CIRCLE_FLOATS * size(f32), 16));
+    if (circles == null) {
+        unreachable();
+    }
+}
+
+export u32 getParticleCount() { return world.count; }
+export u32 getCapacity() { return world.capacity; }
+export f32* getPositionX() { return world.positionX; }
+export f32* getPositionY() { return world.positionY; }
+export f32* getVelocityX() { return world.velocityX; }
+export f32* getVelocityY() { return world.velocityY; }
+export f32* getCircles() { return circles; }
+export u32 getPairCount() { return world.pairCount; }
+export u32 getSubsteps() { return world.substeps; }
+export u32 getIterations() { return world.iterations; }
+
+export void setGravity(f32 gravityX, f32 gravityY) {
+    world.gravityX = gravityX;
+    world.gravityY = gravityY;
+}
+
+export void setSolver(u32 substeps, u32 iterations, f32 viscosity) {
+    world.substeps = substeps;
+    world.iterations = iterations;
+    world.viscosity = viscosity;
+}
+
+export void setPointer(u32 active, f32 positionX, f32 positionY, f32 velocityX, f32 velocityY) {
+    world.pointerActive = active;
+    world.pointerX = positionX;
+    world.pointerY = positionY;
+    world.pointerVelocityX = velocityX;
+    world.pointerVelocityY = velocityY;
+}
+
+export void refreshCircles() {
+    appearance2d.writeCircles(&world, circles, CIRCLE_RADIUS, SPEED_COLOR_SCALE);
+}
+
+export void step(f32 deltaSeconds) {
+    fluid2d.step(&world, deltaSeconds);
+    appearance2d.writeCircles(&world, circles, CIRCLE_RADIUS, SPEED_COLOR_SCALE);
+}

@@ -1,0 +1,148 @@
+// ray3.bokki: 3D rays against boxes, spheres, planes and triangles — the kernels of ray casting and of a bounding volume hierarchy.
+//
+// struct                Hit { distance, u, v } — u and v are the weights of the second and third corner of a triangle
+// pointAt               origin + direction * distance
+// inverseDirection      (1 / x, 1 / y, 1 / z) of a direction, computed once per ray for the box tests
+// intersectBox          ray against a box (slab method); 0 when the origin is inside
+// overlapsBox           1 when the ray reaches the box within limit, else 0
+// intersectSphere       ray against a sphere; from inside, the way out
+// intersectPlane        ray against the plane dot(normal, point) = offset, from either side
+// intersectTriangle     ray against a triangle, both faces (Möller–Trumbore); the distance only
+// intersectTriangleHit  the same with the weights of the hit point: first * (1 - u - v) + second * u + third * v
+//
+// A ray is origin + direction * t with t >= 0; the direction need not have length one, and t is in units of its length.
+// Every intersect function returns the smallest such t, or scalar.INFINITY when there is none (Hit.distance likewise,
+// with u and v 0), so the nearest of many hits is f32.min over the results. A box is missed when a direction component
+// is 0 and the origin lies exactly on that side's plane (0 times infinity has no value).
+// In JavaScript (ray3.js) a Vector3 is three numbers and a Box3 six; vector and Hit results go to (output, offset) given first.
+
+import scalar "math/scalar.bokki";
+import vector3 "math/vector3.bokki";
+import aabb3 "geometry/aabb3.bokki";
+
+const f32 PARALLEL_LIMIT = 1.0e-12;
+
+export struct Hit {
+    f32 distance;
+    f32 u;
+    f32 v;
+}
+
+export vector3.Vector3 pointAt(vector3.Vector3 origin, vector3.Vector3 direction, f32 distance) {
+    return vector3.addScaled(origin, direction, distance);
+}
+
+export vector3.Vector3 inverseDirection(vector3.Vector3 direction) {
+    return vector3.Vector3.make(1.0 / direction.x, 1.0 / direction.y, 1.0 / direction.z);
+}
+
+export f32 intersectBox(vector3.Vector3 origin, vector3.Vector3 inverse, aabb3.Box3 box) {
+    f32 firstX = (box.minimumX - origin.x) * inverse.x;
+    f32 secondX = (box.maximumX - origin.x) * inverse.x;
+    f32 firstY = (box.minimumY - origin.y) * inverse.y;
+    f32 secondY = (box.maximumY - origin.y) * inverse.y;
+    f32 firstZ = (box.minimumZ - origin.z) * inverse.z;
+    f32 secondZ = (box.maximumZ - origin.z) * inverse.z;
+    f32 near = f32.max(f32.max(f32.max(f32.min(firstX, secondX), f32.min(firstY, secondY)), f32.min(firstZ, secondZ)), 0.0);
+    f32 far = f32.min(f32.min(f32.max(firstX, secondX), f32.max(firstY, secondY)), f32.max(firstZ, secondZ));
+    if (near <= far) {
+        return near;
+    }
+    return scalar.INFINITY;
+}
+
+export i32 overlapsBox(vector3.Vector3 origin, vector3.Vector3 inverse, aabb3.Box3 box, f32 limit) {
+    f32 firstX = (box.minimumX - origin.x) * inverse.x;
+    f32 secondX = (box.maximumX - origin.x) * inverse.x;
+    f32 firstY = (box.minimumY - origin.y) * inverse.y;
+    f32 secondY = (box.maximumY - origin.y) * inverse.y;
+    f32 firstZ = (box.minimumZ - origin.z) * inverse.z;
+    f32 secondZ = (box.maximumZ - origin.z) * inverse.z;
+    f32 near = f32.max(f32.max(f32.max(f32.min(firstX, secondX), f32.min(firstY, secondY)), f32.min(firstZ, secondZ)), 0.0);
+    f32 far = f32.min(f32.min(f32.min(f32.max(firstX, secondX), f32.max(firstY, secondY)), f32.max(firstZ, secondZ)), limit);
+    return near <= far;
+}
+
+export f32 intersectSphere(vector3.Vector3 origin, vector3.Vector3 direction, vector3.Vector3 middle, f32 radius) {
+    vector3.Vector3 offset = vector3.subtract(origin, middle);
+    f32 squared = vector3.dot(direction, direction);
+    f32 half = vector3.dot(offset, direction);
+    f32 discriminant = half * half - squared * (vector3.dot(offset, offset) - radius * radius);
+    if (!(discriminant >= 0.0)) {
+        return scalar.INFINITY;
+    }
+    f32 root = f32.sqrt(discriminant);
+    f32 near = (-half - root) / squared;
+    if (near >= 0.0) {
+        return near;
+    }
+    f32 far = (root - half) / squared;
+    if (far >= 0.0) {
+        return far;
+    }
+    return scalar.INFINITY;
+}
+
+export f32 intersectPlane(vector3.Vector3 origin, vector3.Vector3 direction, vector3.Vector3 normal, f32 offset) {
+    f32 denominator = vector3.dot(normal, direction);
+    if (denominator == 0.0) {
+        return scalar.INFINITY;
+    }
+    f32 distance = (offset - vector3.dot(normal, origin)) / denominator;
+    if (distance >= 0.0) {
+        return distance;
+    }
+    return scalar.INFINITY;
+}
+
+export f32 intersectTriangle(vector3.Vector3 origin, vector3.Vector3 direction, vector3.Vector3 first, vector3.Vector3 second, vector3.Vector3 third) {
+    vector3.Vector3 edgeSecond = vector3.subtract(second, first);
+    vector3.Vector3 edgeThird = vector3.subtract(third, first);
+    vector3.Vector3 perpendicular = vector3.cross(direction, edgeThird);
+    f32 determinant = vector3.dot(edgeSecond, perpendicular);
+    if (!(f32.abs(determinant) > PARALLEL_LIMIT)) {
+        return scalar.INFINITY;
+    }
+    f32 inverse = 1.0 / determinant;
+    vector3.Vector3 offset = vector3.subtract(origin, first);
+    f32 weightSecond = vector3.dot(offset, perpendicular) * inverse;
+    if (!((weightSecond >= 0.0) & (weightSecond <= 1.0))) {
+        return scalar.INFINITY;
+    }
+    vector3.Vector3 around = vector3.cross(offset, edgeSecond);
+    f32 weightThird = vector3.dot(direction, around) * inverse;
+    if (!((weightThird >= 0.0) & (weightSecond + weightThird <= 1.0))) {
+        return scalar.INFINITY;
+    }
+    f32 distance = vector3.dot(edgeThird, around) * inverse;
+    if (distance >= 0.0) {
+        return distance;
+    }
+    return scalar.INFINITY;
+}
+
+export Hit intersectTriangleHit(vector3.Vector3 origin, vector3.Vector3 direction, vector3.Vector3 first, vector3.Vector3 second, vector3.Vector3 third) {
+    vector3.Vector3 edgeSecond = vector3.subtract(second, first);
+    vector3.Vector3 edgeThird = vector3.subtract(third, first);
+    vector3.Vector3 perpendicular = vector3.cross(direction, edgeThird);
+    f32 determinant = vector3.dot(edgeSecond, perpendicular);
+    if (!(f32.abs(determinant) > PARALLEL_LIMIT)) {
+        return Hit.make(scalar.INFINITY, 0.0, 0.0);
+    }
+    f32 inverse = 1.0 / determinant;
+    vector3.Vector3 offset = vector3.subtract(origin, first);
+    f32 weightSecond = vector3.dot(offset, perpendicular) * inverse;
+    if (!((weightSecond >= 0.0) & (weightSecond <= 1.0))) {
+        return Hit.make(scalar.INFINITY, 0.0, 0.0);
+    }
+    vector3.Vector3 around = vector3.cross(offset, edgeSecond);
+    f32 weightThird = vector3.dot(direction, around) * inverse;
+    if (!((weightThird >= 0.0) & (weightSecond + weightThird <= 1.0))) {
+        return Hit.make(scalar.INFINITY, 0.0, 0.0);
+    }
+    f32 distance = vector3.dot(edgeThird, around) * inverse;
+    if (distance >= 0.0) {
+        return Hit.make(distance, weightSecond, weightThird);
+    }
+    return Hit.make(scalar.INFINITY, 0.0, 0.0);
+}

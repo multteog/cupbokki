@@ -1,0 +1,146 @@
+// tile map + breadth-first pathfinding + flood fill
+const u32 WIDTH = 64;
+const u32 HEIGHT = 48;
+const u32 CELLS = 3072;
+const u32 WALL = 1;
+const u32 UNVISITED = 0xFFFF;
+
+u8[CELLS] tiles;
+u16[CELLS] distance;
+u16[CELLS] queue;
+u16[CELLS] path;
+i32[4] stepX = { 1, -1, 0, 0 };
+i32[4] stepY = { 0, 0, 1, -1 };
+
+export void setTile(u32 x, u32 y, u32 value) {
+    if (x < WIDTH && y < HEIGHT) {
+        tiles[y * WIDTH + x] = value;
+    }
+}
+export u32 getTile(u32 x, u32 y) {
+    if (x >= WIDTH || y >= HEIGHT) {
+        return WALL;
+    }
+    return tiles[y * WIDTH + x];
+}
+export void fillRect(u32 left, u32 top, u32 right, u32 bottom, u32 value) {
+    u32 y = top;
+    while (y < bottom && y < HEIGHT) {
+        u32 x = left;
+        while (x < right && x < WIDTH) {
+            tiles[y * WIDTH + x] = value;
+            x += 1;
+        }
+        y += 1;
+    }
+}
+// returns path length, or 0 when there is none; path[] holds cell indices from start to goal
+export u32 findPath(u32 startX, u32 startY, u32 goalX, u32 goalY) {
+    u32 start = startY * WIDTH + startX;
+    u32 goal = goalY * WIDTH + goalX;
+    if (startX >= WIDTH || startY >= HEIGHT || goalX >= WIDTH || goalY >= HEIGHT) {
+        return 0;
+    }
+    if (tiles[start] == WALL || tiles[goal] == WALL) {
+        return 0;
+    }
+    u32 index = 0;
+    while (index < CELLS) {
+        distance[index] = UNVISITED;
+        index += 1;
+    }
+    u32 head = 0;
+    u32 tail = 0;
+    queue[tail] = start;
+    tail += 1;
+    distance[start] = 0;
+    i32 found = 0;
+    while (head < tail) {
+        u32 cell = queue[head];
+        head += 1;
+        if (cell == goal) {
+            found = 1;
+            break;
+        }
+        i32 x = cast(i32, cell % WIDTH);
+        i32 y = cast(i32, cell / WIDTH);
+        u32 direction = 0;
+        while (direction < 4) {
+            i32 nextX = x + stepX[direction];
+            i32 nextY = y + stepY[direction];
+            direction += 1;
+            if (nextX < 0 || nextY < 0 || nextX >= cast(i32, WIDTH) || nextY >= cast(i32, HEIGHT)) {
+                continue;
+            }
+            u32 next = cast(u32, nextY) * WIDTH + cast(u32, nextX);
+            if (tiles[next] == WALL || distance[next] != UNVISITED) {
+                continue;
+            }
+            distance[next] = distance[cell] + 1;
+            queue[tail] = next;
+            tail += 1;
+        }
+    }
+    if (found == 0) {
+        return 0;
+    }
+    u32 length = cast(u32, distance[goal]) + 1;
+    u32 at = goal;
+    u32 slot = length;
+    while (slot > 0) {
+        slot -= 1;
+        path[slot] = at;
+        if (at == start) {
+            break;
+        }
+        i32 cx = cast(i32, at % WIDTH);
+        i32 cy = cast(i32, at / WIDTH);
+        u32 d = 0;
+        while (d < 4) {
+            i32 px = cx + stepX[d];
+            i32 py = cy + stepY[d];
+            d += 1;
+            if (px < 0 || py < 0 || px >= cast(i32, WIDTH) || py >= cast(i32, HEIGHT)) {
+                continue;
+            }
+            u32 previous = cast(u32, py) * WIDTH + cast(u32, px);
+            if (distance[previous] + 1 == distance[at]) {
+                at = previous;
+                break;
+            }
+        }
+    }
+    return length;
+}
+export u32 pathCell(u32 index) { return path[index]; }
+export u32 countReachable(u32 x, u32 y) {
+    u32 reached = 0;
+    u32 index = 0;
+    if (findPath(x, y, x, y) == 0) {
+        return 0;
+    }
+    // full flood from the start
+    while (index < CELLS) { distance[index] = UNVISITED; index += 1; }
+    u32 head = 0;
+    u32 tail = 1;
+    queue[0] = y * WIDTH + x;
+    distance[y * WIDTH + x] = 0;
+    while (head < tail) {
+        u32 cell = queue[head];
+        head += 1;
+        reached += 1;
+        if (cell % WIDTH + 1 < WIDTH && tiles[cell + 1] != WALL && distance[cell + 1] == UNVISITED) {
+            distance[cell + 1] = 0; queue[tail] = cell + 1; tail += 1;
+        }
+        if (cell % WIDTH > 0 && tiles[cell - 1] != WALL && distance[cell - 1] == UNVISITED) {
+            distance[cell - 1] = 0; queue[tail] = cell - 1; tail += 1;
+        }
+        if (cell + WIDTH < CELLS && tiles[cell + WIDTH] != WALL && distance[cell + WIDTH] == UNVISITED) {
+            distance[cell + WIDTH] = 0; queue[tail] = cell + WIDTH; tail += 1;
+        }
+        if (cell >= WIDTH && tiles[cell - WIDTH] != WALL && distance[cell - WIDTH] == UNVISITED) {
+            distance[cell - WIDTH] = 0; queue[tail] = cell - WIDTH; tail += 1;
+        }
+    }
+    return reached;
+}

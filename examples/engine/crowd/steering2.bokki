@@ -1,0 +1,95 @@
+// steering2.bokki: steering behaviors for one agent in the plane as small value functions — seek, flee, arrive, wander, wall avoidance, wall following — and the noise they draw from.
+//
+// A behavior returns the velocity the agent would like to have; the caller blends and limits. In steering2.js a Vector2
+// parameter is its two numbers and a Vector2 result is written to (output, offset).
+
+import vector2 "math/vector2.bokki";
+
+const f32 NOISE_SCALE = 0.00000011920929;   // 2 to the power -23
+const f32 SMALLEST_LENGTH_SQUARED = 0.00000001;
+
+// A repeatable number in [-1, 1) for (index, sequence); the same bits in both backends.
+export f32 noise(u32 index, u32 sequence) {
+    u32 mixed = (index * 0x9E3779B9) ^ (sequence * 0x85EBCA6B + 0xC2B2AE35);
+    mixed = (mixed ^ (mixed >> 15)) * 0x2C1B3C6D;
+    mixed = (mixed ^ (mixed >> 12)) * 0x297A2D39;
+    mixed = mixed ^ (mixed >> 15);
+    return cast(f32, mixed >> 8) * NOISE_SCALE - 1.0;
+}
+
+// value scaled to the given length; the zero vector stays zero.
+export vector2.Vector2 withLength(vector2.Vector2 value, f32 length) {
+    f32 squared = value.x * value.x + value.y * value.y;
+    if (squared < SMALLEST_LENGTH_SQUARED) {
+        return vector2.Vector2.make(0.0, 0.0);
+    }
+    f32 factor = length / f32.sqrt(squared);
+    return vector2.Vector2.make(value.x * factor, value.y * factor);
+}
+
+// value shortened to maximumLength when it is longer.
+export vector2.Vector2 limit(vector2.Vector2 value, f32 maximumLength) {
+    f32 squared = value.x * value.x + value.y * value.y;
+    if (squared <= maximumLength * maximumLength) {
+        return value;
+    }
+    f32 factor = maximumLength / f32.sqrt(squared);
+    return vector2.Vector2.make(value.x * factor, value.y * factor);
+}
+
+// Full speed straight at the target.
+export vector2.Vector2 seek(vector2.Vector2 position, vector2.Vector2 target, f32 speed) {
+    return withLength(vector2.Vector2.make(target.x - position.x, target.y - position.y), speed);
+}
+
+// Full speed straight away from the threat.
+export vector2.Vector2 flee(vector2.Vector2 position, vector2.Vector2 threat, f32 speed) {
+    return withLength(vector2.Vector2.make(position.x - threat.x, position.y - threat.y), speed);
+}
+
+// Like seek, slowing down linearly inside slowingDistance so the agent stops on the target.
+export vector2.Vector2 arrive(vector2.Vector2 position, vector2.Vector2 target, f32 speed, f32 slowingDistance) {
+    f32 offsetX = target.x - position.x;
+    f32 offsetY = target.y - position.y;
+    f32 squared = offsetX * offsetX + offsetY * offsetY;
+    if (squared < SMALLEST_LENGTH_SQUARED) {
+        return vector2.Vector2.make(0.0, 0.0);
+    }
+    f32 distance = f32.sqrt(squared);
+    f32 factor = speed * f32.min(distance / slowingDistance, 1.0) / distance;
+    return vector2.Vector2.make(offsetX * factor, offsetY * factor);
+}
+
+// One step of the wander point: it moves by the jitter and is pulled back onto the circle of wanderRadius.
+export vector2.Vector2 wanderStep(vector2.Vector2 wanderPoint, f32 jitterX, f32 jitterY, f32 wanderRadius) {
+    vector2.Vector2 moved = withLength(vector2.Vector2.make(wanderPoint.x + jitterX, wanderPoint.y + jitterY), wanderRadius);
+    if (moved.x == 0.0 && moved.y == 0.0) {
+        return vector2.Vector2.make(wanderRadius, 0.0);
+    }
+    return moved;
+}
+
+// Toward the wander point on a circle that floats wanderDistance ahead of the agent.
+export vector2.Vector2 wander(vector2.Vector2 velocity, vector2.Vector2 wanderPoint, f32 wanderDistance, f32 speed) {
+    vector2.Vector2 ahead = withLength(velocity, wanderDistance);
+    return withLength(vector2.Vector2.make(ahead.x + wanderPoint.x, ahead.y + wanderPoint.y), speed);
+}
+
+// Away from a wall: zero when the clearance is at least margin, growing to speed at the wall itself.
+// towardWall is the unit direction to the nearest wall at the probed place.
+export vector2.Vector2 avoidWall(vector2.Vector2 towardWall, f32 clearance, f32 margin, f32 speed) {
+    f32 urgency = f32.min(f32.max((margin - clearance) / margin, 0.0), 1.0) * speed;
+    return vector2.Vector2.make(-towardWall.x * urgency, -towardWall.y * urgency);
+}
+
+// Along a wall at the given offset: the tangent that agrees with the present heading, corrected toward the offset line.
+export vector2.Vector2 followWall(vector2.Vector2 velocity, vector2.Vector2 towardWall, f32 clearance, f32 offset, f32 speed) {
+    f32 tangentX = -towardWall.y;
+    f32 tangentY = towardWall.x;
+    if (tangentX * velocity.x + tangentY * velocity.y < 0.0) {
+        tangentX = -tangentX;
+        tangentY = -tangentY;
+    }
+    f32 correction = f32.min(f32.max((clearance - offset) / offset, -1.0), 1.0);
+    return withLength(vector2.Vector2.make(tangentX + towardWall.x * correction, tangentY + towardWall.y * correction), speed);
+}

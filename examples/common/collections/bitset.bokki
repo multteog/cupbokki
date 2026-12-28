@@ -1,0 +1,97 @@
+// bitset.bokki: bits in a caller-provided array of u32 words; bit index is bit (index & 31) of word (index >> 5).
+//
+// storage  wordCount(bitCount) * 4 bytes (u32)
+// exports  wordCount clearAll setAll set clear toggle test countOnes findNextSet unionInto intersectInto
+//
+// The bits of the last word above bitCount must stay 0: setAll keeps them 0, and countOnes and findNextSet rely on it.
+
+export u32 wordCount(u32 bitCount) {
+    return (bitCount + 31) >> 5;
+}
+
+export void clearAll(u32* words, u32 bitCount) {
+    memory.fill(words, 0, ((bitCount + 31) >> 5) * 4);
+}
+
+export void setAll(u32* words, u32 bitCount) {
+    u32 fullWords = bitCount >> 5;
+    memory.fill(words, 0xFF, fullWords * 4);
+    u32 rest = bitCount & 31;
+    if (rest != 0) {
+        words[fullWords] = (1 << rest) - 1;
+    }
+}
+
+export void set(u32* words, u32 index) {
+    words[index >> 5] |= 1 << (index & 31);
+}
+
+export void clear(u32* words, u32 index) {
+    words[index >> 5] &= ~(1 << (index & 31));
+}
+
+export void toggle(u32* words, u32 index) {
+    words[index >> 5] ^= 1 << (index & 31);
+}
+
+export u32 test(u32* words, u32 index) {
+    return (words[index >> 5] >> (index & 31)) & 1;
+}
+
+export u32 countOnes(u32* words, u32 bitCount) {
+    u32 total = 0;
+    u32 remaining = (bitCount + 31) >> 5;
+    u32* cursor = words;
+    while (remaining != 0) {
+        total += u32.popcnt(*cursor);
+        cursor = cursor + 1;
+        remaining -= 1;
+    }
+    return total;
+}
+
+// The first set bit at or after from; bitCount when there is none.
+export u32 findNextSet(u32* words, u32 bitCount, u32 from) {
+    if (from >= bitCount) {
+        return bitCount;
+    }
+    u32 last = (bitCount + 31) >> 5;
+    u32 wordIndex = from >> 5;
+    u32 word = words[wordIndex] & (0xFFFFFFFF << (from & 31));
+    while (word == 0) {
+        wordIndex += 1;
+        if (wordIndex >= last) {
+            return bitCount;
+        }
+        word = words[wordIndex];
+    }
+    return (wordIndex << 5) + u32.ctz(word);
+}
+
+// target |= source
+export void unionInto(u32* target, u32* source, u32 bitCount) {
+    u32 remaining = (bitCount + 31) >> 5;
+    u32 index = 0;
+    while (index + 4 <= remaining) {
+        u32x4.store(target + index, u32x4.load(target + index) | u32x4.load(source + index));
+        index += 4;
+    }
+    while (index < remaining) {
+        target[index] |= source[index];
+        index += 1;
+    }
+}
+
+// target &= source
+export void intersectInto(u32* target, u32* source, u32 bitCount) {
+    u32 remaining = (bitCount + 31) >> 5;
+    u32 index = 0;
+    while (index + 4 <= remaining) {
+        u32x4.store(target + index, u32x4.load(target + index) & u32x4.load(source + index));
+        index += 4;
+    }
+    while (index < remaining) {
+        target[index] &= source[index];
+        index += 1;
+    }
+}

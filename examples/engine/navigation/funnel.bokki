@@ -1,0 +1,247 @@
+// funnel.bokki: pulls the shortest path through a corridor of portals tight and lays it on the surface.
+//
+// struct   Funnel { capacity, portals, corners, cornerPortals, points, portalCount, cornerCount, pointCount, pathLength }
+// portals  PORTAL_FLOATS f64 per portal, as in the mesh: left x y height, right x y height. Portal 0 is the start point
+//          twice, the last one the goal twice; between them the links of the corridor, shortened by the margin at both ends.
+// corners  POINT_FLOATS f64 per corner of the pulled string (x, y, height); cornerPortals says on which portal each lies.
+// points   POINT_FLOATS f32 per point of the finished path, start first.
+// exports  POINT_FLOATS initialize buildPortals pullString writePoints
+//
+// pullString is the funnel algorithm in the ground plane. writePoints copies the corners out; with includeCrossings it
+// also adds the point where the path crosses every portal between two corners, with the height the surface has there —
+// a path that follows ramps. All arithmetic is f64 in the same order as funnel.js.
+
+import arena "memory/arena.bokki";
+import navigation "navigation/navigation_mesh.bokki";
+
+export const u32 POINT_FLOATS = 3;
+const f64 SAME_POINT_LIMIT = 1.0e-12;
+const f64 PARALLEL_LIMIT = 1.0e-12;
+
+export struct Funnel {
+    u32 capacity;
+    f64* portals;
+    f64* corners;
+    u32* cornerPortals;
+    f32* points;
+    u32 portalCount;
+    u32 cornerCount;
+    u32 pointCount;
+    f64 pathLength;
+}
+
+export void initialize(Funnel* funnel, u32 polygonCapacity) {
+    u32 capacity = polygonCapacity + 2;
+    funnel.capacity = capacity;
+    funnel.portals = cast(f64*, arena.allocateZeroed(capacity * navigation.PORTAL_FLOATS * size(f64), 16));
+    funnel.corners = cast(f64*, arena.allocateZeroed(capacity * POINT_FLOATS * size(f64), 16));
+    funnel.cornerPortals = arena.allocateUnsigned(capacity);
+    funnel.points = arena.allocateFloats(capacity * 2 * POINT_FLOATS);
+    funnel.portalCount = 0;
+    funnel.cornerCount = 0;
+    funnel.pointCount = 0;
+    funnel.pathLength = 0.0;
+}
+
+void setPortal(f64* portals, u32 index, f64 leftX, f64 leftY, f64 leftHeight, f64 rightX, f64 rightY, f64 rightHeight) {
+    f64* portal = portals + index * navigation.PORTAL_FLOATS;
+    portal[0] = leftX;
+    portal[1] = leftY;
+    portal[2] = leftHeight;
+    portal[3] = rightX;
+    portal[4] = rightY;
+    portal[5] = rightHeight;
+}
+
+export u32 buildPortals(Funnel* funnel, navigation.NavigationMesh* mesh, u32* corridorLinks, u32 corridorLength, f64 startX, f64 startY, f64 startHeight, f64 goalX, f64 goalY, f64 goalHeight, f64 portalMargin) {
+    f64* portals = funnel.portals;
+    f32* linkPortals = mesh.linkPortals;
+    setPortal(portals, 0, startX, startY, startHeight, startX, startY, startHeight);
+    u32 index = 0;
+    while (index < corridorLength) {
+        f32* source = linkPortals + corridorLinks[index] * navigation.PORTAL_FLOATS;
+        f64 leftX = cast(f64, source[0]);
+        f64 leftY = cast(f64, source[1]);
+        f64 leftHeight = cast(f64, source[2]);
+        f64 alongX = cast(f64, source[3]) - leftX;
+        f64 alongY = cast(f64, source[4]) - leftY;
+        f64 alongHeight = cast(f64, source[5]) - leftHeight;
+        f64 margin = portalMargin / f64.sqrt(alongX * alongX + alongY * alongY);
+        if (margin > 0.5) {
+            margin = 0.5;
+        }
+        f64 far = 1.0 - margin;
+        setPortal(portals, index + 1,
+            leftX + margin * alongX, leftY + margin * alongY, leftHeight + margin * alongHeight,
+            leftX + far * alongX, leftY + far * alongY, leftHeight + far * alongHeight);
+        index += 1;
+    }
+    setPortal(portals, corridorLength + 1, goalX, goalY, goalHeight, goalX, goalY, goalHeight);
+    funnel.portalCount = corridorLength + 2;
+    return funnel.portalCount;
+}
+
+// Positive when the way from → through → to turns counterclockwise.
+f64 turn(f64 fromX, f64 fromY, f64 throughX, f64 throughY, f64 toX, f64 toY) {
+    return (throughX - fromX) * (toY - fromY) - (throughY - fromY) * (toX - fromX);
+}
+
+i32 isSamePoint(f64 firstX, f64 firstY, f64 secondX, f64 secondY) {
+    f64 differenceX = firstX - secondX;
+    f64 differenceY = firstY - secondY;
+    return differenceX * differenceX + differenceY * differenceY < SAME_POINT_LIMIT;
+}
+
+void addCorner(Funnel* funnel, f64 x, f64 y, f64 height, u32 portalIndex) {
+    f64* corners = funnel.corners;
+    u32 count = funnel.cornerCount;
+    if (count > 0 && isSamePoint(corners[(count - 1) * POINT_FLOATS], corners[(count - 1) * POINT_FLOATS + 1], x, y)) {
+        funnel.cornerPortals[count - 1] = portalIndex;
+        return;
+    }
+    corners[count * POINT_FLOATS] = x;
+    corners[count * POINT_FLOATS + 1] = y;
+    corners[count * POINT_FLOATS + 2] = height;
+    funnel.cornerPortals[count] = portalIndex;
+    funnel.cornerCount = count + 1;
+}
+
+export u32 pullString(Funnel* funnel) {
+    f64* portals = funnel.portals;
+    u32 portalCount = funnel.portalCount;
+    f64 apexX = portals[0];
+    f64 apexY = portals[1];
+    f64 leftX = apexX;
+    f64 leftY = apexY;
+    f64 leftHeight = portals[2];
+    f64 rightX = apexX;
+    f64 rightY = apexY;
+    f64 rightHeight = leftHeight;
+    u32 leftIndex = 0;
+    u32 rightIndex = 0;
+    funnel.cornerCount = 0;
+    addCorner(funnel, apexX, apexY, leftHeight, 0);
+    u32 index = 1;
+    while (index < portalCount) {
+        f64* portal = portals + index * navigation.PORTAL_FLOATS;
+        f64 newLeftX = portal[0];
+        f64 newLeftY = portal[1];
+        f64 newRightX = portal[3];
+        f64 newRightY = portal[4];
+        if (turn(apexX, apexY, rightX, rightY, newRightX, newRightY) >= 0.0) {
+            if (isSamePoint(apexX, apexY, rightX, rightY) || turn(apexX, apexY, leftX, leftY, newRightX, newRightY) < 0.0) {
+                rightX = newRightX;
+                rightY = newRightY;
+                rightHeight = portal[5];
+                rightIndex = index;
+            } else {
+                addCorner(funnel, leftX, leftY, leftHeight, leftIndex);
+                apexX = leftX;
+                apexY = leftY;
+                rightX = apexX;
+                rightY = apexY;
+                rightHeight = leftHeight;
+                rightIndex = leftIndex;
+                index = leftIndex + 1;
+                continue;
+            }
+        }
+        if (turn(apexX, apexY, leftX, leftY, newLeftX, newLeftY) <= 0.0) {
+            if (isSamePoint(apexX, apexY, leftX, leftY) || turn(apexX, apexY, rightX, rightY, newLeftX, newLeftY) > 0.0) {
+                leftX = newLeftX;
+                leftY = newLeftY;
+                leftHeight = portal[2];
+                leftIndex = index;
+            } else {
+                addCorner(funnel, rightX, rightY, rightHeight, rightIndex);
+                apexX = rightX;
+                apexY = rightY;
+                leftX = apexX;
+                leftY = apexY;
+                leftHeight = rightHeight;
+                leftIndex = rightIndex;
+                index = rightIndex + 1;
+                continue;
+            }
+        }
+        index += 1;
+    }
+    f64* goal = portals + (portalCount - 1) * navigation.PORTAL_FLOATS;
+    addCorner(funnel, goal[0], goal[1], goal[2], portalCount - 1);
+    return funnel.cornerCount;
+}
+
+void addPoint(Funnel* funnel, f64 x, f64 y, f64 height) {
+    f32* point = funnel.points + funnel.pointCount * POINT_FLOATS;
+    point[0] = cast(f32, x);
+    point[1] = cast(f32, y);
+    point[2] = cast(f32, height);
+    funnel.pointCount += 1;
+}
+
+export u32 writePoints(Funnel* funnel, i32 includeCrossings) {
+    f64* portals = funnel.portals;
+    f64* corners = funnel.corners;
+    u32* cornerPortals = funnel.cornerPortals;
+    u32 cornerCount = funnel.cornerCount;
+    f64 length = 0.0;
+    f64 previousX = corners[0];
+    f64 previousY = corners[1];
+    f64 previousHeight = corners[2];
+    funnel.pointCount = 0;
+    addPoint(funnel, previousX, previousY, previousHeight);
+    u32 corner = 1;
+    while (corner < cornerCount) {
+        f64 cornerX = corners[corner * POINT_FLOATS];
+        f64 cornerY = corners[corner * POINT_FLOATS + 1];
+        f64 cornerHeight = corners[corner * POINT_FLOATS + 2];
+        if (includeCrossings != 0) {
+            f64 startX = previousX;
+            f64 startY = previousY;
+            u32 lastPortal = cornerPortals[corner];
+            u32 index = cornerPortals[corner - 1] + 1;
+            while (index < lastPortal) {
+                f64* portal = portals + index * navigation.PORTAL_FLOATS;
+                f64 leftX = portal[0];
+                f64 leftY = portal[1];
+                f64 leftHeight = portal[2];
+                f64 leftSide = turn(startX, startY, cornerX, cornerY, leftX, leftY);
+                f64 rightSide = turn(startX, startY, cornerX, cornerY, portal[3], portal[4]);
+                f64 span = leftSide - rightSide;
+                f64 fraction = 0.5;
+                if (f64.abs(span) > PARALLEL_LIMIT) {
+                    fraction = leftSide / span;
+                }
+                if (fraction < 0.0) {
+                    fraction = 0.0;
+                }
+                if (fraction > 1.0) {
+                    fraction = 1.0;
+                }
+                f64 crossingX = leftX + fraction * (portal[3] - leftX);
+                f64 crossingY = leftY + fraction * (portal[4] - leftY);
+                f64 crossingHeight = leftHeight + fraction * (portal[5] - leftHeight);
+                f64 stepX = crossingX - previousX;
+                f64 stepY = crossingY - previousY;
+                f64 stepHeight = crossingHeight - previousHeight;
+                length += f64.sqrt(stepX * stepX + stepY * stepY + stepHeight * stepHeight);
+                addPoint(funnel, crossingX, crossingY, crossingHeight);
+                previousX = crossingX;
+                previousY = crossingY;
+                previousHeight = crossingHeight;
+                index += 1;
+            }
+        }
+        f64 lastX = cornerX - previousX;
+        f64 lastY = cornerY - previousY;
+        f64 lastHeight = cornerHeight - previousHeight;
+        length += f64.sqrt(lastX * lastX + lastY * lastY + lastHeight * lastHeight);
+        addPoint(funnel, cornerX, cornerY, cornerHeight);
+        previousX = cornerX;
+        previousY = cornerY;
+        previousHeight = cornerHeight;
+        corner += 1;
+    }
+    funnel.pathLength = length;
+    return funnel.pointCount;
+}

@@ -1,0 +1,155 @@
+// indexed_heap.bokki: a minimum heap of items 0 … itemLimit - 1 keyed by f32 that knows where every item sits,
+// so the key of an item already in the heap can be lowered in place (decrease-key, as A* and Dijkstra want).
+//
+// struct   IndexedHeap { keys 0, items 4, positions 8, count 12, capacity 16, itemLimit 20, lastKey 24 }   28 bytes
+// storage  keys: capacity * 4 bytes (f32), items: capacity * 4 bytes (u32), positions: itemLimit * 4 bytes (u32)
+// exports  ABSENT initialize clear count isEmpty contains keyOf pushOrDecrease pop peek peekKey lastKey
+//
+// positions[item] is the slot of the item in keys and items, or ABSENT. An item is in the heap at most once.
+
+export const u32 ABSENT = 0xFFFFFFFF;
+
+export struct IndexedHeap {
+    f32* keys;
+    u32* items;
+    u32* positions;
+    u32 count;
+    u32 capacity;
+    u32 itemLimit;
+    f32 lastKey;
+}
+
+// capacity is the largest number of items in the heap at once; itemLimit is one more than the largest item number.
+export void initialize(IndexedHeap* heap, f32* keys, u32* items, u32* positions, u32 capacity, u32 itemLimit) {
+    heap.keys = keys;
+    heap.items = items;
+    heap.positions = positions;
+    heap.count = 0;
+    heap.capacity = capacity;
+    heap.itemLimit = itemLimit;
+    heap.lastKey = 0.0;
+    memory.fill(positions, 0xFF, itemLimit * 4);
+}
+
+// Empties the heap; costs time in proportion to the items still in it.
+export void clear(IndexedHeap* heap) {
+    u32* items = heap.items;
+    u32* positions = heap.positions;
+    u32 held = heap.count;
+    u32 slot = 0;
+    while (slot < held) {
+        positions[items[slot]] = ABSENT;
+        slot += 1;
+    }
+    heap.count = 0;
+}
+
+export u32 count(IndexedHeap* heap) {
+    return heap.count;
+}
+
+export i32 isEmpty(IndexedHeap* heap) {
+    return heap.count == 0;
+}
+
+export i32 contains(IndexedHeap* heap, u32 item) {
+    return heap.positions[item] != ABSENT;
+}
+
+// The key of an item that is in the heap.
+export f32 keyOf(IndexedHeap* heap, u32 item) {
+    return heap.keys[heap.positions[item]];
+}
+
+// Adds the item, or lowers its key when it is already in the heap with a larger key.
+// The result is 1 when it was added, 2 when its key was lowered, 0 when nothing changed (key not smaller, or heap full).
+export inline i32 pushOrDecrease(IndexedHeap* heap, f32 key, u32 item) {
+    f32* keys = heap.keys;
+    u32* items = heap.items;
+    u32* positions = heap.positions;
+    u32 index = positions[item];
+    i32 outcome = 2;
+    if (index == ABSENT) {
+        index = heap.count;
+        if (index >= heap.capacity) {
+            return 0;
+        }
+        heap.count = index + 1;
+        outcome = 1;
+    } else if (keys[index] <= key) {
+        return 0;
+    }
+    while (index > 0) {
+        u32 parent = (index - 1) >> 1;
+        f32 parentKey = keys[parent];
+        if (parentKey <= key) {
+            break;
+        }
+        u32 parentItem = items[parent];
+        keys[index] = parentKey;
+        items[index] = parentItem;
+        positions[parentItem] = index;
+        index = parent;
+    }
+    keys[index] = key;
+    items[index] = item;
+    positions[item] = index;
+    return outcome;
+}
+
+// Removes the item with the smallest key and returns it; its key is then in lastKey. The heap must not be empty.
+export inline u32 pop(IndexedHeap* heap) {
+    f32* keys = heap.keys;
+    u32* items = heap.items;
+    u32* positions = heap.positions;
+    u32 top = items[0];
+    heap.lastKey = keys[0];
+    positions[top] = ABSENT;
+    u32 remaining = heap.count - 1;
+    heap.count = remaining;
+    if (remaining == 0) {
+        return top;
+    }
+    f32 key = keys[remaining];
+    u32 item = items[remaining];
+    u32 index = 0;
+    u32 child = 1;
+    while (child < remaining) {
+        f32 childKey = keys[child];
+        u32 sibling = child + 1;
+        if (sibling < remaining) {
+            f32 siblingKey = keys[sibling];
+            if (siblingKey < childKey) {
+                child = sibling;
+                childKey = siblingKey;
+            }
+        }
+        if (childKey >= key) {
+            break;
+        }
+        u32 childItem = items[child];
+        keys[index] = childKey;
+        items[index] = childItem;
+        positions[childItem] = index;
+        index = child;
+        child = index * 2 + 1;
+    }
+    keys[index] = key;
+    items[index] = item;
+    positions[item] = index;
+    return top;
+}
+
+// The item with the smallest key, without removing it. The heap must not be empty.
+export u32 peek(IndexedHeap* heap) {
+    return heap.items[0];
+}
+
+export f32 peekKey(IndexedHeap* heap) {
+    return heap.keys[0];
+}
+
+// The key of the item that the last pop removed.
+export f32 lastKey(IndexedHeap* heap) {
+    return heap.lastKey;
+}

@@ -1,0 +1,64 @@
+// segment2.bokki: 2D line segments — which side a point is on, where two segments cross, the nearest point of a segment.
+//
+// orientation        twice the signed area of (start, end, point): positive when point is to the left of start→end
+// intersection       the parameter in [0, 1] along the first segment where it meets the second, or scalar.INFINITY
+// intersects         1 when the two segments meet, else 0
+// closestParameter   the parameter in [0, 1] of the point of the segment nearest to point
+// closestPoint       that point
+// distanceSquared    squared distance from point to the segment
+//
+// Parallel segments never intersect here, also when they lie on one line. A point at parameter t is start + (end - start) * t.
+// In JavaScript (segment2.js) every Vector2 is two numbers; closestPoint writes to (output, offset) given first.
+
+import scalar "math/scalar.bokki";
+import vector2 "math/vector2.bokki";
+
+export f32 orientation(vector2.Vector2 start, vector2.Vector2 end, vector2.Vector2 point) {
+    return (end.x - start.x) * (point.y - start.y) - (end.y - start.y) * (point.x - start.x);
+}
+
+export f32 intersection(vector2.Vector2 firstStart, vector2.Vector2 firstEnd, vector2.Vector2 secondStart, vector2.Vector2 secondEnd) {
+    f32 firstX = firstEnd.x - firstStart.x;
+    f32 firstY = firstEnd.y - firstStart.y;
+    f32 secondX = secondEnd.x - secondStart.x;
+    f32 secondY = secondEnd.y - secondStart.y;
+    f32 denominator = firstX * secondY - firstY * secondX;
+    if (denominator == 0.0) {
+        return scalar.INFINITY;
+    }
+    f32 offsetX = secondStart.x - firstStart.x;
+    f32 offsetY = secondStart.y - firstStart.y;
+    f32 along = (offsetX * secondY - offsetY * secondX) / denominator;
+    f32 across = (offsetX * firstY - offsetY * firstX) / denominator;
+    if ((along >= 0.0) & (along <= 1.0) & (across >= 0.0) & (across <= 1.0)) {
+        return along;
+    }
+    return scalar.INFINITY;
+}
+
+export i32 intersects(vector2.Vector2 firstStart, vector2.Vector2 firstEnd, vector2.Vector2 secondStart, vector2.Vector2 secondEnd) {
+    return intersection(firstStart, firstEnd, secondStart, secondEnd) <= 1.0;
+}
+
+export f32 closestParameter(vector2.Vector2 start, vector2.Vector2 end, vector2.Vector2 point) {
+    f32 directionX = end.x - start.x;
+    f32 directionY = end.y - start.y;
+    f32 squared = directionX * directionX + directionY * directionY;
+    if (squared <= 0.0) {
+        return 0.0;
+    }
+    f32 ratio = ((point.x - start.x) * directionX + (point.y - start.y) * directionY) / squared;
+    return f32.min(f32.max(ratio, 0.0), 1.0);
+}
+
+export vector2.Vector2 closestPoint(vector2.Vector2 start, vector2.Vector2 end, vector2.Vector2 point) {
+    f32 ratio = closestParameter(start, end, point);
+    return vector2.Vector2.make(start.x + (end.x - start.x) * ratio, start.y + (end.y - start.y) * ratio);
+}
+
+export f32 distanceSquared(vector2.Vector2 start, vector2.Vector2 end, vector2.Vector2 point) {
+    f32 ratio = closestParameter(start, end, point);
+    f32 differenceX = point.x - (start.x + (end.x - start.x) * ratio);
+    f32 differenceY = point.y - (start.y + (end.y - start.y) * ratio);
+    return differenceX * differenceX + differenceY * differenceY;
+}

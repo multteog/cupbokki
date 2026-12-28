@@ -1,0 +1,11 @@
+{
+  "name": "cupbokki-examples",
+  "private": true,
+  "type": "module",
+  "description": "CUPBOKKI examples: the same algorithms in bokki script (WebAssembly) and JavaScript, switchable at run time.",
+  "scripts": {
+    "build": "node tools/build.js",
+    "serve": "node tools/serve.js",
+    "bench": "node tools/bench.js"
+  }
+}

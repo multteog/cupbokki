@@ -1,0 +1,100 @@
+// triangle.bokki: triangles in 2D (area, inside test, weights) and in 3D (normal, area, nearest point).
+//
+// struct         Weights { first, second, third } — barycentric weights of the three corners; they add up to 1
+// signedArea     2D: positive when the corners run counterclockwise
+// containsPoint  2D: 1 when point is inside or on the border, for either winding
+// barycentric    2D: the weights of point
+// normal         3D: cross(second - first, third - first); its length is twice the area
+// unitNormal     3D: the same with length one (zero for a triangle without area)
+// area           3D
+// closestPoint   3D: the point of the triangle nearest to point
+//
+// In JavaScript (triangle.js) a Vector2 is two numbers and a Vector3 three; vector and Weights results go to
+// (output, offset) given first.
+
+import vector2 "math/vector2.bokki";
+import vector3 "math/vector3.bokki";
+
+export struct Weights {
+    f32 first;
+    f32 second;
+    f32 third;
+}
+
+export f32 signedArea(vector2.Vector2 first, vector2.Vector2 second, vector2.Vector2 third) {
+    return 0.5 * ((second.x - first.x) * (third.y - first.y) - (second.y - first.y) * (third.x - first.x));
+}
+
+export i32 containsPoint(vector2.Vector2 first, vector2.Vector2 second, vector2.Vector2 third, vector2.Vector2 point) {
+    f32 sideFirst = (second.x - first.x) * (point.y - first.y) - (second.y - first.y) * (point.x - first.x);
+    f32 sideSecond = (third.x - second.x) * (point.y - second.y) - (third.y - second.y) * (point.x - second.x);
+    f32 sideThird = (first.x - third.x) * (point.y - third.y) - (first.y - third.y) * (point.x - third.x);
+    i32 hasNegative = (sideFirst < 0.0) | (sideSecond < 0.0) | (sideThird < 0.0);
+    i32 hasPositive = (sideFirst > 0.0) | (sideSecond > 0.0) | (sideThird > 0.0);
+    return !(hasNegative & hasPositive);
+}
+
+export Weights barycentric(vector2.Vector2 first, vector2.Vector2 second, vector2.Vector2 third, vector2.Vector2 point) {
+    f32 edgeSecondX = second.x - first.x;
+    f32 edgeSecondY = second.y - first.y;
+    f32 edgeThirdX = third.x - first.x;
+    f32 edgeThirdY = third.y - first.y;
+    f32 offsetX = point.x - first.x;
+    f32 offsetY = point.y - first.y;
+    f32 denominator = edgeSecondX * edgeThirdY - edgeSecondY * edgeThirdX;
+    f32 weightSecond = (offsetX * edgeThirdY - offsetY * edgeThirdX) / denominator;
+    f32 weightThird = (edgeSecondX * offsetY - edgeSecondY * offsetX) / denominator;
+    return Weights.make(1.0 - weightSecond - weightThird, weightSecond, weightThird);
+}
+
+export vector3.Vector3 normal(vector3.Vector3 first, vector3.Vector3 second, vector3.Vector3 third) {
+    return vector3.cross(vector3.subtract(second, first), vector3.subtract(third, first));
+}
+
+export vector3.Vector3 unitNormal(vector3.Vector3 first, vector3.Vector3 second, vector3.Vector3 third) {
+    return vector3.normalize(vector3.cross(vector3.subtract(second, first), vector3.subtract(third, first)));
+}
+
+export f32 area(vector3.Vector3 first, vector3.Vector3 second, vector3.Vector3 third) {
+    return 0.5 * vector3.length(vector3.cross(vector3.subtract(second, first), vector3.subtract(third, first)));
+}
+
+// Finds which corner, edge or face region point lies over, after Ericson, Real-Time Collision Detection 5.1.5.
+export vector3.Vector3 closestPoint(vector3.Vector3 first, vector3.Vector3 second, vector3.Vector3 third, vector3.Vector3 point) {
+    vector3.Vector3 edgeSecond = vector3.subtract(second, first);
+    vector3.Vector3 edgeThird = vector3.subtract(third, first);
+    vector3.Vector3 fromFirst = vector3.subtract(point, first);
+    f32 firstAlongSecond = vector3.dot(edgeSecond, fromFirst);
+    f32 firstAlongThird = vector3.dot(edgeThird, fromFirst);
+    if (firstAlongSecond <= 0.0 && firstAlongThird <= 0.0) {
+        return first;
+    }
+    vector3.Vector3 fromSecond = vector3.subtract(point, second);
+    f32 secondAlongSecond = vector3.dot(edgeSecond, fromSecond);
+    f32 secondAlongThird = vector3.dot(edgeThird, fromSecond);
+    if (secondAlongSecond >= 0.0 && secondAlongThird <= secondAlongSecond) {
+        return second;
+    }
+    f32 regionThird = firstAlongSecond * secondAlongThird - secondAlongSecond * firstAlongThird;
+    if (regionThird <= 0.0 && firstAlongSecond >= 0.0 && secondAlongSecond <= 0.0) {
+        return vector3.addScaled(first, edgeSecond, firstAlongSecond / (firstAlongSecond - secondAlongSecond));
+    }
+    vector3.Vector3 fromThird = vector3.subtract(point, third);
+    f32 thirdAlongSecond = vector3.dot(edgeSecond, fromThird);
+    f32 thirdAlongThird = vector3.dot(edgeThird, fromThird);
+    if (thirdAlongThird >= 0.0 && thirdAlongSecond <= thirdAlongThird) {
+        return third;
+    }
+    f32 regionSecond = thirdAlongSecond * firstAlongThird - firstAlongSecond * thirdAlongThird;
+    if (regionSecond <= 0.0 && firstAlongThird >= 0.0 && thirdAlongThird <= 0.0) {
+        return vector3.addScaled(first, edgeThird, firstAlongThird / (firstAlongThird - thirdAlongThird));
+    }
+    f32 regionFirst = secondAlongSecond * thirdAlongThird - thirdAlongSecond * secondAlongThird;
+    f32 towardThird = secondAlongThird - secondAlongSecond;
+    f32 towardSecond = thirdAlongSecond - thirdAlongThird;
+    if (regionFirst <= 0.0 && towardThird >= 0.0 && towardSecond >= 0.0) {
+        return vector3.addScaled(second, vector3.subtract(third, second), towardThird / (towardThird + towardSecond));
+    }
+    f32 inverse = 1.0 / (regionFirst + regionSecond + regionThird);
+    return vector3.addScaled(vector3.addScaled(first, edgeSecond, regionSecond * inverse), edgeThird, regionThird * inverse);
+}

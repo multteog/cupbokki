@@ -1,0 +1,294 @@
+// body2d.bokki: the storage of a 2D rigid-body world — bodies as structure-of-arrays, the buffers of broadphase and contacts, the static planes — and what is derived from a body's shape.
+//
+// struct   World2 (fields below); every array has `slots` elements: capacity + 1 rounded up to four, so loops over four lanes need no tail.
+//          Body `capacity` is the immovable world body: plane contacts use it as their second body.
+// state    positionX positionY angle velocityX velocityY angularVelocity halfWidth halfHeight density friction restitution baseColor shapeKind
+//          a circle keeps its radius in halfWidth and halfHeight; density 0 makes a body static (or kinematic when it is given a velocity)
+// derived  inverseMass inverseInertia (refreshMassProperties) and, every step (refreshBounds):
+// collider COLLIDER_FLOATS floats, half a cache line: positionX positionY cosine sine halfWidth halfHeight boundingRadius unused
+// bounds   BOUND_FLOATS floats: minimumX minimumY maximumX maximumY; cells: the same four as grid cell numbers (u32)
+// contact  CONTACT_FLOATS floats as the narrowphase leaves them: normalX normalY pointX pointY penetration; the normal points
+//          from the first body to the second
+// batch    the contacts as the solver wants them: four contacts side by side (see contact_coloring.bokki), BATCH_FLOATS floats
+//          as sixteen vectors of four in the order of the BATCH_ offsets, and their bodies in batchBodies (four first, four second)
+// solver   SOLVER_BODY_FLOATS floats per body while contacts are solved: velocityX velocityY angularVelocity 0
+// plane    PLANE_FLOATS floats: normalX normalY offset unused; bodies stay where normal · position >= offset
+// exports  create addPlane clearPlanes refreshMassProperties refreshBounds and the BUFFER_ numbers under which create registers the arrays
+
+import arena "memory/arena.bokki";
+import uniformGrid "collections/uniform_grid2.bokki";
+import trigonometry "math/trigonometry.bokki";
+import contactColoring "physics/contact_coloring.bokki";
+
+export const u32 SHAPE_CIRCLE = 0;
+export const u32 SHAPE_BOX = 1;
+export const u32 COLLIDER_FLOATS = 8;
+export const u32 BOUND_FLOATS = 4;
+export const u32 CONTACT_FLOATS = 8;
+export const u32 SOLVER_BODY_FLOATS = 4;
+export const u32 BATCH_FLOATS = 64;
+export const u32 BATCH_BODIES = 8;
+export const u32 BATCH_NORMAL_X = 0;
+export const u32 BATCH_NORMAL_Y = 4;
+export const u32 BATCH_NORMAL_ARM_A = 8;
+export const u32 BATCH_NORMAL_ARM_B = 12;
+export const u32 BATCH_TANGENT_ARM_A = 16;
+export const u32 BATCH_TANGENT_ARM_B = 20;
+export const u32 BATCH_INVERSE_MASS_A = 24;
+export const u32 BATCH_INVERSE_INERTIA_A = 28;
+export const u32 BATCH_INVERSE_MASS_B = 32;
+export const u32 BATCH_INVERSE_INERTIA_B = 36;
+export const u32 BATCH_NORMAL_MASS = 40;
+export const u32 BATCH_TANGENT_MASS = 44;
+export const u32 BATCH_BIAS = 48;
+export const u32 BATCH_FRICTION = 52;
+export const u32 BATCH_NORMAL_IMPULSE = 56;
+export const u32 BATCH_TANGENT_IMPULSE = 60;
+export const u32 PLANE_FLOATS = 4;
+export const u32 PLANE_LIMIT = 8;
+export const f32 PI = 3.1415927;
+
+export const u32 BUFFER_POSITION_X = 0;
+export const u32 BUFFER_POSITION_Y = 1;
+export const u32 BUFFER_ANGLE = 2;
+export const u32 BUFFER_VELOCITY_X = 3;
+export const u32 BUFFER_VELOCITY_Y = 4;
+export const u32 BUFFER_ANGULAR_VELOCITY = 5;
+export const u32 BUFFER_HALF_WIDTH = 6;
+export const u32 BUFFER_HALF_HEIGHT = 7;
+export const u32 BUFFER_DENSITY = 8;
+export const u32 BUFFER_FRICTION = 9;
+export const u32 BUFFER_RESTITUTION = 10;
+export const u32 BUFFER_BASE_COLOR = 11;
+export const u32 BUFFER_SHAPE_KIND = 12;
+export const u32 BUFFER_COUNT = 13;
+
+export struct World2 {
+    u32 capacity;
+    u32 slots;
+    u32 count;
+    u32 worldBody;
+
+    f32* positionX;
+    f32* positionY;
+    f32* angle;
+    f32* velocityX;
+    f32* velocityY;
+    f32* angularVelocity;
+    f32* halfWidth;
+    f32* halfHeight;
+    f32* density;
+    f32* friction;
+    f32* restitution;
+    f32* baseColor;
+    u32* shapeKind;
+
+    f32* inverseMass;
+    f32* inverseInertia;
+    f32* colliders;
+    f32* bounds;
+    u32* cells;
+
+    uniformGrid.UniformGrid2* grid;
+    f32 cellSize;
+    u32 proxyCapacity;
+    u32 proxyCount;
+    f32* proxyX;
+    f32* proxyY;
+    u32* proxyBody;
+    u32* slotBody;
+    u32 pairCapacity;
+    u32 pairCount;
+    u32* pairs;
+
+    u32 contactCapacity;
+    u32 contactCount;
+    f32* contacts;
+    f32* solverBodies;
+    u32* contactBodies;
+    contactColoring.Coloring* coloring;
+    f32* batches;
+    u32* batchBodies;
+
+    u32 planeCount;
+    f32* planes;
+
+    f32 gravityX;
+    f32 gravityY;
+    u32 iterations;
+    f32 baumgarte;
+    f32 penetrationSlop;
+    f32 maximumBias;
+    f32 restitutionThreshold;
+    f32 damping;
+}
+
+f32* registeredFloats(u32 identifier, u32 length) {
+    f32* block = arena.allocateFloats(length);
+    arena.register(identifier, cast(u8*, block), length);
+    return block;
+}
+
+// Allocates every array from the arena. The grid covers columns * cellSize by rows * cellSize from (originX, originY) upward;
+// cellSize near the diameter of the common body keeps the cells short, larger bodies are listed in every cell they overlap.
+export void create(World2* world, u32 capacity, f32 originX, f32 originY, f32 cellSize, u32 columns, u32 rows) {
+    u32 slots = (capacity + 4) & ~3;
+    world.capacity = capacity;
+    world.slots = slots;
+    world.count = 0;
+    world.worldBody = capacity;
+
+    world.positionX = registeredFloats(BUFFER_POSITION_X, slots);
+    world.positionY = registeredFloats(BUFFER_POSITION_Y, slots);
+    world.angle = registeredFloats(BUFFER_ANGLE, slots);
+    world.velocityX = registeredFloats(BUFFER_VELOCITY_X, slots);
+    world.velocityY = registeredFloats(BUFFER_VELOCITY_Y, slots);
+    world.angularVelocity = registeredFloats(BUFFER_ANGULAR_VELOCITY, slots);
+    world.halfWidth = registeredFloats(BUFFER_HALF_WIDTH, slots);
+    world.halfHeight = registeredFloats(BUFFER_HALF_HEIGHT, slots);
+    world.density = registeredFloats(BUFFER_DENSITY, slots);
+    world.friction = registeredFloats(BUFFER_FRICTION, slots);
+    world.restitution = registeredFloats(BUFFER_RESTITUTION, slots);
+    world.baseColor = registeredFloats(BUFFER_BASE_COLOR, slots);
+    world.shapeKind = arena.allocateUnsigned(slots);
+    arena.register(BUFFER_SHAPE_KIND, cast(u8*, world.shapeKind), slots);
+
+    world.inverseMass = arena.allocateFloats(slots);
+    world.inverseInertia = arena.allocateFloats(slots);
+    world.colliders = arena.allocateFloats(slots * COLLIDER_FLOATS);
+    world.bounds = arena.allocateFloats(slots * BOUND_FLOATS);
+    world.cells = arena.allocateUnsigned(slots * BOUND_FLOATS);
+
+    world.cellSize = cellSize;
+    world.proxyCapacity = capacity * 6 + 1024;
+    world.proxyCount = 0;
+    world.proxyX = arena.allocateFloats(world.proxyCapacity);
+    world.proxyY = arena.allocateFloats(world.proxyCapacity);
+    world.proxyBody = arena.allocateUnsigned(world.proxyCapacity);
+    world.slotBody = arena.allocateUnsigned(world.proxyCapacity);
+    world.grid = cast(uniformGrid.UniformGrid2*, arena.allocateZeroed(size(uniformGrid.UniformGrid2), 16));
+    uniformGrid.initialize(world.grid, originX, originY, cellSize, columns, rows,
+        arena.allocateUnsigned(columns * rows + 1), arena.allocateUnsigned(world.proxyCapacity),
+        arena.allocateUnsigned(world.proxyCapacity), world.proxyCapacity);
+    world.pairCapacity = capacity * 8 + 1024;
+    world.pairCount = 0;
+    world.pairs = arena.allocateUnsigned(world.pairCapacity * 2);
+
+    world.contactCapacity = capacity * 8 + 1024;
+    world.contactCount = 0;
+    world.contacts = arena.allocateFloats(world.contactCapacity * CONTACT_FLOATS);
+    world.contactBodies = arena.allocateUnsigned(world.contactCapacity * 2);
+    world.solverBodies = arena.allocateFloats(slots * SOLVER_BODY_FLOATS);
+    world.coloring = contactColoring.create(slots, world.contactCapacity);
+    u32 batchCapacity = contactColoring.slotCapacity(world.contactCapacity) / contactColoring.LANE_COUNT;
+    world.batches = arena.allocateFloats(batchCapacity * BATCH_FLOATS);
+    world.batchBodies = arena.allocateUnsigned(batchCapacity * BATCH_BODIES);
+
+    world.planeCount = 0;
+    world.planes = arena.allocateFloats(PLANE_LIMIT * PLANE_FLOATS);
+
+    world.gravityX = 0.0;
+    world.gravityY = -9.8;
+    world.iterations = 8;
+    world.baumgarte = 0.2;
+    world.penetrationSlop = 0.01;
+    world.maximumBias = 4.0;
+    world.restitutionThreshold = 1.0;
+    world.damping = 0.0;
+}
+
+export void clearPlanes(World2* world) {
+    world.planeCount = 0;
+}
+
+// Bodies stay on the side the unit normal points to: normalX * x + normalY * y >= offset.
+export void addPlane(World2* world, f32 normalX, f32 normalY, f32 offset) {
+    if (world.planeCount >= PLANE_LIMIT) {
+        return;
+    }
+    f32* plane = world.planes + world.planeCount * PLANE_FLOATS;
+    plane[0] = normalX;
+    plane[1] = normalY;
+    plane[2] = offset;
+    plane[3] = 0.0;
+    world.planeCount += 1;
+}
+
+// Inverse mass and inverse inertia of every body from shape and density; call after shapes changed.
+export void refreshMassProperties(World2* world) {
+    u32 count = world.count;
+    u32 index = 0;
+    while (index < count) {
+        f32 halfWidth = world.halfWidth[index];
+        f32 halfHeight = world.halfHeight[index];
+        f32 density = world.density[index];
+        f32 mass = 0.0;
+        f32 inertia = 0.0;
+        if (world.shapeKind[index] == SHAPE_CIRCLE) {
+            mass = density * PI * halfWidth * halfWidth;
+            inertia = 0.5 * mass * halfWidth * halfWidth;
+        } else {
+            mass = density * 4.0 * halfWidth * halfHeight;
+            inertia = mass * (halfWidth * halfWidth + halfHeight * halfHeight) * (1.0 / 3.0);
+        }
+        if (mass > 0.0) {
+            world.inverseMass[index] = 1.0 / mass;
+            world.inverseInertia[index] = 1.0 / inertia;
+        } else {
+            world.inverseMass[index] = 0.0;
+            world.inverseInertia[index] = 0.0;
+        }
+        index += 1;
+    }
+    world.inverseMass[world.worldBody] = 0.0;
+    world.inverseInertia[world.worldBody] = 0.0;
+}
+
+// The collider record of every body from position, angle and shape, its axis-aligned bounds and the grid cells they overlap.
+export void refreshBounds(World2* world) {
+    uniformGrid.UniformGrid2* grid = world.grid;
+    f32x4 origin = f32x4.make(grid.originX, grid.originY, grid.originX, grid.originY);
+    f32x4 inverseCellSize = f32x4.splat(grid.inverseCellSize);
+    f32 lastColumn = cast(f32, grid.columns - 1);
+    f32 lastRow = cast(f32, grid.rows - 1);
+    f32x4 lastCell = f32x4.make(lastColumn, lastRow, lastColumn, lastRow);
+    f32x4 zero = f32x4.splat(0.0);
+    f32* collider = world.colliders;
+    f32* bound = world.bounds;
+    u32* cell = world.cells;
+    u32 count = world.count;
+    u32 index = 0;
+    while (index < count) {
+        f32 centerX = world.positionX[index];
+        f32 centerY = world.positionY[index];
+        f32 halfWidth = world.halfWidth[index];
+        f32 halfHeight = world.halfHeight[index];
+        f32 extentX = halfWidth;
+        f32 extentY = halfWidth;
+        f32 cosine = 1.0;
+        f32 sine = 0.0;
+        f32 radius = halfWidth;
+        if (world.shapeKind[index] == SHAPE_BOX) {
+            trigonometry.Rotation rotation = trigonometry.fromAngle(world.angle[index]);
+            cosine = rotation.cosine;
+            sine = rotation.sine;
+            extentX = f32.abs(cosine) * halfWidth + f32.abs(sine) * halfHeight;
+            extentY = f32.abs(sine) * halfWidth + f32.abs(cosine) * halfHeight;
+            radius = f32.sqrt(halfWidth * halfWidth + halfHeight * halfHeight);
+        }
+        collider[0] = centerX;
+        collider[1] = centerY;
+        collider[2] = cosine;
+        collider[3] = sine;
+        collider[4] = halfWidth;
+        collider[5] = halfHeight;
+        collider[6] = radius;
+        f32x4 box = f32x4.make(centerX - extentX, centerY - extentY, centerX + extentX, centerY + extentY);
+        f32x4.store(bound, box);
+        u32x4.store(cell, cast(u32x4, cast(i32x4, f32x4.pmin(f32x4.pmax((box - origin) * inverseCellSize, zero), lastCell))));
+        collider += COLLIDER_FLOATS;
+        bound += BOUND_FLOATS;
+        cell += BOUND_FLOATS;
+        index += 1;
+    }
+}

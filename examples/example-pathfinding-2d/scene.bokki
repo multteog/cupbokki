@@ -1,0 +1,161 @@
+// scene.bokki: the WebAssembly backend of the 2D pathfinding example — a crowd on a cave-and-room map, a fixed number of
+// path queries every step, each answered by grid A*, jump point search or the navigation mesh. scene.js is the same in JavaScript.
+//
+// Buffers (arena identifiers, the same numbers as in scene.js):
+//   0 cells            u8  width * height — 0 wall, 1 free
+//   1 positions        f32 agents * 3 — x, y, 0
+//   2 goals            f32 agents * 3
+//   3 speeds           f32 agents
+//   4 waypoints        f32 agents * WAYPOINT_LIMIT * 3
+//   5 waypointCounts   u32 agents          6 waypointCursors   u32 agents          7 states   u32 agents
+//   8 generator        u32 4 — the state of the random generator
+//   9 circles          f32 agents * 4 — x, y, radius, color: the renderer's circle instances
+//   10 … 18            the arrays of the navigation mesh, filled by the host after reserveMesh
+
+import arena "memory/arena.bokki";
+import random "random/random.bokki";
+import crowd "navigation/agents.bokki";
+import funnels "navigation/funnel.bokki";
+import routes "navigation/grid_query.bokki";
+import grid "navigation/grid_search.bokki";
+import searches "navigation/mesh_search.bokki";
+import navigation "navigation/navigation_mesh.bokki";
+import traffic "navigation/traffic.bokki";
+
+const u32 WAYPOINT_LIMIT = 24;
+const u32 MODE_GRID = 0;
+const u32 MODE_JUMP = 1;
+const u32 MODE_MESH = 2;
+const u32 CIRCLE_FLOATS = 4;
+const f64 PORTAL_MARGIN = 0.3;
+const f32 AGENT_RADIUS = 0.6;
+const f32 WAITING_COLOR = 9079434.0;
+
+f32[8] palette = { 15885602.0, 4367861.0, 16498468.0, 5164484.0, 11032055.0, 16023551.0, 2533018.0, 16751914.0 };
+
+u8* cells = null;
+f32* circles = null;
+f32* routePoints = null;
+u32 mapWidth = 0;
+u32 mapHeight = 0;
+u32 queriesPerStep = 0;
+u32 searchMode = 0;
+u32 meshMark = 0;
+u32 expandedCount = 0;
+crowd.AgentSet agentSet;
+random.Generator generator;
+grid.GridSearch gridSearch;
+navigation.NavigationMesh worldMesh;
+searches.MeshSearch meshSearch;
+funnels.Funnel pathFunnel;
+traffic.Traffic flow;
+
+export u32 bufferAddress(u32 identifier) { return arena.bufferAddress(identifier); }
+export u32 bufferLength(u32 identifier) { return arena.bufferLength(identifier); }
+export u32 getAgentCount() { return agentSet.count; }
+export u32 getQueryCount() { return flow.queryCount; }
+export u32 getFailedCount() { return flow.failedCount; }
+export u32 getExpandedCount() { return expandedCount; }
+export f64 getPathLengthSum() { return flow.pathLengthSum; }
+export u32 getCursor() { return flow.cursor; }
+export void setCursor(u32 cursor) { flow.cursor = cursor; }
+
+// Gives every buffer but the mesh its place. The host then fills cells, positions, speeds and the generator.
+export void initialize(u32 width, u32 height, u32 agentCount, u32 queryCount, u32 mode) {
+    arena.reset();
+    mapWidth = width;
+    mapHeight = height;
+    queriesPerStep = queryCount;
+    searchMode = mode;
+    expandedCount = 0;
+    cells = arena.allocateBytes(width * height);
+    crowd.initialize(&agentSet, agentCount, WAYPOINT_LIMIT);
+    circles = arena.allocateFloats(agentCount * CIRCLE_FLOATS);
+    routePoints = arena.allocateFloats((WAYPOINT_LIMIT + 1) * routes.POINT_FLOATS);
+    grid.initialize(&gridSearch, cells, width, height);
+    traffic.initialize(&flow, &worldMesh, &agentSet, &generator, width, height);
+    arena.register(0, cells, width * height);
+    arena.register(1, cast(u8*, agentSet.positions), agentCount * crowd.POSITION_FLOATS);
+    arena.register(2, cast(u8*, agentSet.goals), agentCount * crowd.POSITION_FLOATS);
+    arena.register(3, cast(u8*, agentSet.speeds), agentCount);
+    arena.register(4, cast(u8*, agentSet.waypoints), agentCount * WAYPOINT_LIMIT * crowd.POSITION_FLOATS);
+    arena.register(5, cast(u8*, agentSet.waypointCounts), agentCount);
+    arena.register(6, cast(u8*, agentSet.waypointCursors), agentCount);
+    arena.register(7, cast(u8*, agentSet.states), agentCount);
+    arena.register(8, cast(u8*, &generator), 4);
+    arena.register(9, cast(u8*, circles), agentCount * CIRCLE_FLOATS);
+    meshMark = arena.mark();
+}
+
+// Makes room for a mesh (again, after the map changed); the host copies the arrays in afterwards.
+export void reserveMesh(u32 polygonCount, u32 linkCount, u32 cornerCount, u32 locatorColumns, u32 locatorRows, u32 locatorEntryCount, f64 inverseCellSize) {
+    arena.release(meshMark);
+    navigation.reserve(&worldMesh, polygonCount, linkCount, cornerCount, locatorColumns, locatorRows, locatorEntryCount);
+    navigation.setLocator(&worldMesh, 0.0, 0.0, inverseCellSize);
+    searches.initialize(&meshSearch, polygonCount, 0.0, PORTAL_MARGIN);
+    funnels.initialize(&pathFunnel, polygonCount);
+    navigation.registerBuffers(&worldMesh, 10);
+}
+
+void planOnGrid(u32 agent, i32 useJumpPoints) {
+    u32 startPolygon = traffic.anchor(&flow, agent);
+    if (startPolygon == navigation.ABSENT) {
+        return;
+    }
+    traffic.ensureGoal(&flow, agent, startPolygon);
+    f32* position = agentSet.positions + agent * crowd.POSITION_FLOATS;
+    f32* goal = agentSet.goals + agent * crowd.POSITION_FLOATS;
+    u32 startCell = routes.freeCellNear(cells, mapWidth, cast(f64, position[0]), cast(f64, position[1]));
+    if (startCell == grid.ABSENT) {
+        traffic.finishQuery(&flow, agent, routePoints, 0, 0.0);
+        return;
+    }
+    u32 goalCell = cast(u32, goal[1]) * mapWidth + cast(u32, goal[0]);
+    u32 pointCount = routes.findRoute(&gridSearch, startCell, goalCell, useJumpPoints, routePoints, WAYPOINT_LIMIT + 1);
+    traffic.finishQuery(&flow, agent, routePoints, pointCount, routes.pathLength());
+}
+
+void writeCircles() {
+    u32 count = agentSet.count;
+    f32* positions = agentSet.positions;
+    u32* states = agentSet.states;
+    u32 agent = 0;
+    while (agent < count) {
+        f32* circle = circles + agent * CIRCLE_FLOATS;
+        f32* position = positions + agent * crowd.POSITION_FLOATS;
+        circle[0] = position[0];
+        circle[1] = position[1];
+        circle[2] = AGENT_RADIUS;
+        circle[3] = WAITING_COLOR;
+        if ((states[agent] & crowd.STATE_MASK) == crowd.STATE_WALKING) {
+            circle[3] = palette[agent & 7];
+        }
+        agent += 1;
+    }
+}
+
+export void refreshInstances() {
+    writeCircles();
+}
+
+export void step(f64 deltaSeconds) {
+    traffic.beginStep(&flow);
+    gridSearch.expandedCount = 0;
+    meshSearch.expandedCount = 0;
+    u32 queries = queriesPerStep;
+    if (queries > agentSet.count) {
+        queries = agentSet.count;
+    }
+    if (searchMode == MODE_MESH) {
+        traffic.planBatchOnMesh(&flow, &meshSearch, &pathFunnel, queries, 0);
+    } else {
+        u32 served = 0;
+        while (served < queries) {
+            planOnGrid(traffic.nextAgent(&flow), searchMode == MODE_JUMP);
+            served += 1;
+        }
+    }
+    expandedCount = gridSearch.expandedCount + meshSearch.expandedCount;
+    crowd.advance(&agentSet, deltaSeconds, cells, mapWidth);
+    writeCircles();
+}

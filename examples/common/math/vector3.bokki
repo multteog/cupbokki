@@ -1,0 +1,145 @@
+// vector3.bokki: the 3D vector as a value struct of three f32; passed and returned in WebAssembly locals, never in memory.
+//
+// struct      Vector3 { x, y, z }
+// make        zero load store loadSplit storeSplit
+// arithmetic  add subtract multiply scale negate addScaled lerp minimum maximum
+// products    dot cross
+// length      lengthSquared length distanceSquared distance normalize clampLength
+// direction   reflect project
+//
+// In JavaScript (vector3.js) a Vector3 parameter is its three numbers in order, and a Vector3 result is written to
+// (output, offset) given as the first two arguments.
+
+export struct Vector3 {
+    f32 x;
+    f32 y;
+    f32 z;
+}
+
+export Vector3 zero() {
+    return Vector3.make(0.0, 0.0, 0.0);
+}
+
+// Reads x, y and z that lie next to each other in memory.
+export Vector3 load(f32* source) {
+    return Vector3.make(source[0], source[1], source[2]);
+}
+
+export void store(f32* target, Vector3 value) {
+    target[0] = value.x;
+    target[1] = value.y;
+    target[2] = value.z;
+}
+
+// Reads element index of three separate arrays, one for each of x, y and z.
+export Vector3 loadSplit(f32* sourceX, f32* sourceY, f32* sourceZ, u32 index) {
+    return Vector3.make(sourceX[index], sourceY[index], sourceZ[index]);
+}
+
+export void storeSplit(f32* targetX, f32* targetY, f32* targetZ, u32 index, Vector3 value) {
+    targetX[index] = value.x;
+    targetY[index] = value.y;
+    targetZ[index] = value.z;
+}
+
+export Vector3 add(Vector3 left, Vector3 right) {
+    return Vector3.make(left.x + right.x, left.y + right.y, left.z + right.z);
+}
+
+export Vector3 subtract(Vector3 left, Vector3 right) {
+    return Vector3.make(left.x - right.x, left.y - right.y, left.z - right.z);
+}
+
+export Vector3 multiply(Vector3 left, Vector3 right) {
+    return Vector3.make(left.x * right.x, left.y * right.y, left.z * right.z);
+}
+
+export Vector3 scale(Vector3 value, f32 factor) {
+    return Vector3.make(value.x * factor, value.y * factor, value.z * factor);
+}
+
+export Vector3 negate(Vector3 value) {
+    return Vector3.make(-value.x, -value.y, -value.z);
+}
+
+// start + direction * factor
+export Vector3 addScaled(Vector3 start, Vector3 direction, f32 factor) {
+    return Vector3.make(start.x + direction.x * factor, start.y + direction.y * factor, start.z + direction.z * factor);
+}
+
+export Vector3 lerp(Vector3 from, Vector3 to, f32 ratio) {
+    return Vector3.make(from.x + (to.x - from.x) * ratio, from.y + (to.y - from.y) * ratio, from.z + (to.z - from.z) * ratio);
+}
+
+export Vector3 minimum(Vector3 left, Vector3 right) {
+    return Vector3.make(f32.min(left.x, right.x), f32.min(left.y, right.y), f32.min(left.z, right.z));
+}
+
+export Vector3 maximum(Vector3 left, Vector3 right) {
+    return Vector3.make(f32.max(left.x, right.x), f32.max(left.y, right.y), f32.max(left.z, right.z));
+}
+
+export f32 dot(Vector3 left, Vector3 right) {
+    return left.x * right.x + left.y * right.y + left.z * right.z;
+}
+
+export Vector3 cross(Vector3 left, Vector3 right) {
+    return Vector3.make(
+        left.y * right.z - left.z * right.y,
+        left.z * right.x - left.x * right.z,
+        left.x * right.y - left.y * right.x);
+}
+
+export f32 lengthSquared(Vector3 value) {
+    return value.x * value.x + value.y * value.y + value.z * value.z;
+}
+
+export f32 length(Vector3 value) {
+    return f32.sqrt(value.x * value.x + value.y * value.y + value.z * value.z);
+}
+
+export f32 distanceSquared(Vector3 left, Vector3 right) {
+    f32 differenceX = left.x - right.x;
+    f32 differenceY = left.y - right.y;
+    f32 differenceZ = left.z - right.z;
+    return differenceX * differenceX + differenceY * differenceY + differenceZ * differenceZ;
+}
+
+export f32 distance(Vector3 left, Vector3 right) {
+    f32 differenceX = left.x - right.x;
+    f32 differenceY = left.y - right.y;
+    f32 differenceZ = left.z - right.z;
+    return f32.sqrt(differenceX * differenceX + differenceY * differenceY + differenceZ * differenceZ);
+}
+
+// A vector of length zero stays zero.
+export Vector3 normalize(Vector3 value) {
+    f32 magnitude = f32.sqrt(value.x * value.x + value.y * value.y + value.z * value.z);
+    if (magnitude > 0.0) {
+        f32 inverse = 1.0 / magnitude;
+        return Vector3.make(value.x * inverse, value.y * inverse, value.z * inverse);
+    }
+    return Vector3.make(0.0, 0.0, 0.0);
+}
+
+// Shortens value to maximumLength when it is longer.
+export Vector3 clampLength(Vector3 value, f32 maximumLength) {
+    f32 squared = value.x * value.x + value.y * value.y + value.z * value.z;
+    if (squared > maximumLength * maximumLength) {
+        f32 factor = maximumLength / f32.sqrt(squared);
+        return Vector3.make(value.x * factor, value.y * factor, value.z * factor);
+    }
+    return value;
+}
+
+// Mirrors value at the plane whose unit normal is given.
+export Vector3 reflect(Vector3 value, Vector3 normal) {
+    f32 twice = 2.0 * (value.x * normal.x + value.y * normal.y + value.z * normal.z);
+    return Vector3.make(value.x - twice * normal.x, value.y - twice * normal.y, value.z - twice * normal.z);
+}
+
+// The part of value along the unit vector axis.
+export Vector3 project(Vector3 value, Vector3 axis) {
+    f32 amount = value.x * axis.x + value.y * axis.y + value.z * axis.z;
+    return Vector3.make(axis.x * amount, axis.y * amount, axis.z * amount);
+}

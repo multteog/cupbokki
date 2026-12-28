@@ -1,0 +1,253 @@
+// uniform_grid3.bokki: a bounded 3D grid of cells that lists the points lying in every cell; the broadphase for neighbor searches.
+//
+// struct   UniformGrid3 { originX 0, originY 4, originZ 8, inverseCellSize 12, columns 16, rows 20, layers 24, cellCount 28,
+//                         capacity 32, itemCount 36, cellStart 40, cellItems 44, itemCell 48 }   52 bytes
+// storage  cellStart: (columns * rows * layers + 1) * 4 bytes, cellItems: capacity * 4 bytes, itemCell: capacity * 4 bytes (all u32)
+// exports  initialize build cellColumn cellRow cellLayer cellIndex cellOf cellBegin cellEnd cellItem
+//          querySphere queryBox gather
+//
+// After build the points of cell c are cellItems[cellStart[c]] … cellItems[cellStart[c + 1] - 1], in ascending point index.
+// A point outside the grid counts for the nearest cell on the border.
+// Cell number = (layer * rows + row) * columns + column; columns run along x, rows along y, layers along z.
+
+export struct UniformGrid3 {
+    f32 originX;
+    f32 originY;
+    f32 originZ;
+    f32 inverseCellSize;
+    u32 columns;
+    u32 rows;
+    u32 layers;
+    u32 cellCount;
+    u32 capacity;
+    u32 itemCount;
+    u32* cellStart;
+    u32* cellItems;
+    u32* itemCell;
+}
+
+// The grid covers columns, rows and layers cells of cellSize from the origin upward. capacity is the largest point count.
+export void initialize(UniformGrid3* grid, f32 originX, f32 originY, f32 originZ, f32 cellSize, u32 columns, u32 rows, u32 layers,
+                       u32* cellStart, u32* cellItems, u32* itemCell, u32 capacity) {
+    grid.originX = originX;
+    grid.originY = originY;
+    grid.originZ = originZ;
+    grid.inverseCellSize = 1.0 / cellSize;
+    grid.columns = columns;
+    grid.rows = rows;
+    grid.layers = layers;
+    grid.cellCount = columns * rows * layers;
+    grid.capacity = capacity;
+    grid.itemCount = 0;
+    grid.cellStart = cellStart;
+    grid.cellItems = cellItems;
+    grid.itemCell = itemCell;
+    memory.fill(cellStart, 0, (columns * rows * layers + 1) * 4);
+}
+
+// Sorts the points 0 … count - 1 into the cells by counting sort. At most capacity points are taken.
+export void build(UniformGrid3* grid, f32* positionsX, f32* positionsY, f32* positionsZ, u32 count) {
+    u32 total = count;
+    if (total > grid.capacity) {
+        total = grid.capacity;
+    }
+    u32 columns = grid.columns;
+    u32 rows = grid.rows;
+    u32 cellCount = grid.cellCount;
+    u32* cellStart = grid.cellStart;
+    u32* cellItems = grid.cellItems;
+    u32* itemCell = grid.itemCell;
+    f32 originX = grid.originX;
+    f32 originY = grid.originY;
+    f32 originZ = grid.originZ;
+    f32 inverseCellSize = grid.inverseCellSize;
+    f32 lastColumn = cast(f32, columns - 1);
+    f32 lastRow = cast(f32, rows - 1);
+    f32 lastLayer = cast(f32, grid.layers - 1);
+    grid.itemCount = total;
+    memory.fill(cellStart, 0, (cellCount + 1) * 4);
+
+    u32 index = 0;
+    f32x4 zero = f32x4.splat(0.0);
+    f32x4 originsX = f32x4.splat(originX);
+    f32x4 originsY = f32x4.splat(originY);
+    f32x4 originsZ = f32x4.splat(originZ);
+    f32x4 inverses = f32x4.splat(inverseCellSize);
+    f32x4 lastColumns = f32x4.splat(lastColumn);
+    f32x4 lastRows = f32x4.splat(lastRow);
+    f32x4 lastLayers = f32x4.splat(lastLayer);
+    u32x4 widths = u32x4.splat(columns);
+    u32x4 heights = u32x4.splat(rows);
+    while (index + 4 <= total) {
+        f32x4 columnLanes = f32x4.pmin(f32x4.pmax((f32x4.load(positionsX + index) - originsX) * inverses, zero), lastColumns);
+        f32x4 rowLanes = f32x4.pmin(f32x4.pmax((f32x4.load(positionsY + index) - originsY) * inverses, zero), lastRows);
+        f32x4 layerLanes = f32x4.pmin(f32x4.pmax((f32x4.load(positionsZ + index) - originsZ) * inverses, zero), lastLayers);
+        // The lanes lie in 0 … last, so the signed conversion (the cheaper one on x86) gives the same cells.
+        u32x4.store(itemCell + index, (cast(u32x4, cast(i32x4, layerLanes)) * heights + cast(u32x4, cast(i32x4, rowLanes))) * widths + cast(u32x4, cast(i32x4, columnLanes)));
+        index += 4;
+    }
+    while (index < total) {
+        f32 column = f32.min(f32.max((positionsX[index] - originX) * inverseCellSize, 0.0), lastColumn);
+        f32 row = f32.min(f32.max((positionsY[index] - originY) * inverseCellSize, 0.0), lastRow);
+        f32 layer = f32.min(f32.max((positionsZ[index] - originZ) * inverseCellSize, 0.0), lastLayer);
+        itemCell[index] = (cast(u32, layer) * rows + cast(u32, row)) * columns + cast(u32, column);
+        index += 1;
+    }
+
+    index = 0;
+    while (index < total) {
+        cellStart[itemCell[index]] += 1;
+        index += 1;
+    }
+    u32 running = 0;
+    u32 cell = 0;
+    while (cell < cellCount) {
+        running += cellStart[cell];
+        cellStart[cell] = running;
+        cell += 1;
+    }
+    cellStart[cellCount] = running;
+    index = total;
+    while (index > 0) {
+        index -= 1;
+        u32* start = cellStart + itemCell[index];
+        u32 slot = *start - 1;
+        *start = slot;
+        cellItems[slot] = index;
+    }
+}
+
+// The column of x, clamped to the grid.
+export u32 cellColumn(UniformGrid3* grid, f32 x) {
+    return cast(u32, f32.min(f32.max((x - grid.originX) * grid.inverseCellSize, 0.0), cast(f32, grid.columns - 1)));
+}
+
+// The row of y, clamped to the grid.
+export u32 cellRow(UniformGrid3* grid, f32 y) {
+    return cast(u32, f32.min(f32.max((y - grid.originY) * grid.inverseCellSize, 0.0), cast(f32, grid.rows - 1)));
+}
+
+// The layer of z, clamped to the grid.
+export u32 cellLayer(UniformGrid3* grid, f32 z) {
+    return cast(u32, f32.min(f32.max((z - grid.originZ) * grid.inverseCellSize, 0.0), cast(f32, grid.layers - 1)));
+}
+
+export u32 cellIndex(UniformGrid3* grid, u32 column, u32 row, u32 layer) {
+    return (layer * grid.rows + row) * grid.columns + column;
+}
+
+// The cell number of a position.
+export u32 cellOf(UniformGrid3* grid, f32 x, f32 y, f32 z) {
+    return (cellLayer(grid, z) * grid.rows + cellRow(grid, y)) * grid.columns + cellColumn(grid, x);
+}
+
+// The first slot of a cell in cellItems.
+export u32 cellBegin(UniformGrid3* grid, u32 cell) {
+    return grid.cellStart[cell];
+}
+
+// One past the last slot of a cell in cellItems.
+export u32 cellEnd(UniformGrid3* grid, u32 cell) {
+    return grid.cellStart[cell + 1];
+}
+
+// The point index in a slot.
+export u32 cellItem(UniformGrid3* grid, u32 slot) {
+    return grid.cellItems[slot];
+}
+
+// Writes the indices of the points within radius of (x, y, z) to results, at most limit of them, and returns how many.
+// Order: layer by layer, row by row, in a cell by ascending point index.
+export u32 querySphere(UniformGrid3* grid, f32 x, f32 y, f32 z, f32 radius,
+                       f32* positionsX, f32* positionsY, f32* positionsZ, u32* results, u32 limit) {
+    u32 firstColumn = cellColumn(grid, x - radius);
+    u32 lastColumn = cellColumn(grid, x + radius);
+    u32 firstRow = cellRow(grid, y - radius);
+    u32 lastRow = cellRow(grid, y + radius);
+    u32 lastLayer = cellLayer(grid, z + radius);
+    u32 layer = cellLayer(grid, z - radius);
+    u32 columns = grid.columns;
+    u32 rows = grid.rows;
+    u32* cellStart = grid.cellStart;
+    u32* cellItems = grid.cellItems;
+    f32 radiusSquared = radius * radius;
+    u32 found = 0;
+    while (layer <= lastLayer) {
+        u32 row = firstRow;
+        while (row <= lastRow) {
+            u32 rowStart = (layer * rows + row) * columns;
+            u32 slot = cellStart[rowStart + firstColumn];
+            u32 end = cellStart[rowStart + lastColumn + 1];
+            while (slot < end) {
+                u32 item = cellItems[slot];
+                f32 differenceX = positionsX[item] - x;
+                f32 differenceY = positionsY[item] - y;
+                f32 differenceZ = positionsZ[item] - z;
+                if (differenceX * differenceX + differenceY * differenceY + differenceZ * differenceZ <= radiusSquared) {
+                    if (found >= limit) {
+                        return found;
+                    }
+                    results[found] = item;
+                    found += 1;
+                }
+                slot += 1;
+            }
+            row += 1;
+        }
+        layer += 1;
+    }
+    return found;
+}
+
+// Writes the indices of the points inside the box, borders included, to results, at most limit of them, and returns how many.
+export u32 queryBox(UniformGrid3* grid, f32 minimumX, f32 minimumY, f32 minimumZ, f32 maximumX, f32 maximumY, f32 maximumZ,
+                    f32* positionsX, f32* positionsY, f32* positionsZ, u32* results, u32 limit) {
+    u32 firstColumn = cellColumn(grid, minimumX);
+    u32 lastColumn = cellColumn(grid, maximumX);
+    u32 firstRow = cellRow(grid, minimumY);
+    u32 lastRow = cellRow(grid, maximumY);
+    u32 lastLayer = cellLayer(grid, maximumZ);
+    u32 layer = cellLayer(grid, minimumZ);
+    u32 columns = grid.columns;
+    u32 rows = grid.rows;
+    u32* cellStart = grid.cellStart;
+    u32* cellItems = grid.cellItems;
+    u32 found = 0;
+    while (layer <= lastLayer) {
+        u32 row = firstRow;
+        while (row <= lastRow) {
+            u32 rowStart = (layer * rows + row) * columns;
+            u32 slot = cellStart[rowStart + firstColumn];
+            u32 end = cellStart[rowStart + lastColumn + 1];
+            while (slot < end) {
+                u32 item = cellItems[slot];
+                f32 itemX = positionsX[item];
+                f32 itemY = positionsY[item];
+                f32 itemZ = positionsZ[item];
+                if (itemX >= minimumX && itemX <= maximumX && itemY >= minimumY && itemY <= maximumY
+                    && itemZ >= minimumZ && itemZ <= maximumZ) {
+                    if (found >= limit) {
+                        return found;
+                    }
+                    results[found] = item;
+                    found += 1;
+                }
+                slot += 1;
+            }
+            row += 1;
+        }
+        layer += 1;
+    }
+    return found;
+}
+
+// Copies source into target in cell order: target[slot] = source[cellItems[slot]]. Neighbors then lie close in memory.
+export void gather(UniformGrid3* grid, f32* source, f32* target) {
+    u32* cellItems = grid.cellItems;
+    u32 total = grid.itemCount;
+    u32 slot = 0;
+    while (slot < total) {
+        target[slot] = source[cellItems[slot]];
+        slot += 1;
+    }
+}

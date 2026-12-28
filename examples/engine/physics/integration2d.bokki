@@ -1,0 +1,47 @@
+// integration2d.bokki: moves the bodies of a World2 through one time step, four bodies at a time.
+//
+// exports  integrateVelocities(world, timeStep)   gravity and damping on every body that has mass
+//          integratePositions(world, timeStep)    position += velocity * timeStep, angle += angularVelocity * timeStep
+
+import bodies "physics/body2d.bokki";
+
+export void integrateVelocities(bodies.World2* world, f32 timeStep) {
+    f32* velocityX = world.velocityX;
+    f32* velocityY = world.velocityY;
+    f32* angularVelocity = world.angularVelocity;
+    f32* inverseMass = world.inverseMass;
+    f32x4 zero = f32x4.splat(0.0);
+    f32x4 gravityStepX = f32x4.splat(world.gravityX * timeStep);
+    f32x4 gravityStepY = f32x4.splat(world.gravityY * timeStep);
+    f32x4 keep = f32x4.splat(1.0 / (1.0 + world.damping * timeStep));
+    u32 count = world.count;
+    u32 index = 0;
+    while (index < count) {
+        v128 moves = cast(v128, f32x4.load(inverseMass + index) > zero);
+        f32x4 oldX = f32x4.load(velocityX + index);
+        f32x4 oldY = f32x4.load(velocityY + index);
+        f32x4 oldSpin = f32x4.load(angularVelocity + index);
+        f32x4.store(velocityX + index, v128.bitselect((oldX + gravityStepX) * keep, oldX, moves));
+        f32x4.store(velocityY + index, v128.bitselect((oldY + gravityStepY) * keep, oldY, moves));
+        f32x4.store(angularVelocity + index, v128.bitselect(oldSpin * keep, oldSpin, moves));
+        index += 4;
+    }
+}
+
+export void integratePositions(bodies.World2* world, f32 timeStep) {
+    f32* positionX = world.positionX;
+    f32* positionY = world.positionY;
+    f32* angle = world.angle;
+    f32* velocityX = world.velocityX;
+    f32* velocityY = world.velocityY;
+    f32* angularVelocity = world.angularVelocity;
+    f32x4 step = f32x4.splat(timeStep);
+    u32 count = world.count;
+    u32 index = 0;
+    while (index < count) {
+        f32x4.store(positionX + index, f32x4.load(positionX + index) + f32x4.load(velocityX + index) * step);
+        f32x4.store(positionY + index, f32x4.load(positionY + index) + f32x4.load(velocityY + index) * step);
+        f32x4.store(angle + index, f32x4.load(angle + index) + f32x4.load(angularVelocity + index) * step);
+        index += 4;
+    }
+}

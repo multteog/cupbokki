@@ -1,0 +1,64 @@
+// arena.harness.bokki: an example in miniature — allocates buffers through the arena, registers them and exports the table.
+import arena "memory/arena.bokki";
+
+export const u32 POSITIONS = 0;
+export const u32 INDICES = 1;
+export const u32 FLAGS = 2;
+
+export void initialize(u32 count) {
+    arena.reset();
+    f32* positions = arena.allocateFloats(count * 2);
+    u32* indices = arena.allocateUnsigned(count);
+    u8* flags = arena.allocateBytes(count);
+    arena.register(POSITIONS, cast(u8*, positions), count * 2);
+    arena.register(INDICES, cast(u8*, indices), count);
+    arena.register(FLAGS, flags, count);
+    u32 index = 0;
+    while (index < count) {
+        positions[index * 2] = cast(f32, index);
+        positions[index * 2 + 1] = cast(f32, index) * 0.5;
+        indices[index] = index * 3;
+        flags[index] = index & 0xFF;
+        index += 1;
+    }
+}
+
+export u32 bufferAddress(u32 identifier) {
+    return arena.bufferAddress(identifier);
+}
+
+export u32 bufferLength(u32 identifier) {
+    return arena.bufferLength(identifier);
+}
+
+export u32 allocate(u32 byteCount, u32 alignment) {
+    return cast(u32, arena.allocate(byteCount, alignment));
+}
+
+export u32 allocateZeroed(u32 byteCount, u32 alignment) {
+    return cast(u32, arena.allocateZeroed(byteCount, alignment));
+}
+
+export u32 mark() {
+    return arena.mark();
+}
+
+export void release(u32 position) {
+    arena.release(position);
+}
+
+export void reset() {
+    arena.reset();
+}
+
+export u32 used() {
+    return arena.used();
+}
+
+export u32 capacity() {
+    return arena.capacity();
+}
+
+export u32 heapStart() {
+    return cast(u32, memory.heap());
+}

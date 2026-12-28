@@ -1,0 +1,97 @@
+// scene.bokki: the WebAssembly backend of the 2D physics example — a container of circles and boxes; the physics itself is engine/physics.
+//
+// Body 0 is the paddle (a circle without mass that follows the pointer), bodies 1 … firstDynamic - 1 are static obstacles,
+// the rest fall. scene.js writes the initial state into the registered buffers and then calls finishSetup.
+
+import arena "memory/arena.bokki";
+import bodies "physics/body2d.bokki";
+import physics "physics/world2d.bokki";
+import instances "physics/instances2d.bokki";
+import interaction "physics/interaction2d.bokki";
+
+const u32 PADDLE = 0;
+const u32 HOT_COLOR = 0xFFF3D6;
+const f32 INVERSE_SPEED_SCALE = 0.05;
+const f32 PADDLE_MAXIMUM_SPEED = 120.0;
+const f32 BURST_SPEED = 14.0;
+
+bodies.World2 world;
+f32* rectangles = null;
+f32* circles = null;
+u32 rectangleCount = 0;
+u32 firstDynamic = 1;
+u32 burstCursor = 0;
+f32 parkX = 0.0;
+f32 parkY = -1000.0;
+
+export u32 bufferAddress(u32 identifier) { return arena.bufferAddress(identifier); }
+export u32 bufferLength(u32 identifier) { return arena.bufferLength(identifier); }
+export f32* getRectangles() { return rectangles; }
+export f32* getCircles() { return circles; }
+export u32 getRectangleCount() { return rectangleCount; }
+export u32 getCircleCount() { return world.count - rectangleCount; }
+export u32 getBodyCount() { return world.count; }
+export u32 getProxyCount() { return world.proxyCount; }
+export u32 getPairCount() { return world.pairCount; }
+export u32 getContactCount() { return world.contactCount; }
+export u32 getIterations() { return world.iterations; }
+export void setIterations(u32 iterations) { world.iterations = iterations; }
+export void setGravity(f32 gravity) { world.gravityY = -gravity; }
+export u32 getBurstCursor() { return burstCursor; }
+export void setBurstCursor(u32 cursor) { burstCursor = cursor; }
+export f32 kineticEnergy() { return physics.kineticEnergy(&world); }
+
+export void initialize(u32 capacity, f32 originX, f32 originY, f32 cellSize, u32 columns, u32 rows, f32 airDrag) {
+    arena.reset();
+    bodies.create(&world, capacity, originX, originY, cellSize, columns, rows);
+    world.damping = airDrag;
+    rectangles = arena.allocateFloats(capacity * instances.RECTANGLE_FLOATS);
+    circles = arena.allocateFloats(capacity * instances.CIRCLE_FLOATS);
+    rectangleCount = 0;
+    burstCursor = 0;
+}
+
+export void addPlane(f32 normalX, f32 normalY, f32 offset) {
+    bodies.addPlane(&world, normalX, normalY, offset);
+}
+
+void refreshInstances() {
+    rectangleCount = instances.pack(&world, rectangles, circles, HOT_COLOR, INVERSE_SPEED_SCALE);
+}
+
+// After the state buffers were written or copied in: count bodies, the first of them that falls.
+export void finishSetup(u32 count, u32 firstFalling) {
+    world.count = count;
+    firstDynamic = firstFalling;
+    bodies.refreshMassProperties(&world);
+    refreshInstances();
+}
+
+// The paddle follows the pointer while it is pressed and waits outside the container otherwise.
+export void setPointer(f32 x, f32 y, u32 pressed, f32 timeStep) {
+    if (pressed != 0) {
+        if (world.positionY[PADDLE] == parkY) {
+            interaction.park(&world, PADDLE, x, y);
+        }
+        interaction.follow(&world, PADDLE, x, y, timeStep, PADDLE_MAXIMUM_SPEED);
+    } else {
+        interaction.park(&world, PADDLE, parkX, parkY);
+    }
+}
+
+export void burst(f32 x, f32 y, u32 amount, f32 spacing) {
+    u32 dynamicCount = world.count - firstDynamic;
+    if (amount > dynamicCount) {
+        amount = dynamicCount;
+    }
+    if (burstCursor + amount > dynamicCount) {
+        burstCursor = 0;
+    }
+    interaction.burst(&world, firstDynamic + burstCursor, amount, x, y, spacing, BURST_SPEED);
+    burstCursor += amount;
+}
+
+export void step(f32 timeStep) {
+    physics.step(&world, timeStep);
+    refreshInstances();
+}

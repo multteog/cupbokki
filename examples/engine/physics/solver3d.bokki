@@ -1,0 +1,431 @@
+// solver3d.bokki: sequential impulses over the contacts of a World3 — non-penetration with restitution, and friction along two tangents.
+//
+// exports  prepareContacts(world, timeStep)   copies the velocity of every body into world.solverBodies, gives every contact
+//                                             its slot (contact_coloring.bokki) and writes its three rows, effective masses
+//                                             and target velocity into the lane of that slot in world.batches
+//          solveVelocities(world)             one pass over all contacts; call world.iterations times
+//          storeVelocities(world)             copies the solved velocities back into the body arrays
+//
+// batch    BATCH_FLOATS floats, every field four lanes wide: three rows of ROW_FLOATS (normal, first tangent, second tangent)
+//          direction xyz | armA xyz | armB xyz | turnA xyz | turnB xyz | effective mass   (arm = anchor × direction,
+//          turn = inverse inertia · arm), then inverseMassA, inverseMassB, bias, friction and the three impulses
+//
+// The four contacts of a group touch eight different moving bodies, so a group is solved as one contact whose every
+// number is an f32x4: the velocities are gathered into lanes, the three rows are solved, and the lanes are written back.
+// Contacts that found no color are solved one lane at a time by solveLane, which does the same arithmetic in f32.
+// Impulses are accumulated per contact inside a step and clamped as a sum (normal >= 0, each tangent within
+// friction * normal). Penetration is removed by a velocity bias (Baumgarte) limited to world.maximumBias.
+
+import bodies "physics/body3d.bokki";
+import contactColoring "physics/contact_coloring.bokki";
+
+const u32 ROW_FLOATS = 64;
+const u32 ROW_COUNT = 3;
+const u32 ROW_ARM_A = 12;
+const u32 ROW_ARM_B = 24;
+const u32 ROW_TURN_A = 36;
+const u32 ROW_TURN_B = 48;
+const u32 ROW_MASS = 60;
+const u32 BATCH_INVERSE_MASS_A = 192;
+const u32 BATCH_INVERSE_MASS_B = 196;
+const u32 BATCH_BIAS = 200;
+const u32 BATCH_FRICTION = 204;
+const u32 BATCH_IMPULSES = 208;
+const f32 ONE_OVER_ROOT_THREE = 0.57735;
+const f32 UNLIMITED = 1.0e30;
+
+// Writes arm = anchor × direction and turn = inverse inertia · arm of one body into a lane; returns arm · turn.
+f32 writeArm(f32* arm, f32* turn, bodies.World3* world, u32 body, f32 anchorX, f32 anchorY, f32 anchorZ,
+             f32 directionX, f32 directionY, f32 directionZ) {
+    f32 armX = anchorY * directionZ - anchorZ * directionY;
+    f32 armY = anchorZ * directionX - anchorX * directionZ;
+    f32 armZ = anchorX * directionY - anchorY * directionX;
+    f32 inverseX = world.inverseInertiaX[body];
+    f32 turnX = armX * inverseX;
+    f32 turnY = armY * inverseX;
+    f32 turnZ = armZ * inverseX;
+    if (world.shapeKind[body] == bodies.SHAPE_BOX) {
+        f32* transform = world.transforms + body * bodies.TRANSFORM_FLOATS;
+        f32 aroundX = inverseX * (transform[0] * armX + transform[1] * armY + transform[2] * armZ);
+        f32 aroundY = world.inverseInertiaY[body] * (transform[4] * armX + transform[5] * armY + transform[6] * armZ);
+        f32 aroundZ = world.inverseInertiaZ[body] * (transform[8] * armX + transform[9] * armY + transform[10] * armZ);
+        turnX = transform[0] * aroundX + transform[4] * aroundY + transform[8] * aroundZ;
+        turnY = transform[1] * aroundX + transform[5] * aroundY + transform[9] * aroundZ;
+        turnZ = transform[2] * aroundX + transform[6] * aroundY + transform[10] * aroundZ;
+    }
+    arm[0] = armX;
+    arm[4] = armY;
+    arm[8] = armZ;
+    turn[0] = turnX;
+    turn[4] = turnY;
+    turn[8] = turnZ;
+    return armX * turnX + armY * turnY + armZ * turnZ;
+}
+
+// Fills one row of a lane.
+void writeRow(f32* row, bodies.World3* world, u32 bodyA, u32 bodyB, f32 inverseMassSum,
+              f32 anchorAX, f32 anchorAY, f32 anchorAZ, f32 anchorBX, f32 anchorBY, f32 anchorBZ,
+              f32 directionX, f32 directionY, f32 directionZ) {
+    row[0] = directionX;
+    row[4] = directionY;
+    row[8] = directionZ;
+    f32 resistance = inverseMassSum
+        + writeArm(row + ROW_ARM_A, row + ROW_TURN_A, world, bodyA, anchorAX, anchorAY, anchorAZ, directionX, directionY, directionZ)
+        + writeArm(row + ROW_ARM_B, row + ROW_TURN_B, world, bodyB, anchorBX, anchorBY, anchorBZ, directionX, directionY, directionZ);
+    row[ROW_MASS] = 1.0 / resistance;
+}
+
+export void prepareContacts(bodies.World3* world, f32 timeStep) {
+    f32* solverBodies = world.solverBodies;
+    f32* solverBody = solverBodies;
+    u32 count = world.count;
+    u32 index = 0;
+    while (index < count) {
+        solverBody[0] = world.velocityX[index];
+        solverBody[1] = world.velocityY[index];
+        solverBody[2] = world.velocityZ[index];
+        solverBody[3] = 0.0;
+        solverBody[4] = world.angularVelocityX[index];
+        solverBody[5] = world.angularVelocityY[index];
+        solverBody[6] = world.angularVelocityZ[index];
+        solverBody[7] = 0.0;
+        solverBody += bodies.SOLVER_BODY_FLOATS;
+        index += 1;
+    }
+    memory.fill(solverBodies + world.worldBody * bodies.SOLVER_BODY_FLOATS, 0, bodies.SOLVER_BODY_FLOATS * size(f32));
+    memory.fill(world.transforms + world.worldBody * bodies.TRANSFORM_FLOATS, 0, bodies.TRANSFORM_FLOATS * size(f32));
+
+    f32* inverseMass = world.inverseMass;
+    u32* contactBodies = world.contactBodies;
+    u32 contactCount = world.contactCount;
+    contactColoring.Coloring* coloring = world.coloring;
+    contactColoring.assign(coloring, contactBodies, contactCount, inverseMass);
+    u32* contactSlot = coloring.contactSlot;
+    f32* batches = world.batches;
+    u32* batchBodies = world.batchBodies;
+
+    f32* transforms = world.transforms;
+    f32* friction = world.friction;
+    f32* restitution = world.restitution;
+    f32 biasFactor = world.baumgarte / timeStep;
+    f32 penetrationSlop = world.penetrationSlop;
+    f32 maximumBias = world.maximumBias;
+    f32 restitutionThreshold = world.restitutionThreshold;
+    f32* contact = world.contacts;
+    u32 contactIndex = 0;
+    while (contactIndex < contactCount) {
+        u32 bodyA = contactBodies[contactIndex * 2];
+        u32 bodyB = contactBodies[contactIndex * 2 + 1];
+        f32* solverA = solverBodies + bodyA * bodies.SOLVER_BODY_FLOATS;
+        f32* solverB = solverBodies + bodyB * bodies.SOLVER_BODY_FLOATS;
+        f32* transformA = transforms + bodyA * bodies.TRANSFORM_FLOATS;
+        f32* transformB = transforms + bodyB * bodies.TRANSFORM_FLOATS;
+        f32 normalX = contact[0];
+        f32 normalY = contact[1];
+        f32 normalZ = contact[2];
+        f32 anchorAX = contact[4] - transformA[12];
+        f32 anchorAY = contact[5] - transformA[13];
+        f32 anchorAZ = contact[6] - transformA[14];
+        f32 anchorBX = contact[4] - transformB[12];
+        f32 anchorBY = contact[5] - transformB[13];
+        f32 anchorBZ = contact[6] - transformB[14];
+        f32 inverseMassA = inverseMass[bodyA];
+        f32 inverseMassB = inverseMass[bodyB];
+        f32 inverseMassSum = inverseMassA + inverseMassB;
+
+        f32 tangentX = 0.0;
+        f32 tangentY = normalZ;
+        f32 tangentZ = -normalY;
+        if (f32.abs(normalX) >= ONE_OVER_ROOT_THREE) {
+            tangentX = normalY;
+            tangentY = -normalX;
+            tangentZ = 0.0;
+        }
+        f32 tangentScale = 1.0 / f32.sqrt(tangentX * tangentX + tangentY * tangentY + tangentZ * tangentZ);
+        tangentX = tangentX * tangentScale;
+        tangentY = tangentY * tangentScale;
+        tangentZ = tangentZ * tangentScale;
+
+        u32 slot = contactSlot[contactIndex];
+        u32 group = slot / contactColoring.LANE_COUNT;
+        u32 laneIndex = slot & 3;
+        u32* laneBodies = batchBodies + group * bodies.BATCH_BODIES + laneIndex;
+        f32* lane = batches + group * bodies.BATCH_FLOATS + laneIndex;
+        laneBodies[0] = bodyA;
+        laneBodies[4] = bodyB;
+        writeRow(lane, world, bodyA, bodyB, inverseMassSum,
+            anchorAX, anchorAY, anchorAZ, anchorBX, anchorBY, anchorBZ, normalX, normalY, normalZ);
+        writeRow(lane + ROW_FLOATS, world, bodyA, bodyB, inverseMassSum,
+            anchorAX, anchorAY, anchorAZ, anchorBX, anchorBY, anchorBZ, tangentX, tangentY, tangentZ);
+        writeRow(lane + 2 * ROW_FLOATS, world, bodyA, bodyB, inverseMassSum,
+            anchorAX, anchorAY, anchorAZ, anchorBX, anchorBY, anchorBZ,
+            normalY * tangentZ - normalZ * tangentY, normalZ * tangentX - normalX * tangentZ, normalX * tangentY - normalY * tangentX);
+
+        f32 approach = (solverB[0] - solverA[0]) * normalX + (solverB[1] - solverA[1]) * normalY + (solverB[2] - solverA[2]) * normalZ
+            + solverB[4] * lane[ROW_ARM_B] + solverB[5] * lane[ROW_ARM_B + 4] + solverB[6] * lane[ROW_ARM_B + 8]
+            - solverA[4] * lane[ROW_ARM_A] - solverA[5] * lane[ROW_ARM_A + 4] - solverA[6] * lane[ROW_ARM_A + 8];
+        f32 bias = f32.min(f32.max(contact[7] - penetrationSlop, 0.0) * biasFactor, maximumBias);
+        if (approach < -restitutionThreshold) {
+            bias = f32.max(bias, -approach * f32.max(restitution[bodyA], restitution[bodyB]));
+        }
+        lane[BATCH_INVERSE_MASS_A] = inverseMassA;
+        lane[BATCH_INVERSE_MASS_B] = inverseMassB;
+        lane[BATCH_BIAS] = bias;
+        lane[BATCH_FRICTION] = 0.5 * (friction[bodyA] + friction[bodyB]);
+        lane[BATCH_IMPULSES] = 0.0;
+        lane[BATCH_IMPULSES + 4] = 0.0;
+        lane[BATCH_IMPULSES + 8] = 0.0;
+        contact += bodies.CONTACT_FLOATS;
+        contactIndex += 1;
+    }
+
+    u32 worldBody = world.worldBody;
+    u32 paddingCount = coloring.paddingCount;
+    u32 paddingIndex = 0;
+    while (paddingIndex < paddingCount) {
+        u32 emptySlot = coloring.paddingSlots[paddingIndex];
+        u32 emptyGroup = emptySlot / contactColoring.LANE_COUNT;
+        u32* emptyBodies = batchBodies + emptyGroup * bodies.BATCH_BODIES + (emptySlot & 3);
+        f32* emptyLane = batches + emptyGroup * bodies.BATCH_FLOATS + (emptySlot & 3);
+        emptyBodies[0] = worldBody;
+        emptyBodies[4] = worldBody;
+        u32 field = 0;
+        while (field < bodies.BATCH_FLOATS) {
+            emptyLane[field] = 0.0;
+            field += contactColoring.LANE_COUNT;
+        }
+        paddingIndex += 1;
+    }
+}
+
+void solveLane(f32* lane, f32* solverA, f32* solverB) {
+    f32 linearAX = solverA[0];
+    f32 linearAY = solverA[1];
+    f32 linearAZ = solverA[2];
+    f32 angularAX = solverA[4];
+    f32 angularAY = solverA[5];
+    f32 angularAZ = solverA[6];
+    f32 linearBX = solverB[0];
+    f32 linearBY = solverB[1];
+    f32 linearBZ = solverB[2];
+    f32 angularBX = solverB[4];
+    f32 angularBY = solverB[5];
+    f32 angularBZ = solverB[6];
+    f32 inverseMassA = lane[BATCH_INVERSE_MASS_A];
+    f32 inverseMassB = lane[BATCH_INVERSE_MASS_B];
+    f32 target = lane[BATCH_BIAS];
+    f32 lowerBound = 0.0;
+    f32 upperBound = UNLIMITED;
+    f32* row = lane;
+    f32* impulse = lane + BATCH_IMPULSES;
+    u32 rowIndex = 0;
+    while (rowIndex < ROW_COUNT) {
+        f32 directionX = row[0];
+        f32 directionY = row[4];
+        f32 directionZ = row[8];
+        f32 along = directionX * (linearBX - linearAX) + directionY * (linearBY - linearAY) + directionZ * (linearBZ - linearAZ)
+            + row[ROW_ARM_B] * angularBX + row[ROW_ARM_B + 4] * angularBY + row[ROW_ARM_B + 8] * angularBZ
+            - row[ROW_ARM_A] * angularAX - row[ROW_ARM_A + 4] * angularAY - row[ROW_ARM_A + 8] * angularAZ;
+        f32 oldImpulse = impulse[0];
+        f32 newImpulse = f32.min(f32.max(oldImpulse + row[ROW_MASS] * (target - along), lowerBound), upperBound);
+        impulse[0] = newImpulse;
+        f32 applied = newImpulse - oldImpulse;
+        f32 pushA = inverseMassA * applied;
+        f32 pushB = inverseMassB * applied;
+        linearAX -= directionX * pushA;
+        linearAY -= directionY * pushA;
+        linearAZ -= directionZ * pushA;
+        angularAX -= row[ROW_TURN_A] * applied;
+        angularAY -= row[ROW_TURN_A + 4] * applied;
+        angularAZ -= row[ROW_TURN_A + 8] * applied;
+        linearBX += directionX * pushB;
+        linearBY += directionY * pushB;
+        linearBZ += directionZ * pushB;
+        angularBX += row[ROW_TURN_B] * applied;
+        angularBY += row[ROW_TURN_B + 4] * applied;
+        angularBZ += row[ROW_TURN_B + 8] * applied;
+        if (rowIndex == 0) {
+            upperBound = lane[BATCH_FRICTION] * newImpulse;
+            lowerBound = -upperBound;
+            target = 0.0;
+        }
+        row += ROW_FLOATS;
+        impulse += contactColoring.LANE_COUNT;
+        rowIndex += 1;
+    }
+    solverA[0] = linearAX;
+    solverA[1] = linearAY;
+    solverA[2] = linearAZ;
+    solverA[4] = angularAX;
+    solverA[5] = angularAY;
+    solverA[6] = angularAZ;
+    solverB[0] = linearBX;
+    solverB[1] = linearBY;
+    solverB[2] = linearBZ;
+    solverB[4] = angularBX;
+    solverB[5] = angularBY;
+    solverB[6] = angularBZ;
+}
+
+export void solveVelocities(bodies.World3* world) {
+    f32* solverBodies = world.solverBodies;
+    f32* batch = world.batches;
+    u32* batchBody = world.batchBodies;
+    contactColoring.Coloring* coloring = world.coloring;
+    f32x4 zero = f32x4.splat(0.0);
+    u32 groupCount = coloring.groupCount;
+    u32 group = 0;
+    while (group < groupCount) {
+        f32* firstA = solverBodies + batchBody[0] * bodies.SOLVER_BODY_FLOATS;
+        f32* secondA = solverBodies + batchBody[1] * bodies.SOLVER_BODY_FLOATS;
+        f32* thirdA = solverBodies + batchBody[2] * bodies.SOLVER_BODY_FLOATS;
+        f32* fourthA = solverBodies + batchBody[3] * bodies.SOLVER_BODY_FLOATS;
+        f32* firstB = solverBodies + batchBody[4] * bodies.SOLVER_BODY_FLOATS;
+        f32* secondB = solverBodies + batchBody[5] * bodies.SOLVER_BODY_FLOATS;
+        f32* thirdB = solverBodies + batchBody[6] * bodies.SOLVER_BODY_FLOATS;
+        f32* fourthB = solverBodies + batchBody[7] * bodies.SOLVER_BODY_FLOATS;
+
+        f32x4 loadedFirst = f32x4.load(firstA);
+        f32x4 loadedSecond = f32x4.load(secondA);
+        f32x4 loadedThird = f32x4.load(thirdA);
+        f32x4 loadedFourth = f32x4.load(fourthA);
+        f32x4 lowerPair = f32x4.shuffle(loadedFirst, loadedSecond, 0, 4, 1, 5);
+        f32x4 upperPair = f32x4.shuffle(loadedThird, loadedFourth, 0, 4, 1, 5);
+        f32x4 linearAX = f32x4.shuffle(lowerPair, upperPair, 0, 1, 4, 5);
+        f32x4 linearAY = f32x4.shuffle(lowerPair, upperPair, 2, 3, 6, 7);
+        f32x4 linearAZ = f32x4.shuffle(f32x4.shuffle(loadedFirst, loadedSecond, 2, 6, 3, 7), f32x4.shuffle(loadedThird, loadedFourth, 2, 6, 3, 7), 0, 1, 4, 5);
+        loadedFirst = f32x4.load(firstA + 4);
+        loadedSecond = f32x4.load(secondA + 4);
+        loadedThird = f32x4.load(thirdA + 4);
+        loadedFourth = f32x4.load(fourthA + 4);
+        lowerPair = f32x4.shuffle(loadedFirst, loadedSecond, 0, 4, 1, 5);
+        upperPair = f32x4.shuffle(loadedThird, loadedFourth, 0, 4, 1, 5);
+        f32x4 angularAX = f32x4.shuffle(lowerPair, upperPair, 0, 1, 4, 5);
+        f32x4 angularAY = f32x4.shuffle(lowerPair, upperPair, 2, 3, 6, 7);
+        f32x4 angularAZ = f32x4.shuffle(f32x4.shuffle(loadedFirst, loadedSecond, 2, 6, 3, 7), f32x4.shuffle(loadedThird, loadedFourth, 2, 6, 3, 7), 0, 1, 4, 5);
+        loadedFirst = f32x4.load(firstB);
+        loadedSecond = f32x4.load(secondB);
+        loadedThird = f32x4.load(thirdB);
+        loadedFourth = f32x4.load(fourthB);
+        lowerPair = f32x4.shuffle(loadedFirst, loadedSecond, 0, 4, 1, 5);
+        upperPair = f32x4.shuffle(loadedThird, loadedFourth, 0, 4, 1, 5);
+        f32x4 linearBX = f32x4.shuffle(lowerPair, upperPair, 0, 1, 4, 5);
+        f32x4 linearBY = f32x4.shuffle(lowerPair, upperPair, 2, 3, 6, 7);
+        f32x4 linearBZ = f32x4.shuffle(f32x4.shuffle(loadedFirst, loadedSecond, 2, 6, 3, 7), f32x4.shuffle(loadedThird, loadedFourth, 2, 6, 3, 7), 0, 1, 4, 5);
+        loadedFirst = f32x4.load(firstB + 4);
+        loadedSecond = f32x4.load(secondB + 4);
+        loadedThird = f32x4.load(thirdB + 4);
+        loadedFourth = f32x4.load(fourthB + 4);
+        lowerPair = f32x4.shuffle(loadedFirst, loadedSecond, 0, 4, 1, 5);
+        upperPair = f32x4.shuffle(loadedThird, loadedFourth, 0, 4, 1, 5);
+        f32x4 angularBX = f32x4.shuffle(lowerPair, upperPair, 0, 1, 4, 5);
+        f32x4 angularBY = f32x4.shuffle(lowerPair, upperPair, 2, 3, 6, 7);
+        f32x4 angularBZ = f32x4.shuffle(f32x4.shuffle(loadedFirst, loadedSecond, 2, 6, 3, 7), f32x4.shuffle(loadedThird, loadedFourth, 2, 6, 3, 7), 0, 1, 4, 5);
+
+        f32x4 inverseMassA = f32x4.load(batch + BATCH_INVERSE_MASS_A);
+        f32x4 inverseMassB = f32x4.load(batch + BATCH_INVERSE_MASS_B);
+        f32x4 target = f32x4.load(batch + BATCH_BIAS);
+        f32x4 lowerBound = zero;
+        f32x4 upperBound = f32x4.splat(UNLIMITED);
+        f32* row = batch;
+        f32* impulse = batch + BATCH_IMPULSES;
+        u32 rowIndex = 0;
+        while (rowIndex < ROW_COUNT) {
+            f32x4 directionX = f32x4.load(row);
+            f32x4 directionY = f32x4.load(row + 4);
+            f32x4 directionZ = f32x4.load(row + 8);
+            f32x4 along = directionX * (linearBX - linearAX) + directionY * (linearBY - linearAY) + directionZ * (linearBZ - linearAZ)
+                + f32x4.load(row + ROW_ARM_B) * angularBX + f32x4.load(row + ROW_ARM_B + 4) * angularBY + f32x4.load(row + ROW_ARM_B + 8) * angularBZ
+                - f32x4.load(row + ROW_ARM_A) * angularAX - f32x4.load(row + ROW_ARM_A + 4) * angularAY - f32x4.load(row + ROW_ARM_A + 8) * angularAZ;
+            f32x4 oldImpulse = f32x4.load(impulse);
+            f32x4 newImpulse = f32x4.pmin(f32x4.pmax(oldImpulse + f32x4.load(row + ROW_MASS) * (target - along), lowerBound), upperBound);
+            f32x4.store(impulse, newImpulse);
+            f32x4 applied = newImpulse - oldImpulse;
+            f32x4 pushA = inverseMassA * applied;
+            f32x4 pushB = inverseMassB * applied;
+            linearAX = linearAX - directionX * pushA;
+            linearAY = linearAY - directionY * pushA;
+            linearAZ = linearAZ - directionZ * pushA;
+            angularAX = angularAX - f32x4.load(row + ROW_TURN_A) * applied;
+            angularAY = angularAY - f32x4.load(row + ROW_TURN_A + 4) * applied;
+            angularAZ = angularAZ - f32x4.load(row + ROW_TURN_A + 8) * applied;
+            linearBX = linearBX + directionX * pushB;
+            linearBY = linearBY + directionY * pushB;
+            linearBZ = linearBZ + directionZ * pushB;
+            angularBX = angularBX + f32x4.load(row + ROW_TURN_B) * applied;
+            angularBY = angularBY + f32x4.load(row + ROW_TURN_B + 4) * applied;
+            angularBZ = angularBZ + f32x4.load(row + ROW_TURN_B + 8) * applied;
+            if (rowIndex == 0) {
+                upperBound = f32x4.load(batch + BATCH_FRICTION) * newImpulse;
+                lowerBound = zero - upperBound;
+                target = zero;
+            }
+            row += ROW_FLOATS;
+            impulse += contactColoring.LANE_COUNT;
+            rowIndex += 1;
+        }
+
+        lowerPair = f32x4.shuffle(linearAX, linearAY, 0, 4, 1, 5);
+        upperPair = f32x4.shuffle(linearAX, linearAY, 2, 6, 3, 7);
+        f32x4 lowerRest = f32x4.shuffle(linearAZ, zero, 0, 4, 1, 5);
+        f32x4 upperRest = f32x4.shuffle(linearAZ, zero, 2, 6, 3, 7);
+        f32x4.store(firstA, f32x4.shuffle(lowerPair, lowerRest, 0, 1, 4, 5));
+        f32x4.store(secondA, f32x4.shuffle(lowerPair, lowerRest, 2, 3, 6, 7));
+        f32x4.store(thirdA, f32x4.shuffle(upperPair, upperRest, 0, 1, 4, 5));
+        f32x4.store(fourthA, f32x4.shuffle(upperPair, upperRest, 2, 3, 6, 7));
+        lowerPair = f32x4.shuffle(angularAX, angularAY, 0, 4, 1, 5);
+        upperPair = f32x4.shuffle(angularAX, angularAY, 2, 6, 3, 7);
+        lowerRest = f32x4.shuffle(angularAZ, zero, 0, 4, 1, 5);
+        upperRest = f32x4.shuffle(angularAZ, zero, 2, 6, 3, 7);
+        f32x4.store(firstA + 4, f32x4.shuffle(lowerPair, lowerRest, 0, 1, 4, 5));
+        f32x4.store(secondA + 4, f32x4.shuffle(lowerPair, lowerRest, 2, 3, 6, 7));
+        f32x4.store(thirdA + 4, f32x4.shuffle(upperPair, upperRest, 0, 1, 4, 5));
+        f32x4.store(fourthA + 4, f32x4.shuffle(upperPair, upperRest, 2, 3, 6, 7));
+        lowerPair = f32x4.shuffle(linearBX, linearBY, 0, 4, 1, 5);
+        upperPair = f32x4.shuffle(linearBX, linearBY, 2, 6, 3, 7);
+        lowerRest = f32x4.shuffle(linearBZ, zero, 0, 4, 1, 5);
+        upperRest = f32x4.shuffle(linearBZ, zero, 2, 6, 3, 7);
+        f32x4.store(firstB, f32x4.shuffle(lowerPair, lowerRest, 0, 1, 4, 5));
+        f32x4.store(secondB, f32x4.shuffle(lowerPair, lowerRest, 2, 3, 6, 7));
+        f32x4.store(thirdB, f32x4.shuffle(upperPair, upperRest, 0, 1, 4, 5));
+        f32x4.store(fourthB, f32x4.shuffle(upperPair, upperRest, 2, 3, 6, 7));
+        lowerPair = f32x4.shuffle(angularBX, angularBY, 0, 4, 1, 5);
+        upperPair = f32x4.shuffle(angularBX, angularBY, 2, 6, 3, 7);
+        lowerRest = f32x4.shuffle(angularBZ, zero, 0, 4, 1, 5);
+        upperRest = f32x4.shuffle(angularBZ, zero, 2, 6, 3, 7);
+        f32x4.store(firstB + 4, f32x4.shuffle(lowerPair, lowerRest, 0, 1, 4, 5));
+        f32x4.store(secondB + 4, f32x4.shuffle(lowerPair, lowerRest, 2, 3, 6, 7));
+        f32x4.store(thirdB + 4, f32x4.shuffle(upperPair, upperRest, 0, 1, 4, 5));
+        f32x4.store(fourthB + 4, f32x4.shuffle(upperPair, upperRest, 2, 3, 6, 7));
+
+        batch += bodies.BATCH_FLOATS;
+        batchBody += bodies.BATCH_BODIES;
+        group += 1;
+    }
+
+    u32 slotCount = coloring.slotCount;
+    u32 slot = groupCount * contactColoring.LANE_COUNT;
+    while (slot < slotCount) {
+        u32 laneIndex = slot & 3;
+        u32* laneBodies = world.batchBodies + (slot / contactColoring.LANE_COUNT) * bodies.BATCH_BODIES + laneIndex;
+        solveLane(world.batches + (slot / contactColoring.LANE_COUNT) * bodies.BATCH_FLOATS + laneIndex,
+            solverBodies + laneBodies[0] * bodies.SOLVER_BODY_FLOATS, solverBodies + laneBodies[4] * bodies.SOLVER_BODY_FLOATS);
+        slot += 1;
+    }
+}
+
+export void storeVelocities(bodies.World3* world) {
+    f32* solverBody = world.solverBodies;
+    u32 count = world.count;
+    u32 index = 0;
+    while (index < count) {
+        world.velocityX[index] = solverBody[0];
+        world.velocityY[index] = solverBody[1];
+        world.velocityZ[index] = solverBody[2];
+        world.angularVelocityX[index] = solverBody[4];
+        world.angularVelocityY[index] = solverBody[5];
+        world.angularVelocityZ[index] = solverBody[6];
+        solverBody += bodies.SOLVER_BODY_FLOATS;
+        index += 1;
+    }
+}

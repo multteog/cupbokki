@@ -1,0 +1,81 @@
+// integration3d.bokki: moves the bodies of a World3 through one time step, four bodies at a time.
+//
+// exports  integrateVelocities(world, timeStep)   gravity and damping on every body that has mass
+//          integratePositions(world, timeStep)    position += velocity * timeStep; the quaternion turns by the angular
+//                                                 velocity (first order) and is normalized again
+
+import bodies "physics/body3d.bokki";
+
+export void integrateVelocities(bodies.World3* world, f32 timeStep) {
+    f32* velocityX = world.velocityX;
+    f32* velocityY = world.velocityY;
+    f32* velocityZ = world.velocityZ;
+    f32* angularVelocityX = world.angularVelocityX;
+    f32* angularVelocityY = world.angularVelocityY;
+    f32* angularVelocityZ = world.angularVelocityZ;
+    f32* inverseMass = world.inverseMass;
+    f32x4 zero = f32x4.splat(0.0);
+    f32x4 gravityStepX = f32x4.splat(world.gravityX * timeStep);
+    f32x4 gravityStepY = f32x4.splat(world.gravityY * timeStep);
+    f32x4 gravityStepZ = f32x4.splat(world.gravityZ * timeStep);
+    f32x4 keep = f32x4.splat(1.0 / (1.0 + world.damping * timeStep));
+    f32x4 keepSpin = f32x4.splat(1.0 / (1.0 + world.angularDamping * timeStep));
+    u32 count = world.count;
+    u32 index = 0;
+    while (index < count) {
+        v128 moves = cast(v128, f32x4.load(inverseMass + index) > zero);
+        f32x4 oldX = f32x4.load(velocityX + index);
+        f32x4 oldY = f32x4.load(velocityY + index);
+        f32x4 oldZ = f32x4.load(velocityZ + index);
+        f32x4.store(velocityX + index, v128.bitselect((oldX + gravityStepX) * keep, oldX, moves));
+        f32x4.store(velocityY + index, v128.bitselect((oldY + gravityStepY) * keep, oldY, moves));
+        f32x4.store(velocityZ + index, v128.bitselect((oldZ + gravityStepZ) * keep, oldZ, moves));
+        f32x4.store(angularVelocityX + index, f32x4.load(angularVelocityX + index) * keepSpin);
+        f32x4.store(angularVelocityY + index, f32x4.load(angularVelocityY + index) * keepSpin);
+        f32x4.store(angularVelocityZ + index, f32x4.load(angularVelocityZ + index) * keepSpin);
+        index += 4;
+    }
+}
+
+export void integratePositions(bodies.World3* world, f32 timeStep) {
+    f32* positionX = world.positionX;
+    f32* positionY = world.positionY;
+    f32* positionZ = world.positionZ;
+    f32* quaternionX = world.quaternionX;
+    f32* quaternionY = world.quaternionY;
+    f32* quaternionZ = world.quaternionZ;
+    f32* quaternionW = world.quaternionW;
+    f32* velocityX = world.velocityX;
+    f32* velocityY = world.velocityY;
+    f32* velocityZ = world.velocityZ;
+    f32* angularVelocityX = world.angularVelocityX;
+    f32* angularVelocityY = world.angularVelocityY;
+    f32* angularVelocityZ = world.angularVelocityZ;
+    f32x4 step = f32x4.splat(timeStep);
+    f32x4 halfStep = f32x4.splat(0.5 * timeStep);
+    f32x4 one = f32x4.splat(1.0);
+    u32 count = world.count;
+    u32 index = 0;
+    while (index < count) {
+        f32x4.store(positionX + index, f32x4.load(positionX + index) + f32x4.load(velocityX + index) * step);
+        f32x4.store(positionY + index, f32x4.load(positionY + index) + f32x4.load(velocityY + index) * step);
+        f32x4.store(positionZ + index, f32x4.load(positionZ + index) + f32x4.load(velocityZ + index) * step);
+        f32x4 x = f32x4.load(quaternionX + index);
+        f32x4 y = f32x4.load(quaternionY + index);
+        f32x4 z = f32x4.load(quaternionZ + index);
+        f32x4 w = f32x4.load(quaternionW + index);
+        f32x4 spinX = f32x4.load(angularVelocityX + index) * halfStep;
+        f32x4 spinY = f32x4.load(angularVelocityY + index) * halfStep;
+        f32x4 spinZ = f32x4.load(angularVelocityZ + index) * halfStep;
+        f32x4 newX = x + spinX * w + spinY * z - spinZ * y;
+        f32x4 newY = y + spinY * w + spinZ * x - spinX * z;
+        f32x4 newZ = z + spinZ * w + spinX * y - spinY * x;
+        f32x4 newW = w - spinX * x - spinY * y - spinZ * z;
+        f32x4 inverseLength = one / f32x4.sqrt(newX * newX + newY * newY + newZ * newZ + newW * newW);
+        f32x4.store(quaternionX + index, newX * inverseLength);
+        f32x4.store(quaternionY + index, newY * inverseLength);
+        f32x4.store(quaternionZ + index, newZ * inverseLength);
+        f32x4.store(quaternionW + index, newW * inverseLength);
+        index += 4;
+    }
+}

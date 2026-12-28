@@ -1,0 +1,38 @@
+// integration.bokki: one Verlet step, four particles per f32x4: the distance moved last time, damped, plus the acceleration.
+
+import clothModule "cloth.bokki";
+
+export void integrate(clothModule.Cloth* cloth, f32 deltaSeconds) {
+    f32* positionX = cloth.positionX;
+    f32* positionY = cloth.positionY;
+    f32* positionZ = cloth.positionZ;
+    f32* previousX = cloth.previousX;
+    f32* previousY = cloth.previousY;
+    f32* previousZ = cloth.previousZ;
+    f32* inverseMass = cloth.inverseMass;
+    f32* accelerationX = cloth.accelerationX;
+    f32* accelerationY = cloth.accelerationY;
+    f32* accelerationZ = cloth.accelerationZ;
+    f32x4 damping = f32x4.splat(cloth.damping);
+    f32x4 deltaSquared = f32x4.splat(deltaSeconds * deltaSeconds);
+    f32x4 gravityStep = f32x4.splat(cloth.gravity * (deltaSeconds * deltaSeconds));
+    f32x4 zeros = f32x4.splat(0.0);
+    u32 end = (cloth.count + 3) & ~3;
+    u32 index = 0;
+    while (index < end) {
+        f32x4 x = f32x4.load(positionX + index);
+        f32x4 y = f32x4.load(positionY + index);
+        f32x4 z = f32x4.load(positionZ + index);
+        i32x4 free = f32x4.load(inverseMass + index) > zeros;
+        f32x4 movedX = x + (x - f32x4.load(previousX + index)) * damping + f32x4.load(accelerationX + index) * deltaSquared;
+        f32x4 movedY = y + (y - f32x4.load(previousY + index)) * damping + (f32x4.load(accelerationY + index) * deltaSquared + gravityStep);
+        f32x4 movedZ = z + (z - f32x4.load(previousZ + index)) * damping + f32x4.load(accelerationZ + index) * deltaSquared;
+        f32x4.store(positionX + index, v128.bitselect(movedX, x, f32x4.reinterpret(free)));
+        f32x4.store(positionY + index, v128.bitselect(movedY, y, f32x4.reinterpret(free)));
+        f32x4.store(positionZ + index, v128.bitselect(movedZ, z, f32x4.reinterpret(free)));
+        f32x4.store(previousX + index, x);
+        f32x4.store(previousY + index, y);
+        f32x4.store(previousZ + index, z);
+        index += 4;
+    }
+}

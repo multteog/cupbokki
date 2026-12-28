@@ -1,0 +1,100 @@
+// vector4.bokki: the 4D vector as a value struct of four f32; passed and returned in WebAssembly locals, never in memory.
+//
+// struct      Vector4 { x, y, z, w }
+// make        zero load store
+// arithmetic  add subtract multiply scale negate addScaled lerp minimum maximum
+// products    dot
+// length      lengthSquared length normalize
+//
+// In JavaScript (vector4.js) a Vector4 parameter is its four numbers in order, and a Vector4 result is written to
+// (output, offset) given as the first two arguments.
+
+export struct Vector4 {
+    f32 x;
+    f32 y;
+    f32 z;
+    f32 w;
+}
+
+export Vector4 zero() {
+    return Vector4.make(0.0, 0.0, 0.0, 0.0);
+}
+
+// Reads x, y, z and w that lie next to each other in memory.
+export Vector4 load(f32* source) {
+    return Vector4.make(source[0], source[1], source[2], source[3]);
+}
+
+export void store(f32* target, Vector4 value) {
+    target[0] = value.x;
+    target[1] = value.y;
+    target[2] = value.z;
+    target[3] = value.w;
+}
+
+export Vector4 add(Vector4 left, Vector4 right) {
+    return Vector4.make(left.x + right.x, left.y + right.y, left.z + right.z, left.w + right.w);
+}
+
+export Vector4 subtract(Vector4 left, Vector4 right) {
+    return Vector4.make(left.x - right.x, left.y - right.y, left.z - right.z, left.w - right.w);
+}
+
+export Vector4 multiply(Vector4 left, Vector4 right) {
+    return Vector4.make(left.x * right.x, left.y * right.y, left.z * right.z, left.w * right.w);
+}
+
+export Vector4 scale(Vector4 value, f32 factor) {
+    return Vector4.make(value.x * factor, value.y * factor, value.z * factor, value.w * factor);
+}
+
+export Vector4 negate(Vector4 value) {
+    return Vector4.make(-value.x, -value.y, -value.z, -value.w);
+}
+
+// start + direction * factor
+export Vector4 addScaled(Vector4 start, Vector4 direction, f32 factor) {
+    return Vector4.make(
+        start.x + direction.x * factor,
+        start.y + direction.y * factor,
+        start.z + direction.z * factor,
+        start.w + direction.w * factor);
+}
+
+export Vector4 lerp(Vector4 from, Vector4 to, f32 ratio) {
+    return Vector4.make(
+        from.x + (to.x - from.x) * ratio,
+        from.y + (to.y - from.y) * ratio,
+        from.z + (to.z - from.z) * ratio,
+        from.w + (to.w - from.w) * ratio);
+}
+
+export Vector4 minimum(Vector4 left, Vector4 right) {
+    return Vector4.make(f32.min(left.x, right.x), f32.min(left.y, right.y), f32.min(left.z, right.z), f32.min(left.w, right.w));
+}
+
+export Vector4 maximum(Vector4 left, Vector4 right) {
+    return Vector4.make(f32.max(left.x, right.x), f32.max(left.y, right.y), f32.max(left.z, right.z), f32.max(left.w, right.w));
+}
+
+export f32 dot(Vector4 left, Vector4 right) {
+    return left.x * right.x + left.y * right.y + left.z * right.z + left.w * right.w;
+}
+
+export f32 lengthSquared(Vector4 value) {
+    return value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w;
+}
+
+export f32 length(Vector4 value) {
+    return f32.sqrt(value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w);
+}
+
+// A vector of length zero stays zero.
+export Vector4 normalize(Vector4 value) {
+    f32 magnitude = f32.sqrt(value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w);
+    if (magnitude > 0.0) {
+        f32 inverse = 1.0 / magnitude;
+        return Vector4.make(value.x * inverse, value.y * inverse, value.z * inverse, value.w * inverse);
+    }
+    return Vector4.make(0.0, 0.0, 0.0, 0.0);
+}

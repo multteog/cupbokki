@@ -1,0 +1,48 @@
+// interaction2d.bokki: what a pointer does to a World2 — a kinematic body that follows a target, and a burst of bodies.
+//
+// exports  follow(world, body, targetX, targetY, timeStep, maximumSpeed)   gives a massless body the velocity that
+//                                                                          takes it to the target within one step
+//          park(world, body, x, y)                                         puts a body somewhere at rest
+//          burst(world, first, amount, x, y, spacing, speed)               moves `amount` bodies from index `first` on
+//                                                                          to a spiral around (x, y), flying outward
+
+import bodies "physics/body2d.bokki";
+import trigonometry "math/trigonometry.bokki";
+
+const f32 GOLDEN_ANGLE = 2.3999632;
+
+export void follow(bodies.World2* world, u32 body, f32 targetX, f32 targetY, f32 timeStep, f32 maximumSpeed) {
+    f32 wantedX = (targetX - world.positionX[body]) / timeStep;
+    f32 wantedY = (targetY - world.positionY[body]) / timeStep;
+    f32 speed = f32.sqrt(wantedX * wantedX + wantedY * wantedY);
+    if (speed > maximumSpeed) {
+        wantedX = wantedX * maximumSpeed / speed;
+        wantedY = wantedY * maximumSpeed / speed;
+    }
+    world.velocityX[body] = wantedX;
+    world.velocityY[body] = wantedY;
+    world.angularVelocity[body] = 0.0;
+}
+
+export void park(bodies.World2* world, u32 body, f32 x, f32 y) {
+    world.positionX[body] = x;
+    world.positionY[body] = y;
+    world.velocityX[body] = 0.0;
+    world.velocityY[body] = 0.0;
+    world.angularVelocity[body] = 0.0;
+}
+
+export void burst(bodies.World2* world, u32 first, u32 amount, f32 x, f32 y, f32 spacing, f32 speed) {
+    u32 placed = 0;
+    while (placed < amount) {
+        u32 body = first + placed;
+        trigonometry.Rotation direction = trigonometry.fromAngle(cast(f32, placed) * GOLDEN_ANGLE);
+        f32 distance = spacing * f32.sqrt(cast(f32, placed) + 0.5);
+        world.positionX[body] = x + direction.cosine * distance;
+        world.positionY[body] = y + direction.sine * distance;
+        world.velocityX[body] = direction.cosine * speed;
+        world.velocityY[body] = direction.sine * speed;
+        world.angularVelocity[body] = 0.0;
+        placed += 1;
+    }
+}

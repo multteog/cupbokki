@@ -1,0 +1,65 @@
+// scene.bokki: the WebAssembly backend of the 3D physics example — spheres and boxes rain into a walled yard with ramps; the physics itself is engine/physics.
+//
+// Bodies 0 … firstDynamic - 1 are static obstacles, the rest fall. scene.js writes the initial state into the
+// registered buffers and then calls finishSetup.
+
+import arena "memory/arena.bokki";
+import bodies "physics/body3d.bokki";
+import physics "physics/world3d.bokki";
+import instances "physics/instances3d.bokki";
+
+const u32 HOT_COLOR = 0xFFF6E0;
+const f32 INVERSE_SPEED_SCALE = 0.06;
+
+bodies.World3 world;
+f32* boxes = null;
+f32* spheres = null;
+u32 boxCount = 0;
+
+export u32 bufferAddress(u32 identifier) { return arena.bufferAddress(identifier); }
+export u32 bufferLength(u32 identifier) { return arena.bufferLength(identifier); }
+export f32* getBoxes() { return boxes; }
+export f32* getSpheres() { return spheres; }
+export u32 getBoxCount() { return boxCount; }
+export u32 getSphereCount() { return world.count - boxCount; }
+export u32 getBodyCount() { return world.count; }
+export u32 getProxyCount() { return world.proxyCount; }
+export u32 getPairCount() { return world.pairCount; }
+export u32 getContactCount() { return world.contactCount; }
+export u32 getIterations() { return world.iterations; }
+export void setIterations(u32 iterations) { world.iterations = iterations; }
+export void setGravity(f32 gravity) { world.gravityY = -gravity; }
+export f32 kineticEnergy() { return physics.kineticEnergy(&world); }
+
+export void initialize(u32 capacity, f32 originX, f32 originY, f32 originZ, f32 cellSize, u32 columns, u32 rows, u32 layers) {
+    arena.reset();
+    bodies.create(&world, capacity, originX, originY, originZ, cellSize, columns, rows, layers);
+    boxes = arena.allocateFloats(capacity * instances.SOLID_FLOATS);
+    spheres = arena.allocateFloats(capacity * instances.SOLID_FLOATS);
+    boxCount = 0;
+}
+
+export void setDamping(f32 damping, f32 angularDamping) {
+    world.damping = damping;
+    world.angularDamping = angularDamping;
+}
+
+export void addPlane(f32 normalX, f32 normalY, f32 normalZ, f32 offset) {
+    bodies.addPlane(&world, normalX, normalY, normalZ, offset);
+}
+
+void refreshInstances() {
+    boxCount = instances.pack(&world, boxes, spheres, HOT_COLOR, INVERSE_SPEED_SCALE);
+}
+
+// After the state buffers were written or copied in.
+export void finishSetup(u32 count) {
+    world.count = count;
+    bodies.refreshMassProperties(&world);
+    refreshInstances();
+}
+
+export void step(f32 timeStep) {
+    physics.step(&world, timeStep);
+    refreshInstances();
+}

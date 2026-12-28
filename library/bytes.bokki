@@ -1,0 +1,267 @@
+// bytes.bokki: the memory functions of C's string.h that have no instruction: compare, equal, mismatch, find, findLast, countByte, swap, reverse and fills with 16, 32 and 64 bit values; the functions that end in Vector do the same work 16 bytes at a time with SIMD instructions.
+
+const u64 LOW_BITS = 0x0101010101010101;
+const u64 HIGH_BITS = 0x8080808080808080;
+const u64 LOWER_SEVEN_BITS = 0x7F7F7F7F7F7F7F7F;
+const u32 FILL_HEAD = 16;
+
+// The position of the first byte that differs, or count when the ranges are the same.
+export u32 mismatch(u8* left, u8* right, u32 count) {
+    u32 index = 0;
+    while (count - index >= 8) {
+        u64 difference = *cast(u64*, left + index) ^ *cast(u64*, right + index);
+        if (difference != 0) {
+            return index + cast(u32, u64.ctz(difference) >> 3);
+        }
+        index += 8;
+    }
+    while (index < count) {
+        if (left[index] != right[index]) {
+            return index;
+        }
+        index += 1;
+    }
+    return count;
+}
+
+// 1 when the ranges hold the same bytes, otherwise 0.
+export i32 equal(u8* left, u8* right, u32 count) {
+    return mismatch(left, right, count) == count;
+}
+
+// memcmp: -1, 0 or 1 by the first byte that differs, bytes compared as unsigned numbers.
+export i32 compare(u8* left, u8* right, u32 count) {
+    return orderAt(left, right, mismatch(left, right, count), count);
+}
+
+i32 orderAt(u8* left, u8* right, u32 index, u32 count) {
+    if (index == count) {
+        return 0;
+    }
+    if (left[index] < right[index]) {
+        return -1;
+    }
+    return 1;
+}
+
+// A word whose bytes are 0x80 where the byte of word is zero and 0 elsewhere.
+u64 zeroBytes(u64 word) {
+    return ~(((word & LOWER_SEVEN_BITS) + LOWER_SEVEN_BITS) | word | LOWER_SEVEN_BITS);
+}
+
+// memchr as a position: the first byte equal to the low 8 bits of value, or -1. count is below 2 to the power 31.
+export i32 find(u8* start, u32 value, u32 count) {
+    u32 wanted = value & 0xFF;
+    u64 pattern = cast(u64, wanted) * LOW_BITS;
+    u32 index = 0;
+    while (count - index >= 8) {
+        u64 word = *cast(u64*, start + index) ^ pattern;
+        u64 zeros = (word - LOW_BITS) & ~word & HIGH_BITS;
+        if (zeros != 0) {
+            return cast(i32, index + cast(u32, u64.ctz(zeros) >> 3));
+        }
+        index += 8;
+    }
+    while (index < count) {
+        if (start[index] == wanted) {
+            return cast(i32, index);
+        }
+        index += 1;
+    }
+    return -1;
+}
+
+// memrchr as a position: the last byte equal to the low 8 bits of value, or -1.
+export i32 findLast(u8* start, u32 value, u32 count) {
+    u32 wanted = value & 0xFF;
+    u64 pattern = cast(u64, wanted) * LOW_BITS;
+    u32 remaining = count;
+    while (remaining >= 8) {
+        remaining -= 8;
+        u64 zeros = zeroBytes(*cast(u64*, start + remaining) ^ pattern);
+        if (zeros != 0) {
+            return cast(i32, remaining + 7 - cast(u32, u64.clz(zeros) >> 3));
+        }
+    }
+    while (remaining > 0) {
+        remaining -= 1;
+        if (start[remaining] == wanted) {
+            return cast(i32, remaining);
+        }
+    }
+    return -1;
+}
+
+// The number of bytes equal to the low 8 bits of value.
+export u32 countByte(u8* start, u32 value, u32 count) {
+    u32 wanted = value & 0xFF;
+    u64 pattern = cast(u64, wanted) * LOW_BITS;
+    u32 total = 0;
+    u32 index = 0;
+    while (count - index >= 8) {
+        total += cast(u32, u64.popcnt(zeroBytes(*cast(u64*, start + index) ^ pattern)));
+        index += 8;
+    }
+    while (index < count) {
+        total += cast(u32, start[index] == wanted);
+        index += 1;
+    }
+    return total;
+}
+
+// Exchanges the bytes of two ranges that do not overlap.
+export void swap(u8* left, u8* right, u32 count) {
+    u32 index = 0;
+    while (count - index >= 8) {
+        u64* leftWord = cast(u64*, left + index);
+        u64* rightWord = cast(u64*, right + index);
+        u64 held = *leftWord;
+        *leftWord = *rightWord;
+        *rightWord = held;
+        index += 8;
+    }
+    while (index < count) {
+        u32 heldByte = left[index];
+        left[index] = right[index];
+        right[index] = heldByte;
+        index += 1;
+    }
+}
+
+u64 reverseWord(u64 word) {
+    word = ((word >> 8) & 0x00FF00FF00FF00FF) | ((word & 0x00FF00FF00FF00FF) << 8);
+    word = ((word >> 16) & 0x0000FFFF0000FFFF) | ((word & 0x0000FFFF0000FFFF) << 16);
+    return u64.rotl(word, 32);
+}
+
+// Puts the bytes of the range into the opposite order.
+export void reverse(u8* start, u32 count) {
+    u32 low = 0;
+    u32 high = count;
+    while (high - low >= 16) {
+        high -= 8;
+        u64* front = cast(u64*, start + low);
+        u64* back = cast(u64*, start + high);
+        u64 held = reverseWord(*front);
+        *front = reverseWord(*back);
+        *back = held;
+        low += 8;
+    }
+    while (high - low >= 2) {
+        high -= 1;
+        u32 heldByte = start[low];
+        start[low] = start[high];
+        start[high] = heldByte;
+        low += 1;
+    }
+}
+
+// Repeats the first filled bytes of target until total bytes are written.
+void spread(u8* target, u32 filled, u32 total) {
+    while (filled < total) {
+        u32 step = total - filled;
+        if (step > filled) {
+            step = filled;
+        }
+        memory.copy(target + filled, target, step);
+        filled += step;
+    }
+}
+
+// The fills write count elements, each equal to value. fillU16 writes the low 16 bits of value.
+export void fillU16(u16* target, u32 value, u32 count) {
+    u32 index = 0;
+    while (index < count && index < FILL_HEAD) {
+        target[index] = value;
+        index += 1;
+    }
+    spread(cast(u8*, target), index * 2, count * 2);
+}
+
+export void fillU32(u32* target, u32 value, u32 count) {
+    u32 index = 0;
+    while (index < count && index < FILL_HEAD) {
+        target[index] = value;
+        index += 1;
+    }
+    spread(cast(u8*, target), index * 4, count * 4);
+}
+
+export void fillU64(u64* target, u64 value, u32 count) {
+    u32 index = 0;
+    while (index < count && index < FILL_HEAD) {
+        target[index] = value;
+        index += 1;
+    }
+    spread(cast(u8*, target), index * 8, count * 8);
+}
+
+export void fillF32(f32* target, f32 value, u32 count) {
+    fillU32(cast(u32*, target), u32.reinterpret(value), count);
+}
+
+export void fillF64(f64* target, f64 value, u32 count) {
+    fillU64(cast(u64*, target), u64.reinterpret(value), count);
+}
+
+// The same as mismatch, 16 bytes at a time.
+export u32 mismatchVector(u8* left, u8* right, u32 count) {
+    u32 index = 0;
+    while (count - index >= 16) {
+        u32 same = i8x16.bitmask(u8x16.load(left + index) == u8x16.load(right + index));
+        if (same != 0xFFFF) {
+            return index + u32.ctz(same ^ 0xFFFF);
+        }
+        index += 16;
+    }
+    return index + mismatch(left + index, right + index, count - index);
+}
+
+export i32 equalVector(u8* left, u8* right, u32 count) {
+    return mismatchVector(left, right, count) == count;
+}
+
+export i32 compareVector(u8* left, u8* right, u32 count) {
+    return orderAt(left, right, mismatchVector(left, right, count), count);
+}
+
+export i32 findVector(u8* start, u32 value, u32 count) {
+    u8x16 pattern = u8x16.splat(value & 0xFF);
+    u32 index = 0;
+    while (count - index >= 16) {
+        u32 found = i8x16.bitmask(u8x16.load(start + index) == pattern);
+        if (found != 0) {
+            return cast(i32, index + u32.ctz(found));
+        }
+        index += 16;
+    }
+    i32 position = find(start + index, value, count - index);
+    if (position < 0) {
+        return -1;
+    }
+    return position + cast(i32, index);
+}
+
+export i32 findLastVector(u8* start, u32 value, u32 count) {
+    u8x16 pattern = u8x16.splat(value & 0xFF);
+    u32 remaining = count;
+    while (remaining >= 16) {
+        remaining -= 16;
+        u32 found = i8x16.bitmask(u8x16.load(start + remaining) == pattern);
+        if (found != 0) {
+            return cast(i32, remaining + 31 - u32.clz(found));
+        }
+    }
+    return findLast(start, value, remaining);
+}
+
+export u32 countByteVector(u8* start, u32 value, u32 count) {
+    u8x16 pattern = u8x16.splat(value & 0xFF);
+    u32 total = 0;
+    u32 index = 0;
+    while (count - index >= 16) {
+        total += u32.popcnt(i8x16.bitmask(u8x16.load(start + index) == pattern));
+        index += 16;
+    }
+    return total + countByte(start + index, value, count - index);
+}

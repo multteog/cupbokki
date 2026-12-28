@@ -1,0 +1,11 @@
+import math "math64.bokki";
+export f64 sin(f64 x) { return math.sin(x); }
+export f64 cos(f64 x) { return math.cos(x); }
+export f64 tan(f64 x) { return math.tan(x); }
+export f64 asin(f64 x) { return math.asin(x); }
+export f64 acos(f64 x) { return math.acos(x); }
+export f64 atan(f64 x) { return math.atan(x); }
+export f64 atan2(f64 y, f64 x) { return math.atan2(y, x); }
+export f64 exp(f64 x) { return math.exp(x); }
+export f64 log(f64 x) { return math.log(x); }
+export f64 pow(f64 x, f64 y) { return math.pow(x, y); }

@@ -1,0 +1,136 @@
+<div align="center">
+
+<img src="examples/paper-cup.svg" width="116" height="116" alt="CUPBOKKI">
+
+[English](README.md) &nbsp; · &nbsp; [한국어](README.ko.md) &nbsp; · &nbsp; **日本語** &nbsp; · &nbsp; [简体中文](README.zh-CN.md)
+
+# CUPBOKKI
+
+Go 製の実行ファイルひとつで **bokki script** と **WebAssembly テキスト形式**のコードを Wasm にコンパイルします。<br>専用ランタイムや JavaScript ラッパーを使わずに、ホストから関数を直接呼び出せます。
+
+**[▶ 13 のサンプルを実行](https://multteog.github.io/cupbokki/?lang=ja)** · [CUPBOKKI の利点](#cupbokki-の利点) · [ベンチマーク](#サンプルの実測値) · [言語仕様](docs/language.md) · [CLI と Go API](docs/command-line.md)
+
+</div>
+
+| 2D 流体 · 粒子 16,000 個 | 3D クロス · 粒子 16,384 個 |
+| :---: | :---: |
+| [![2D 流体 · 粒子 16,000 個](docs/screenshots/fluid-2d.png)](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ja) | [![3D クロス · 粒子 16,384 個](docs/screenshots/cloth-3d.png)](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ja) |
+
+流体を計算する Wasm モジュールは **6,981 バイト**、布の動きを計算するモジュールは **9,268 バイト**です。各モジュールが線形メモリに書き込んだ状態を、WebGL2 レンダラーが型付き配列で読み取ります。サイズはシミュレーション用モジュールのみの値です。
+
+## 13 のサンプル
+
+**[サンプル一覧を開く](https://multteog.github.io/cupbokki/?lang=ja)** · 画像またはタイトルを選ぶと、WebGL2 対応ブラウザでそのまま実行できます。インストールは不要です。
+
+| プレビュー | 実行 | 見どころ | ソース |
+| :---: | --- | --- | :---: |
+| <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ja"><img src="docs/screenshots/fluid-2d.png" width="144" alt="2D 流体"></a> | [▶ 2D 流体](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ja) | 粒子 16,000 個で表現する波 | [bokki](examples/example-fluid-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ja"><img src="docs/screenshots/cloth-3d.png" width="144" alt="3D クロス"></a> | [▶ 3D クロス](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ja) | 風や張力、球との衝突 | [bokki](examples/example-cloth-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=ja"><img src="docs/screenshots/physics-2d.png" width="144" alt="2D 物理"></a> | [▶ 2D 物理](https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=ja) | 剛体 10,000 個の衝突 | [bokki](examples/example-physics-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=ja"><img src="docs/screenshots/physics-3d.png" width="144" alt="3D 物理"></a> | [▶ 3D 物理](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=ja) | 球と箱 4,000 個の落下と積み重なり | [bokki](examples/example-physics-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ja"><img src="docs/screenshots/crowd-2d.png" width="144" alt="2D 群衆"></a> | [▶ 2D 群衆](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ja) | 交差点ですれ違う 20,000 人 | [bokki](examples/example-crowd-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-crowd-3d/index.html?lang=ja"><img src="docs/screenshots/crowd-3d.png" width="144" alt="3D 群れ"></a> | [▶ 3D 群れ](https://multteog.github.io/cupbokki/example-crowd-3d/index.html?lang=ja) | 障害物や捕食者を避ける群れ | [bokki](examples/example-crowd-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=ja&amp;variant=mesh"><img src="docs/screenshots/pathfinding-2d.png" width="144" alt="2D 経路探索"></a> | [▶ 2D 経路探索](https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=ja&variant=mesh) | 壁を描いてナビメッシュ上の経路を変更 | [bokki](examples/example-pathfinding-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-pathfinding-3d/index.html?lang=ja"><img src="docs/screenshots/pathfinding-3d.png" width="144" alt="3D 経路探索"></a> | [▶ 3D 経路探索](https://multteog.github.io/cupbokki/example-pathfinding-3d/index.html?lang=ja) | 起伏のある地形を横断する経路 | [bokki](examples/example-pathfinding-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=ja"><img src="docs/screenshots/raycasting-2d.png" width="144" alt="2D 光と影"></a> | [▶ 2D 光と影](https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=ja) | 光線 65,536 本で描く影の輪郭 | [bokki](examples/example-raycasting-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=ja"><img src="docs/screenshots/raycasting-3d.png" width="144" alt="3D レイトレーシング"></a> | [▶ 3D レイトレーシング](https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=ja) | CPU で描く動く物体と影 | [bokki](examples/example-raycasting-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ja"><img src="docs/screenshots/terrain-3d.png" width="144" alt="3D 地形"></a> | [▶ 3D 地形](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ja) | フラクタルノイズから滑らかな地形を生成 | [bokki](examples/example-terrain-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-template/index.html?lang=ja"><img src="docs/screenshots/template.png" width="144" alt="2D 重力"></a> | [▶ 2D 重力](https://multteog.github.io/cupbokki/example-template/index.html?lang=ja) | 粒子 2,000 個の重力相互作用を使った入門例 | [bokki](examples/example-template/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-template-3d/index.html?lang=ja"><img src="docs/screenshots/template-3d.png" width="144" alt="3D 立体"></a> | [▶ 3D 立体](https://multteog.github.io/cupbokki/example-template-3d/index.html?lang=ja) | 立体が跳ねる入門例 | [bokki](examples/example-template-3d/scene.bokki) |
+
+## CUPBOKKI の利点
+
+**必要な計算だけを Wasm に移せます。** 下の 64 バイトの例では、関数をひとつ公開してすぐに呼び出せます。流体のようにデータが多い場合は、ホストが線形メモリを型付き配列として読み取ります。粒子 16,000 個の位置を取得するために、関数を 16,000 回呼び出す必要はありません。
+
+**ビルド結果を確認し、再現できます。** Wasm と読みやすい WAT を同時に出力し、生成された命令を確認できます。CLI と [Go API](docs/command-line.md#go-api) から同じコンパイラを利用でき、標準モジュールも実行ファイルに含まれます。
+
+## 2 つの成分から速さを求める 64 バイトのモジュール
+
+リポジトリのルートで **Go 1.27 以降**を使ってビルドします。CUPBOKKI は Go 標準ライブラリのみを使うため、C コンパイラは不要です。以下の実行例では Node.js も使用します。
+
+[CI](.github/workflows/verify.yml) では Linux、macOS、Windows のすべてで `CGO_ENABLED=0` に設定してビルドとテストを行います。同じ設定を使うには、POSIX シェルで `export CGO_ENABLED=0`、PowerShell で `$env:CGO_ENABLED = '0'` を実行してください。
+
+```sh
+go build ./command/cupbokki
+```
+
+CLI をインストールするには次のコマンドを実行します。
+
+```sh
+go install github.com/multteog/cupbokki/command/cupbokki@latest
+```
+
+次のコードを `speed.bokki` として保存します。`f32.sqrt` は WebAssembly の平方根命令に直接変換されます。
+
+```bokki
+export f32 speed(f32 vx, f32 vy) {
+    return f32.sqrt(vx * vx + vy * vy);
+}
+```
+
+バイナリと、命令をテキストで読める `.wat` ファイルを同時に生成します。PowerShell では `./cupbokki` を `.\cupbokki.exe` に置き換えてください。
+
+```sh
+./cupbokki speed.bokki --validate --wasm --wat
+```
+
+次のコードを `speed.cjs` として保存し、`node speed.cjs` を実行すると `5` が表示されます。0.1.0 で生成したこのモジュールは 64 バイトで、インポートはありません。
+
+```js
+const { readFileSync } = require('node:fs');
+const bytes = readFileSync('speed.wasm');
+const instance = new WebAssembly.Instance(new WebAssembly.Module(bytes));
+console.log(instance.exports.speed(3, 4));
+```
+
+## 言語とツールの特徴
+
+- **キーワードは 10 個。** 静的型付けの関数、構造体、ポインタ、配列ビューを利用できます。数値の型変換は明示的に記述します。
+- **SIMD とメモリ管理。** 128 ビットベクトルで計算できます。メモリは `heap` で一括解放するか、`allocator` で個別に解放できます。標準モジュールは実行ファイルに組み込まれています。
+- **2 つの入力形式。** `.wat` を直接アセンブルでき、bokki が生成した命令も確認できます。`--jobs` で並列度を変えても出力はバイト単位で一致します。
+- **開発ツール。** [簡易リファレンス](docs/reference.txt)に構文と API をまとめています。`./cupbokki speed.bokki --check --diagnostics json` はファイルを作成せず、診断結果を JSON で標準エラー出力に書き出します。
+
+## サンプルの実測値
+
+| 3D 物理 · 剛体 4,000 個 | 2D 経路探索 · ナビゲーションメッシュ |
+| :---: | :---: |
+| [![3D 物理 · 剛体 4,000 個](docs/screenshots/physics-3d.png)](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=ja) | [![2D 経路探索 · ナビゲーションメッシュ](docs/screenshots/pathfinding-2d.png)](https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=ja&variant=mesh) |
+
+| サンプル | 1 ステップの処理量 | Wasm サイズ（バイト） | 中央値 | 95 パーセンタイル |
+| --- | ---: | ---: | ---: | ---: |
+| [2D 流体](examples/example-fluid-2d/scene.bokki) | 粒子 16,000 個 | 6,981 | 4.227 ms | 4.520 ms |
+| [3D クロス](examples/example-cloth-3d/scene.bokki) | 粒子 16,384 個 | 9,268 | 0.980 ms | 1.040 ms |
+| [3D 物理](examples/example-physics-3d/scene.bokki) | 剛体 4,000 個 | 21,755 | 2.117 ms | 2.940 ms |
+| [2D 経路探索](examples/example-pathfinding-2d/scene.bokki) | 経路検索 512 件 | 19,300 | 10.049 ms | 11.439 ms |
+
+AMD Ryzen AI Max+ 395、Windows x64、Node.js 26.12.1 での 1 回の測定結果です。シード値を 1 に固定し、50 ステップのウォームアップ後に 200 ステップを計測しました。時間は初期化と描画を除いた 1 ステップあたりの値で、実行環境によって変わります。[測定データ](docs/benchmarks.json)
+
+ルートでサンプルをビルドし、ベンチマークを実行するか、[127.0.0.1:8377](http://127.0.0.1:8377/?lang=ja) でサンプルを開いてください。macOS と Linux では先に `export CUPBOKKI="$PWD/cupbokki"` を実行します。
+
+```sh
+node examples/tools/build.js
+node examples/tools/bench_wasm.js
+node examples/tools/serve.js
+```
+
+## WebGL2 による滑らかな陰影
+
+隣り合う三角形の共有頂点で法線と色を補間します。下の地形と布のサンプルは同じ照明モデルを使っています。
+
+[![3D 地形](docs/screenshots/terrain-3d.png)](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ja)
+
+ヘッドレス Chrome の SwiftShader で 880 × 504 の画面を描画したときの中央値は、布が **15.65 ms**、物理が **90.29 ms** でした。5 フレームのウォームアップ後に 30 フレームを計測し、同期時間を含め、シミュレーション時間を除外しました。 [描画データ](docs/render-benchmarks.json)
+
+## テストと参考資料
+
+[関数 2,000 個の WAT ベンチマーク](internal/wat/benchmark_test.go)では、アセンブルが **5.04 ms**、テキスト出力が **3.30 ms** でした。Go 1.27.5、GOMAXPROCS=32 で各 4 回測定した中央値です。
+
+[サイズ回帰テスト](tests/size_corpus/)の 13 プログラムの出力は合計 **31,465 バイト**です。[WebAssembly 公式テストスイート](tests/specification/README.md)から選んだ 155 ファイルの **54,099 コマンド**がすべて合格しました。再現には Node.js と指定のテストスイートが必要です。
+
+```sh
+go test -count=1 ./...
+```
+
+[標準ライブラリ](docs/standard-library.md) · [JavaScript 連携](docs/javascript-host.md) · [C からの移植](docs/porting-from-c.md) · [診断コード](docs/diagnostics.md)
+
+**0.1.0 · 正式リリース前** · [MIT](LICENSE) © 2026 multteog · [第三者の著作権表示](THIRD_PARTY_NOTICES.md)

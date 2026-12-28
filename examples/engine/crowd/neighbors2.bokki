@@ -1,0 +1,92 @@
+// neighbors2.bokki: fixed-radius neighbor search in the plane over a common uniform grid — the nearest few agents of every agent, found by distance tests on four gathered positions at a time.
+//
+// The grid's cell size must be a little larger than the search radius and the grid at least four columns wide. Positions
+// are first gathered into cell order (gatherPadded), so the three cells of a row that can hold neighbors are one
+// contiguous run; a read of four may run past the end of a run, and what lies there is farther away than the radius.
+// neighbors2.js visits the same candidates in the same order.
+
+import uniformGrid "collections/uniform_grid2.bokki";
+
+export const f32 FAR_AWAY = 1.0e18;
+export const u32 PADDING = 4;
+
+// target[slot] = source[cellItems[slot]], followed by PADDING far-away values; target holds itemCount + PADDING floats.
+export void gatherPadded(uniformGrid.UniformGrid2* cells, f32* source, f32* target) {
+    uniformGrid.gather(cells, source, target);
+    f32x4.store(target + cells.itemCount, f32x4.splat(FAR_AWAY));
+}
+
+// For every agent: the indices of at most limit agents closer than radius, nearest first, in neighborIndex[agent * limit …],
+// their squared distances beside them and how many in neighborCount. Returns the number of candidate pairs examined.
+export u32 buildNearest(uniformGrid.UniformGrid2* cells, f32* sortedX, f32* sortedY, f32 radius, u32 limit,
+                        u32* neighborCount, u32* neighborIndex, f32* neighborDistance) {
+    u32 total = cells.itemCount;
+    u32 columns = cells.columns;
+    u32* cellStart = cells.cellStart;
+    u32* cellItems = cells.cellItems;
+    f32 originX = cells.originX;
+    f32 originY = cells.originY;
+    f32 inverseCellSize = cells.inverseCellSize;
+    f32 lastColumnLimit = cast(f32, columns - 1);
+    f32 lastRowLimit = cast(f32, cells.rows - 1);
+    f32 radiusSquared = radius * radius;
+    f32x4 radiiSquared = f32x4.splat(radiusSquared);
+    u32 examined = 0;
+    u32 slot = 0;
+    while (slot < total) {
+        u32 agent = cellItems[slot];
+        f32 x = sortedX[slot];
+        f32 y = sortedY[slot];
+        f32x4 centerX = f32x4.splat(x);
+        f32x4 centerY = f32x4.splat(y);
+        u32 firstColumn = cast(u32, f32.min(f32.max((x - radius - originX) * inverseCellSize, 0.0), lastColumnLimit));
+        u32 lastColumn = cast(u32, f32.min(f32.max((x + radius - originX) * inverseCellSize, 0.0), lastColumnLimit));
+        u32 row = cast(u32, f32.min(f32.max((y - radius - originY) * inverseCellSize, 0.0), lastRowLimit));
+        u32 lastRow = cast(u32, f32.min(f32.max((y + radius - originY) * inverseCellSize, 0.0), lastRowLimit));
+        u32* listIndex = neighborIndex + agent * limit;
+        f32* listDistance = neighborDistance + agent * limit;
+        u32 held = 0;
+        while (row <= lastRow) {
+            u32 cursor = cellStart[row * columns + firstColumn];
+            u32 end = cellStart[row * columns + lastColumn + 1];
+            examined += end - cursor;
+            while (cursor < end) {
+                f32x4 differenceX = f32x4.load(sortedX + cursor) - centerX;
+                f32x4 differenceY = f32x4.load(sortedY + cursor) - centerY;
+                f32x4 distancesSquared = differenceX * differenceX + differenceY * differenceY;
+                u32 hits = i32x4.bitmask(distancesSquared < radiiSquared);
+                while (hits != 0) {
+                    u32 lane = u32.ctz(hits);
+                    u32 candidateSlot = cursor + lane;
+                    hits &= hits - 1;
+                    if (candidateSlot != slot) {
+                        f32 distanceSquared = f32x4.lane(distancesSquared, lane);
+                        u32 place = held;
+                        i32 accepted = true;
+                        if (held < limit) {
+                            held += 1;
+                        } else if (distanceSquared < listDistance[limit - 1]) {
+                            place = limit - 1;
+                        } else {
+                            accepted = false;
+                        }
+                        if (accepted) {
+                            while (place > 0 && listDistance[place - 1] > distanceSquared) {
+                                listDistance[place] = listDistance[place - 1];
+                                listIndex[place] = listIndex[place - 1];
+                                place -= 1;
+                            }
+                            listDistance[place] = distanceSquared;
+                            listIndex[place] = cellItems[candidateSlot];
+                        }
+                    }
+                }
+                cursor += 4;
+            }
+            row += 1;
+        }
+        neighborCount[agent] = held;
+        slot += 1;
+    }
+    return examined;
+}

@@ -1,0 +1,1435 @@
+// math64.bokki: sin cos tan asin acos atan atan2 exp log pow fmod remainder cbrt exp2 expm1 log2 log10 log1p sinh cosh tanh asinh acosh atanh hypot powi for f64; sin to pow, cbrt, expm1, log2, log10 and log1p after the methods and the coefficient tables of fdlibm (Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved. Permission to use, copy, modify, and distribute this software is freely granted, provided that this notice is preserved).
+
+const f64 INFINITY = 1.0 / 0.0;
+const f64 LARGEST_FINITE = 1.7976931348623157e308;
+const f64 TWO_POWER_1023 = 8.9884656743115795e307;
+const f64 TWO_POWER_66 = 7.3786976294838206e19;
+const f64 TWO_POWER_54 = 1.8014398509481984e16;
+const f64 TWO_POWER_53 = 9.007199254740992e15;
+const f64 TWO_POWER_MINUS_26 = 1.4901161193847656e-8;
+const f64 TWO_POWER_MINUS_27 = 7.4505805969238281e-9;
+const f64 TWO_POWER_MINUS_28 = 3.7252902984619141e-9;
+const f64 TWO_POWER_MINUS_53 = 1.1102230246251565e-16;
+const f64 TWO_POWER_MINUS_57 = 6.9388939039072284e-18;
+const f64 TWO_POWER_MINUS_969 = 2.0041683600089728e-292;
+
+const f64 PI = 3.1415926535897931;
+const f64 PI_LOW = 1.2246467991473532e-16;
+const f64 PI_OVER_2 = 1.5707963267948966;
+const f64 PI_OVER_2_LOW = 6.123233995736766e-17;
+const f64 PI_OVER_4 = 7.8539816339744828e-1;
+const f64 PI_OVER_4_LOW = 3.061616997868383e-17;
+const f64 TWO_OVER_PI = 6.3661977236758138e-1;
+
+const f64 MEDIUM_ARGUMENT_LIMIT = 1.647099e6;
+const f64 PI_OVER_2_FIRST = 1.5707963267341256;
+const f64 PI_OVER_2_FIRST_TAIL = 6.0771005065061922e-11;
+const f64 PI_OVER_2_SECOND = 6.077100506303966e-11;
+const f64 PI_OVER_2_SECOND_TAIL = 2.0222662487959506e-21;
+const f64 PI_OVER_2_THIRD = 2.0222662487111665e-21;
+const f64 PI_OVER_2_THIRD_TAIL = 8.4784276603688996e-32;
+const f64 PI_OVER_2_UPPER_HALF = 1.5707963109016418;
+const f64 PI_OVER_2_LOWER_HALF = 1.5893254712295857e-8;
+
+const f64 SINE_1 = -1.66666666666666324348e-1;
+const f64 SINE_2 = 8.33333333332248946124e-3;
+const f64 SINE_3 = -1.98412698298579493134e-4;
+const f64 SINE_4 = 2.75573137070700676789e-6;
+const f64 SINE_5 = -2.50507602534068634195e-8;
+const f64 SINE_6 = 1.58969099521155010221e-10;
+
+const f64 COSINE_1 = 4.16666666666666019037e-2;
+const f64 COSINE_2 = -1.38888888888741095749e-3;
+const f64 COSINE_3 = 2.48015872894767294178e-5;
+const f64 COSINE_4 = -2.75573143513906633035e-7;
+const f64 COSINE_5 = 2.08757232129817482790e-9;
+const f64 COSINE_6 = -1.13596475577881948265e-11;
+
+const f64 TANGENT_KERNEL_SPLIT = 6.7433547973632813e-1;
+const f64 TANGENT_0 = 3.33333333333334091986e-1;
+const f64 TANGENT_1 = 1.33333333333201242699e-1;
+const f64 TANGENT_2 = 5.39682539762260521377e-2;
+const f64 TANGENT_3 = 2.18694882948595424599e-2;
+const f64 TANGENT_4 = 8.86323982359930005737e-3;
+const f64 TANGENT_5 = 3.59207910759131235356e-3;
+const f64 TANGENT_6 = 1.45620945432529025516e-3;
+const f64 TANGENT_7 = 5.88041240820264096874e-4;
+const f64 TANGENT_8 = 2.46463134818469906812e-4;
+const f64 TANGENT_9 = 7.81794442939557092300e-5;
+const f64 TANGENT_10 = 7.14072491382608190305e-5;
+const f64 TANGENT_11 = -1.85586374855275456654e-5;
+const f64 TANGENT_12 = 2.59073051863633712884e-5;
+
+const f64 ARCTANGENT_OF_HALF = 4.63647609000806093515e-1;
+const f64 ARCTANGENT_OF_HALF_LOW = 2.26987774529616870924e-17;
+const f64 ARCTANGENT_OF_ONE_AND_HALF = 9.82793723247329054082e-1;
+const f64 ARCTANGENT_OF_ONE_AND_HALF_LOW = 1.39033110312309984516e-17;
+const f64 ARCTANGENT_0 = 3.33333333333329318027e-1;
+const f64 ARCTANGENT_1 = -1.99999999998764832476e-1;
+const f64 ARCTANGENT_2 = 1.42857142725034663711e-1;
+const f64 ARCTANGENT_3 = -1.11111104054623557880e-1;
+const f64 ARCTANGENT_4 = 9.09088713343650656196e-2;
+const f64 ARCTANGENT_5 = -7.69187620504482999495e-2;
+const f64 ARCTANGENT_6 = 6.66107313738753120669e-2;
+const f64 ARCTANGENT_7 = -5.83357013379057348645e-2;
+const f64 ARCTANGENT_8 = 4.97687799461593236017e-2;
+const f64 ARCTANGENT_9 = -3.65315727442169155270e-2;
+const f64 ARCTANGENT_10 = 1.62858201153657823623e-2;
+
+const f64 ARCSINE_NUMERATOR_0 = 1.66666666666666657415e-1;
+const f64 ARCSINE_NUMERATOR_1 = -3.25565818622400915405e-1;
+const f64 ARCSINE_NUMERATOR_2 = 2.01212532134862925881e-1;
+const f64 ARCSINE_NUMERATOR_3 = -4.00555345006794114027e-2;
+const f64 ARCSINE_NUMERATOR_4 = 7.91534994289814532176e-4;
+const f64 ARCSINE_NUMERATOR_5 = 3.47933107596021167570e-5;
+const f64 ARCSINE_DENOMINATOR_1 = -2.40339491173441421878;
+const f64 ARCSINE_DENOMINATOR_2 = 2.02094576023350569471;
+const f64 ARCSINE_DENOMINATOR_3 = -6.88283971605453293030e-1;
+const f64 ARCSINE_DENOMINATOR_4 = 7.70381505559019352791e-2;
+
+const f64 LOGARITHM_OF_2 = 6.9314718055994529e-1;
+const f64 LOGARITHM_OF_2_HIGH = 6.9314718036912382e-1;
+const f64 LOGARITHM_OF_2_LOW = 1.9082149292705877e-10;
+const f64 ONE_OVER_LOGARITHM_OF_2 = 1.4426950408889634;
+const f64 HALF_LOGARITHM_OF_2 = 3.4657359027997264e-1;
+const f64 ONE_AND_HALF_LOGARITHMS_OF_2 = 1.0397207708399179;
+const f64 EXPONENTIAL_OVERFLOW = 7.09782712893383973096e2;
+const f64 EXPONENTIAL_UNDERFLOW = -7.45133219101941108420e2;
+const f64 EXPONENTIAL_1 = 1.66666666666666019037e-1;
+const f64 EXPONENTIAL_2 = -2.77777777770155933842e-3;
+const f64 EXPONENTIAL_3 = 6.61375632143793436117e-5;
+const f64 EXPONENTIAL_4 = -1.65339022054652515390e-6;
+const f64 EXPONENTIAL_5 = 4.13813679705723846039e-8;
+
+const f64 LOGARITHM_1 = 6.666666666666735130e-1;
+const f64 LOGARITHM_2 = 3.999999999940941908e-1;
+const f64 LOGARITHM_3 = 2.857142874366239149e-1;
+const f64 LOGARITHM_4 = 2.222219843214978396e-1;
+const f64 LOGARITHM_5 = 1.818357216161805012e-1;
+const f64 LOGARITHM_6 = 1.531383769920937332e-1;
+const f64 LOGARITHM_7 = 1.479819860511658591e-1;
+
+const f64 POWER_LOGARITHM_1 = 5.99999999999994648725e-1;
+const f64 POWER_LOGARITHM_2 = 4.28571428578550184252e-1;
+const f64 POWER_LOGARITHM_3 = 3.33333329818377432918e-1;
+const f64 POWER_LOGARITHM_4 = 2.72728123808534006489e-1;
+const f64 POWER_LOGARITHM_5 = 2.30660745775561754067e-1;
+const f64 POWER_LOGARITHM_6 = 2.06975017800338417784e-1;
+const f64 BINARY_LOGARITHM_OF_ONE_AND_HALF_HIGH = 5.84962487220764160156e-1;
+const f64 BINARY_LOGARITHM_OF_ONE_AND_HALF_LOW = 1.35003920212974897128e-8;
+const f64 LOGARITHM_OF_2_SPLIT_HIGH = 6.93147182464599609375e-1;
+const f64 LOGARITHM_OF_2_SPLIT_LOW = -1.90465429995776804525e-9;
+const f64 POWER_OVERFLOW_MARGIN = 8.0085662595372944372e-17;
+const f64 TWO_OVER_THREE_LOGARITHMS_OF_2 = 9.61796693925975554329e-1;
+const f64 TWO_OVER_THREE_LOGARITHMS_OF_2_HIGH = 9.61796700954437255859e-1;
+const f64 TWO_OVER_THREE_LOGARITHMS_OF_2_LOW = -7.02846165095275826516e-9;
+
+// The binary digits of 2/pi after 64 zero bits: bit 0 of the table is worth 2 to the power 63.
+u64[20] TWO_OVER_PI_DIGITS = {
+    0x0000000000000000, 0xA2F9836E4E441529, 0xFC2757D1F534DDC0, 0xDB6295993C439041,
+    0xFE5163ABDEBBC561, 0xB7246E3A424DD2E0, 0x06492EEA09D1921C, 0xFE1DEB1CB129A73E,
+    0xE88235F52EBB4484, 0xE99C7026B45F7E41, 0x3991D639835339F4, 0x9C845F8BBDF9283B,
+    0x1FF897FFDE05980F, 0xEF2F118B5A0A6D1F, 0x6D367ECF27CB09B7, 0x4F463F669E5FEA2D,
+    0x7527BAC7EBE5F17B, 0x3D0739F78A5292EA, 0x6BFB5FB11F8D5D08, 0x56033046FC7B6BAB
+};
+
+struct Reduced {
+    f64 high;
+    f64 low;
+    u32 quadrant;
+}
+
+struct Pair {
+    f64 high;
+    f64 low;
+}
+
+i32 highWord(f64 value) {
+    return cast(i32, u64.reinterpret(value) >> 32);
+}
+
+f64 clearLowWord(f64 value) {
+    return f64.reinterpret(u64.reinterpret(value) & 0xFFFFFFFF00000000);
+}
+
+f64 scaleByPowerOfTwo(f64 value, i32 exponent) {
+    if (exponent > 1023) {
+        value *= TWO_POWER_1023;
+        exponent -= 1023;
+    } else if (exponent < -1022) {
+        value *= TWO_POWER_MINUS_969;
+        exponent += 969;
+    }
+    return value * f64.reinterpret(cast(u64, cast(u32, exponent + 1023)) << 52);
+}
+
+u64 multiplyHigh(u64 left, u64 right) {
+    u64 leftLow = left & 0xFFFFFFFF;
+    u64 leftHigh = left >> 32;
+    u64 rightLow = right & 0xFFFFFFFF;
+    u64 rightHigh = right >> 32;
+    u64 lowHigh = leftLow * rightHigh;
+    u64 highLow = leftHigh * rightLow;
+    u64 middle = ((leftLow * rightLow) >> 32) + (lowHigh & 0xFFFFFFFF) + (highLow & 0xFFFFFFFF);
+    return leftHigh * rightHigh + (lowHigh >> 32) + (highLow >> 32) + (middle >> 32);
+}
+
+Reduced reduceMedium(f64 x) {
+    f64 count = f64.nearest(x * TWO_OVER_PI);
+    f64 rest = x - count * PI_OVER_2_FIRST;
+    f64 tail = count * PI_OVER_2_FIRST_TAIL;
+    f64 high = rest - tail;
+    i32 exponent = (highWord(x) >> 20) & 0x7FF;
+    if (exponent - ((highWord(high) >> 20) & 0x7FF) > 16) {
+        f64 previous = rest;
+        tail = count * PI_OVER_2_SECOND;
+        rest = previous - tail;
+        tail = count * PI_OVER_2_SECOND_TAIL - ((previous - rest) - tail);
+        high = rest - tail;
+        if (exponent - ((highWord(high) >> 20) & 0x7FF) > 49) {
+            previous = rest;
+            tail = count * PI_OVER_2_THIRD;
+            rest = previous - tail;
+            tail = count * PI_OVER_2_THIRD_TAIL - ((previous - rest) - tail);
+            high = rest - tail;
+        }
+    }
+    return Reduced.make(high, (rest - high) - tail, cast(u32, cast(i32, count)));
+}
+
+// The product of the 53 digits of x with the 192 digits of 2/pi that decide the quadrant and the
+// fraction is computed in integers; the fraction times pi/2 is the remainder.
+Reduced reduceLarge(f64 x) {
+    u64 bits = u64.reinterpret(x) & 0x7FFFFFFFFFFFFFFF;
+    u64 significand = (bits & 0x000FFFFFFFFFFFFF) | 0x0010000000000000;
+    u32 firstDigit = cast(u32, bits >> 52) - 1013;
+    u64* digits = TWO_OVER_PI_DIGITS + (firstDigit >> 6);
+    u64 shift = cast(u64, firstDigit & 63);
+    u64 upper = digits[0];
+    u64 middle = digits[1];
+    u64 lower = digits[2];
+    if (shift != 0) {
+        u64 opposite = 64 - shift;
+        upper = (upper << shift) | (middle >> opposite);
+        middle = (middle << shift) | (lower >> opposite);
+        lower = (lower << shift) | (digits[3] >> opposite);
+    }
+    u64 productLower = significand * lower;
+    u64 productMiddle = significand * middle;
+    u64 sumMiddle = productMiddle + multiplyHigh(significand, lower);
+    u64 carry = multiplyHigh(significand, middle);
+    if (sumMiddle < productMiddle) {
+        carry += 1;
+    }
+    u64 sumUpper = significand * upper + carry;
+
+    u32 quadrant = cast(u32, sumUpper >> 62);
+    u64 fractionUpper = (sumUpper << 2) | (sumMiddle >> 62);
+    u64 fractionMiddle = (sumMiddle << 2) | (productLower >> 62);
+    u64 fractionLower = productLower << 2;
+    i32 isAboveHalf = (fractionUpper >> 63) != 0;
+    if (isAboveHalf) {
+        quadrant += 1;
+        fractionUpper = ~fractionUpper;
+        fractionMiddle = ~fractionMiddle;
+        fractionLower = 0 - fractionLower;
+        if (fractionLower == 0) {
+            fractionMiddle += 1;
+            if (fractionMiddle == 0) {
+                fractionUpper += 1;
+            }
+        }
+    }
+    u64 leadingZeros = 0;
+    if (fractionUpper == 0) {
+        fractionUpper = fractionMiddle;
+        fractionMiddle = fractionLower;
+        leadingZeros = 64;
+    }
+    u64 normalizing = u64.clz(fractionUpper);
+    if (normalizing != 0) {
+        fractionUpper = (fractionUpper << normalizing) | (fractionMiddle >> (64 - normalizing));
+        fractionMiddle = fractionMiddle << normalizing;
+    }
+    leadingZeros += normalizing;
+    f64 unit = f64.reinterpret((1023 - 53 - leadingZeros) << 52);
+    f64 fraction = cast(f64, fractionUpper >> 11) * unit;
+    f64 fractionTail = cast(f64, ((fractionUpper & 0x7FF) << 42) | (fractionMiddle >> 22)) * unit * TWO_POWER_MINUS_53;
+
+    f64 fractionUpperHalf = f64.reinterpret(u64.reinterpret(fraction) & 0xFFFFFFFFF8000000);
+    f64 fractionLowerHalf = fraction - fractionUpperHalf;
+    f64 product = fraction * PI_OVER_2;
+    f64 productTail = ((fractionUpperHalf * PI_OVER_2_UPPER_HALF - product) + fractionUpperHalf * PI_OVER_2_LOWER_HALF + fractionLowerHalf * PI_OVER_2_UPPER_HALF) + fractionLowerHalf * PI_OVER_2_LOWER_HALF;
+    productTail += fraction * PI_OVER_2_LOW + fractionTail * PI_OVER_2;
+    f64 high = product + productTail;
+    f64 low = productTail - (high - product);
+    if (isAboveHalf != (x < 0.0)) {
+        high = -high;
+        low = -low;
+    }
+    if (x < 0.0) {
+        quadrant = 0 - quadrant;
+    }
+    return Reduced.make(high, low, quadrant);
+}
+
+Reduced reduce(f64 x) {
+    if (f64.abs(x) < MEDIUM_ARGUMENT_LIMIT) {
+        return reduceMedium(x);
+    }
+    return reduceLarge(x);
+}
+
+f64 sineKernel(f64 x, f64 tail, i32 hasTail) {
+    f64 square = x * x;
+    f64 cube = square * x;
+    f64 series = SINE_2 + square * (SINE_3 + square * (SINE_4 + square * (SINE_5 + square * SINE_6)));
+    if (hasTail == 0) {
+        return x + cube * (SINE_1 + square * series);
+    }
+    return x - ((square * (0.5 * tail - cube * series) - tail) - cube * SINE_1);
+}
+
+f64 cosineKernel(f64 x, f64 tail) {
+    f64 square = x * x;
+    f64 fourth = square * square;
+    f64 series = square * (COSINE_1 + square * (COSINE_2 + square * COSINE_3)) + fourth * fourth * (COSINE_4 + square * (COSINE_5 + square * COSINE_6));
+    f64 halfSquare = 0.5 * square;
+    f64 leading = 1.0 - halfSquare;
+    return leading + (((1.0 - leading) - halfSquare) + (square * series - x * tail));
+}
+
+// direction 1 gives the tangent, direction -1 gives minus one over the tangent.
+f64 tangentKernel(f64 x, f64 tail, i32 direction) {
+    i32 isNearEnd = f64.abs(x) >= TANGENT_KERNEL_SPLIT;
+    i32 isNegative = x < 0.0;
+    if (isNearEnd) {
+        if (isNegative) {
+            x = -x;
+            tail = -tail;
+        }
+        x = (PI_OVER_4 - x) + (PI_OVER_4_LOW - tail);
+        tail = 0.0;
+    }
+    f64 square = x * x;
+    f64 fourth = square * square;
+    f64 oddTerms = TANGENT_1 + fourth * (TANGENT_3 + fourth * (TANGENT_5 + fourth * (TANGENT_7 + fourth * (TANGENT_9 + fourth * TANGENT_11))));
+    f64 evenTerms = square * (TANGENT_2 + fourth * (TANGENT_4 + fourth * (TANGENT_6 + fourth * (TANGENT_8 + fourth * (TANGENT_10 + fourth * TANGENT_12)))));
+    f64 cube = square * x;
+    f64 series = tail + square * (cube * (oddTerms + evenTerms) + tail);
+    series += TANGENT_0 * cube;
+    f64 tangent = x + series;
+    if (isNearEnd) {
+        f64 target = cast(f64, direction);
+        f64 folded = target - 2.0 * (x - (tangent * tangent / (tangent + target) - series));
+        if (isNegative) {
+            return -folded;
+        }
+        return folded;
+    }
+    if (direction == 1) {
+        return tangent;
+    }
+    f64 tangentHigh = clearLowWord(tangent);
+    f64 tangentLow = series - (tangentHigh - x);
+    f64 reciprocal = -1.0 / tangent;
+    f64 reciprocalHigh = clearLowWord(reciprocal);
+    f64 error = 1.0 + reciprocalHigh * tangentHigh;
+    return reciprocalHigh + reciprocal * (error + reciprocalHigh * tangentLow);
+}
+
+export f64 sin(f64 x) {
+    f64 magnitude = f64.abs(x);
+    if (magnitude <= PI_OVER_4) {
+        if (magnitude < TWO_POWER_MINUS_26) {
+            return x;
+        }
+        return sineKernel(x, 0.0, 0);
+    }
+    if (!(magnitude <= LARGEST_FINITE)) {
+        return x - x;
+    }
+    Reduced reduced = reduce(x);
+    u32 quadrant = reduced.quadrant & 3;
+    if (quadrant == 0) {
+        return sineKernel(reduced.high, reduced.low, 1);
+    }
+    if (quadrant == 1) {
+        return cosineKernel(reduced.high, reduced.low);
+    }
+    if (quadrant == 2) {
+        return -sineKernel(reduced.high, reduced.low, 1);
+    }
+    return -cosineKernel(reduced.high, reduced.low);
+}
+
+export f64 cos(f64 x) {
+    f64 magnitude = f64.abs(x);
+    if (magnitude <= PI_OVER_4) {
+        if (magnitude < TWO_POWER_MINUS_27) {
+            return 1.0;
+        }
+        return cosineKernel(x, 0.0);
+    }
+    if (!(magnitude <= LARGEST_FINITE)) {
+        return x - x;
+    }
+    Reduced reduced = reduce(x);
+    u32 quadrant = reduced.quadrant & 3;
+    if (quadrant == 0) {
+        return cosineKernel(reduced.high, reduced.low);
+    }
+    if (quadrant == 1) {
+        return -sineKernel(reduced.high, reduced.low, 1);
+    }
+    if (quadrant == 2) {
+        return -cosineKernel(reduced.high, reduced.low);
+    }
+    return sineKernel(reduced.high, reduced.low, 1);
+}
+
+export f64 tan(f64 x) {
+    f64 magnitude = f64.abs(x);
+    if (magnitude <= PI_OVER_4) {
+        if (magnitude < TWO_POWER_MINUS_27) {
+            return x;
+        }
+        return tangentKernel(x, 0.0, 1);
+    }
+    if (!(magnitude <= LARGEST_FINITE)) {
+        return x - x;
+    }
+    Reduced reduced = reduce(x);
+    return tangentKernel(reduced.high, reduced.low, 1 - cast(i32, (reduced.quadrant & 1) << 1));
+}
+
+f64 arcsineRatio(f64 square) {
+    f64 numerator = square * (ARCSINE_NUMERATOR_0 + square * (ARCSINE_NUMERATOR_1 + square * (ARCSINE_NUMERATOR_2 + square * (ARCSINE_NUMERATOR_3 + square * (ARCSINE_NUMERATOR_4 + square * ARCSINE_NUMERATOR_5)))));
+    f64 denominator = 1.0 + square * (ARCSINE_DENOMINATOR_1 + square * (ARCSINE_DENOMINATOR_2 + square * (ARCSINE_DENOMINATOR_3 + square * ARCSINE_DENOMINATOR_4)));
+    return numerator / denominator;
+}
+
+export f64 asin(f64 x) {
+    f64 magnitude = f64.abs(x);
+    if (!(magnitude < 1.0)) {
+        if (magnitude == 1.0) {
+            return x * PI_OVER_2 + x * PI_OVER_2_LOW;
+        }
+        return (x - x) / (x - x);
+    }
+    if (magnitude < 0.5) {
+        if (magnitude < TWO_POWER_MINUS_26) {
+            return x;
+        }
+        return x + x * arcsineRatio(x * x);
+    }
+    f64 half = (1.0 - magnitude) * 0.5;
+    f64 ratio = arcsineRatio(half);
+    f64 root = f64.sqrt(half);
+    f64 result = 0.0;
+    if (magnitude >= 0.975) {
+        result = PI_OVER_2 - (2.0 * (root + root * ratio) - PI_OVER_2_LOW);
+    } else {
+        f64 rootHigh = clearLowWord(root);
+        f64 rootLow = (half - rootHigh * rootHigh) / (root + rootHigh);
+        f64 first = 2.0 * root * ratio - (PI_OVER_2_LOW - 2.0 * rootLow);
+        f64 second = PI_OVER_4 - 2.0 * rootHigh;
+        result = PI_OVER_4 - (first - second);
+    }
+    return f64.copysign(result, x);
+}
+
+export f64 acos(f64 x) {
+    f64 magnitude = f64.abs(x);
+    if (!(magnitude < 1.0)) {
+        if (x == 1.0) {
+            return 0.0;
+        }
+        if (x == -1.0) {
+            return PI + 2.0 * PI_OVER_2_LOW;
+        }
+        return (x - x) / (x - x);
+    }
+    if (magnitude < 0.5) {
+        if (magnitude < TWO_POWER_MINUS_57) {
+            return PI_OVER_2 + PI_OVER_2_LOW;
+        }
+        return PI_OVER_2 - (x - (PI_OVER_2_LOW - x * arcsineRatio(x * x)));
+    }
+    if (x < 0.0) {
+        f64 halfSum = (1.0 + x) * 0.5;
+        f64 rootOfSum = f64.sqrt(halfSum);
+        return PI - 2.0 * (rootOfSum + (arcsineRatio(halfSum) * rootOfSum - PI_OVER_2_LOW));
+    }
+    f64 half = (1.0 - x) * 0.5;
+    f64 root = f64.sqrt(half);
+    f64 rootHigh = clearLowWord(root);
+    f64 rootLow = (half - rootHigh * rootHigh) / (root + rootHigh);
+    return 2.0 * (rootHigh + (arcsineRatio(half) * root + rootLow));
+}
+
+export f64 atan(f64 x) {
+    f64 magnitude = f64.abs(x);
+    if (!(magnitude < TWO_POWER_66)) {
+        if (x != x) {
+            return x;
+        }
+        return f64.copysign(PI_OVER_2 + PI_OVER_2_LOW, x);
+    }
+    f64 reference = 0.0;
+    f64 referenceLow = 0.0;
+    f64 argument = x;
+    i32 isReduced = magnitude >= 0.4375;
+    if (isReduced) {
+        if (magnitude < 1.1875) {
+            if (magnitude < 0.6875) {
+                reference = ARCTANGENT_OF_HALF;
+                referenceLow = ARCTANGENT_OF_HALF_LOW;
+                argument = (2.0 * magnitude - 1.0) / (2.0 + magnitude);
+            } else {
+                reference = PI_OVER_4;
+                referenceLow = PI_OVER_4_LOW;
+                argument = (magnitude - 1.0) / (magnitude + 1.0);
+            }
+        } else if (magnitude < 2.4375) {
+            reference = ARCTANGENT_OF_ONE_AND_HALF;
+            referenceLow = ARCTANGENT_OF_ONE_AND_HALF_LOW;
+            argument = (magnitude - 1.5) / (1.0 + 1.5 * magnitude);
+        } else {
+            reference = PI_OVER_2;
+            referenceLow = PI_OVER_2_LOW;
+            argument = -1.0 / magnitude;
+        }
+    } else if (magnitude < TWO_POWER_MINUS_27) {
+        return x;
+    }
+    f64 square = argument * argument;
+    f64 fourth = square * square;
+    f64 evenTerms = square * (ARCTANGENT_0 + fourth * (ARCTANGENT_2 + fourth * (ARCTANGENT_4 + fourth * (ARCTANGENT_6 + fourth * (ARCTANGENT_8 + fourth * ARCTANGENT_10)))));
+    f64 oddTerms = fourth * (ARCTANGENT_1 + fourth * (ARCTANGENT_3 + fourth * (ARCTANGENT_5 + fourth * (ARCTANGENT_7 + fourth * ARCTANGENT_9))));
+    if (!isReduced) {
+        return argument - argument * (evenTerms + oddTerms);
+    }
+    return f64.copysign(reference - ((argument * (evenTerms + oddTerms) - referenceLow) - argument), x);
+}
+
+export f64 atan2(f64 y, f64 x) {
+    if (x != x || y != y) {
+        return x + y;
+    }
+    if (x == 1.0) {
+        return atan(y);
+    }
+    i32 isNegativeX = (u64.reinterpret(x) >> 63) != 0;
+    f64 magnitudeX = f64.abs(x);
+    f64 magnitudeY = f64.abs(y);
+    if (magnitudeY == 0.0) {
+        if (isNegativeX) {
+            return f64.copysign(PI, y);
+        }
+        return y;
+    }
+    if (magnitudeX == 0.0) {
+        return f64.copysign(PI_OVER_2, y);
+    }
+    if (magnitudeX == INFINITY) {
+        if (magnitudeY == INFINITY) {
+            if (isNegativeX) {
+                return f64.copysign(3.0 * PI_OVER_4, y);
+            }
+            return f64.copysign(PI_OVER_4, y);
+        }
+        if (isNegativeX) {
+            return f64.copysign(PI, y);
+        }
+        return f64.copysign(0.0, y);
+    }
+    if (magnitudeY == INFINITY) {
+        return f64.copysign(PI_OVER_2, y);
+    }
+    i32 exponentDifference = ((highWord(y) >> 20) & 0x7FF) - ((highWord(x) >> 20) & 0x7FF);
+    f64 angle = 0.0;
+    if (exponentDifference > 60) {
+        return f64.copysign(PI_OVER_2 + 0.5 * PI_LOW, y);
+    }
+    if (!(isNegativeX && exponentDifference < -60)) {
+        angle = atan(f64.abs(y / x));
+    }
+    if (isNegativeX) {
+        angle = PI - (angle - PI_LOW);
+    }
+    return f64.copysign(angle, y);
+}
+
+export f64 exp(f64 x) {
+    if (x != x) {
+        return x;
+    }
+    if (x > EXPONENTIAL_OVERFLOW) {
+        return INFINITY;
+    }
+    if (x < EXPONENTIAL_UNDERFLOW) {
+        return 0.0;
+    }
+    f64 magnitude = f64.abs(x);
+    f64 high = x;
+    f64 low = 0.0;
+    i32 exponent = 0;
+    if (magnitude > HALF_LOGARITHM_OF_2) {
+        if (magnitude < ONE_AND_HALF_LOGARITHMS_OF_2) {
+            exponent = 1;
+            if (x < 0.0) {
+                exponent = -1;
+            }
+        } else {
+            exponent = cast(i32, ONE_OVER_LOGARITHM_OF_2 * x + f64.copysign(0.5, x));
+        }
+        f64 count = cast(f64, exponent);
+        high = x - count * LOGARITHM_OF_2_HIGH;
+        low = count * LOGARITHM_OF_2_LOW;
+        x = high - low;
+    } else if (magnitude < TWO_POWER_MINUS_28) {
+        return 1.0 + x;
+    }
+    f64 square = x * x;
+    f64 series = x - square * (EXPONENTIAL_1 + square * (EXPONENTIAL_2 + square * (EXPONENTIAL_3 + square * (EXPONENTIAL_4 + square * EXPONENTIAL_5))));
+    if (exponent == 0) {
+        return 1.0 - ((x * series) / (series - 2.0) - x);
+    }
+    f64 result = 1.0 - ((low - (x * series) / (2.0 - series)) - high);
+    return scaleByPowerOfTwo(result, exponent);
+}
+
+export f64 log(f64 x) {
+    u64 bits = u64.reinterpret(x);
+    i32 exponent = 0;
+    if (bits < 0x0010000000000000 || (bits >> 63) != 0) {
+        if ((bits << 1) == 0) {
+            return -INFINITY;
+        }
+        if ((bits >> 63) != 0) {
+            return (x - x) / 0.0;
+        }
+        exponent = -54;
+        x *= TWO_POWER_54;
+        bits = u64.reinterpret(x);
+    } else if (bits >= 0x7FF0000000000000) {
+        return x;
+    }
+    i32 high = cast(i32, bits >> 32);
+    exponent += (high >> 20) - 1023;
+    high &= 0x000FFFFF;
+    i32 isUpperHalf = (high + 0x95F64) & 0x100000;
+    exponent += isUpperHalf >> 20;
+    u64 significandBits = (cast(u64, cast(u32, high | (isUpperHalf ^ 0x3FF00000))) << 32) | (bits & 0xFFFFFFFF);
+    f64 offset = f64.reinterpret(significandBits) - 1.0;
+    f64 halfSquare = 0.5 * offset * offset;
+    f64 ratio = offset / (2.0 + offset);
+    f64 square = ratio * ratio;
+    f64 fourth = square * square;
+    f64 evenTerms = fourth * (LOGARITHM_2 + fourth * (LOGARITHM_4 + fourth * LOGARITHM_6));
+    f64 oddTerms = square * (LOGARITHM_1 + fourth * (LOGARITHM_3 + fourth * (LOGARITHM_5 + fourth * LOGARITHM_7)));
+    f64 count = cast(f64, exponent);
+    return ratio * (halfSquare + (oddTerms + evenTerms)) + count * LOGARITHM_OF_2_LOW - halfSquare + offset + count * LOGARITHM_OF_2_HIGH;
+}
+
+// The base 2 logarithm of a finite magnitude above zero, as a sum of two parts.
+Pair binaryLogarithm(f64 magnitude) {
+    i32 exponent = 0;
+    i32 high = highWord(magnitude);
+    if (high < 0x00100000) {
+        magnitude *= TWO_POWER_53;
+        exponent = -53;
+        high = highWord(magnitude);
+    }
+    exponent += (high >> 20) - 0x3FF;
+    i32 fractionDigits = high & 0x000FFFFF;
+    high = fractionDigits | 0x3FF00000;
+    i32 interval = 0;
+    if (fractionDigits > 0x3988E) {
+        if (fractionDigits < 0xBB67A) {
+            interval = 1;
+        } else {
+            exponent += 1;
+            high -= 0x00100000;
+        }
+    }
+    magnitude = f64.reinterpret((cast(u64, cast(u32, high)) << 32) | (u64.reinterpret(magnitude) & 0xFFFFFFFF));
+    f64 center = 1.0;
+    f64 centerLogarithm = 0.0;
+    f64 centerLogarithmLow = 0.0;
+    if (interval == 1) {
+        center = 1.5;
+        centerLogarithm = BINARY_LOGARITHM_OF_ONE_AND_HALF_HIGH;
+        centerLogarithmLow = BINARY_LOGARITHM_OF_ONE_AND_HALF_LOW;
+    }
+    f64 difference = magnitude - center;
+    f64 reciprocal = 1.0 / (magnitude + center);
+    f64 ratio = difference * reciprocal;
+    f64 ratioHigh = clearLowWord(ratio);
+    f64 sumHigh = f64.reinterpret(cast(u64, cast(u32, ((high >> 1) | 0x20000000) + 0x00080000 + (interval << 18))) << 32);
+    f64 sumLow = magnitude - (sumHigh - center);
+    f64 ratioLow = reciprocal * ((difference - ratioHigh * sumHigh) - ratioHigh * sumLow);
+    f64 square = ratio * ratio;
+    f64 series = square * square * (POWER_LOGARITHM_1 + square * (POWER_LOGARITHM_2 + square * (POWER_LOGARITHM_3 + square * (POWER_LOGARITHM_4 + square * (POWER_LOGARITHM_5 + square * POWER_LOGARITHM_6)))));
+    series += ratioLow * (ratioHigh + ratio);
+    square = ratioHigh * ratioHigh;
+    f64 factorHigh = clearLowWord(3.0 + square + series);
+    f64 factorLow = series - ((factorHigh - 3.0) - square);
+    f64 productHigh = ratioHigh * factorHigh;
+    f64 productLow = ratioLow * factorHigh + factorLow * ratio;
+    f64 scaledHigh = clearLowWord(productHigh + productLow);
+    f64 scaledLow = productLow - (scaledHigh - productHigh);
+    f64 logarithmHigh = TWO_OVER_THREE_LOGARITHMS_OF_2_HIGH * scaledHigh;
+    f64 logarithmLow = TWO_OVER_THREE_LOGARITHMS_OF_2_LOW * scaledHigh + scaledLow * TWO_OVER_THREE_LOGARITHMS_OF_2 + centerLogarithmLow;
+    f64 count = cast(f64, exponent);
+    f64 resultHigh = clearLowWord(((logarithmHigh + logarithmLow) + centerLogarithm) + count);
+    return Pair.make(resultHigh, logarithmLow - (((resultHigh - count) - centerLogarithm) - logarithmHigh));
+}
+
+// sign times 2 to the power y times logarithm.
+f64 raiseTwo(f64 sign, f64 y, Pair logarithm) {
+    f64 yHigh = clearLowWord(y);
+    f64 productLow = (y - yHigh) * logarithm.high + y * logarithm.low;
+    f64 productHigh = yHigh * logarithm.high;
+    f64 total = productLow + productHigh;
+    if (total >= 1024.0) {
+        if (total > 1024.0 || productLow + POWER_OVERFLOW_MARGIN > total - productHigh) {
+            return sign * INFINITY;
+        }
+    } else if (total <= -1075.0) {
+        if (total < -1075.0 || productLow <= total - productHigh) {
+            return sign * 0.0;
+        }
+    }
+    i32 exponent = 0;
+    if (f64.abs(total) > 0.5) {
+        f64 rounded = f64.copysign(f64.floor(f64.abs(total) + 0.5), total);
+        exponent = cast(i32, rounded);
+        productHigh -= rounded;
+    }
+    f64 reducedHigh = clearLowWord(productLow + productHigh);
+    f64 leading = reducedHigh * LOGARITHM_OF_2_SPLIT_HIGH;
+    f64 trailing = (productLow - (reducedHigh - productHigh)) * LOGARITHM_OF_2 + reducedHigh * LOGARITHM_OF_2_SPLIT_LOW;
+    f64 argument = leading + trailing;
+    f64 argumentLow = trailing - (argument - leading);
+    f64 square = argument * argument;
+    f64 series = argument - square * (EXPONENTIAL_1 + square * (EXPONENTIAL_2 + square * (EXPONENTIAL_3 + square * (EXPONENTIAL_4 + square * EXPONENTIAL_5))));
+    f64 rest = (argument * series) / (series - 2.0) - (argumentLow + argument * argumentLow);
+    return sign * scaleByPowerOfTwo(1.0 - (rest - argument), exponent);
+}
+
+export f64 pow(f64 x, f64 y) {
+    if (y == 0.0 || x == 1.0) {
+        return 1.0;
+    }
+    if (x != x || y != y) {
+        return x + y;
+    }
+    f64 magnitude = f64.abs(x);
+    f64 magnitudeY = f64.abs(y);
+    i32 isNegativeX = (u64.reinterpret(x) >> 63) != 0;
+    i32 isNegativeY = y < 0.0;
+    i32 isOddInteger = 0;
+    i32 isInteger = magnitudeY >= TWO_POWER_53;
+    if (!isInteger && f64.trunc(y) == y) {
+        isInteger = 1;
+        isOddInteger = cast(i32, cast(i64, magnitudeY) & 1);
+    }
+    if (magnitudeY == INFINITY) {
+        if (magnitude == 1.0) {
+            return 1.0;
+        }
+        if ((magnitude > 1.0) != isNegativeY) {
+            return INFINITY;
+        }
+        return 0.0;
+    }
+    if (magnitudeY == 1.0) {
+        if (isNegativeY) {
+            return 1.0 / x;
+        }
+        return x;
+    }
+    if (y == 2.0) {
+        return x * x;
+    }
+    if (y == 0.5 && !isNegativeX) {
+        return f64.sqrt(x);
+    }
+    if (magnitude == INFINITY || magnitude == 0.0 || magnitude == 1.0) {
+        f64 special = magnitude;
+        if (isNegativeY) {
+            special = 1.0 / special;
+        }
+        if (isNegativeX) {
+            if (magnitude == 1.0 && !isInteger) {
+                return (x - x) / (x - x);
+            }
+            if (isOddInteger) {
+                special = -special;
+            }
+        }
+        return special;
+    }
+    if (isNegativeX && !isInteger) {
+        return (x - x) / (x - x);
+    }
+    f64 sign = 1.0;
+    if (isNegativeX && isOddInteger) {
+        sign = -1.0;
+    }
+    i32 highY = highWord(magnitudeY);
+    if (highY > 0x41E00000) {
+        i32 high = highWord(magnitude);
+        i32 isAboveOne = high >= 0x3FF00000;
+        if (highY > 0x43F00000 || high < 0x3FEFFFFF || high > 0x3FF00000) {
+            if (high > 0x3FF00000 || (highY > 0x43F00000 && isAboveOne)) {
+                isAboveOne = 1;
+            } else {
+                isAboveOne = 0;
+            }
+            if (isAboveOne != isNegativeY) {
+                return sign * INFINITY;
+            }
+            return sign * 0.0;
+        }
+    }
+    return raiseTwo(sign, y, binaryLogarithm(magnitude));
+}
+
+const f64 SMALLEST_NORMAL = 2.2250738585072014e-308;
+const f64 TWO_POWER_MINUS_1021 = 4.4501477170144028e-308;
+const f64 TWO_POWER_700 = 5.2601359015483735e210;
+const f64 TWO_POWER_510 = 3.3519519824856493e153;
+const f64 TWO_POWER_MINUS_450 = 3.4395525670743494e-136;
+const f64 TWO_POWER_MINUS_700 = 1.9010915662951598e-211;
+const f64 TWO_POWER_64 = 1.8446744073709552e19;
+const f64 TWO_POWER_28 = 268435456.0;
+const f64 TWO_POWER_MINUS_54 = 5.5511151231257827e-17;
+const f64 HALVES_SPLITTER = 134217729.0;
+const u64 SIGN_BIT = 0x8000000000000000;
+const u64 MAGNITUDE_BITS = 0x7FFFFFFFFFFFFFFF;
+const u64 INFINITY_BITS = 0x7FF0000000000000;
+const u64 FRACTION_BITS = 0x000FFFFFFFFFFFFF;
+const u64 IMPLICIT_BIT = 0x0010000000000000;
+
+const f64 SQUARE_ROOT_OF_2_MINUS_1 = 4.1421356237309515e-1;
+const f64 SQUARE_ROOT_OF_HALF_MINUS_1 = -2.9289321881345243e-1;
+const f64 EXPONENTIAL_SERIES_3 = 1.6666666666666666e-1;
+const f64 EXPONENTIAL_SERIES_4 = 4.1666666666666664e-2;
+const f64 EXPONENTIAL_SERIES_5 = 8.3333333333333332e-3;
+const f64 EXPONENTIAL_SERIES_6 = 1.3888888888888889e-3;
+const f64 EXPONENTIAL_SERIES_7 = 1.9841269841269841e-4;
+const f64 EXPONENTIAL_SERIES_8 = 2.4801587301587302e-5;
+const f64 EXPONENTIAL_SERIES_9 = 2.7557319223985893e-6;
+const f64 EXPONENTIAL_SERIES_10 = 2.7557319223985888e-7;
+const f64 EXPONENTIAL_SERIES_11 = 2.5052108385441720e-8;
+const f64 EXPONENTIAL_SERIES_12 = 2.0876756987868100e-9;
+const f64 EXPONENTIAL_SERIES_13 = 1.6059043836821613e-10;
+const f64 EXPONENTIAL_SERIES_14 = 1.1470745597729725e-11;
+const f64 EXPONENTIAL_SERIES_15 = 7.6471637318198164e-13;
+const f64 HYPERBOLIC_TANGENT_3 = -3.3333333333333331e-1;
+const f64 HYPERBOLIC_TANGENT_5 = 1.3333333333333333e-1;
+const f64 HYPERBOLIC_TANGENT_7 = -5.3968253968253971e-2;
+const f64 HYPERBOLIC_TANGENT_9 = 2.1869488536155203e-2;
+const f64 HYPERBOLIC_TANGENT_11 = -8.8632355299021973e-3;
+const f64 HYPERBOLIC_TANGENT_13 = 3.5921280365724811e-3;
+const f64 HYPERBOLIC_TANGENT_15 = -1.4558343870513183e-3;
+const f64 HYPERBOLIC_TANGENT_17 = 5.9002744094558595e-4;
+const f64 EXPONENTIAL_MINUS_ONE_FLOOR = -3.8816242111356935e1;
+const f64 EXPONENTIAL_MINUS_ONE_1 = -3.33333333333331316428e-2;
+const f64 EXPONENTIAL_MINUS_ONE_2 = 1.58730158725481460165e-3;
+const f64 EXPONENTIAL_MINUS_ONE_3 = -7.93650757867487942473e-5;
+const f64 EXPONENTIAL_MINUS_ONE_4 = 4.00821782732936239552e-6;
+const f64 EXPONENTIAL_MINUS_ONE_5 = -2.01099218183624371326e-7;
+const f64 HYPERBOLIC_OVERFLOW = 711.0;
+
+const f64 ONE_OVER_LOGARITHM_OF_2_HIGH = 1.44269504072144627571;
+const f64 ONE_OVER_LOGARITHM_OF_2_LOW = 1.67517131648865118353e-10;
+const f64 ONE_OVER_LOGARITHM_OF_10_HIGH = 4.34294481878168880939e-1;
+const f64 ONE_OVER_LOGARITHM_OF_10_LOW = 2.50829467116452752298e-11;
+const f64 DECIMAL_LOGARITHM_OF_2_HIGH = 3.01029995663611771306e-1;
+const f64 DECIMAL_LOGARITHM_OF_2_LOW = 3.69423907715893078616e-13;
+
+const f64 CUBE_ROOT_0 = 1.87595182427177009643;
+const f64 CUBE_ROOT_1 = -1.88497979543377169875;
+const f64 CUBE_ROOT_2 = 1.621429720105354466140;
+const f64 CUBE_ROOT_3 = -7.58397934778766047437e-1;
+const f64 CUBE_ROOT_4 = 1.45996192886612446982e-1;
+
+// The logarithm of a number is count times the logarithm of 2, plus high, plus low.
+struct LogarithmParts {
+    f64 high;
+    f64 low;
+    f64 count;
+}
+
+// e to the power of a number is high plus low, times 2 to the power exponent.
+struct ExponentialParts {
+    f64 high;
+    f64 low;
+    i32 exponent;
+}
+
+// x minus a whole multiple of y, with the sign of x and a magnitude below that of y; exact.
+export f64 fmod(f64 x, f64 y) {
+    u64 bitsX = u64.reinterpret(x);
+    u64 bitsY = u64.reinterpret(y) & MAGNITUDE_BITS;
+    u64 signX = bitsX & SIGN_BIT;
+    bitsX &= MAGNITUDE_BITS;
+    if (bitsY == 0 || bitsX >= INFINITY_BITS || bitsY > INFINITY_BITS) {
+        return (x * y) / (x * y);
+    }
+    if (bitsX < bitsY) {
+        return x;
+    }
+    u64 exponentX = bitsX >> 52;
+    u64 exponentY = bitsY >> 52;
+    u64 significandX = bitsX & FRACTION_BITS;
+    u64 significandY = bitsY & FRACTION_BITS;
+    if (exponentX == 0) {
+        exponentX = 1;
+    } else {
+        significandX |= IMPLICIT_BIT;
+    }
+    if (exponentY == 0) {
+        exponentY = 1;
+    } else {
+        significandY |= IMPLICIT_BIT;
+    }
+    u64 shift = exponentX - exponentY;
+    significandX %= significandY;
+    while (shift != 0 && significandX != 0) {
+        u64 step = shift;
+        if (step > 11) {
+            step = 11;
+        }
+        significandX = (significandX << step) % significandY;
+        shift -= step;
+    }
+    if (significandX == 0) {
+        return f64.reinterpret(signX);
+    }
+    u64 leading = u64.clz(significandX) - 11;
+    if (leading >= exponentY) {
+        leading = exponentY - 1;
+    }
+    return f64.reinterpret(((significandX << leading) + ((exponentY - leading - 1) << 52)) | signX);
+}
+
+// x minus the whole multiple of y that is nearest to x over y, the even one of two; exact.
+export f64 remainder(f64 x, f64 y) {
+    f64 magnitudeY = f64.abs(y);
+    if (!(f64.abs(x) < INFINITY) || !(magnitudeY > 0.0)) {
+        return (x * y) / (x * y);
+    }
+    f64 rest = f64.abs(x);
+    if (magnitudeY <= TWO_POWER_1023) {
+        rest = fmod(rest, magnitudeY + magnitudeY);
+    }
+    if (magnitudeY < TWO_POWER_MINUS_1021) {
+        if (rest + rest > magnitudeY) {
+            rest -= magnitudeY;
+            if (rest + rest >= magnitudeY) {
+                rest -= magnitudeY;
+            }
+        }
+    } else {
+        f64 half = 0.5 * magnitudeY;
+        if (rest > half) {
+            rest -= magnitudeY;
+            if (rest >= half) {
+                rest -= magnitudeY;
+            }
+        }
+    }
+    return f64.reinterpret(u64.reinterpret(rest) ^ (u64.reinterpret(x) & SIGN_BIT));
+}
+
+export f64 cbrt(f64 x) {
+    u64 bits = u64.reinterpret(x);
+    u64 signX = bits & SIGN_BIT;
+    u32 high = cast(u32, bits >> 32) & 0x7FFFFFFF;
+    if (high >= 0x7FF00000) {
+        return x + x;
+    }
+    if (high < 0x00100000) {
+        if ((bits << 1) == 0) {
+            return x;
+        }
+        high = (cast(u32, u64.reinterpret(x * TWO_POWER_54) >> 32) & 0x7FFFFFFF) / 3 + 696219795;
+    } else {
+        high = high / 3 + 715094163;
+    }
+    f64 root = f64.reinterpret((cast(u64, high) << 32) | signX);
+    f64 ratio = (root * root) * (root / x);
+    root *= (CUBE_ROOT_0 + ratio * (CUBE_ROOT_1 + ratio * CUBE_ROOT_2)) + ((ratio * ratio) * ratio) * (CUBE_ROOT_3 + ratio * CUBE_ROOT_4);
+    root = f64.reinterpret((u64.reinterpret(root) + 0x80000000) & 0xFFFFFFFFC0000000);
+    f64 quotient = x / (root * root);
+    return root + root * ((quotient - root) / (root + root + quotient));
+}
+
+export f64 exp2(f64 x) {
+    if (x != x) {
+        return x;
+    }
+    if (x >= 1024.0) {
+        return INFINITY;
+    }
+    if (x <= -1075.0) {
+        return 0.0;
+    }
+    return raiseTwo(1.0, x, Pair.make(1.0, 0.0));
+}
+
+export f64 expm1(f64 x) {
+    if (x != x) {
+        return x;
+    }
+    if (x > EXPONENTIAL_OVERFLOW) {
+        return INFINITY;
+    }
+    if (x < EXPONENTIAL_MINUS_ONE_FLOOR) {
+        return -1.0;
+    }
+    f64 magnitude = f64.abs(x);
+    f64 correction = 0.0;
+    i32 exponent = 0;
+    if (magnitude > HALF_LOGARITHM_OF_2) {
+        if (magnitude < ONE_AND_HALF_LOGARITHMS_OF_2) {
+            exponent = 1;
+            if (x < 0.0) {
+                exponent = -1;
+            }
+        } else {
+            exponent = cast(i32, ONE_OVER_LOGARITHM_OF_2 * x + f64.copysign(0.5, x));
+        }
+        f64 count = cast(f64, exponent);
+        f64 high = x - count * LOGARITHM_OF_2_HIGH;
+        f64 low = count * LOGARITHM_OF_2_LOW;
+        x = high - low;
+        correction = (high - x) - low;
+    } else if (magnitude < TWO_POWER_MINUS_54) {
+        return x;
+    }
+    f64 half = 0.5 * x;
+    f64 halfSquare = x * half;
+    f64 series = 1.0 + halfSquare * (EXPONENTIAL_MINUS_ONE_1 + halfSquare * (EXPONENTIAL_MINUS_ONE_2 + halfSquare * (EXPONENTIAL_MINUS_ONE_3 + halfSquare * (EXPONENTIAL_MINUS_ONE_4 + halfSquare * EXPONENTIAL_MINUS_ONE_5))));
+    f64 term = 3.0 - series * half;
+    f64 error = halfSquare * ((series - term) / (6.0 - x * term));
+    if (exponent == 0) {
+        return x - (x * error - halfSquare);
+    }
+    error = x * (error - correction) - correction;
+    error -= halfSquare;
+    if (exponent == -1) {
+        return 0.5 * (x - error) - 0.5;
+    }
+    if (exponent == 1) {
+        if (x < -0.25) {
+            return -2.0 * (error - (x + 0.5));
+        }
+        return 1.0 + 2.0 * (x - error);
+    }
+    if (exponent <= -2 || exponent > 56) {
+        return scaleByPowerOfTwo(1.0 - (error - x), exponent) - 1.0;
+    }
+    f64 power = f64.reinterpret(cast(u64, cast(u32, exponent + 1023)) << 52);
+    if (exponent < 20) {
+        f64 belowOne = f64.reinterpret(0x3FF0000000000000 - (0x0020000000000000 >> cast(u64, cast(u32, exponent))));
+        return (belowOne - (error - x)) * power;
+    }
+    f64 inverse = f64.reinterpret(cast(u64, cast(u32, 1023 - exponent)) << 52);
+    return (x - (error + inverse) + 1.0) * power;
+}
+
+// What log, log2 and log10 give outside the numbers above zero.
+f64 logarithmOutsideDomain(f64 x) {
+    if (x == 0.0) {
+        return -INFINITY;
+    }
+    if (x < 0.0) {
+        return (x - x) / 0.0;
+    }
+    return x;
+}
+
+// For a finite number above zero.
+LogarithmParts splitLogarithm(f64 x) {
+    i32 exponent = 0;
+    if (x < SMALLEST_NORMAL) {
+        x *= TWO_POWER_54;
+        exponent = -54;
+    }
+    u64 bits = u64.reinterpret(x);
+    u32 high = cast(u32, bits >> 32) + 0x00095F62;
+    exponent += cast(i32, high >> 20) - 0x3FF;
+    high = (high & 0x000FFFFF) + 0x3FE6A09E;
+    f64 offset = f64.reinterpret((cast(u64, high) << 32) | (bits & 0xFFFFFFFF)) - 1.0;
+    f64 halfSquare = 0.5 * offset * offset;
+    f64 ratio = offset / (2.0 + offset);
+    f64 square = ratio * ratio;
+    f64 fourth = square * square;
+    f64 evenTerms = fourth * (LOGARITHM_2 + fourth * (LOGARITHM_4 + fourth * LOGARITHM_6));
+    f64 oddTerms = square * (LOGARITHM_1 + fourth * (LOGARITHM_3 + fourth * (LOGARITHM_5 + fourth * LOGARITHM_7)));
+    f64 leading = clearLowWord(offset - halfSquare);
+    return LogarithmParts.make(leading, (offset - leading) - halfSquare + ratio * (halfSquare + (oddTerms + evenTerms)), cast(f64, exponent));
+}
+
+export f64 log2(f64 x) {
+    if (!(x > 0.0 && x < INFINITY)) {
+        return logarithmOutsideDomain(x);
+    }
+    LogarithmParts parts = splitLogarithm(x);
+    f64 scaledHigh = parts.high * ONE_OVER_LOGARITHM_OF_2_HIGH;
+    f64 scaledLow = (parts.low + parts.high) * ONE_OVER_LOGARITHM_OF_2_LOW + parts.low * ONE_OVER_LOGARITHM_OF_2_HIGH;
+    f64 total = parts.count + scaledHigh;
+    return (scaledLow + ((parts.count - total) + scaledHigh)) + total;
+}
+
+export f64 log10(f64 x) {
+    if (!(x > 0.0 && x < INFINITY)) {
+        return logarithmOutsideDomain(x);
+    }
+    LogarithmParts parts = splitLogarithm(x);
+    f64 scaledHigh = parts.high * ONE_OVER_LOGARITHM_OF_10_HIGH;
+    f64 countHigh = parts.count * DECIMAL_LOGARITHM_OF_2_HIGH;
+    f64 scaledLow = parts.count * DECIMAL_LOGARITHM_OF_2_LOW + (parts.low + parts.high) * ONE_OVER_LOGARITHM_OF_10_LOW + parts.low * ONE_OVER_LOGARITHM_OF_10_HIGH;
+    f64 total = countHigh + scaledHigh;
+    return (scaledLow + ((countHigh - total) + scaledHigh)) + total;
+}
+
+// The natural logarithm of 1 + x + tail; tail is far smaller than x and 0 unless x is above 2 to the power -28.
+f64 logarithmOfOnePlus(f64 x, f64 tail) {
+    if (!(x > -1.0)) {
+        if (x == -1.0) {
+            return -INFINITY;
+        }
+        return (x - x) / (x - x);
+    }
+    if (x == INFINITY) {
+        return x;
+    }
+    f64 offset = x;
+    f64 correction = 0.0;
+    f64 count = 0.0;
+    if (x < SQUARE_ROOT_OF_2_MINUS_1 && x > SQUARE_ROOT_OF_HALF_MINUS_1) {
+        if (f64.abs(x) < TWO_POWER_MINUS_53) {
+            return x;
+        }
+        if (tail != 0.0) {
+            correction = tail / (1.0 + x);
+        }
+    } else {
+        f64 sum = 1.0 + x;
+        u64 bits = u64.reinterpret(sum);
+        u32 high = cast(u32, bits >> 32) + 0x00095F62;
+        i32 exponent = cast(i32, high >> 20) - 0x3FF;
+        if (exponent < 54) {
+            if (exponent >= 2) {
+                correction = 1.0 - (sum - x);
+            } else {
+                correction = x - (sum - 1.0);
+            }
+            correction = (correction + tail) / sum;
+        }
+        high = (high & 0x000FFFFF) + 0x3FE6A09E;
+        offset = f64.reinterpret((cast(u64, high) << 32) | (bits & 0xFFFFFFFF)) - 1.0;
+        count = cast(f64, exponent);
+    }
+    f64 halfSquare = 0.5 * offset * offset;
+    f64 ratio = offset / (2.0 + offset);
+    f64 square = ratio * ratio;
+    f64 fourth = square * square;
+    f64 evenTerms = fourth * (LOGARITHM_2 + fourth * (LOGARITHM_4 + fourth * LOGARITHM_6));
+    f64 oddTerms = square * (LOGARITHM_1 + fourth * (LOGARITHM_3 + fourth * (LOGARITHM_5 + fourth * LOGARITHM_7)));
+    return ratio * (halfSquare + (oddTerms + evenTerms)) + (count * LOGARITHM_OF_2_LOW + correction) - halfSquare + offset + count * LOGARITHM_OF_2_HIGH;
+}
+
+// The part of left times right that product, the rounded result, left out.
+f64 productError(f64 left, f64 right, f64 product) {
+    f64 scaledLeft = left * HALVES_SPLITTER;
+    f64 leftHigh = scaledLeft - (scaledLeft - left);
+    f64 leftLow = left - leftHigh;
+    f64 scaledRight = right * HALVES_SPLITTER;
+    f64 rightHigh = scaledRight - (scaledRight - right);
+    f64 rightLow = right - rightHigh;
+    return ((leftHigh * rightHigh - product) + leftHigh * rightLow + leftLow * rightHigh) + leftLow * rightLow;
+}
+
+// The natural logarithm of 1 + x, exact for small x where 1 + x would lose its digits.
+export f64 log1p(f64 x) {
+    return logarithmOfOnePlus(x, 0.0);
+}
+
+// The natural logarithm of 2 times x, for a finite x above zero.
+f64 logarithmOfTwice(f64 x) {
+    LogarithmParts parts = splitLogarithm(x);
+    f64 count = parts.count + 1.0;
+    return ((parts.low + count * LOGARITHM_OF_2_LOW) + parts.high) + count * LOGARITHM_OF_2_HIGH;
+}
+
+// For a finite x of magnitude below 746.
+ExponentialParts splitExponential(f64 x) {
+    f64 count = f64.nearest(x * ONE_OVER_LOGARITHM_OF_2);
+    f64 leading = x - count * LOGARITHM_OF_2_HIGH;
+    f64 trailing = count * LOGARITHM_OF_2_LOW;
+    f64 rest = leading - trailing;
+    f64 restLow = (leading - rest) - trailing;
+    f64 square = rest * rest;
+    f64 squareLow = productError(rest, rest, square) + 2.0 * rest * restLow;
+    f64 series = EXPONENTIAL_SERIES_3 + rest * (EXPONENTIAL_SERIES_4 + rest * (EXPONENTIAL_SERIES_5 + rest * (EXPONENTIAL_SERIES_6 + rest * (EXPONENTIAL_SERIES_7 + rest * (EXPONENTIAL_SERIES_8 + rest * (EXPONENTIAL_SERIES_9 + rest * (EXPONENTIAL_SERIES_10 + rest * (EXPONENTIAL_SERIES_11 + rest * (EXPONENTIAL_SERIES_12 + rest * (EXPONENTIAL_SERIES_13 + rest * (EXPONENTIAL_SERIES_14 + rest * EXPONENTIAL_SERIES_15)))))))))));
+    f64 first = 1.0 + rest;
+    f64 firstLow = rest - (first - 1.0);
+    f64 half = 0.5 * square;
+    f64 second = first + half;
+    f64 low = ((half - (second - first)) + firstLow + restLow + 0.5 * squareLow) + rest * square * series;
+    f64 high = second + low;
+    return ExponentialParts.make(high, low - (high - second), cast(i32, count));
+}
+
+// Half of e to the power x plus direction times e to the power -x, for a finite x from 0 to
+// HYPERBOLIC_OVERFLOW; direction is 1 or -1.
+f64 hyperbolicSum(f64 x, f64 direction) {
+    ExponentialParts parts = splitExponential(x);
+    if (parts.exponent > 31) {
+        return scaleByPowerOfTwo(parts.high, parts.exponent - 1);
+    }
+    f64 numerator = f64.reinterpret(cast(u64, cast(u32, 1023 - 2 * parts.exponent)) << 52);
+    f64 inverse = numerator / parts.high;
+    f64 back = inverse * parts.high;
+    f64 inverseLow = (((numerator - back) - productError(inverse, parts.high, back)) - inverse * parts.low) / parts.high;
+    inverse *= direction;
+    f64 total = parts.high + inverse;
+    f64 totalLow = ((parts.high - total) + inverse) + (parts.low + direction * inverseLow);
+    return scaleByPowerOfTwo(total + totalLow, parts.exponent - 1);
+}
+
+export f64 sinh(f64 x) {
+    f64 magnitude = f64.abs(x);
+    if (magnitude < 0.125) {
+        if (magnitude < TWO_POWER_MINUS_26) {
+            return x;
+        }
+        f64 square = x * x;
+        return x + x * square * (EXPONENTIAL_SERIES_3 + square * (EXPONENTIAL_SERIES_5 + square * (EXPONENTIAL_SERIES_7 + square * (EXPONENTIAL_SERIES_9 + square * EXPONENTIAL_SERIES_11))));
+    }
+    if (!(magnitude <= HYPERBOLIC_OVERFLOW)) {
+        return x * INFINITY;
+    }
+    return f64.copysign(hyperbolicSum(magnitude, -1.0), x);
+}
+
+export f64 cosh(f64 x) {
+    f64 magnitude = f64.abs(x);
+    if (!(magnitude <= HYPERBOLIC_OVERFLOW)) {
+        return magnitude * INFINITY;
+    }
+    return hyperbolicSum(magnitude, 1.0);
+}
+
+export f64 tanh(f64 x) {
+    f64 magnitude = f64.abs(x);
+    if (magnitude < 0.125) {
+        if (magnitude < TWO_POWER_MINUS_28) {
+            return x;
+        }
+        f64 square = x * x;
+        return x + x * square * (HYPERBOLIC_TANGENT_3 + square * (HYPERBOLIC_TANGENT_5 + square * (HYPERBOLIC_TANGENT_7 + square * (HYPERBOLIC_TANGENT_9 + square * (HYPERBOLIC_TANGENT_11 + square * (HYPERBOLIC_TANGENT_13 + square * (HYPERBOLIC_TANGENT_15 + square * HYPERBOLIC_TANGENT_17)))))));
+    }
+    if (!(magnitude <= 20.0)) {
+        if (x != x) {
+            return x;
+        }
+        return f64.copysign(1.0, x);
+    }
+    ExponentialParts parts = splitExponential(magnitude + magnitude);
+    f64 unit = f64.reinterpret(cast(u64, cast(u32, 1023 - parts.exponent)) << 52);
+    f64 above = parts.high - unit;
+    f64 aboveLow = ((parts.high - above) - unit) + parts.low;
+    f64 below = parts.high + unit;
+    f64 belowLow = ((parts.high - below) + unit) + parts.low;
+    f64 quotient = above / below;
+    f64 back = quotient * below;
+    f64 rest = (((above - back) - productError(quotient, below, back)) + aboveLow) - quotient * belowLow;
+    return f64.copysign(quotient + rest / below, x);
+}
+
+// The square root of x times x plus addend, in two parts; addend is 1 or -1 and x is below 2 to the power 28.
+Pair rootOfShiftedSquare(f64 x, f64 addend) {
+    f64 square = x * x;
+    f64 sum = square + addend;
+    f64 back = sum - square;
+    f64 sumLow = ((square - (sum - back)) + (addend - back)) + productError(x, x, square);
+    f64 root = f64.sqrt(sum);
+    f64 rootSquare = root * root;
+    return Pair.make(root, (((sum - rootSquare) - productError(root, root, rootSquare)) + sumLow) / (root + root));
+}
+
+export f64 asinh(f64 x) {
+    f64 magnitude = f64.abs(x);
+    if (!(magnitude >= TWO_POWER_MINUS_28) || magnitude == INFINITY) {
+        return x;
+    }
+    f64 result = 0.0;
+    if (magnitude >= TWO_POWER_28) {
+        result = logarithmOfTwice(magnitude);
+    } else {
+        Pair root = rootOfShiftedSquare(magnitude, 1.0);
+        f64 total = root.high + magnitude;
+        result = logarithmOfOnePlus(total - 1.0, (magnitude - (total - root.high)) + root.low);
+    }
+    return f64.copysign(result, x);
+}
+
+export f64 acosh(f64 x) {
+    if (!(x > 1.0)) {
+        if (x == 1.0) {
+            return 0.0;
+        }
+        return (x - x) / (x - x);
+    }
+    if (x >= TWO_POWER_28) {
+        if (x == INFINITY) {
+            return x;
+        }
+        return logarithmOfTwice(x);
+    }
+    Pair root = rootOfShiftedSquare(x, -1.0);
+    f64 total = x + root.high;
+    return logarithmOfOnePlus(total - 1.0, (root.high - (total - x)) + root.low);
+}
+
+export f64 atanh(f64 x) {
+    f64 magnitude = f64.abs(x);
+    if (!(magnitude < 1.0)) {
+        if (magnitude == 1.0) {
+            return x / 0.0;
+        }
+        return (x - x) / (x - x);
+    }
+    if (magnitude < TWO_POWER_MINUS_28) {
+        return x;
+    }
+    f64 remaining = 1.0 - magnitude;
+    f64 remainingLow = (1.0 - remaining) - magnitude;
+    f64 twice = magnitude + magnitude;
+    f64 quotient = twice / remaining;
+    f64 back = quotient * remaining;
+    f64 quotientLow = (((twice - back) - productError(quotient, remaining, back)) - quotient * remainingLow) / remaining;
+    return f64.copysign(0.5 * logarithmOfOnePlus(quotient, quotientLow), x);
+}
+
+// The square root of x squared plus y squared; the squares are summed with their rounding
+// errors, and neither overflows nor vanishes unless the result does.
+export f64 hypot(f64 x, f64 y) {
+    u64 bitsX = u64.reinterpret(x) & MAGNITUDE_BITS;
+    u64 bitsY = u64.reinterpret(y) & MAGNITUDE_BITS;
+    if (bitsX < bitsY) {
+        u64 swapped = bitsX;
+        bitsX = bitsY;
+        bitsY = swapped;
+    }
+    f64 larger = f64.reinterpret(bitsX);
+    f64 smaller = f64.reinterpret(bitsY);
+    if (bitsY == INFINITY_BITS) {
+        return smaller;
+    }
+    if (bitsX >= INFINITY_BITS || bitsY == 0) {
+        return larger;
+    }
+    if ((bitsX >> 52) - (bitsY >> 52) > 64) {
+        return larger + smaller;
+    }
+    f64 scale = 1.0;
+    if (larger > TWO_POWER_510) {
+        scale = TWO_POWER_700;
+        larger *= TWO_POWER_MINUS_700;
+        smaller *= TWO_POWER_MINUS_700;
+    } else if (smaller < TWO_POWER_MINUS_450) {
+        scale = TWO_POWER_MINUS_700;
+        larger *= TWO_POWER_700;
+        smaller *= TWO_POWER_700;
+    }
+    f64 largerSquare = larger * larger;
+    f64 smallerSquare = smaller * smaller;
+    return scale * f64.sqrt(productError(smaller, smaller, smallerSquare) + productError(larger, larger, largerSquare) + smallerSquare + largerSquare);
+}
+
+// x to the whole power n. The product is carried in two parts with its binary exponent apart,
+// so the result is rounded once whatever n is.
+export f64 powi(f64 x, i32 n) {
+    if (n == 0) {
+        return 1.0;
+    }
+    if (n == 1) {
+        return x;
+    }
+    if (x != x) {
+        return x;
+    }
+    f64 sign = 1.0;
+    if ((u64.reinterpret(x) >> 63) != 0 && (n & 1) != 0) {
+        sign = -1.0;
+    }
+    f64 magnitude = f64.abs(x);
+    if (magnitude == 0.0 || magnitude == INFINITY) {
+        if (n < 0) {
+            return sign / magnitude;
+        }
+        return sign * magnitude;
+    }
+    i64 baseExponent = 0;
+    if (magnitude < SMALLEST_NORMAL) {
+        magnitude *= TWO_POWER_54;
+        baseExponent = -54;
+    }
+    u64 bits = u64.reinterpret(magnitude);
+    baseExponent += cast(i64, bits >> 52) - 1023;
+    f64 baseHigh = f64.reinterpret((bits & FRACTION_BITS) | 0x3FF0000000000000);
+    f64 baseLow = 0.0;
+    u32 remaining = cast(u32, n);
+    if (n < 0) {
+        remaining = 0 - remaining;
+        f64 significand = baseHigh;
+        baseHigh = 1.0 / significand;
+        f64 back = baseHigh * significand;
+        baseLow = ((1.0 - back) - productError(baseHigh, significand, back)) / significand;
+        baseExponent = -baseExponent;
+    }
+    f64 resultHigh = 1.0;
+    f64 resultLow = 0.0;
+    i64 resultExponent = 0;
+    while (true) {
+        if ((remaining & 1) != 0) {
+            f64 product = resultHigh * baseHigh;
+            f64 tail = productError(resultHigh, baseHigh, product) + (resultHigh * baseLow + resultLow * baseHigh);
+            f64 total = product + tail;
+            u64 totalExponent = u64.reinterpret(total) & INFINITY_BITS;
+            f64 unit = f64.reinterpret(0x7FE0000000000000 - totalExponent);
+            resultHigh = total * unit;
+            resultLow = (tail - (total - product)) * unit;
+            resultExponent += baseExponent + cast(i64, totalExponent >> 52) - 1023;
+        }
+        remaining >>= 1;
+        if (remaining == 0) {
+            break;
+        }
+        f64 square = baseHigh * baseHigh;
+        f64 squareTail = productError(baseHigh, baseHigh, square) + 2.0 * baseHigh * baseLow;
+        f64 squareTotal = square + squareTail;
+        u64 squareExponent = u64.reinterpret(squareTotal) & INFINITY_BITS;
+        f64 squareUnit = f64.reinterpret(0x7FE0000000000000 - squareExponent);
+        baseHigh = squareTotal * squareUnit;
+        baseLow = (squareTail - (squareTotal - square)) * squareUnit;
+        baseExponent = baseExponent + baseExponent + cast(i64, squareExponent >> 52) - 1023;
+    }
+    if (resultExponent > 1100) {
+        return sign * INFINITY;
+    }
+    if (resultExponent < -1100) {
+        return sign * 0.0;
+    }
+    return sign * scaleByPowerOfTwo(resultHigh + resultLow, cast(i32, resultExponent));
+}

@@ -1,0 +1,146 @@
+// agents.bokki: agents that each hold a goal and a short list of waypoints and walk along it.
+//
+// struct   AgentSet { count, waypointLimit, positions, goals, speeds, waypoints, waypointCounts, waypointCursors, states }
+// layout   positions and goals: POSITION_FLOATS per agent (x, y, height). waypoints: waypointLimit * POSITION_FLOATS
+//          per agent. states: STATE_… in the low byte, PATH_IS_COMPLETE when the waypoints reach the goal.
+// states   NEEDS_GOAL — arrived, wants a new goal.  NEEDS_PATH — has a goal but no way on (the stored part of a long
+//          path ran out, or a wall appeared).  WALKING — follows its waypoints.
+// exports  POSITION_FLOATS STATE_NEEDS_GOAL STATE_NEEDS_PATH STATE_WALKING STATE_MASK PATH_IS_COMPLETE
+//          initialize setPath isInsideWall advance
+//
+// Positions are stored as f32 and moved with f64 arithmetic in the same order as agents.js: both backends stay equal bit for bit.
+
+import arena "memory/arena.bokki";
+
+export const u32 POSITION_FLOATS = 3;
+export const u32 STATE_NEEDS_GOAL = 0;
+export const u32 STATE_NEEDS_PATH = 1;
+export const u32 STATE_WALKING = 2;
+export const u32 STATE_MASK = 0xFF;
+export const u32 PATH_IS_COMPLETE = 0x100;
+const f64 WALL_PROBE = 0.001;
+
+export struct AgentSet {
+    u32 count;
+    u32 waypointLimit;
+    f32* positions;
+    f32* goals;
+    f32* speeds;
+    f32* waypoints;
+    u32* waypointCounts;
+    u32* waypointCursors;
+    u32* states;
+}
+
+export void initialize(AgentSet* agents, u32 count, u32 waypointLimit) {
+    agents.count = count;
+    agents.waypointLimit = waypointLimit;
+    agents.positions = arena.allocateFloats(count * POSITION_FLOATS);
+    agents.goals = arena.allocateFloats(count * POSITION_FLOATS);
+    agents.speeds = arena.allocateFloats(count);
+    agents.waypoints = arena.allocateFloats(count * waypointLimit * POSITION_FLOATS);
+    agents.waypointCounts = arena.allocateUnsigned(count);
+    agents.waypointCursors = arena.allocateUnsigned(count);
+    agents.states = arena.allocateUnsigned(count);
+}
+
+// Gives an agent the path in points (POSITION_FLOATS each); the first point is where the agent stands and is left out.
+// A path longer than waypointLimit is cut; no point at all means no way was found.
+export void setPath(AgentSet* agents, u32 agent, f32* points, u32 pointCount) {
+    u32 limit = agents.waypointLimit;
+    u32 kept = 0;
+    if (pointCount > 0) {
+        kept = pointCount - 1;
+    }
+    u32 state = STATE_WALKING | PATH_IS_COMPLETE;
+    if (kept > limit) {
+        kept = limit;
+        state = STATE_WALKING;
+    }
+    if (kept == 0) {
+        state = STATE_NEEDS_PATH;
+        if (pointCount > 0) {
+            state = STATE_NEEDS_GOAL;
+        }
+    }
+    memory.copy(agents.waypoints + agent * limit * POSITION_FLOATS, points + POSITION_FLOATS, kept * POSITION_FLOATS * size(f32));
+    agents.waypointCounts[agent] = kept;
+    agents.waypointCursors[agent] = 0;
+    agents.states[agent] = state;
+}
+
+// 1 when the point lies inside a wall of the grid and not merely on its edge.
+export i32 isInsideWall(u8* cells, u32 width, f64 x, f64 y) {
+    u32 low = cast(u32, f64.floor(y - WALL_PROBE)) * width;
+    u32 high = cast(u32, f64.floor(y + WALL_PROBE)) * width;
+    u32 left = cast(u32, f64.floor(x - WALL_PROBE));
+    u32 right = cast(u32, f64.floor(x + WALL_PROBE));
+    return cells[low + left] == 0 && cells[low + right] == 0 && cells[high + left] == 0 && cells[high + right] == 0;
+}
+
+// Moves every walking agent along its waypoints and returns how many reached the end of theirs. With cells given,
+// an agent that would step into a wall stays where it is and waits for a new path.
+export u32 advance(AgentSet* agents, f64 deltaSeconds, u8* cells, u32 width) {
+    u32 count = agents.count;
+    u32 limit = agents.waypointLimit;
+    f32* positions = agents.positions;
+    f32* speeds = agents.speeds;
+    f32* waypoints = agents.waypoints;
+    u32* waypointCounts = agents.waypointCounts;
+    u32* waypointCursors = agents.waypointCursors;
+    u32* states = agents.states;
+    u32 arrivals = 0;
+    u32 agent = 0;
+    while (agent < count) {
+        u32 state = states[agent];
+        if ((state & STATE_MASK) != STATE_WALKING) {
+            agent += 1;
+            continue;
+        }
+        f32* position = positions + agent * POSITION_FLOATS;
+        f64 x = cast(f64, position[0]);
+        f64 y = cast(f64, position[1]);
+        f64 height = cast(f64, position[2]);
+        f64 remaining = cast(f64, speeds[agent]) * deltaSeconds;
+        u32 cursor = waypointCursors[agent];
+        u32 waypointCount = waypointCounts[agent];
+        f32* first = waypoints + agent * limit * POSITION_FLOATS;
+        while (cursor < waypointCount) {
+            f32* waypoint = first + cursor * POSITION_FLOATS;
+            f64 stepX = cast(f64, waypoint[0]) - x;
+            f64 stepY = cast(f64, waypoint[1]) - y;
+            f64 stepHeight = cast(f64, waypoint[2]) - height;
+            f64 distance = f64.sqrt(stepX * stepX + stepY * stepY + stepHeight * stepHeight);
+            if (distance > remaining) {
+                f64 fraction = remaining / distance;
+                x += stepX * fraction;
+                y += stepY * fraction;
+                height += stepHeight * fraction;
+                break;
+            }
+            x = cast(f64, waypoint[0]);
+            y = cast(f64, waypoint[1]);
+            height = cast(f64, waypoint[2]);
+            remaining -= distance;
+            cursor += 1;
+        }
+        if (cells != null && isInsideWall(cells, width, x, y) != 0) {
+            states[agent] = STATE_NEEDS_PATH;
+            agent += 1;
+            continue;
+        }
+        position[0] = cast(f32, x);
+        position[1] = cast(f32, y);
+        position[2] = cast(f32, height);
+        waypointCursors[agent] = cursor;
+        if (cursor >= waypointCount) {
+            states[agent] = STATE_NEEDS_PATH;
+            if ((state & PATH_IS_COMPLETE) != 0) {
+                states[agent] = STATE_NEEDS_GOAL;
+            }
+            arrivals += 1;
+        }
+        agent += 1;
+    }
+    return arrivals;
+}

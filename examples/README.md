@@ -1,0 +1,254 @@
+# CUPBOKKI examples
+
+[English](https://multteog.github.io/cupbokki/?lang=en) · [한국어](https://multteog.github.io/cupbokki/?lang=ko) · [日本語](https://multteog.github.io/cupbokki/?lang=ja) · [简体中文](https://multteog.github.io/cupbokki/?lang=zh-CN)
+
+The gallery, scene controls and benchmark pages share a language selector.
+A `lang` query parameter takes priority over the browser language. Changing
+language reloads the page, keeping URL options such as `variant` and `seed`.
+Live simulation state resets on reload.
+
+Every example runs one algorithm twice — bokki script compiled to WebAssembly, and
+JavaScript — and switches between the two while it runs. The status panel shows the
+time one simulation step takes, so the difference is visible on the same screen.
+
+No external libraries, no build step for JavaScript: WebGL2 and native ES modules.
+
+```
+node examples/tools/build.js [word…]     compile every example-*/*.bokki to .wasm, write examples.json
+node examples/tools/serve.js             http://127.0.0.1:8377/   (PORT=… to change)
+node examples/tools/bench.js [word…] [--counts 1000,4000] [--steps 300] [--warmup 60] [--seed 1] [--json file]
+```
+
+`CUPBOKKI=<path>` selects the compiler (default `../cupbokki.exe` on Windows, `cupbokki` elsewhere).
+
+## Folders
+
+```
+common/              data structures and math, bokki + JS pairs
+engine/core/         application loop, backend contract and switcher, wasm loader, input, cameras, picking, matrix
+engine/render/       renderer2d, renderer3d (WebGL2 instancing, light and shadow), image_blit, shaders
+engine/status/       status panel, benchmark core and page, page.css
+engine/<topic>/      algorithms shared by examples (physics, navigation, crowd, raycast), bokki + JS pairs
+example-<name>/      index.html · main.js · scene.js · scene.bokki → scene.wasm
+tools/               build, serve, bench, collect
+```
+
+`example-template/` (2D) and `example-template-3d/` are the patterns to copy.
+
+## The files of an example
+
+| file | holds | may use |
+| --- | --- | --- |
+| `scene.bokki` | the WASM backend: owns every buffer in linear memory, exports `step` and getters | `common/`, `engine/<topic>/`, standard modules |
+| `scene.js` | `export const sceneDefinition` — the JS backend, the wrapper around `scene.wasm`, counts, agreement | no DOM (Node imports it) |
+| `main.js` | `runExample({ definition, baseUrl: import.meta.url, setup })` — renderer, camera, extra controls | everything |
+| `index.html` | `<div id="stage"><canvas class="scene">`, `page.css`, `<title>` and `<meta name="description">` (shown in the list) | |
+
+### Importing bokki modules
+
+The build passes `--library examples/common --library examples/engine`. An import is
+looked for in the importing file's folder, then `common/`, then `engine/`, then among
+the compiler's standard modules:
+
+```
+import vector2 "math/vector2.bokki";      // examples/common/math/vector2.bokki
+import world   "physics/world2d.bokki";   // examples/engine/physics/world2d.bokki
+import heap    "heap.bokki";              // standard bump allocator
+```
+
+Every `*.bokki` directly inside an example folder is an entry file. Put modules that
+are only imported into a subfolder, or into `common/` / `engine/<topic>/`. Do not name
+a file in `common/` or `engine/` (top level) like a standard module.
+
+## The backend contract (`engine/core/backend.js`)
+
+```js
+backend = {
+  name: 'wasm' | 'js',
+  initialize(configuration),     // build the scene; deterministic in { count, seed, …example fields }
+  step(deltaSeconds),            // one fixed step — the only call that is timed
+  buffers: { name: TypedArray }, // backend-owned; read again every frame (WASM views are replaced when memory grows)
+  counts:  { name: number },     // live element counts
+  values:  { label: number },    // optional numbers shown in the status panel
+  stateBufferNames: [ … ],       // the buffers that together are the simulation state
+  exportState(),                 // → { buffers, scalars } — may be live views
+  importState(state),            // copy in, then rebuild what is derived
+  dispose(),
+}
+```
+
+Both backends keep their state in typed arrays of the same names, types and layouts.
+Switching is `target.initialize(configuration); target.importState(source.exportState())`.
+`createWasmBackend({ module, initialize, step, buffers, counts, values, stateBufferNames,
+exportScalars, importScalars, afterImport })` builds the WASM side from a description;
+its buffers are views onto `memory.buffer` and never copied.
+
+`sceneDefinition` = `{ name, title, entityLabel, counts, defaultCount, benchmarkCounts,
+fixedDeltaSeconds, configuration, wasmFile, createJsBackend(), createWasmBackend(module), agreement }`.
+
+`agreement` = `{ count, steps, buffers: { name: { absoluteTolerance, relativeTolerance, length?(backend) } }, compare?(first, second) }`.
+Both backends are initialized with the same configuration, the state of the first is
+copied into the second, both step `steps` times, then the buffers are compared.
+Simulations with events or chaos use few steps, or invariants in `compare`.
+
+## Instance layouts
+
+Colors are `0xRRGGBB` stored as one float (`packColor` in `engine/core/color.js`;
+`cast(f32, 0xRRGGBB)` in bokki script). `{ stride, offset, first }` (in floats / elements)
+let the fields sit inside a larger element or start later in the array.
+
+| renderer | primitive | constant | floats |
+| --- | --- | --- | --- |
+| 2D | rectangle | `RECTANGLE_INSTANCE_FLOATS = 6` | centerX, centerY, halfWidth, halfHeight, rotation (radians, counterclockwise), color |
+| 2D | circle | `CIRCLE_INSTANCE_FLOATS = 4` | centerX, centerY, radius, color |
+| 2D | line | `LINE_INSTANCE_FLOATS = 5` | startX, startY, endX, endY, color |
+| 2D | triangles | `TRIANGLE_VERTEX_FLOATS = 2` | x, y per vertex; one color and opacity per call; plain or indexed |
+| 3D | box, sphere | `SOLID_INSTANCE_FLOATS = 12` | position xyz, color · scale xyz (half extents / radii), unused · quaternion xyzw |
+| 3D | line | `LINE3D_INSTANCE_FLOATS = 8` | start xyz, color · end xyz, unused |
+| 3D | mesh | `MESH_VERTEX_FLOATS = 3` | x, y, z per vertex + index triples; shared normals and optional vertex colors are interpolated; use consistent winding |
+
+2D: `begin(camera, clearColor)`, `drawRectangles / drawCircles / drawLines / drawTriangles / drawIndexedTriangles / drawImage`, `end()`; draw order is call order.
+
+- Blending: every 2D draw call takes `blend: BLEND_NORMAL | BLEND_ADD` (`renderer2d.js`). Additive draws sum their light, which is what overlapping light polygons need.
+- Triangles: `drawTriangles(positions, vertexCount, color, { opacity, blend, colors })` and `drawIndexedTriangles(positions, vertexCount, indices, indexCount, color, { … })`; `colors` is one packed color float per vertex (`packColor`), interpolated across the triangle. A plain number in place of the options is the opacity.
+- Pixels: `drawImage(pixels, width, height, { filter, fit, opacity })` draws an RGBA8 buffer (rows top-down) over the whole canvas.
+  Without a 2D scene use `engine/render/image_blit.js`: `createImageRenderer(canvas)` → `draw(pixels, width, height, { filter: FILTER_NEAREST | FILTER_LINEAR, fit: FIT_CONTAIN | FIT_COVER | FIT_STRETCH, clearColor })`; `createImageBlit(gl)` is the same quad for an existing WebGL2 context. example-raycasting-3d shows its ray-traced image this way.
+
+3D: `setLight({ direction, ambient })`, `setSceneBounds(minimum, maximum)` (the shadow map is fitted to these),
+`setGround({ height, color })`, `createMesh()` → `mesh.update(positions, vertexCount, indices, indexCount, colors?)`,
+then per frame `begin(camera, clearColor)`, `drawBoxes / drawSpheres / drawMesh / drawLines`, `end()`.
+
+## Cameras and picking
+
+The canvas is whatever the status panel leaves, and it changes size when the panel is
+collapsed or the window is resized. Frame the scene from the canvas, never from fixed pixel
+offsets, and do it again in the `onResize(width, height)` hook of the example:
+
+- 2D: `camera.fit(left, bottom, right, top, aspectRatio, margin)`.
+- 3D: `camera.fitSphere(center, radius, aspectRatio, margin)` sets the distance so that the sphere is inside the view, whatever the aspect ratio.
+
+`engine/core/picking.js` turns the pointer into the world:
+`pointerRay(camera, pointer, canvas)` → `{ origin, direction }`;
+`intersectRayWithGround(ray, height)` → point or null;
+`intersectRayWithSurface(ray, surfaceHeightAt, { step, maximumDistance, floor })` marches the ray against a height function `(x, z, rayHeight)` → `{ point, distance }` or null;
+`onClick(input, handler, { button, tolerancePixels })` calls the handler for a press and release without a drag in between (so a click is not confused with orbiting).
+`camera3d.pickGround(x, y, width, height, groundHeight)` is the short form of the first two.
+
+## Variants
+
+A scene that is really several scenes (search algorithms, scenarios, a scene size)
+declares them in `sceneDefinition`:
+
+```js
+variantLabel: 'scenario',            // caption of the select in the panel
+defaultVariant: 'grid',              // optional; otherwise the first one
+variants: {
+  grid: {
+    label: 'uniform grid',
+    configuration: { mode: 1 },     // merged over sceneDefinition.configuration
+    defaultCount: 32768,            // optional, as are the next two
+    benchmarkCounts: [16384, 65536],
+    agreement: { count: 16384 },    // merged over sceneDefinition.agreement; null = no check
+  },
+},
+```
+
+`resolveVariant(definition, name)` (backend.js) gives the definition of one variant; the
+application, the benchmark page and the Node tools all go through it, so a variant is
+measured exactly as it is shown. The panel gets a select for the variants by itself; it
+shows “custom” when the configuration matches none. `listVariantNames`, `matchVariant`
+are exported too. A scene without `variants` has the single variant `default`.
+
+`snapCount(count, configuration)` in the definition rounds a requested count to one the
+scene can build (a square cloth, whole lights × rays, a 16:9 image); the count field, the
+`[` `]` keys, `?count=` and the benchmark all show the snapped count.
+
+Panel controls bound to a configuration field — `panel.addConfigurationSelect(field, label, choices)`,
+`addConfigurationSlider(field, label, { minimum, maximum, step })`,
+`addConfigurationCheckbox(field, label, [offValue, onValue])` — call `reconfigure` when
+used and follow the configuration when it changes from elsewhere (variant select, `?set.…`,
+`window.example.reconfigure`).
+
+| example | variants (first is the default unless marked) |
+| --- | --- |
+| pathfinding-2d | `grid`, `jump`, `mesh` |
+| crowd-2d | `crossing-4`, `crossing-2`, `circle-swap`, `evacuation`, `flocking` |
+| crowd-3d | `flock`, `terrain` |
+| raycasting-2d | `brute-force`, `grid` (default), `hierarchy`, `tile-map` |
+| raycasting-3d | `moving`, `still`, `moving-4k`, `moving-64k`, `moving-256k`, `still-256k` |
+
+## Page address parameters
+
+| parameter | meaning |
+| --- | --- |
+| `backend=js\|wasm` | backend active at start (default wasm) |
+| `count=N` · `seed=S` | entity count and seed at start |
+| `variant=name` | a declared variant of the scene; an unknown name shows the list |
+| `set.key=value` | overrides one configuration field (number, `true`/`false` or text), e.g. `set.raysPerLight=1024`; also in bench mode |
+| `paused=1` · `advance=N` | start paused · run N steps before the first frame (deterministic screenshots) |
+| `panel=0` | no status panel at all (`H` brings it back) |
+| `bench=1` | benchmark instead of the scene: result on `window.benchmarkResult` (`window.benchmarkStatus === 'done'`), as a table, and in the console as `BENCHMARK_RESULT {json}` |
+| `counts=1000,5000` · `steps=300` · `warmup=60` · `agreement=0` | benchmark options |
+
+Keys: `B` backend, `Space` pause, `N` one step while paused, `R` restart, `[` `]` entity count, `H` status panel.
+A running page exposes `window.example` (`setBackend`, `toggleBackend`, `setCount`, `setVariant`, `reconfigure`, `setPaused`, `advance`, `restart`, `status`);
+`status()` includes `variant`, `configuration` and the `values` of the backend.
+
+The status panel is a 300 px column at the left (`STATUS_PANEL_WIDTH_PIXELS`); the canvas takes the rest. `«`, the `» status`
+tab or `H` collapse and open it. Its rows are always in this order: backend, fps, step mean, step min · max, render, both
+backends and their ratio, entity count, then the values of the example, then its controls.
+`backend.values` and the `onStatus` hook are read when the panel refreshes (a few times per second), never per step, so
+a `values` getter may read from WASM memory without costing step time.
+
+## Measuring
+
+Step time is `performance.now()` around `backend.step()` only. Browsers coarsen that
+clock (Chrome 100 µs, Firefox 1 ms) unless the page is cross-origin isolated;
+`tools/serve.js` sends the isolation headers, which gives 5 µs in Chrome. The benchmark
+takes the mean from one timer pair around all timed steps; median and p95 come from
+per-step samples and are only as fine as the clock.
+
+## Tools
+
+| command | what it does |
+| --- | --- |
+| `node examples/tools/build.js [name…]` | compiles every `scene.bokki` to `scene.wasm`, writes `examples.json` (what `index.html` lists) |
+| `node examples/tools/bench.js [name…]` | benchmark and agreement check in Node, default variant; exit code 1 on disagreement |
+| `… bench.js crowd-2d --variant evacuation` · `--all-variants` · `--list-variants` | one variant, every variant, or just their names |
+| `… bench.js raycasting-2d --set raysPerLight=1024` | overrides a configuration field; also `--counts 1000,5000`, `--steps`, `--warmup`, `--seed`, `--no-agreement`, `--json file` |
+| `node examples/tools/collect.js [name…]` | every example in every variant, one after the other, into `examples/results.json`; `--steps`, `--warmup`, `--output file`, `--merge` |
+| `node examples/tools/serve.js` | static server with the isolation headers (`PORT=8410` to choose the port) |
+
+`collect.js` warns when the machine is busy before it starts and writes the measured load into the file; per example,
+variant and count it records median, mean and p95 of both backends, their ratio, the agreement result and the size of
+`scene.wasm`, with the time, the Node version and the processor. `index.html` shows the ratio of the default variant
+when `results.json` exists. `tools/benchmark_runner.js` is the shared core of `bench.js` and `collect.js`.
+
+Compiler options of one example go into an optional `build.json` beside its `scene.bokki`:
+
+```json
+{ "flags": ["--inline-limit", "256"] }
+```
+
+They are appended after the common options and before those of the `CUPBOKKI_FLAGS` environment variable; `build.js`
+prints them beside the module size.
+
+The one-line description and the “what is computed” line of the list come from `<meta name="description">` and
+`<meta name="computation">` in the `index.html` of the example.
+
+## Rendering
+
+The example server listens on 127.0.0.1 by default. Set CUPBOKKI_HOST to an explicit
+interface only when sharing the examples. PORT selects the port.
+
+The WebGL2 renderer accumulates area-weighted normals into reusable buffers. Keep
+vertices shared for soft surfaces and split them at sharp creases. It uses a 2048²
+filtered shadow map and a lower-detail sphere for shadows and batches of 512 or more.
+The renderer applies pastel tones without changing simulation buffers.
+
+For a synchronized timing run, open a scene with
+`?backend=wasm&paused=1&panel=0&seed=1` and call
+`window.example.benchmarkRender(5, 30)` in the console. Each iteration advances
+the scene by one step outside the timed region, then renders and reads one pixel
+to wait for GPU completion. Values are milliseconds, including synchronization.
+Reload before repeating. The live panel measures submission time separately.

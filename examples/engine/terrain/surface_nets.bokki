@@ -1,0 +1,175 @@
+// surface_nets.bokki: the surface of a scalar field as an indexed triangle mesh (naive surface nets); surface_nets.js is its mirror.
+//
+// vertices    x y z per vertex, one vertex in every cell the surface passes through, at the mean of the crossings on the
+//             cell's twelve edges; a cell is named by its corner with the lowest coordinates
+// colors      one float per vertex, from the palette by height
+// indices     two triangles around every lattice edge whose ends lie on different sides, joining the four cells at that edge
+// cellVertex  the vertex of every cell, or NO_VERTEX
+//
+// Corner k of a cell lies at (k & 1, (k >> 1) & 1, (k >> 2) & 1); bit k of the mask says corner k is solid.
+
+import heap "heap.bokki";
+import scalarField "scalar_field.bokki";
+
+export const u32 NO_VERTEX = 0xFFFFFFFF;
+export const u32 PALETTE_SIZE = 16;
+
+f32[16] palette = {
+    13219709.0, 11907953.0, 10530660.0, 9218904.0, 8037966.0, 7249228.0, 6394953.0, 5606214.0,
+    5736012.0, 6784345.0, 7767143.0, 8815477.0, 10459536.0, 12302255.0, 14079183.0, 15921902.0
+};
+
+export struct SurfaceMesh {
+    u32 vertexCount;
+    u32 indexCount;
+    u32 vertexCapacity;
+    u32 indexCapacity;
+    f32* vertices;
+    f32* colors;
+    u32* indices;
+    u32* cellVertex;
+}
+
+// Buffers from the heap for a field of sampleCount samples: one possible vertex per sample, four indices per sample.
+export void initialize(SurfaceMesh* mesh, u32 sampleCount) {
+    mesh.vertexCount = 0;
+    mesh.indexCount = 0;
+    mesh.vertexCapacity = sampleCount;
+    mesh.indexCapacity = sampleCount * 4;
+    mesh.vertices = cast(f32*, heap.allocate(sampleCount * 3 * size(f32), 16));
+    mesh.colors = cast(f32*, heap.allocate(sampleCount * size(f32), 16));
+    mesh.indices = cast(u32*, heap.allocate(sampleCount * 4 * size(u32), 16));
+    mesh.cellVertex = cast(u32*, heap.allocate(sampleCount * size(u32), 16));
+    if (mesh.vertices == null || mesh.colors == null || mesh.indices == null || mesh.cellVertex == null) {
+        unreachable();
+    }
+}
+
+u32 solidBit(f32 value, u32 bit) {
+    if (value > 0.0) {
+        return bit;
+    }
+    return 0;
+}
+
+void writeQuad(u32* target, u32 first, u32 second, u32 third, u32 fourth) {
+    target[0] = first;
+    target[1] = second;
+    target[2] = third;
+    target[3] = first;
+    target[4] = third;
+    target[5] = fourth;
+}
+
+// colorScale is palette steps per unit of height.
+export void build(SurfaceMesh* mesh, scalarField.ScalarField* field, f32 colorScale) {
+    u32 sizeX = field.sizeX;
+    u32 sizeY = field.sizeY;
+    u32 sizeZ = field.sizeZ;
+    f32 cellSize = field.cellSize;
+    f32* values = field.values;
+    f32* vertices = mesh.vertices;
+    f32* colors = mesh.colors;
+    u32* indices = mesh.indices;
+    u32* cellVertex = mesh.cellVertex;
+    u32 indexCapacity = mesh.indexCapacity;
+    u32 strideZ = sizeX * sizeY;
+    f32 lastColor = cast(f32, PALETTE_SIZE - 1);
+    u32 vertexCount = 0;
+    u32 indexCount = 0;
+    u32 z = 0;
+    while (z + 1 < sizeZ) {
+        u32 y = 0;
+        while (y + 1 < sizeY) {
+            u32 cell = (z * sizeY + y) * sizeX;
+            u32 x = 0;
+            while (x + 1 < sizeX) {
+                f32* corner = values + cell;
+                f32 value0 = corner[0];
+                f32 value1 = corner[1];
+                f32 value2 = corner[sizeX];
+                f32 value3 = corner[sizeX + 1];
+                f32 value4 = corner[strideZ];
+                f32 value5 = corner[strideZ + 1];
+                f32 value6 = corner[strideZ + sizeX];
+                f32 value7 = corner[strideZ + sizeX + 1];
+                u32 mask = solidBit(value0, 1) | solidBit(value1, 2) | solidBit(value2, 4) | solidBit(value3, 8)
+                    | solidBit(value4, 16) | solidBit(value5, 32) | solidBit(value6, 64) | solidBit(value7, 128);
+                if (mask == 0 || mask == 255) {
+                    cellVertex[cell] = NO_VERTEX;
+                } else {
+                    u32 alongX = (mask ^ (mask >> 1)) & 0x55;
+                    u32 alongY = (mask ^ (mask >> 2)) & 0x33;
+                    u32 alongZ = (mask ^ (mask >> 4)) & 0x0F;
+                    f32 sumX = 0.0;
+                    f32 sumY = 0.0;
+                    f32 sumZ = 0.0;
+                    f32 crossings = 0.0;
+                    if ((alongX & 1) != 0) { sumX += value0 / (value0 - value1); crossings += 1.0; }
+                    if ((alongX & 4) != 0) { sumX += value2 / (value2 - value3); sumY += 1.0; crossings += 1.0; }
+                    if ((alongX & 16) != 0) { sumX += value4 / (value4 - value5); sumZ += 1.0; crossings += 1.0; }
+                    if ((alongX & 64) != 0) { sumX += value6 / (value6 - value7); sumY += 1.0; sumZ += 1.0; crossings += 1.0; }
+                    if ((alongY & 1) != 0) { sumY += value0 / (value0 - value2); crossings += 1.0; }
+                    if ((alongY & 2) != 0) { sumY += value1 / (value1 - value3); sumX += 1.0; crossings += 1.0; }
+                    if ((alongY & 16) != 0) { sumY += value4 / (value4 - value6); sumZ += 1.0; crossings += 1.0; }
+                    if ((alongY & 32) != 0) { sumY += value5 / (value5 - value7); sumX += 1.0; sumZ += 1.0; crossings += 1.0; }
+                    if ((alongZ & 1) != 0) { sumZ += value0 / (value0 - value4); crossings += 1.0; }
+                    if ((alongZ & 2) != 0) { sumZ += value1 / (value1 - value5); sumX += 1.0; crossings += 1.0; }
+                    if ((alongZ & 4) != 0) { sumZ += value2 / (value2 - value6); sumY += 1.0; crossings += 1.0; }
+                    if ((alongZ & 8) != 0) { sumZ += value3 / (value3 - value7); sumX += 1.0; sumY += 1.0; crossings += 1.0; }
+                    f32 share = 1.0 / crossings;
+                    f32 height = (cast(f32, y) + sumY * share) * cellSize;
+                    f32* vertex = vertices + vertexCount * 3;
+                    vertex[0] = (cast(f32, x) + sumX * share) * cellSize;
+                    vertex[1] = height;
+                    vertex[2] = (cast(f32, z) + sumZ * share) * cellSize;
+                    colors[vertexCount] = palette[cast(u32, f32.min(f32.max(height * colorScale, 0.0), lastColor))];
+                    cellVertex[cell] = vertexCount;
+                    if (indexCount + 18 <= indexCapacity) {
+                        u32 solid = mask & 1;
+                        if ((alongX & 1) != 0 && y > 0 && z > 0) {
+                            u32 lowerX = cellVertex[cell - sizeX];
+                            u32 backX = cellVertex[cell - strideZ];
+                            u32 diagonalX = cellVertex[cell - sizeX - strideZ];
+                            if (solid != 0) {
+                                writeQuad(indices + indexCount, vertexCount, backX, diagonalX, lowerX);
+                            } else {
+                                writeQuad(indices + indexCount, vertexCount, lowerX, diagonalX, backX);
+                            }
+                            indexCount += 6;
+                        }
+                        if ((alongY & 1) != 0 && x > 0 && z > 0) {
+                            u32 leftY = cellVertex[cell - 1];
+                            u32 backY = cellVertex[cell - strideZ];
+                            u32 diagonalY = cellVertex[cell - 1 - strideZ];
+                            if (solid != 0) {
+                                writeQuad(indices + indexCount, vertexCount, leftY, diagonalY, backY);
+                            } else {
+                                writeQuad(indices + indexCount, vertexCount, backY, diagonalY, leftY);
+                            }
+                            indexCount += 6;
+                        }
+                        if ((alongZ & 1) != 0 && x > 0 && y > 0) {
+                            u32 leftZ = cellVertex[cell - 1];
+                            u32 lowerZ = cellVertex[cell - sizeX];
+                            u32 diagonalZ = cellVertex[cell - 1 - sizeX];
+                            if (solid != 0) {
+                                writeQuad(indices + indexCount, vertexCount, lowerZ, diagonalZ, leftZ);
+                            } else {
+                                writeQuad(indices + indexCount, vertexCount, leftZ, diagonalZ, lowerZ);
+                            }
+                            indexCount += 6;
+                        }
+                    }
+                    vertexCount += 1;
+                }
+                cell += 1;
+                x += 1;
+            }
+            y += 1;
+        }
+        z += 1;
+    }
+    mesh.vertexCount = vertexCount;
+    mesh.indexCount = indexCount;
+}

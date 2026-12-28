@@ -1,0 +1,45 @@
+// world2d.bokki: one time step of a World2 — the order in which the parts of the 2D physics run.
+//
+// exports  step(world, timeStep)   gravity, bounds, broadphase, narrowphase, world.iterations solver passes, positions
+//          kineticEnergy(world)    the sum of 0.5 * mass * speed² + 0.5 * inertia * spin² over the bodies that have mass
+
+import bodies "physics/body2d.bokki";
+import integration "physics/integration2d.bokki";
+import broadphase "physics/broadphase2d.bokki";
+import narrowphase "physics/narrowphase2d.bokki";
+import solver "physics/solver2d.bokki";
+
+export void step(bodies.World2* world, f32 timeStep) {
+    integration.integrateVelocities(world, timeStep);
+    bodies.refreshBounds(world);
+    broadphase.findPairs(world);
+    world.contactCount = 0;
+    narrowphase.collidePlanes(world);
+    narrowphase.collidePairs(world);
+    solver.prepareContacts(world, timeStep);
+    u32 iteration = 0;
+    while (iteration < world.iterations) {
+        solver.solveVelocities(world);
+        iteration += 1;
+    }
+    solver.storeVelocities(world);
+    integration.integratePositions(world, timeStep);
+}
+
+export f32 kineticEnergy(bodies.World2* world) {
+    f32 total = 0.0;
+    u32 count = world.count;
+    u32 index = 0;
+    while (index < count) {
+        f32 inverseMass = world.inverseMass[index];
+        if (inverseMass > 0.0) {
+            f32 velocityX = world.velocityX[index];
+            f32 velocityY = world.velocityY[index];
+            f32 spin = world.angularVelocity[index];
+            total += 0.5 * (velocityX * velocityX + velocityY * velocityY) / inverseMass
+                + 0.5 * spin * spin / world.inverseInertia[index];
+        }
+        index += 1;
+    }
+    return total;
+}

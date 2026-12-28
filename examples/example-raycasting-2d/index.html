@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ray casting 2D · visibility of many lights</title>
+<meta name="description" content="Hundreds of moving lights each cast a full circle of rays against thousands of wall segments: brute force with SIMD, grid walk, hierarchy or tile map, with a first-person strip view.">
+<meta name="computation" content="Every step: lights × rays against thousands of wall segments — brute force, grid walk, hierarchy or tile map.">
+<link rel="stylesheet" href="../engine/status/page.css">
+</head>
+<body>
+<div id="stage">
+  <canvas class="scene"></canvas>
+  <a class="page-back" href="../">examples</a>
+</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

@@ -1,0 +1,214 @@
+// matrix3.bokki: 3x3 matrices of f32 in memory, nine numbers column by column (element = column * 3 + row), as WebGL wants them.
+//
+// whole       identity copy multiply transpose determinant inverse
+// 3D          transform transformTranspose fromQuaternion
+// 2D          fromRotationTranslation transformPoint transformDirection
+//
+// A matrix is always given by an f32* to its first number. In JavaScript (matrix3.js) it is (array, offset): a
+// Float32Array and the index of the first number; vector and quaternion parameters are their numbers in order and a
+// vector result is written to (output, offset) given first.
+
+import vector2 "math/vector2.bokki";
+import vector3 "math/vector3.bokki";
+import quaternion "math/quaternion.bokki";
+
+export void identity(f32* target) {
+    target[0] = 1.0;
+    target[1] = 0.0;
+    target[2] = 0.0;
+    target[3] = 0.0;
+    target[4] = 1.0;
+    target[5] = 0.0;
+    target[6] = 0.0;
+    target[7] = 0.0;
+    target[8] = 1.0;
+}
+
+export void copy(f32* target, f32* source) {
+    f32 element0 = source[0];
+    f32 element1 = source[1];
+    f32 element2 = source[2];
+    f32 element3 = source[3];
+    f32 element4 = source[4];
+    f32 element5 = source[5];
+    f32 element6 = source[6];
+    f32 element7 = source[7];
+    f32 element8 = source[8];
+    target[0] = element0;
+    target[1] = element1;
+    target[2] = element2;
+    target[3] = element3;
+    target[4] = element4;
+    target[5] = element5;
+    target[6] = element6;
+    target[7] = element7;
+    target[8] = element8;
+}
+
+// target = left * right; target may be left or right.
+export void multiply(f32* target, f32* left, f32* right) {
+    f32 leftElement0 = left[0];
+    f32 leftElement1 = left[1];
+    f32 leftElement2 = left[2];
+    f32 leftElement3 = left[3];
+    f32 leftElement4 = left[4];
+    f32 leftElement5 = left[5];
+    f32 leftElement6 = left[6];
+    f32 leftElement7 = left[7];
+    f32 leftElement8 = left[8];
+    f32 rightElement0 = right[0];
+    f32 rightElement1 = right[1];
+    f32 rightElement2 = right[2];
+    f32 rightElement3 = right[3];
+    f32 rightElement4 = right[4];
+    f32 rightElement5 = right[5];
+    f32 rightElement6 = right[6];
+    f32 rightElement7 = right[7];
+    f32 rightElement8 = right[8];
+    target[0] = leftElement0 * rightElement0 + leftElement3 * rightElement1 + leftElement6 * rightElement2;
+    target[1] = leftElement1 * rightElement0 + leftElement4 * rightElement1 + leftElement7 * rightElement2;
+    target[2] = leftElement2 * rightElement0 + leftElement5 * rightElement1 + leftElement8 * rightElement2;
+    target[3] = leftElement0 * rightElement3 + leftElement3 * rightElement4 + leftElement6 * rightElement5;
+    target[4] = leftElement1 * rightElement3 + leftElement4 * rightElement4 + leftElement7 * rightElement5;
+    target[5] = leftElement2 * rightElement3 + leftElement5 * rightElement4 + leftElement8 * rightElement5;
+    target[6] = leftElement0 * rightElement6 + leftElement3 * rightElement7 + leftElement6 * rightElement8;
+    target[7] = leftElement1 * rightElement6 + leftElement4 * rightElement7 + leftElement7 * rightElement8;
+    target[8] = leftElement2 * rightElement6 + leftElement5 * rightElement7 + leftElement8 * rightElement8;
+}
+
+// target may be source.
+export void transpose(f32* target, f32* source) {
+    f32 element0 = source[0];
+    f32 element1 = source[1];
+    f32 element2 = source[2];
+    f32 element3 = source[3];
+    f32 element4 = source[4];
+    f32 element5 = source[5];
+    f32 element6 = source[6];
+    f32 element7 = source[7];
+    f32 element8 = source[8];
+    target[0] = element0;
+    target[1] = element3;
+    target[2] = element6;
+    target[3] = element1;
+    target[4] = element4;
+    target[5] = element7;
+    target[6] = element2;
+    target[7] = element5;
+    target[8] = element8;
+}
+
+export f32 determinant(f32* source) {
+    f32 element0 = source[0];
+    f32 element1 = source[1];
+    f32 element2 = source[2];
+    f32 element3 = source[3];
+    f32 element4 = source[4];
+    f32 element5 = source[5];
+    f32 element6 = source[6];
+    f32 element7 = source[7];
+    f32 element8 = source[8];
+    f32 cofactor0 = element4 * element8 - element7 * element5;
+    f32 cofactor1 = element7 * element2 - element1 * element8;
+    f32 cofactor2 = element1 * element5 - element4 * element2;
+    return element0 * cofactor0 + element3 * cofactor1 + element6 * cofactor2;
+}
+
+// Returns 0 and leaves target alone when the determinant is zero; target may be source.
+export i32 inverse(f32* target, f32* source) {
+    f32 element0 = source[0];
+    f32 element1 = source[1];
+    f32 element2 = source[2];
+    f32 element3 = source[3];
+    f32 element4 = source[4];
+    f32 element5 = source[5];
+    f32 element6 = source[6];
+    f32 element7 = source[7];
+    f32 element8 = source[8];
+    f32 cofactor0 = element4 * element8 - element7 * element5;
+    f32 cofactor1 = element7 * element2 - element1 * element8;
+    f32 cofactor2 = element1 * element5 - element4 * element2;
+    f32 volume = element0 * cofactor0 + element3 * cofactor1 + element6 * cofactor2;
+    if (volume == 0.0) {
+        return false;
+    }
+    f32 reciprocal = 1.0 / volume;
+    target[0] = cofactor0 * reciprocal;
+    target[1] = cofactor1 * reciprocal;
+    target[2] = cofactor2 * reciprocal;
+    target[3] = (element6 * element5 - element3 * element8) * reciprocal;
+    target[4] = (element0 * element8 - element6 * element2) * reciprocal;
+    target[5] = (element3 * element2 - element0 * element5) * reciprocal;
+    target[6] = (element3 * element7 - element6 * element4) * reciprocal;
+    target[7] = (element6 * element1 - element0 * element7) * reciprocal;
+    target[8] = (element0 * element4 - element3 * element1) * reciprocal;
+    return true;
+}
+
+// matrix * value
+export vector3.Vector3 transform(f32* matrix, vector3.Vector3 value) {
+    return vector3.Vector3.make(
+        matrix[0] * value.x + matrix[3] * value.y + matrix[6] * value.z,
+        matrix[1] * value.x + matrix[4] * value.y + matrix[7] * value.z,
+        matrix[2] * value.x + matrix[5] * value.y + matrix[8] * value.z);
+}
+
+// transpose(matrix) * value; for a rotation matrix this is the opposite rotation.
+export vector3.Vector3 transformTranspose(f32* matrix, vector3.Vector3 value) {
+    return vector3.Vector3.make(
+        matrix[0] * value.x + matrix[1] * value.y + matrix[2] * value.z,
+        matrix[3] * value.x + matrix[4] * value.y + matrix[5] * value.z,
+        matrix[6] * value.x + matrix[7] * value.y + matrix[8] * value.z);
+}
+
+// The rotation matrix of a unit quaternion.
+export void fromQuaternion(f32* target, quaternion.Quaternion rotation) {
+    f32 twiceX = rotation.x + rotation.x;
+    f32 twiceY = rotation.y + rotation.y;
+    f32 twiceZ = rotation.z + rotation.z;
+    f32 productXX = rotation.x * twiceX;
+    f32 productXY = rotation.x * twiceY;
+    f32 productXZ = rotation.x * twiceZ;
+    f32 productYY = rotation.y * twiceY;
+    f32 productYZ = rotation.y * twiceZ;
+    f32 productZZ = rotation.z * twiceZ;
+    f32 productWX = rotation.w * twiceX;
+    f32 productWY = rotation.w * twiceY;
+    f32 productWZ = rotation.w * twiceZ;
+    target[0] = 1.0 - (productYY + productZZ);
+    target[1] = productXY + productWZ;
+    target[2] = productXZ - productWY;
+    target[3] = productXY - productWZ;
+    target[4] = 1.0 - (productXX + productZZ);
+    target[5] = productYZ + productWX;
+    target[6] = productXZ + productWY;
+    target[7] = productYZ - productWX;
+    target[8] = 1.0 - (productXX + productYY);
+}
+
+// The 2D transform that turns by the angle with the given cosine and sine and then moves by translation.
+export void fromRotationTranslation(f32* target, f32 cosine, f32 sine, vector2.Vector2 translation) {
+    target[0] = cosine;
+    target[1] = sine;
+    target[2] = 0.0;
+    target[3] = -sine;
+    target[4] = cosine;
+    target[5] = 0.0;
+    target[6] = translation.x;
+    target[7] = translation.y;
+    target[8] = 1.0;
+}
+
+// Applies a 2D transform to a point.
+export vector2.Vector2 transformPoint(f32* matrix, vector2.Vector2 value) {
+    return vector2.Vector2.make(
+        matrix[0] * value.x + matrix[3] * value.y + matrix[6],
+        matrix[1] * value.x + matrix[4] * value.y + matrix[7]);
+}
+
+// Applies a 2D transform to a direction: no translation.
+export vector2.Vector2 transformDirection(f32* matrix, vector2.Vector2 value) {
+    return vector2.Vector2.make(
+        matrix[0] * value.x + matrix[3] * value.y,
+        matrix[1] * value.x + matrix[4] * value.y);
+}

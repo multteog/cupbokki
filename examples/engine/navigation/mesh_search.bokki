@@ -1,0 +1,189 @@
+// mesh_search.bokki: A* over the polygons of a navigation mesh, entering each polygon at the point of its portal nearest the straight line to the goal.
+//
+// struct   MeshSearch { capacity, costs, entryX, entryY, entryHeight, parents, parentLinks, states, corridorLinks, heap,
+//          generation, corridorLength, expandedCount, climbPenalty, portalMargin }
+// cost     the length in space of the way from entry point to entry point, plus climbPenalty for every unit of height
+//          gained or lost. An entry point keeps portalMargin away from the ends of its portal where the portal is long enough.
+// states   generation * 2 for an open polygon, generation * 2 + 1 for a closed one: nothing is cleared between searches.
+// exports  initialize findCorridor
+//
+// findCorridor returns 1 when the goal polygon was reached; corridorLinks then holds corridorLength links, start first.
+// All arithmetic is f64 in the same order as mesh_search.js, so both backends choose the same corridor.
+
+import arena "memory/arena.bokki";
+import indexed "collections/indexed_heap.bokki";
+import navigation "navigation/navigation_mesh.bokki";
+
+const u32 GENERATION_LIMIT = 0x7FFFFFF0;
+const f64 PARALLEL_LIMIT = 1.0e-9;
+
+export struct MeshSearch {
+    u32 capacity;
+    f64* costs;
+    f64* entryX;
+    f64* entryY;
+    f64* entryHeight;
+    u32* parents;
+    u32* parentLinks;
+    u32* states;
+    u32* corridorLinks;
+    indexed.IndexedHeap heap;
+    u32 generation;
+    u32 corridorLength;
+    u32 expandedCount;
+    f64 climbPenalty;
+    f64 portalMargin;
+}
+
+f64* allocateDoubles(u32 count) {
+    return cast(f64*, arena.allocateZeroed(count * size(f64), 16));
+}
+
+export void initialize(MeshSearch* search, u32 polygonCapacity, f64 climbPenalty, f64 portalMargin) {
+    search.capacity = polygonCapacity;
+    search.costs = allocateDoubles(polygonCapacity);
+    search.entryX = allocateDoubles(polygonCapacity);
+    search.entryY = allocateDoubles(polygonCapacity);
+    search.entryHeight = allocateDoubles(polygonCapacity);
+    search.parents = arena.allocateUnsigned(polygonCapacity);
+    search.parentLinks = arena.allocateUnsigned(polygonCapacity);
+    search.states = arena.allocateUnsigned(polygonCapacity);
+    search.corridorLinks = arena.allocateUnsigned(polygonCapacity);
+    f32* keys = arena.allocateFloats(polygonCapacity);
+    u32* items = arena.allocateUnsigned(polygonCapacity);
+    u32* positions = arena.allocateUnsigned(polygonCapacity);
+    indexed.initialize(&search.heap, keys, items, positions, polygonCapacity, polygonCapacity);
+    search.generation = 0;
+    search.corridorLength = 0;
+    search.expandedCount = 0;
+    search.climbPenalty = climbPenalty;
+    search.portalMargin = portalMargin;
+}
+
+export i32 findCorridor(MeshSearch* search, navigation.NavigationMesh* mesh, u32 startPolygon, f64 startX, f64 startY, f64 startHeight, u32 goalPolygon, f64 goalX, f64 goalY, f64 goalHeight) {
+    u32* polygonFirstLink = mesh.polygonFirstLink;
+    u32* linkTargets = mesh.linkTargets;
+    f32* linkPortals = mesh.linkPortals;
+    f64* costs = search.costs;
+    f64* entryX = search.entryX;
+    f64* entryY = search.entryY;
+    f64* entryHeight = search.entryHeight;
+    u32* parents = search.parents;
+    u32* parentLinks = search.parentLinks;
+    u32* states = search.states;
+    indexed.IndexedHeap* heap = &search.heap;
+    f64 climbPenalty = search.climbPenalty;
+    f64 portalMargin = search.portalMargin;
+    if (search.generation >= GENERATION_LIMIT) {
+        memory.fill(states, 0, search.capacity * size(u32));
+        search.generation = 0;
+    }
+    search.generation += 1;
+    u32 openState = search.generation << 1;
+    u32 closedState = openState | 1;
+    u32 expanded = 0;
+    i32 found = false;
+
+    indexed.clear(heap);
+    costs[startPolygon] = 0.0;
+    entryX[startPolygon] = startX;
+    entryY[startPolygon] = startY;
+    entryHeight[startPolygon] = startHeight;
+    parents[startPolygon] = startPolygon;
+    states[startPolygon] = openState;
+    indexed.pushOrDecrease(heap, 0.0, startPolygon);
+
+    while (heap.count > 0) {
+        u32 current = indexed.pop(heap);
+        if (current == goalPolygon) {
+            found = true;
+            break;
+        }
+        states[current] = closedState;
+        expanded += 1;
+        f64 cost = costs[current];
+        f64 fromX = entryX[current];
+        f64 fromY = entryY[current];
+        f64 fromHeight = entryHeight[current];
+        f64 towardX = goalX - fromX;
+        f64 towardY = goalY - fromY;
+        u32 link = polygonFirstLink[current];
+        u32 lastLink = polygonFirstLink[current + 1];
+        while (link < lastLink) {
+            u32 target = linkTargets[link];
+            u32 state = states[target];
+            if (state == closedState) {
+                link += 1;
+                continue;
+            }
+            f32* portal = linkPortals + link * navigation.PORTAL_FLOATS;
+            f64 leftX = cast(f64, portal[0]);
+            f64 leftY = cast(f64, portal[1]);
+            f64 leftHeight = cast(f64, portal[2]);
+            f64 alongX = cast(f64, portal[3]) - leftX;
+            f64 alongY = cast(f64, portal[4]) - leftY;
+            f64 lengthSquared = alongX * alongX + alongY * alongY;
+            f64 margin = portalMargin / f64.sqrt(lengthSquared);
+            if (margin > 0.5) {
+                margin = 0.5;
+            }
+            f64 denominator = towardX * alongY - towardY * alongX;
+            f64 fraction = 0.0;
+            if (f64.abs(denominator) > PARALLEL_LIMIT) {
+                fraction = ((leftX - fromX) * towardY - (leftY - fromY) * towardX) / denominator;
+            } else {
+                fraction = ((fromX - leftX) * alongX + (fromY - leftY) * alongY) / lengthSquared;
+            }
+            if (fraction < margin) {
+                fraction = margin;
+            }
+            if (fraction > 1.0 - margin) {
+                fraction = 1.0 - margin;
+            }
+            f64 pointX = leftX + fraction * alongX;
+            f64 pointY = leftY + fraction * alongY;
+            f64 pointHeight = leftHeight + fraction * (cast(f64, portal[5]) - leftHeight);
+            f64 stepX = pointX - fromX;
+            f64 stepY = pointY - fromY;
+            f64 climb = pointHeight - fromHeight;
+            f64 newCost = cost + f64.sqrt(stepX * stepX + stepY * stepY + climb * climb) + climbPenalty * f64.abs(climb);
+            if (state != openState || newCost < costs[target]) {
+                costs[target] = newCost;
+                entryX[target] = pointX;
+                entryY[target] = pointY;
+                entryHeight[target] = pointHeight;
+                parents[target] = current;
+                parentLinks[target] = link;
+                states[target] = openState;
+                f64 remainingX = goalX - pointX;
+                f64 remainingY = goalY - pointY;
+                f64 remainingHeight = goalHeight - pointHeight;
+                f64 remaining = f64.sqrt(remainingX * remainingX + remainingY * remainingY + remainingHeight * remainingHeight);
+                indexed.pushOrDecrease(heap, cast(f32, newCost + remaining), target);
+            }
+            link += 1;
+        }
+    }
+    indexed.clear(heap);
+    search.expandedCount += expanded;
+    search.corridorLength = 0;
+    if (!found) {
+        return 0;
+    }
+    u32* corridorLinks = search.corridorLinks;
+    u32 length = 0;
+    u32 polygon = goalPolygon;
+    while (polygon != startPolygon) {
+        polygon = parents[polygon];
+        length += 1;
+    }
+    u32 slot = length;
+    polygon = goalPolygon;
+    while (slot > 0) {
+        slot -= 1;
+        corridorLinks[slot] = parentLinks[polygon];
+        polygon = parents[polygon];
+    }
+    search.corridorLength = length;
+    return 1;
+}

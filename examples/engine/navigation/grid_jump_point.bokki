@@ -1,0 +1,211 @@
+// grid_jump_point.bokki: jump point search on the cells of a GridSearch — the same cheapest cost as A*, with far fewer cells opened.
+//
+// Every free cell costs the same here: cell weights are ignored. A diagonal step needs both cells beside it free, as in
+// grid_search, so the pruning rules are those of the variant without corner cutting. Steps are cell-index offsets
+// (1, width and their negatives, wrapped around as u32).
+// exports  jumpStraight jumpDiagonal findPath
+//
+// findPath returns the number of jump points and leaves them, start first, in search.path; between two of them the
+// way is one straight or diagonal line.
+
+import grid "navigation/grid_search.bokki";
+import quad "navigation/quad_heap.bokki";
+
+// Runs along a row or column until a cell with a forced neighbor or the goal; side is the offset across the run.
+export u32 jumpStraight(u8* cells, u32 firstCell, u32 step, u32 side, u32 goalCell) {
+    u32 cell = firstCell;
+    while (true) {
+        if (cells[cell] == 0) {
+            return grid.ABSENT;
+        }
+        if (cell == goalCell) {
+            return cell;
+        }
+        if (cells[cell - side] != 0 && cells[cell - step - side] == 0) {
+            return cell;
+        }
+        if (cells[cell + side] != 0 && cells[cell - step + side] == 0) {
+            return cell;
+        }
+        cell += step;
+    }
+    return grid.ABSENT;
+}
+
+// Runs along a diagonal until a cell from which a straight run finds a jump point, or the goal.
+export u32 jumpDiagonal(u8* cells, u32 firstCell, u32 stepX, u32 stepY, u32 goalCell) {
+    u32 cell = firstCell;
+    while (true) {
+        if (cells[cell] == 0) {
+            return grid.ABSENT;
+        }
+        if (cell == goalCell) {
+            return cell;
+        }
+        if (jumpStraight(cells, cell + stepX, stepX, stepY, goalCell) != grid.ABSENT) {
+            return cell;
+        }
+        if (jumpStraight(cells, cell + stepY, stepY, stepX, goalCell) != grid.ABSENT) {
+            return cell;
+        }
+        if (cells[cell + stepX] == 0 || cells[cell + stepY] == 0) {
+            return grid.ABSENT;
+        }
+        cell += stepX + stepY;
+    }
+    return grid.ABSENT;
+}
+
+u32 gap(u32 first, u32 second) {
+    return u32.max(first, second) - u32.min(first, second);
+}
+
+void reach(grid.GridSearch* search, u32 openState, u32 current, u32 jumpCell, u32 stepCost, u32 goalX, u32 goalY) {
+    if (jumpCell == grid.ABSENT) {
+        return;
+    }
+    u32 width = search.width;
+    u32* nodes = search.nodes;
+    u32 jumpY = jumpCell / width;
+    u32 jumpX = jumpCell - jumpY * width;
+    u32 position = nodes[current * grid.NODE_FIELDS + 3];
+    u32 steps = gap(jumpX, position & 0xFFFF);
+    if (steps == 0) {
+        steps = gap(jumpY, position >> 16);
+    }
+    grid.relax(&search.heap, nodes, openState, current, jumpCell, nodes[current * grid.NODE_FIELDS] + steps * stepCost, jumpX, jumpY, goalX, goalY);
+}
+
+i32 sign(i32 value) {
+    if (value > 0) {
+        return 1;
+    }
+    if (value < 0) {
+        return -1;
+    }
+    return 0;
+}
+
+export u32 findPath(grid.GridSearch* search, u32 startCell, u32 goalCell) {
+    u8* cells = search.cells;
+    u32 width = search.width;
+    u32 back = 0 - width;
+    u32* nodes = search.nodes;
+    quad.QuadHeap* heap = &search.heap;
+    u32 openState = grid.beginSearch(search);
+    u32 closedState = openState | 1;
+    u32 goalX = goalCell % width;
+    u32 goalY = goalCell / width;
+    u32 expanded = 0;
+    i32 found = false;
+
+    grid.relax(heap, nodes, openState, startCell, startCell, 0, startCell % width, startCell / width, goalX, goalY);
+
+    while (heap.count > 0) {
+        u32 current = quad.pop(heap);
+        u32* node = nodes + current * grid.NODE_FIELDS;
+        if (node[2] == closedState) {
+            continue;
+        }
+        if (current == goalCell) {
+            found = true;
+            break;
+        }
+        node[2] = closedState;
+        expanded += 1;
+        u32 position = node[3];
+        u32 parentPosition = nodes[node[1] * grid.NODE_FIELDS + 3];
+        i32 directionX = sign(cast(i32, position & 0xFFFF) - cast(i32, parentPosition & 0xFFFF));
+        i32 directionY = sign(cast(i32, position >> 16) - cast(i32, parentPosition >> 16));
+        u32 stepX = cast(u32, directionX);
+        u32 stepY = cast(u32, directionY) * width;
+        if (directionX != 0 && directionY != 0) {
+            i32 openX = cells[current + stepX] != 0;
+            i32 openY = cells[current + stepY] != 0;
+            if (openY) {
+                reach(search, openState, current, jumpStraight(cells, current + stepY, stepY, 1, goalCell), grid.STRAIGHT_COST, goalX, goalY);
+            }
+            if (openX) {
+                reach(search, openState, current, jumpStraight(cells, current + stepX, stepX, width, goalCell), grid.STRAIGHT_COST, goalX, goalY);
+            }
+            if (openX && openY) {
+                reach(search, openState, current, jumpDiagonal(cells, current + stepX + stepY, stepX, stepY, goalCell), grid.DIAGONAL_COST, goalX, goalY);
+            }
+        } else if (directionX != 0) {
+            i32 openAheadX = cells[current + stepX] != 0;
+            i32 openBelow = cells[current + width] != 0;
+            i32 openAbove = cells[current - width] != 0;
+            if (openAheadX) {
+                reach(search, openState, current, jumpStraight(cells, current + stepX, stepX, width, goalCell), grid.STRAIGHT_COST, goalX, goalY);
+                if (openBelow) {
+                    reach(search, openState, current, jumpDiagonal(cells, current + stepX + width, stepX, width, goalCell), grid.DIAGONAL_COST, goalX, goalY);
+                }
+                if (openAbove) {
+                    reach(search, openState, current, jumpDiagonal(cells, current + stepX - width, stepX, back, goalCell), grid.DIAGONAL_COST, goalX, goalY);
+                }
+            }
+            if (openBelow) {
+                reach(search, openState, current, jumpStraight(cells, current + width, width, 1, goalCell), grid.STRAIGHT_COST, goalX, goalY);
+            }
+            if (openAbove) {
+                reach(search, openState, current, jumpStraight(cells, current - width, back, 1, goalCell), grid.STRAIGHT_COST, goalX, goalY);
+            }
+        } else if (directionY != 0) {
+            i32 openAheadY = cells[current + stepY] != 0;
+            i32 openRight = cells[current + 1] != 0;
+            i32 openLeft = cells[current - 1] != 0;
+            if (openAheadY) {
+                reach(search, openState, current, jumpStraight(cells, current + stepY, stepY, 1, goalCell), grid.STRAIGHT_COST, goalX, goalY);
+                if (openRight) {
+                    reach(search, openState, current, jumpDiagonal(cells, current + stepY + 1, 1, stepY, goalCell), grid.DIAGONAL_COST, goalX, goalY);
+                }
+                if (openLeft) {
+                    reach(search, openState, current, jumpDiagonal(cells, current + stepY - 1, 0xFFFFFFFF, stepY, goalCell), grid.DIAGONAL_COST, goalX, goalY);
+                }
+            }
+            if (openRight) {
+                reach(search, openState, current, jumpStraight(cells, current + 1, 1, width, goalCell), grid.STRAIGHT_COST, goalX, goalY);
+            }
+            if (openLeft) {
+                reach(search, openState, current, jumpStraight(cells, current - 1, 0xFFFFFFFF, width, goalCell), grid.STRAIGHT_COST, goalX, goalY);
+            }
+        } else {
+            i32 openWest = cells[current - 1] != 0;
+            i32 openEast = cells[current + 1] != 0;
+            i32 openNorth = cells[current - width] != 0;
+            i32 openSouth = cells[current + width] != 0;
+            if (openWest) {
+                reach(search, openState, current, jumpStraight(cells, current - 1, 0xFFFFFFFF, width, goalCell), grid.STRAIGHT_COST, goalX, goalY);
+            }
+            if (openEast) {
+                reach(search, openState, current, jumpStraight(cells, current + 1, 1, width, goalCell), grid.STRAIGHT_COST, goalX, goalY);
+            }
+            if (openNorth) {
+                reach(search, openState, current, jumpStraight(cells, current - width, back, 1, goalCell), grid.STRAIGHT_COST, goalX, goalY);
+            }
+            if (openSouth) {
+                reach(search, openState, current, jumpStraight(cells, current + width, width, 1, goalCell), grid.STRAIGHT_COST, goalX, goalY);
+            }
+            if (openWest && openNorth) {
+                reach(search, openState, current, jumpDiagonal(cells, current - width - 1, 0xFFFFFFFF, back, goalCell), grid.DIAGONAL_COST, goalX, goalY);
+            }
+            if (openEast && openNorth) {
+                reach(search, openState, current, jumpDiagonal(cells, current - width + 1, 1, back, goalCell), grid.DIAGONAL_COST, goalX, goalY);
+            }
+            if (openWest && openSouth) {
+                reach(search, openState, current, jumpDiagonal(cells, current + width - 1, 0xFFFFFFFF, width, goalCell), grid.DIAGONAL_COST, goalX, goalY);
+            }
+            if (openEast && openSouth) {
+                reach(search, openState, current, jumpDiagonal(cells, current + width + 1, 1, width, goalCell), grid.DIAGONAL_COST, goalX, goalY);
+            }
+        }
+    }
+    quad.clear(heap);
+    search.expandedCount += expanded;
+    if (!found) {
+        search.pathCost = 0;
+        return 0;
+    }
+    search.pathCost = nodes[goalCell * grid.NODE_FIELDS];
+    return grid.reconstruct(search, startCell, goalCell);
+}

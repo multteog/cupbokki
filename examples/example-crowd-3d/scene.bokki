@@ -1,0 +1,136 @@
+// scene.bokki: the WebAssembly backend of the 3D crowd example — either a flock in space (engine/crowd/flock3.bokki) or a crowd walking on uneven ground (planar_crowd.bokki on a height field), chosen when the host allocates.
+//
+// The host allocates one of the two, writes the scenario into the state buffers (scenarios.js does it for both
+// backends) and calls rebuild. Instances for the renderer: the flock's solids, or bodies and heads of the walkers.
+
+import heap "heap.bokki";
+import flock "crowd/flock3.bokki";
+import crowd "crowd/planar_crowd.bokki";
+import heightField "crowd/height_field.bokki";
+
+const u32 MODE_FLOCK = 0;
+const u32 MODE_TERRAIN = 1;
+const f32 HEAD_COLOR = 15256750.0;
+
+u32 mode = 0;
+f32* heights = null;
+f32* bodies = null;
+f32* heads = null;
+f32[40] palette;
+
+f32* allocateFloats(u32 count) {
+    u32 byteCount = count * size(f32);
+    u8* block = heap.allocate(byteCount, 16);
+    if (block == null) {
+        unreachable();
+    }
+    memory.fill(block, 0, byteCount);
+    return cast(f32*, block);
+}
+
+export void allocateFlock(u32 count, f32 lowX, f32 lowY, f32 lowZ, f32 highX, f32 highY, f32 highZ, f32 searchDistance) {
+    heap.reset();
+    mode = MODE_FLOCK;
+    flock.allocate(count, lowX, lowY, lowZ, highX, highY, highZ, searchDistance);
+}
+
+export void allocateTerrain(u32 count, f32 originX, f32 originY, f32 cellSize, u32 columns, u32 rows, u32 fields,
+                            f32 searchDistance, u32 neighborsPerAgent) {
+    heap.reset();
+    mode = MODE_TERRAIN;
+    crowd.allocate(count, originX, originY, cellSize, columns, rows, fields, searchDistance, neighborsPerAgent);
+    heights = allocateFloats((columns + 1) * (rows + 1));
+    bodies = allocateFloats(count * heightField.SOLID_FLOATS + 4);
+    heads = allocateFloats(count * heightField.SOLID_FLOATS + 4);
+}
+
+void refreshWalkers() {
+    heightField.writeWalkers(bodies, heads, crowd.layout, heights, crowd.positionX, crowd.positionY, crowd.velocityX, crowd.velocityY,
+                             crowd.radii, crowd.groups, crowd.states, palette, cast(u32, crowd.parameters[crowd.COLOR_MODE]),
+                             1.0 / crowd.parameters[crowd.TOP_SPEED], HEAD_COLOR, crowd.agentCount);
+}
+
+export void refresh() {
+    if (mode == MODE_FLOCK) {
+        flock.refreshSolids();
+    } else {
+        refreshWalkers();
+    }
+}
+
+export void rebuild() {
+    if (mode == MODE_FLOCK) {
+        flock.parkUnused();
+    } else {
+        crowd.rebuildFields();
+    }
+    refresh();
+}
+
+export void step(f32 deltaSeconds) {
+    if (mode == MODE_FLOCK) {
+        flock.step(deltaSeconds);
+    } else {
+        crowd.step(deltaSeconds);
+        refreshWalkers();
+    }
+}
+
+export u32 getMode() { return mode; }
+export f32* getHeights() { return heights; }
+export f32* getBodies() { return bodies; }
+export f32* getHeads() { return heads; }
+export f32* getPalette() { return palette; }
+
+export u32 getBoidCount() { return flock.boidCount; }
+export u32 getBoidCapacity() { return flock.capacity; }
+export f32* getBoidPositionX() { return flock.positionX; }
+export f32* getBoidPositionY() { return flock.positionY; }
+export f32* getBoidPositionZ() { return flock.positionZ; }
+export f32* getBoidVelocityX() { return flock.velocityX; }
+export f32* getBoidVelocityY() { return flock.velocityY; }
+export f32* getBoidVelocityZ() { return flock.velocityZ; }
+export f32* getObstacles() { return flock.obstacles; }
+export f32* getPredators() { return flock.predators; }
+export f32* getColors() { return flock.colors; }
+export f32* getFlockParameters() { return flock.parameters; }
+export f32* getSolids() { return flock.solids; }
+export u32 getFrightened() { return flock.frightened; }
+export u32 getFlockPairsExamined() { return flock.pairsExamined; }
+export u32 getFlockNeighborLinks() { return flock.neighborLinks; }
+
+export f32* getParameters() { return crowd.parameters; }
+export u32 getAgentCount() { return crowd.agentCount; }
+export u32 getCapacity() { return crowd.capacity; }
+export u32 getCellCount() { return crowd.cellCount; }
+export u32 getFieldCount() { return crowd.fieldCount; }
+export f32* getPositionX() { return crowd.positionX; }
+export f32* getPositionY() { return crowd.positionY; }
+export f32* getVelocityX() { return crowd.velocityX; }
+export f32* getVelocityY() { return crowd.velocityY; }
+export f32* getGoalX() { return crowd.goalX; }
+export f32* getGoalY() { return crowd.goalY; }
+export f32* getHomeX() { return crowd.homeX; }
+export f32* getHomeY() { return crowd.homeY; }
+export f32* getWanderX() { return crowd.wanderX; }
+export f32* getWanderY() { return crowd.wanderY; }
+export f32* getRadii() { return crowd.radii; }
+export f32* getMaximumSpeeds() { return crowd.maximumSpeeds; }
+export f32* getStateTimers() { return crowd.stateTimers; }
+export u32* getGroups() { return crowd.groups; }
+export u32* getRoutes() { return crowd.routes; }
+export u32* getStates() { return crowd.states; }
+export u8* getBaseCosts() { return crowd.baseCosts; }
+export u8* getGoals() { return crowd.goals; }
+export f32* getIntegration() { return crowd.integration; }
+export f32* getClearance() { return crowd.clearance; }
+export u32 getStepIndex() { return crowd.stepIndex; }
+export void setStepIndex(u32 value) { crowd.stepIndex = value; }
+export u32 getFieldCursor() { return crowd.fieldCursor; }
+export void setFieldCursor(u32 value) { crowd.fieldCursor = value; }
+export u32 getArrivals() { return crowd.arrivals; }
+export void setArrivals(u32 value) { crowd.arrivals = value; }
+export u32 getPairsExamined() { return crowd.pairsExamined; }
+export u32 getNeighborLinks() { return crowd.neighborLinks; }
+export u32 getCellsUpdated() { return crowd.cellsUpdated; }
+export u32 getWallContacts() { return crowd.wallContacts; }

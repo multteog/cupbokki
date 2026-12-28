@@ -1,0 +1,201 @@
+// scene.bokki: the WebAssembly backend of the 2D ray casting example — lights wander through a map of walls and shapes
+// and each casts a full circle of rays every step; the hits become one visibility polygon per light.
+// scene.js holds the same scene in JavaScript.
+//
+// Filled by the host after allocate (the same generator fills both backends), then prepare builds grid and hierarchy:
+//   tiles          columns × rows u8, 0 is empty
+//   segments       startX startY deltaX deltaY, segmentCount floats each — tile borders first, then shape edges
+//   fanX fanY      raysPerLight directions shared by every light
+// State:
+//   lights         lightCount × 4 floats — x, y, velocity x, velocity y; plus the pointer (scalars)
+// Made every step (rayCount = lightCount × raysPerLight):
+//   hitDistance hitNormalX hitNormalY   rayCount floats;  hitIdentifier  rayCount i32
+//   polygons       lightCount × (raysPerLight + 1) × 2 floats — per light its position, then the end of every ray
+
+import heap "heap.bokki";
+import segments2 "raycast/segments2.bokki";
+import segment_grid2 "raycast/segment_grid2.bokki";
+import hierarchy2 "raycast/hierarchy2.bokki";
+import tile_map "raycast/tile_map.bokki";
+import visibility2 "raycast/visibility2.bokki";
+
+const u32 LIGHT_FLOATS = 4;
+const u32 MODE_BRUTE_FORCE = 0;
+const u32 MODE_GRID = 1;
+const u32 MODE_HIERARCHY = 2;
+const u32 MODE_TILE_MAP = 3;
+
+segments2.SegmentSet segments;
+segment_grid2.SegmentGrid grid;
+hierarchy2.Hierarchy2 hierarchy;
+tile_map.TileMap map;
+u32 lightCount = 0;
+u32 raysPerLight = 0;
+u32 mode = 1;
+f32 reach = 1000.0;
+f32* lights = null;
+f32* fanX = null;
+f32* fanY = null;
+f32* rayOriginX = null;
+f32* rayOriginY = null;
+f32* rayDirectionX = null;
+f32* rayDirectionY = null;
+f32* hitDistance = null;
+i32* hitIdentifier = null;
+f32* hitNormalX = null;
+f32* hitNormalY = null;
+f32* polygons = null;
+f32 pointerX = 0.0;
+f32 pointerY = 0.0;
+i32 pointerActive = 0;
+u32 traversalSteps = 0;
+
+f32* allocateFloats(u32 count) {
+    u32 byteCount = count * size(f32);
+    u8* block = heap.allocate(byteCount, 16);
+    if (block == null) {
+        unreachable();
+    }
+    memory.fill(block, 0, byteCount);
+    return cast(f32*, block);
+}
+
+export void allocate(u32 lightTotal, u32 fanSize, u32 segmentCapacity, u32 columns, u32 rows) {
+    heap.reset();
+    lightCount = lightTotal;
+    raysPerLight = fanSize;
+    u32 rayCount = lightTotal * fanSize;
+    segments2.allocate(&segments, segmentCapacity);
+    hierarchy2.allocate(&hierarchy, segmentCapacity);
+    grid.cellCapacity = 0;
+    grid.itemCapacity = 0;
+    map.tiles = cast(u8*, allocateFloats((columns * rows + 3) / 4));
+    map.columns = columns;
+    map.rows = rows;
+    map.originX = 0.0;
+    map.originY = 0.0;
+    map.tileSize = 1.0;
+    lights = allocateFloats(lightTotal * LIGHT_FLOATS);
+    fanX = allocateFloats(fanSize);
+    fanY = allocateFloats(fanSize);
+    rayOriginX = allocateFloats(rayCount);
+    rayOriginY = allocateFloats(rayCount);
+    rayDirectionX = allocateFloats(rayCount);
+    rayDirectionY = allocateFloats(rayCount);
+    hitDistance = allocateFloats(rayCount);
+    hitIdentifier = cast(i32*, allocateFloats(rayCount));
+    hitNormalX = allocateFloats(rayCount);
+    hitNormalY = allocateFloats(rayCount);
+    polygons = allocateFloats(lightTotal * (fanSize + 1) * 2 + 8);
+    pointerActive = 0;
+}
+
+export u32 getLightCount() { return lightCount; }
+export u32 getRaysPerLight() { return raysPerLight; }
+export u32 getSegmentCount() { return segments.count; }
+export u8* getTiles() { return map.tiles; }
+export f32* getSegmentStartX() { return segments.startX; }
+export f32* getSegmentStartY() { return segments.startY; }
+export f32* getSegmentDeltaX() { return segments.deltaX; }
+export f32* getSegmentDeltaY() { return segments.deltaY; }
+export f32* getFanX() { return fanX; }
+export f32* getFanY() { return fanY; }
+export f32* getLights() { return lights; }
+export f32* getHitDistance() { return hitDistance; }
+export i32* getHitIdentifier() { return hitIdentifier; }
+export f32* getHitNormalX() { return hitNormalX; }
+export f32* getHitNormalY() { return hitNormalY; }
+export f32* getPolygons() { return polygons; }
+export u32 getTraversalSteps() { return traversalSteps; }
+export u32 getHierarchyNodeCount() { return hierarchy.nodeCount; }
+export u32 getGridItemCount() { return grid.itemCount; }
+export f32 getPointerX() { return pointerX; }
+export f32 getPointerY() { return pointerY; }
+export i32 getPointerActive() { return pointerActive; }
+
+export void prepare(u32 segmentCount, f32 cellSize, u32 gridColumns, u32 gridRows, f32 farthest) {
+    segments2.seal(&segments, segmentCount);
+    segment_grid2.build(&grid, &segments, 0.0, 0.0, cellSize, gridColumns, gridRows);
+    hierarchy2.build(&hierarchy, &segments);
+    reach = farthest;
+}
+
+export void setMode(u32 newMode) {
+    mode = newMode;
+}
+
+export void setPointer(f32 x, f32 y, i32 active) {
+    pointerX = x;
+    pointerY = y;
+    pointerActive = active;
+}
+
+// Lights fly straight and turn around at walls; the first one follows the pointer while it is over the map.
+void moveLights(f32 deltaSeconds) {
+    u32 index = 0;
+    while (index < lightCount) {
+        f32* light = lights + index * LIGHT_FLOATS;
+        f32 movedX = light[0] + light[2] * deltaSeconds;
+        if (tile_map.isSolid(&map, movedX, light[1]) != 0) {
+            light[2] = -light[2];
+        } else {
+            light[0] = movedX;
+        }
+        f32 movedY = light[1] + light[3] * deltaSeconds;
+        if (tile_map.isSolid(&map, light[0], movedY) != 0) {
+            light[3] = -light[3];
+        } else {
+            light[1] = movedY;
+        }
+        index += 1;
+    }
+    if (pointerActive != 0 && lightCount > 0) {
+        lights[0] = pointerX;
+        lights[1] = pointerY;
+    }
+}
+
+// Casts every ray of every light and rebuilds what follows from the hits.
+export void castLights() {
+    u32 rayCount = lightCount * raysPerLight;
+    u32 index = 0;
+    while (index < lightCount) {
+        f32* light = lights + index * LIGHT_FLOATS;
+        visibility2.fanRays(light[0], light[1], fanX, fanY, raysPerLight,
+                            rayOriginX, rayOriginY, rayDirectionX, rayDirectionY, index * raysPerLight);
+        index += 1;
+    }
+    if (mode == MODE_TILE_MAP) {
+        tile_map.resetCounters();
+        tile_map.castRays(&map, rayCount, rayOriginX, rayOriginY, rayDirectionX, rayDirectionY, reach, hitDistance, hitIdentifier);
+        tile_map.hitNormals(rayCount, rayDirectionX, rayDirectionY, hitIdentifier, hitNormalX, hitNormalY);
+        traversalSteps = tile_map.getVisitedTiles();
+    } else {
+        if (mode == MODE_BRUTE_FORCE) {
+            segments2.resetCounters();
+            segments2.castRays(&segments, rayCount, rayOriginX, rayOriginY, rayDirectionX, rayDirectionY, reach, hitDistance, hitIdentifier);
+            traversalSteps = segments2.getTestedSegments();
+        } else if (mode == MODE_GRID) {
+            segment_grid2.resetCounters();
+            segment_grid2.castRays(&grid, &segments, rayCount, rayOriginX, rayOriginY, rayDirectionX, rayDirectionY, reach, hitDistance, hitIdentifier);
+            traversalSteps = segment_grid2.getVisitedCells();
+        } else {
+            hierarchy2.resetCounters();
+            hierarchy2.castRays(&hierarchy, rayCount, rayOriginX, rayOriginY, rayDirectionX, rayDirectionY, reach, hitDistance, hitIdentifier);
+            traversalSteps = hierarchy2.getVisitedNodes();
+        }
+        segments2.hitNormals(&segments, rayCount, rayDirectionX, rayDirectionY, hitIdentifier, hitNormalX, hitNormalY);
+    }
+    index = 0;
+    while (index < lightCount) {
+        f32* source = lights + index * LIGHT_FLOATS;
+        visibility2.fanPolygon(source[0], source[1], fanX, fanY, hitDistance, index * raysPerLight, raysPerLight,
+                               polygons, index * (raysPerLight + 1) * 2);
+        index += 1;
+    }
+}
+
+export void step(f32 deltaSeconds) {
+    moveLights(deltaSeconds);
+    castLights();
+}

@@ -1,0 +1,75 @@
+// scene.bokki: the WebAssembly backend of the 2D crowd example — one planar crowd (engine/crowd/planar_crowd.bokki) and the circle instances the renderer draws.
+//
+// The host allocates, writes the scenario into the state buffers (scenarios.js does it for both backends) and calls
+// rebuild. Buffer layouts are those of planar_crowd.bokki; circles is x, y, radius, color per agent.
+
+import heap "heap.bokki";
+import crowd "crowd/planar_crowd.bokki";
+import appearance "crowd/appearance.bokki";
+
+f32* circles = null;
+f32[40] palette;
+
+export void allocate(u32 count, f32 originX, f32 originY, f32 cellSize, u32 columns, u32 rows, u32 fields,
+                     f32 searchDistance, u32 neighborsPerAgent) {
+    heap.reset();
+    crowd.allocate(count, originX, originY, cellSize, columns, rows, fields, searchDistance, neighborsPerAgent);
+    circles = cast(f32*, heap.allocate(count * appearance.CIRCLE_FLOATS * size(f32) + 16, 16));
+    if (circles == null) {
+        unreachable();
+    }
+}
+
+export void refreshCircles() {
+    appearance.writeCircles(circles, crowd.positionX, crowd.positionY, crowd.velocityX, crowd.velocityY, crowd.radii,
+                            crowd.groups, crowd.states, palette, cast(u32, crowd.parameters[crowd.COLOR_MODE]),
+                            1.0 / crowd.parameters[crowd.TOP_SPEED], crowd.agentCount);
+}
+
+export void rebuild() {
+    crowd.rebuildFields();
+    refreshCircles();
+}
+
+export void step(f32 deltaSeconds) {
+    crowd.step(deltaSeconds);
+    refreshCircles();
+}
+
+export f32* getCircles() { return circles; }
+export f32* getPalette() { return palette; }
+export f32* getParameters() { return crowd.parameters; }
+export u32 getAgentCount() { return crowd.agentCount; }
+export u32 getCapacity() { return crowd.capacity; }
+export u32 getCellCount() { return crowd.cellCount; }
+export u32 getFieldCount() { return crowd.fieldCount; }
+export f32* getPositionX() { return crowd.positionX; }
+export f32* getPositionY() { return crowd.positionY; }
+export f32* getVelocityX() { return crowd.velocityX; }
+export f32* getVelocityY() { return crowd.velocityY; }
+export f32* getGoalX() { return crowd.goalX; }
+export f32* getGoalY() { return crowd.goalY; }
+export f32* getHomeX() { return crowd.homeX; }
+export f32* getHomeY() { return crowd.homeY; }
+export f32* getWanderX() { return crowd.wanderX; }
+export f32* getWanderY() { return crowd.wanderY; }
+export f32* getRadii() { return crowd.radii; }
+export f32* getMaximumSpeeds() { return crowd.maximumSpeeds; }
+export f32* getStateTimers() { return crowd.stateTimers; }
+export u32* getGroups() { return crowd.groups; }
+export u32* getRoutes() { return crowd.routes; }
+export u32* getStates() { return crowd.states; }
+export u8* getBaseCosts() { return crowd.baseCosts; }
+export u8* getGoals() { return crowd.goals; }
+export f32* getIntegration() { return crowd.integration; }
+export f32* getClearance() { return crowd.clearance; }
+export u32 getStepIndex() { return crowd.stepIndex; }
+export void setStepIndex(u32 value) { crowd.stepIndex = value; }
+export u32 getFieldCursor() { return crowd.fieldCursor; }
+export void setFieldCursor(u32 value) { crowd.fieldCursor = value; }
+export u32 getArrivals() { return crowd.arrivals; }
+export void setArrivals(u32 value) { crowd.arrivals = value; }
+export u32 getPairsExamined() { return crowd.pairsExamined; }
+export u32 getNeighborLinks() { return crowd.neighborLinks; }
+export u32 getCellsUpdated() { return crowd.cellsUpdated; }
+export u32 getWallContacts() { return crowd.wallContacts; }

@@ -1,0 +1,72 @@
+// grid_query.bokki: one path query on a grid — A* or jump point search, then string pulling into a few waypoints.
+//
+// exports  POINT_FLOATS pathLength freeCellNear findRoute
+//
+// findRoute returns the number of points of the smoothed path and writes the first pointLimit of them (x, y, 0 — the
+// centers of cells one unit wide) into points; pathLength() is then the length of the whole path. 0 means there is no way.
+// freeCellNear gives the cell under a point, or a free cell that touches the point when it lies on the edge of a wall.
+
+import jump "navigation/grid_jump_point.bokki";
+import sight "navigation/grid_line_of_sight.bokki";
+import grid "navigation/grid_search.bokki";
+
+export const u32 POINT_FLOATS = 3;
+const f64 WALL_PROBE = 0.001;
+
+f64[4] nudgeX = { 1.0, -1.0, 1.0, -1.0 };
+f64[4] nudgeY = { 1.0, 1.0, -1.0, -1.0 };
+f64 lastPathLength = 0.0;
+
+export f64 pathLength() {
+    return lastPathLength;
+}
+
+export u32 freeCellNear(u8* cells, u32 width, f64 x, f64 y) {
+    u32 cell = cast(u32, f64.floor(y)) * width + cast(u32, f64.floor(x));
+    u32 nudge = 0;
+    while (nudge < 4 && cells[cell] == 0) {
+        cell = cast(u32, f64.floor(y + nudgeY[nudge] * WALL_PROBE)) * width + cast(u32, f64.floor(x + nudgeX[nudge] * WALL_PROBE));
+        nudge += 1;
+    }
+    if (cells[cell] == 0) {
+        return grid.ABSENT;
+    }
+    return cell;
+}
+
+export u32 findRoute(grid.GridSearch* search, u32 startCell, u32 goalCell, i32 useJumpPoints, f32* points, u32 pointLimit) {
+    u32 width = search.width;
+    u32* path = search.path;
+    u32 length = 0;
+    if (useJumpPoints != 0) {
+        length = jump.findPath(search, startCell, goalCell);
+    } else {
+        length = grid.findPath(search, startCell, goalCell);
+    }
+    u32 count = sight.smoothPath(search.cells, width, path, length, path);
+    f64 total = 0.0;
+    f64 previousX = 0.0;
+    f64 previousY = 0.0;
+    u32 index = 0;
+    while (index < count) {
+        u32 cell = path[index];
+        f64 x = cast(f64, cell % width) + 0.5;
+        f64 y = cast(f64, cell / width) + 0.5;
+        if (index > 0) {
+            f64 stepX = x - previousX;
+            f64 stepY = y - previousY;
+            total += f64.sqrt(stepX * stepX + stepY * stepY);
+        }
+        if (index < pointLimit) {
+            f32* point = points + index * POINT_FLOATS;
+            point[0] = cast(f32, x);
+            point[1] = cast(f32, y);
+            point[2] = 0.0;
+        }
+        previousX = x;
+        previousY = y;
+        index += 1;
+    }
+    lastPathLength = total;
+    return count;
+}

@@ -1,0 +1,50 @@
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { resolveLanguage } from '../engine/core/i18n.js';
+import { messages, scenes } from '../engine/core/messages.js';
+
+const examples = JSON.parse(readFileSync(new URL('../examples.json', import.meta.url)));
+
+test('explicit README language overrides the browser and unsupported tags fall back', () => {
+  assert.equal(resolveLanguage('en', 'ko-KR'), 'en');
+  assert.equal(resolveLanguage('ja', 'en-US'), 'ja');
+  assert.equal(resolveLanguage('zh-CN', 'ja'), 'zh-CN');
+  assert.equal(resolveLanguage('invalid', 'ko-KR'), 'ko');
+  assert.equal(resolveLanguage(null, 'zh-Hans'), 'zh-CN');
+  assert.equal(resolveLanguage(null, 'fr'), 'en');
+});
+
+test('all scene metadata and shared messages have three translations', () => {
+  assert.equal(Object.keys(scenes).length, examples.length);
+  for (const translations of [...Object.values(messages), ...Object.values(scenes).flatMap(Object.values)]) {
+    assert.equal(translations.length, 3);
+    assert.ok(translations.every(value => value.trim().length > 0));
+  }
+});
+
+test('navigation preserves the selected language, variant and benchmark options', async (context) => {
+  const previous = globalThis.location;
+  context.after(() => {
+    if (previous) { globalThis.location = previous; } else { delete globalThis.location; }
+  });
+  for (const lang of ['en', 'ko', 'ja', 'zh-CN']) {
+    globalThis.location = new URL('https://example.org/cupbokki/?lang=' + lang);
+    const ui = await import('../engine/core/i18n.js?test=' + lang);
+    assert.equal(ui.language, lang);
+    for (const scene of examples) {
+      const url = new URL(ui.localizedUrl('./' + scene.name + '/?bench=1&variant=mesh#results'));
+      assert.equal(url.pathname, '/cupbokki/' + scene.name + '/');
+      assert.equal(url.searchParams.get('lang'), lang);
+      assert.equal(url.searchParams.get('variant'), 'mesh');
+      assert.equal(url.searchParams.get('bench'), '1');
+      assert.equal(url.hash, '#results');
+      for (const field of ['title', 'description', 'computation']) {
+        assert.equal(ui.sceneText(scene, field) === scene[field], lang === 'en', scene.name + ' ' + field);
+      }
+      for (const variant of scene.variants) {
+        assert.equal(ui.variantText(scene, variant.name) === variant.label, lang === 'en', variant.name);
+      }
+    }
+  }
+});

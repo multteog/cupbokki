@@ -1,0 +1,159 @@
+// fluid2d.bokki: a 2D particle fluid solved as position-based density constraints; fluid2d.js is its mirror.
+//
+// state    positionX positionY velocityX velocityY — capacity floats each, capacity = count rounded up to a multiple of 4
+// sorted   sortedX sortedY sortedVelocityX sortedVelocityY lambdas deltaX deltaY — capacity + 4 floats each, in cell order,
+//          so the neighbors of a particle are three runs of consecutive slots that f32x4 reads four at a time
+// step     substeps × ( pointer, predict, rebuildNeighbors, iterations × ( computeLambdas, computeDeltas, applyDeltas ),
+//          finish, viscosity )
+
+import heap "heap.bokki";
+import uniformGrid2 "collections/uniform_grid2.bokki";
+import densityConstraint2d "density_constraint2d.bokki";
+import integration2d "integration2d.bokki";
+import viscosity2d "viscosity2d.bokki";
+
+export const u32 SORTED_PADDING = 4;
+export const f32 REST_SPACING = 0.5;
+
+export struct Fluid2 {
+    u32 count;
+    u32 capacity;
+    f32 width;
+    f32 height;
+    f32 radius;
+    f32 restDensity;
+    f32 relaxation;
+    f32 viscosity;
+    f32 gravityX;
+    f32 gravityY;
+    f32 maximumSpeed;
+    f32 wallMargin;
+    f32 maximumCorrection;
+    u32 iterations;
+    u32 substeps;
+    u32 pointerActive;
+    f32 pointerX;
+    f32 pointerY;
+    f32 pointerVelocityX;
+    f32 pointerVelocityY;
+    f32 pointerRadius;
+    f32 pointerStrength;
+    u32 pairCount;
+    u32 columns;
+    u32 rows;
+    uniformGrid2.UniformGrid2 grid;
+    f32* positionX;
+    f32* positionY;
+    f32* velocityX;
+    f32* velocityY;
+    f32* sortedX;
+    f32* sortedY;
+    f32* sortedVelocityX;
+    f32* sortedVelocityY;
+    f32* lambdas;
+    f32* deltaX;
+    f32* deltaY;
+}
+
+// The values a new fluid starts with; call before initialize.
+export void setDefaults(Fluid2* fluid) {
+    fluid.radius = 1.0;
+    fluid.restDensity = 2.3;
+    fluid.relaxation = 1.0;
+    fluid.viscosity = 0.05;
+    fluid.gravityX = 0.0;
+    fluid.gravityY = -40.0;
+    fluid.maximumSpeed = 60.0;
+    fluid.wallMargin = 0.25;
+    fluid.maximumCorrection = 0.1;
+    fluid.iterations = 2;
+    fluid.substeps = 2;
+    fluid.pointerActive = 0;
+    fluid.pointerRadius = 6.0;
+    fluid.pointerStrength = 0.6;
+}
+
+f32* allocateFloats(u32 count) {
+    u32 byteCount = count * size(f32);
+    u8* block = heap.allocate(byteCount, 16);
+    if (block == null) {
+        unreachable();
+    }
+    memory.fill(block, 0, byteCount);
+    return cast(f32*, block);
+}
+
+u32* allocateUnsigned(u32 count) {
+    u32 byteCount = count * size(u32);
+    u8* block = heap.allocate(byteCount, 16);
+    if (block == null) {
+        unreachable();
+    }
+    memory.fill(block, 0, byteCount);
+    return cast(u32*, block);
+}
+
+// Gives the fluid its container and its buffers from the heap; the particles start at the origin with no velocity.
+export void initialize(Fluid2* fluid, u32 count, f32 width, f32 height) {
+    u32 capacity = (count + 3) & ~3;
+    fluid.count = count;
+    fluid.capacity = capacity;
+    fluid.width = width;
+    fluid.height = height;
+    fluid.columns = cast(u32, f32.ceil(width / fluid.radius));
+    fluid.rows = cast(u32, f32.ceil(height / fluid.radius));
+    fluid.pairCount = 0;
+    fluid.positionX = allocateFloats(capacity);
+    fluid.positionY = allocateFloats(capacity);
+    fluid.velocityX = allocateFloats(capacity);
+    fluid.velocityY = allocateFloats(capacity);
+    u32 sortedLength = capacity + SORTED_PADDING;
+    fluid.sortedX = allocateFloats(sortedLength);
+    fluid.sortedY = allocateFloats(sortedLength);
+    fluid.sortedVelocityX = allocateFloats(sortedLength);
+    fluid.sortedVelocityY = allocateFloats(sortedLength);
+    fluid.lambdas = allocateFloats(sortedLength);
+    fluid.deltaX = allocateFloats(sortedLength);
+    fluid.deltaY = allocateFloats(sortedLength);
+    u32 cellCount = fluid.columns * fluid.rows;
+    u32* cellStart = allocateUnsigned(cellCount + 1);
+    u32* cellItems = allocateUnsigned(capacity);
+    u32* itemCell = allocateUnsigned(capacity);
+    uniformGrid2.initialize(&fluid.grid, 0.0, 0.0, fluid.radius, fluid.columns, fluid.rows, cellStart, cellItems, itemCell, capacity);
+}
+
+// Sorts the particles into the grid and copies their positions into cell order.
+export void rebuildNeighbors(Fluid2* fluid) {
+    uniformGrid2.build(&fluid.grid, fluid.positionX, fluid.positionY, fluid.count);
+    uniformGrid2.gather(&fluid.grid, fluid.positionX, fluid.sortedX);
+    uniformGrid2.gather(&fluid.grid, fluid.positionY, fluid.sortedY);
+}
+
+void substep(Fluid2* fluid, f32 deltaSeconds) {
+    if (fluid.pointerActive != 0) {
+        integration2d.applyPointer(fluid);
+    }
+    integration2d.predict(fluid, deltaSeconds);
+    rebuildNeighbors(fluid);
+    u32 iteration = 0;
+    while (iteration < fluid.iterations) {
+        densityConstraint2d.computeLambdas(fluid);
+        densityConstraint2d.computeDeltas(fluid);
+        densityConstraint2d.applyDeltas(fluid);
+        iteration += 1;
+    }
+    integration2d.finish(fluid, deltaSeconds);
+    if (fluid.viscosity > 0.0) {
+        viscosity2d.apply(fluid);
+    }
+}
+
+// Advances the fluid by deltaSeconds in fluid.substeps equal parts.
+export void step(Fluid2* fluid, f32 deltaSeconds) {
+    f32 substepSeconds = deltaSeconds / cast(f32, fluid.substeps);
+    u32 index = 0;
+    while (index < fluid.substeps) {
+        substep(fluid, substepSeconds);
+        index += 1;
+    }
+}

@@ -1,0 +1,158 @@
+// cloth.bokki: a rectangular cloth of particles with Verlet integration and distance constraints; cloth.js is its mirror.
+//
+// state    positionX positionY positionZ previousX previousY previousZ inverseMass — one float per particle, row after row;
+//          capacity = count rounded up to a multiple of 4, plus 4
+// derived  accelerationX accelerationY accelerationZ — the wind force of this step
+// step     wind, then substeps × ( integrate, iterations × ( solveAll, collideSpheres, collideGround ) )
+
+import heap "heap.bokki";
+import collision "collision.bokki";
+import distanceConstraints "distance_constraints.bokki";
+import integration "integration.bokki";
+import wind "wind.bokki";
+
+export const u32 MAXIMUM_SPHERES = 4;
+export const u32 PADDING = 4;
+
+export struct Cloth {
+    u32 columns;
+    u32 rows;
+    u32 count;
+    u32 capacity;
+    f32 spacing;
+    f32 structuralStiffness;
+    f32 shearStiffness;
+    f32 bendStiffness;
+    u32 substeps;
+    u32 iterations;
+    f32 damping;
+    f32 gravity;
+    f32 windX;
+    f32 windY;
+    f32 windZ;
+    f32 groundHeight;
+    f32 groundGrip;
+    f32 sphereGrip;
+    u32 sphereCount;
+    f32[4] sphereX;
+    f32[4] sphereY;
+    f32[4] sphereZ;
+    f32[4] sphereRadius;
+    f32* positionX;
+    f32* positionY;
+    f32* positionZ;
+    f32* previousX;
+    f32* previousY;
+    f32* previousZ;
+    f32* inverseMass;
+    f32* accelerationX;
+    f32* accelerationY;
+    f32* accelerationZ;
+}
+
+// The values a new cloth starts with; call before initialize.
+export void setDefaults(Cloth* cloth) {
+    cloth.structuralStiffness = 1.0;
+    cloth.shearStiffness = 0.8;
+    cloth.bendStiffness = 0.25;
+    cloth.substeps = 8;
+    cloth.iterations = 1;
+    cloth.damping = 0.998;
+    cloth.gravity = -9.8;
+    cloth.windX = 0.0;
+    cloth.windY = 0.0;
+    cloth.windZ = 0.0;
+    cloth.groundHeight = 0.03;
+    cloth.groundGrip = 0.5;
+    cloth.sphereGrip = 0.2;
+    cloth.sphereCount = 0;
+}
+
+f32* allocateFloats(u32 count) {
+    u32 byteCount = count * size(f32);
+    u8* block = heap.allocate(byteCount, 16);
+    if (block == null) {
+        unreachable();
+    }
+    memory.fill(block, 0, byteCount);
+    return cast(f32*, block);
+}
+
+// Takes the buffers from the heap and lays the cloth out flat at height originY: particle (row, column) at
+// (originX + column * spacing, originY, originZ + row * spacing).
+export void initialize(Cloth* cloth, u32 columns, u32 rows, f32 spacing, f32 originX, f32 originY, f32 originZ) {
+    u32 count = columns * rows;
+    u32 capacity = ((count + 3) & ~3) + PADDING;
+    cloth.columns = columns;
+    cloth.rows = rows;
+    cloth.count = count;
+    cloth.capacity = capacity;
+    cloth.spacing = spacing;
+    cloth.sphereCount = 0;
+    cloth.positionX = allocateFloats(capacity);
+    cloth.positionY = allocateFloats(capacity);
+    cloth.positionZ = allocateFloats(capacity);
+    cloth.previousX = allocateFloats(capacity);
+    cloth.previousY = allocateFloats(capacity);
+    cloth.previousZ = allocateFloats(capacity);
+    cloth.inverseMass = allocateFloats(capacity);
+    cloth.accelerationX = allocateFloats(capacity);
+    cloth.accelerationY = allocateFloats(capacity);
+    cloth.accelerationZ = allocateFloats(capacity);
+    u32 row = 0;
+    while (row < rows) {
+        u32 column = 0;
+        while (column < columns) {
+            u32 index = row * columns + column;
+            cloth.positionX[index] = originX + cast(f32, column) * spacing;
+            cloth.positionY[index] = originY;
+            cloth.positionZ[index] = originZ + cast(f32, row) * spacing;
+            cloth.inverseMass[index] = 1.0;
+            column += 1;
+        }
+        row += 1;
+    }
+    memory.copy(cloth.previousX, cloth.positionX, capacity * size(f32));
+    memory.copy(cloth.previousY, cloth.positionY, capacity * size(f32));
+    memory.copy(cloth.previousZ, cloth.positionZ, capacity * size(f32));
+}
+
+// A particle with inverse mass 0 stays where it is.
+export void setInverseMass(Cloth* cloth, u32 row, u32 column, f32 inverseMass) {
+    cloth.inverseMass[row * cloth.columns + column] = inverseMass;
+}
+
+export void setSphere(Cloth* cloth, u32 sphere, f32 centerX, f32 centerY, f32 centerZ, f32 radius) {
+    cloth.sphereX[sphere] = centerX;
+    cloth.sphereY[sphere] = centerY;
+    cloth.sphereZ[sphere] = centerZ;
+    cloth.sphereRadius[sphere] = radius;
+}
+
+// Structural, shear and bend constraints of the whole cloth.
+export u32 constraintCount(Cloth* cloth) {
+    u32 columns = cloth.columns;
+    u32 rows = cloth.rows;
+    u32 structural = (columns - 1) * rows + columns * (rows - 1);
+    u32 shear = 2 * (columns - 1) * (rows - 1);
+    u32 bend = (columns - 2) * rows + columns * (rows - 2);
+    return structural + shear + bend;
+}
+
+// Advances the cloth by deltaSeconds in cloth.substeps equal parts; the wind force is taken once, from the shape at the start.
+export void step(Cloth* cloth, f32 deltaSeconds) {
+    f32 substepSeconds = deltaSeconds / cast(f32, cloth.substeps);
+    wind.computeAccelerations(cloth);
+    u32 substep = 0;
+    while (substep < cloth.substeps) {
+        integration.integrate(cloth, substepSeconds);
+        u32 iteration = 0;
+        while (iteration < cloth.iterations) {
+            distanceConstraints.solveAll(cloth);
+            collision.collideSpheres(cloth);
+            collision.collideGround(cloth);
+            iteration += 1;
+        }
+        substep += 1;
+    }
+}

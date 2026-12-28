@@ -1,0 +1,270 @@
+// segment_grid2.bokki: a uniform grid over a SegmentSet and rays that walk it cell by cell (Amanatides–Woo).
+//
+// struct      SegmentGrid { originX, originY, cellSize, columns, rows, cellStart, cellItems, … }
+// build       sorts the segments into the cells their boxes touch; reserves its arrays from the standard heap
+// closestHit  the nearest segment before limit
+// castRays    closestHit for count rays given as four arrays
+// counters    visitedCells since resetCounters
+//
+// cellStart has columns × rows + 1 entries; the segments of cell c are cellItems[cellStart[c] … cellStart[c + 1] − 1].
+// packed holds a copy of every listed segment in the same order — four arrays of packedStride floats: start x,
+// start y, delta x, delta y — so the segments of a cell lie next to each other and are tested four at a time; lanes
+// past the end of a cell belong to the next cell (or are cleared), and whatever they hit is a true hit as well.
+// A ray stops as soon as its nearest hit lies before the border of the cell it is in. A ray that starts outside the
+// grid enters it where it crosses the border, or hits nothing.
+
+import heap "heap.bokki";
+import vector2 "math/vector2.bokki";
+import aabb2 "geometry/aabb2.bokki";
+import ray2 "geometry/ray2.bokki";
+import segments2 "raycast/segments2.bokki";
+
+const f32 INFINITE = 1.0 / 0.0;
+
+export struct SegmentGrid {
+    f32 originX;
+    f32 originY;
+    f32 cellSize;
+    f32 inverseCellSize;
+    u32 columns;
+    u32 rows;
+    u32* cellStart;
+    u32* cellItems;
+    f32* packed;
+    u32 packedStride;
+    u32 itemCount;
+    u32 itemCapacity;
+    u32 cellCapacity;
+}
+
+u32 visitedCells = 0;
+
+export u32 getVisitedCells() {
+    return visitedCells;
+}
+
+export void resetCounters() {
+    visitedCells = 0;
+}
+
+u32 cellOf(f32 position, f32 origin, f32 inverseCellSize, u32 limit) {
+    i32 cell = cast(i32, f32.floor((position - origin) * inverseCellSize));
+    if (cell < 0) {
+        return 0;
+    }
+    if (cast(u32, cell) >= limit) {
+        return limit - 1;
+    }
+    return cast(u32, cell);
+}
+
+u32* allocateWords(u32 count) {
+    u8* block = heap.allocate(count * size(u32), 16);
+    if (block == null) {
+        unreachable();
+    }
+    return cast(u32*, block);
+}
+
+// One pass over the segments: with store == 0 it counts the entries of every cell, otherwise it writes them.
+void visitSegments(SegmentGrid* grid, segments2.SegmentSet* set, i32 store) {
+    u32* cellStart = grid.cellStart;
+    u32* cellItems = grid.cellItems;
+    u32 columns = grid.columns;
+    u32 segment = 0;
+    while (segment < set.count) {
+        f32 startX = set.startX[segment];
+        f32 startY = set.startY[segment];
+        f32 endX = startX + set.deltaX[segment];
+        f32 endY = startY + set.deltaY[segment];
+        u32 firstColumn = cellOf(f32.min(startX, endX), grid.originX, grid.inverseCellSize, columns);
+        u32 lastColumn = cellOf(f32.max(startX, endX), grid.originX, grid.inverseCellSize, columns);
+        u32 row = cellOf(f32.min(startY, endY), grid.originY, grid.inverseCellSize, grid.rows);
+        u32 lastRow = cellOf(f32.max(startY, endY), grid.originY, grid.inverseCellSize, grid.rows);
+        while (row <= lastRow) {
+            u32 column = firstColumn;
+            while (column <= lastColumn) {
+                u32 cell = row * columns + column;
+                if (store != 0) {
+                    cellItems[cellStart[cell]] = segment;
+                }
+                cellStart[cell] += 1;
+                column += 1;
+            }
+            row += 1;
+        }
+        segment += 1;
+    }
+}
+
+export void build(SegmentGrid* grid, segments2.SegmentSet* set, f32 originX, f32 originY, f32 cellSize, u32 columns, u32 rows) {
+    u32 cellCount = columns * rows;
+    grid.originX = originX;
+    grid.originY = originY;
+    grid.cellSize = cellSize;
+    grid.inverseCellSize = 1.0 / cellSize;
+    grid.columns = columns;
+    grid.rows = rows;
+    if (cellCount + 1 > grid.cellCapacity) {
+        grid.cellStart = allocateWords(cellCount + 1);
+        grid.cellCapacity = cellCount + 1;
+    }
+    u32* cellStart = grid.cellStart;
+    memory.fill(cellStart, 0, (cellCount + 1) * size(u32));
+    visitSegments(grid, set, 0);
+    u32 total = 0;
+    u32 cell = 0;
+    while (cell < cellCount) {
+        u32 held = cellStart[cell];
+        cellStart[cell] = total;
+        total += held;
+        cell += 1;
+    }
+    cellStart[cellCount] = total;
+    grid.itemCount = total;
+    if (total > grid.itemCapacity || grid.packed == null) {
+        grid.cellItems = allocateWords(total + 4);
+        grid.packed = cast(f32*, allocateWords(((total + 4 + 3) & ~3) * 4));
+        grid.itemCapacity = total;
+    }
+    grid.packedStride = (total + 4 + 3) & ~3;
+    visitSegments(grid, set, 1);
+    // Writing moved every start to the end of its cell: shift them back by one cell.
+    cell = cellCount;
+    while (cell > 0) {
+        cellStart[cell] = cellStart[cell - 1];
+        cell -= 1;
+    }
+    cellStart[0] = 0;
+    u32* cellItems = grid.cellItems;
+    f32* packed = grid.packed;
+    u32 stride = grid.packedStride;
+    memory.fill(packed, 0, stride * 4 * size(f32));
+    memory.fill(cellItems + total, 0, 4 * size(u32));
+    u32 item = 0;
+    while (item < total) {
+        u32 segment = cellItems[item];
+        packed[item] = set.startX[segment];
+        packed[item + stride] = set.startY[segment];
+        packed[item + stride * 2] = set.deltaX[segment];
+        packed[item + stride * 3] = set.deltaY[segment];
+        item += 1;
+    }
+}
+
+export segments2.Hit closestHit(SegmentGrid* grid, segments2.SegmentSet* set, f32 originX, f32 originY,
+                                f32 directionX, f32 directionY, f32 limit) {
+    f32 cellSize = grid.cellSize;
+    u32 columns = grid.columns;
+    u32 rows = grid.rows;
+    f32 localX = originX - grid.originX;
+    f32 localY = originY - grid.originY;
+    f32 width = cast(f32, columns) * cellSize;
+    f32 height = cast(f32, rows) * cellSize;
+    f32 entryX = localX;
+    f32 entryY = localY;
+    if (!((localX >= 0.0) & (localX < width) & (localY >= 0.0) & (localY < height))) {
+        f32 entry = ray2.intersectBox(vector2.Vector2.make(localX, localY),
+                                      vector2.Vector2.make(1.0 / directionX, 1.0 / directionY),
+                                      aabb2.Box2.make(0.0, 0.0, width, height));
+        if (!(entry < limit)) {
+            return segments2.Hit.make(limit, -1);
+        }
+        entryX = localX + directionX * entry;
+        entryY = localY + directionY * entry;
+    }
+    u32 cellX = cellOf(entryX, 0.0, grid.inverseCellSize, columns);
+    u32 cellY = cellOf(entryY, 0.0, grid.inverseCellSize, rows);
+    u32 stepX = 1;
+    u32 stepY = 1;
+    f32 nextX = INFINITE;
+    f32 nextY = INFINITE;
+    f32 strideX = INFINITE;
+    f32 strideY = INFINITE;
+    if (directionX > 0.0) {
+        strideX = cellSize / directionX;
+        nextX = (cast(f32, cellX + 1) * cellSize - localX) / directionX;
+    } else if (directionX < 0.0) {
+        stepX = 0xFFFFFFFF;
+        strideX = -cellSize / directionX;
+        nextX = (cast(f32, cellX) * cellSize - localX) / directionX;
+    }
+    if (directionY > 0.0) {
+        strideY = cellSize / directionY;
+        nextY = (cast(f32, cellY + 1) * cellSize - localY) / directionY;
+    } else if (directionY < 0.0) {
+        stepY = 0xFFFFFFFF;
+        strideY = -cellSize / directionY;
+        nextY = (cast(f32, cellY) * cellSize - localY) / directionY;
+    }
+    u32* cellStart = grid.cellStart;
+    u32* cellItems = grid.cellItems;
+    f32* packed = grid.packed;
+    u32 stride = grid.packedStride;
+    f32x4 fromX = f32x4.splat(originX);
+    f32x4 fromY = f32x4.splat(originY);
+    f32x4 alongX = f32x4.splat(directionX);
+    f32x4 alongY = f32x4.splat(directionY);
+    f32x4 zero = f32x4.splat(0.0);
+    f32x4 one = f32x4.splat(1.0);
+    f32 best = limit;
+    i32 bestSegment = -1;
+    u32 visited = 0;
+    while (true) {
+        u32 cell = cellY * columns + cellX;
+        u32 item = cellStart[cell];
+        u32 itemEnd = cellStart[cell + 1];
+        visited += 1;
+        while (item < itemEnd) {
+            f32* corner = packed + item;
+            f32x4 segmentX = f32x4.load(corner + stride * 2);
+            f32x4 segmentY = f32x4.load(corner + stride * 3);
+            f32x4 offsetX = f32x4.load(corner) - fromX;
+            f32x4 offsetY = f32x4.load(corner + stride) - fromY;
+            f32x4 inverse = one / (alongX * segmentY - alongY * segmentX);
+            f32x4 distance = (offsetX * segmentY - offsetY * segmentX) * inverse;
+            f32x4 across = (offsetX * alongY - offsetY * alongX) * inverse;
+            i32x4 hit = (distance > zero) & (distance < f32x4.splat(best)) & (across >= zero) & (across <= one);
+            if (v128.any_true(hit)) {
+                f32x4 candidates = f32x4.select(distance, f32x4.splat(best), hit);
+                f32x4 pairs = f32x4.pmin(candidates, f32x4.shuffle(candidates, candidates, 2, 3, 0, 1));
+                f32x4 nearest = f32x4.pmin(pairs, f32x4.shuffle(pairs, pairs, 1, 0, 3, 2));
+                bestSegment = cast(i32, cellItems[item + u32.ctz(i32x4.bitmask(candidates == nearest))]);
+                best = nearest[0];
+            }
+            item += 4;
+        }
+        if (nextX < nextY) {
+            if (best <= nextX) {
+                break;
+            }
+            cellX += stepX;
+            if (cellX >= columns) {
+                break;
+            }
+            nextX += strideX;
+        } else {
+            if (best <= nextY) {
+                break;
+            }
+            cellY += stepY;
+            if (cellY >= rows) {
+                break;
+            }
+            nextY += strideY;
+        }
+    }
+    visitedCells += visited;
+    return segments2.Hit.make(best, bestSegment);
+}
+
+export void castRays(SegmentGrid* grid, segments2.SegmentSet* set, u32 count, f32* originX, f32* originY,
+                     f32* directionX, f32* directionY, f32 limit, f32* distances, i32* identifiers) {
+    u32 index = 0;
+    while (index < count) {
+        segments2.Hit hit = closestHit(grid, set, originX[index], originY[index], directionX[index], directionY[index], limit);
+        distances[index] = hit.distance;
+        identifiers[index] = hit.identifier;
+        index += 1;
+    }
+}

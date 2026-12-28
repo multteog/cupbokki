@@ -1,0 +1,42 @@
+// heap.bokki: a bump allocator for one run of memory above memory.heap(); allocate only moves upward and takes more memory from pages.bokki when it runs out, reset gives everything back at once.
+
+import pages "pages.bokki";
+
+u8* first = null;
+u8* next = null;
+u8* limit = null;
+
+// byteCount bytes at a multiple of alignment, which must be a power of two. The bytes are not
+// cleared. null when the alignment is not a power of two or the run cannot grow far enough.
+//
+// The run is one piece. In a program that also uses allocator.bokki it can grow only until the
+// other allocator takes the memory right above it; after that, allocate gives null instead of
+// growing, and what the run already holds is handed out as before. Such a program gives the run
+// its largest size first: heap.allocate(capacity, 1); heap.reset();
+export u8* allocate(u32 byteCount, u32 alignment) {
+    if (u32.popcnt(alignment) != 1) {
+        return null;
+    }
+    if (first == null) {
+        first = pages.end();
+        next = first;
+        limit = first;
+    }
+    u32 mask = alignment - 1;
+    u64 start = (cast(u64, cast(u32, next)) + cast(u64, mask)) & ~cast(u64, mask);
+    u64 end = start + cast(u64, byteCount);
+    u64 held = cast(u64, cast(u32, limit));
+    if (end > held) {
+        if (!pages.extend(limit, end - held)) {
+            return null;
+        }
+        limit = cast(u8*, cast(u32, end));
+    }
+    next = cast(u8*, cast(u32, end));
+    return cast(u8*, cast(u32, start));
+}
+
+// Every block is given back. The run keeps its memory and hands it out again.
+export void reset() {
+    next = first;
+}

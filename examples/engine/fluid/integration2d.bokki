@@ -1,0 +1,88 @@
+// integration2d.bokki: prediction under gravity, the pointer's push, the container walls, velocities from the solved positions.
+
+import fluid2d "fluid2d.bokki";
+
+// Moves every particle by its velocity and keeps it inside the container; the velocity becomes the distance really moved.
+export void predict(fluid2d.Fluid2* fluid, f32 deltaSeconds) {
+    f32* positionX = fluid.positionX;
+    f32* positionY = fluid.positionY;
+    f32* velocityX = fluid.velocityX;
+    f32* velocityY = fluid.velocityY;
+    f32x4 gravityStepX = f32x4.splat(fluid.gravityX * deltaSeconds);
+    f32x4 gravityStepY = f32x4.splat(fluid.gravityY * deltaSeconds);
+    f32x4 delta = f32x4.splat(deltaSeconds);
+    f32x4 inverseDelta = f32x4.splat(1.0 / deltaSeconds);
+    f32x4 fastest = f32x4.splat(fluid.maximumSpeed);
+    f32x4 slowest = f32x4.splat(-fluid.maximumSpeed);
+    f32x4 minimumX = f32x4.splat(fluid.wallMargin);
+    f32x4 minimumY = f32x4.splat(fluid.wallMargin);
+    f32x4 maximumX = f32x4.splat(fluid.width - fluid.wallMargin);
+    f32x4 maximumY = f32x4.splat(fluid.height - fluid.wallMargin);
+    u32 capacity = fluid.capacity;
+    u32 index = 0;
+    while (index < capacity) {
+        f32x4 speedX = f32x4.pmin(f32x4.pmax(f32x4.load(velocityX + index) + gravityStepX, slowest), fastest);
+        f32x4 speedY = f32x4.pmin(f32x4.pmax(f32x4.load(velocityY + index) + gravityStepY, slowest), fastest);
+        f32x4 oldX = f32x4.load(positionX + index);
+        f32x4 oldY = f32x4.load(positionY + index);
+        f32x4 newX = f32x4.pmin(f32x4.pmax(oldX + speedX * delta, minimumX), maximumX);
+        f32x4 newY = f32x4.pmin(f32x4.pmax(oldY + speedY * delta, minimumY), maximumY);
+        f32x4.store(positionX + index, newX);
+        f32x4.store(positionY + index, newY);
+        f32x4.store(velocityX + index, (newX - oldX) * inverseDelta);
+        f32x4.store(velocityY + index, (newY - oldY) * inverseDelta);
+        index += 4;
+    }
+}
+
+// Drags the particles near the pointer toward the pointer's velocity, strongest at its center.
+export void applyPointer(fluid2d.Fluid2* fluid) {
+    f32* positionX = fluid.positionX;
+    f32* positionY = fluid.positionY;
+    f32* velocityX = fluid.velocityX;
+    f32* velocityY = fluid.velocityY;
+    f32 pointerX = fluid.pointerX;
+    f32 pointerY = fluid.pointerY;
+    f32 pointerVelocityX = fluid.pointerVelocityX;
+    f32 pointerVelocityY = fluid.pointerVelocityY;
+    f32 radiusSquared = fluid.pointerRadius * fluid.pointerRadius;
+    f32 inverseRadiusSquared = 1.0 / radiusSquared;
+    f32 strength = fluid.pointerStrength;
+    u32 count = fluid.count;
+    u32 index = 0;
+    while (index < count) {
+        f32 differenceX = positionX[index] - pointerX;
+        f32 differenceY = positionY[index] - pointerY;
+        f32 distanceSquared = differenceX * differenceX + differenceY * differenceY;
+        if (distanceSquared < radiusSquared) {
+            f32 blend = strength * (1.0 - distanceSquared * inverseRadiusSquared);
+            velocityX[index] += (pointerVelocityX - velocityX[index]) * blend;
+            velocityY[index] += (pointerVelocityY - velocityY[index]) * blend;
+        }
+        index += 1;
+    }
+}
+
+// Writes the solved positions back in particle order and adds the correction to the velocities.
+export void finish(fluid2d.Fluid2* fluid, f32 deltaSeconds) {
+    f32* positionX = fluid.positionX;
+    f32* positionY = fluid.positionY;
+    f32* velocityX = fluid.velocityX;
+    f32* velocityY = fluid.velocityY;
+    f32* sortedX = fluid.sortedX;
+    f32* sortedY = fluid.sortedY;
+    u32* cellItems = fluid.grid.cellItems;
+    f32 inverseDelta = 1.0 / deltaSeconds;
+    u32 count = fluid.count;
+    u32 slot = 0;
+    while (slot < count) {
+        u32 item = cellItems[slot];
+        f32 newX = sortedX[slot];
+        f32 newY = sortedY[slot];
+        velocityX[item] += (newX - positionX[item]) * inverseDelta;
+        velocityY[item] += (newY - positionY[item]) * inverseDelta;
+        positionX[item] = newX;
+        positionY[item] = newY;
+        slot += 1;
+    }
+}

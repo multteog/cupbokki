@@ -1,0 +1,119 @@
+// aabb3.bokki: the 3D axis-aligned box as a value struct of six f32, lowest corner first.
+//
+// struct      Box3 { minimumX, minimumY, minimumZ, maximumX, maximumY, maximumZ }
+// make        load store fromPoints fromSphere fromCenter
+// tests       overlaps containsPoint containsBox
+// combine     merge includePoint expand
+// measure     center halfExtent volume surfaceArea closestPoint distanceSquared
+//
+// In JavaScript (aabb3.js) a Box3 parameter is its six numbers in order and a Vector3 its three; a Box3 or Vector3
+// result is written to (output, offset) given as the first two arguments. Tests return 1 or 0.
+
+import vector3 "math/vector3.bokki";
+
+export struct Box3 {
+    f32 minimumX;
+    f32 minimumY;
+    f32 minimumZ;
+    f32 maximumX;
+    f32 maximumY;
+    f32 maximumZ;
+}
+
+// Reads six f32 that lie next to each other in memory: the lowest corner, then the highest.
+export Box3 load(f32* source) {
+    return Box3.make(source[0], source[1], source[2], source[3], source[4], source[5]);
+}
+
+export void store(f32* target, Box3 box) {
+    target[0] = box.minimumX;
+    target[1] = box.minimumY;
+    target[2] = box.minimumZ;
+    target[3] = box.maximumX;
+    target[4] = box.maximumY;
+    target[5] = box.maximumZ;
+}
+
+// The smallest box that holds two points given in any order.
+export Box3 fromPoints(vector3.Vector3 first, vector3.Vector3 second) {
+    return Box3.make(f32.min(first.x, second.x), f32.min(first.y, second.y), f32.min(first.z, second.z),
+                     f32.max(first.x, second.x), f32.max(first.y, second.y), f32.max(first.z, second.z));
+}
+
+export Box3 fromSphere(vector3.Vector3 middle, f32 radius) {
+    return Box3.make(middle.x - radius, middle.y - radius, middle.z - radius, middle.x + radius, middle.y + radius, middle.z + radius);
+}
+
+export Box3 fromCenter(vector3.Vector3 middle, vector3.Vector3 halfSize) {
+    return Box3.make(middle.x - halfSize.x, middle.y - halfSize.y, middle.z - halfSize.z,
+                     middle.x + halfSize.x, middle.y + halfSize.y, middle.z + halfSize.z);
+}
+
+// Touching boxes overlap.
+export i32 overlaps(Box3 left, Box3 right) {
+    return (left.minimumX <= right.maximumX) & (right.minimumX <= left.maximumX)
+         & (left.minimumY <= right.maximumY) & (right.minimumY <= left.maximumY)
+         & (left.minimumZ <= right.maximumZ) & (right.minimumZ <= left.maximumZ);
+}
+
+export i32 containsPoint(Box3 box, vector3.Vector3 point) {
+    return (point.x >= box.minimumX) & (point.x <= box.maximumX) & (point.y >= box.minimumY) & (point.y <= box.maximumY)
+         & (point.z >= box.minimumZ) & (point.z <= box.maximumZ);
+}
+
+export i32 containsBox(Box3 outer, Box3 inner) {
+    return (inner.minimumX >= outer.minimumX) & (inner.maximumX <= outer.maximumX)
+         & (inner.minimumY >= outer.minimumY) & (inner.maximumY <= outer.maximumY)
+         & (inner.minimumZ >= outer.minimumZ) & (inner.maximumZ <= outer.maximumZ);
+}
+
+export Box3 merge(Box3 left, Box3 right) {
+    return Box3.make(f32.min(left.minimumX, right.minimumX), f32.min(left.minimumY, right.minimumY), f32.min(left.minimumZ, right.minimumZ),
+                     f32.max(left.maximumX, right.maximumX), f32.max(left.maximumY, right.maximumY), f32.max(left.maximumZ, right.maximumZ));
+}
+
+export Box3 includePoint(Box3 box, vector3.Vector3 point) {
+    return Box3.make(f32.min(box.minimumX, point.x), f32.min(box.minimumY, point.y), f32.min(box.minimumZ, point.z),
+                     f32.max(box.maximumX, point.x), f32.max(box.maximumY, point.y), f32.max(box.maximumZ, point.z));
+}
+
+// Grows the box by margin on every side.
+export Box3 expand(Box3 box, f32 margin) {
+    return Box3.make(box.minimumX - margin, box.minimumY - margin, box.minimumZ - margin,
+                     box.maximumX + margin, box.maximumY + margin, box.maximumZ + margin);
+}
+
+export vector3.Vector3 center(Box3 box) {
+    return vector3.Vector3.make((box.minimumX + box.maximumX) * 0.5, (box.minimumY + box.maximumY) * 0.5, (box.minimumZ + box.maximumZ) * 0.5);
+}
+
+export vector3.Vector3 halfExtent(Box3 box) {
+    return vector3.Vector3.make((box.maximumX - box.minimumX) * 0.5, (box.maximumY - box.minimumY) * 0.5, (box.maximumZ - box.minimumZ) * 0.5);
+}
+
+export f32 volume(Box3 box) {
+    return (box.maximumX - box.minimumX) * (box.maximumY - box.minimumY) * (box.maximumZ - box.minimumZ);
+}
+
+// The cost measure of the surface area heuristic.
+export f32 surfaceArea(Box3 box) {
+    f32 width = box.maximumX - box.minimumX;
+    f32 height = box.maximumY - box.minimumY;
+    f32 depth = box.maximumZ - box.minimumZ;
+    return 2.0 * (width * height + height * depth + depth * width);
+}
+
+// The point of the box nearest to point; point itself when it is inside.
+export vector3.Vector3 closestPoint(Box3 box, vector3.Vector3 point) {
+    return vector3.Vector3.make(f32.min(f32.max(point.x, box.minimumX), box.maximumX),
+                                f32.min(f32.max(point.y, box.minimumY), box.maximumY),
+                                f32.min(f32.max(point.z, box.minimumZ), box.maximumZ));
+}
+
+// Squared distance from point to the box; 0 inside.
+export f32 distanceSquared(Box3 box, vector3.Vector3 point) {
+    f32 differenceX = point.x - f32.min(f32.max(point.x, box.minimumX), box.maximumX);
+    f32 differenceY = point.y - f32.min(f32.max(point.y, box.minimumY), box.maximumY);
+    f32 differenceZ = point.z - f32.min(f32.max(point.z, box.minimumZ), box.maximumZ);
+    return differenceX * differenceX + differenceY * differenceY + differenceZ * differenceZ;
+}

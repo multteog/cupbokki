@@ -1,0 +1,59 @@
+// instances2d.bokki: writes the bodies of a World2 in the instance layouts of the 2D renderer.
+//
+// exports  pack(world, rectangles, circles, hotColor, inverseSpeedScale) -> u32   the number of rectangles written
+//          rectangles: centerX centerY halfWidth halfHeight rotation color (6 floats), boxes in body order
+//          circles:    centerX centerY radius color (4 floats), circles in body order; their number is count - result
+//
+// The color is the body's base color blended toward hotColor by its speed (speed * inverseSpeedScale, at most 1);
+// colors are 0xRRGGBB held in a float.
+
+import bodies "physics/body2d.bokki";
+
+export const u32 RECTANGLE_FLOATS = 6;
+export const u32 CIRCLE_FLOATS = 4;
+
+u32 blendChannel(u32 base, u32 hot, u32 weight) {
+    return (base * (256 - weight) + hot * weight) >> 8;
+}
+
+export u32 pack(bodies.World2* world, f32* rectangles, f32* circles, u32 hotColor, f32 inverseSpeedScale) {
+    f32* positionX = world.positionX;
+    f32* positionY = world.positionY;
+    f32* velocityX = world.velocityX;
+    f32* velocityY = world.velocityY;
+    f32* halfWidth = world.halfWidth;
+    f32* baseColor = world.baseColor;
+    u32* shapeKind = world.shapeKind;
+    f32* rectangle = rectangles;
+    f32* circle = circles;
+    u32 rectangleCount = 0;
+    u32 count = world.count;
+    u32 index = 0;
+    while (index < count) {
+        f32 speedX = velocityX[index];
+        f32 speedY = velocityY[index];
+        u32 weight = cast(u32, f32.min(f32.sqrt(speedX * speedX + speedY * speedY) * inverseSpeedScale, 1.0) * 256.0);
+        u32 base = cast(u32, baseColor[index]);
+        f32 color = cast(f32, (blendChannel(base >> 16, hotColor >> 16, weight) << 16)
+            | (blendChannel((base >> 8) & 255, (hotColor >> 8) & 255, weight) << 8)
+            | blendChannel(base & 255, hotColor & 255, weight));
+        if (shapeKind[index] == bodies.SHAPE_BOX) {
+            rectangle[0] = positionX[index];
+            rectangle[1] = positionY[index];
+            rectangle[2] = halfWidth[index];
+            rectangle[3] = world.halfHeight[index];
+            rectangle[4] = world.angle[index];
+            rectangle[5] = color;
+            rectangle += RECTANGLE_FLOATS;
+            rectangleCount += 1;
+        } else {
+            circle[0] = positionX[index];
+            circle[1] = positionY[index];
+            circle[2] = halfWidth[index];
+            circle[3] = color;
+            circle += CIRCLE_FLOATS;
+        }
+        index += 1;
+    }
+    return rectangleCount;
+}

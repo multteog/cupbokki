@@ -1,0 +1,42 @@
+// appearance.bokki: what agents look like — a color from a palette by group, speed or state, and the circle instances of the 2D renderer.
+//
+// palette (f32, PALETTE_SIZE colors as 0xRRGGBB): GROUP_COLORS group colors, then STATE_COLORS state colors, then
+// SPEED_COLORS colors from standing still to full speed.
+
+export const u32 COLOR_BY_GROUP = 0;
+export const u32 COLOR_BY_SPEED = 1;
+export const u32 COLOR_BY_STATE = 2;
+export const u32 GROUP_COLORS = 16;
+export const u32 STATE_COLORS = 8;
+export const u32 SPEED_COLORS = 16;
+export const u32 PALETTE_SIZE = 40;
+export const u32 CIRCLE_FLOATS = 4;
+
+export f32 colorOf(f32* palette, u32 colorMode, u32 group, u32 state, f32 speed, f32 inverseTopSpeed) {
+    if (colorMode == COLOR_BY_SPEED) {
+        f32 step = f32.min(speed * inverseTopSpeed, 1.0) * cast(f32, SPEED_COLORS - 1);
+        return palette[GROUP_COLORS + STATE_COLORS + cast(u32, step)];
+    }
+    if (colorMode == COLOR_BY_STATE) {
+        return palette[GROUP_COLORS + (state & (STATE_COLORS - 1))];
+    }
+    return palette[group & (GROUP_COLORS - 1)];
+}
+
+// circles: x, y, radius, color per agent.
+export void writeCircles(f32* circles, f32* positionX, f32* positionY, f32* velocityX, f32* velocityY, f32* radius,
+                         u32* group, u32* state, f32* palette, u32 colorMode, f32 inverseTopSpeed, u32 count) {
+    u32 agent = 0;
+    while (agent < count) {
+        f32* circle = circles + agent * CIRCLE_FLOATS;
+        f32 speed = 0.0;
+        if (colorMode == COLOR_BY_SPEED) {
+            speed = f32.sqrt(velocityX[agent] * velocityX[agent] + velocityY[agent] * velocityY[agent]);
+        }
+        circle[0] = positionX[agent];
+        circle[1] = positionY[agent];
+        circle[2] = radius[agent];
+        circle[3] = colorOf(palette, colorMode, group[agent], state[agent], speed, inverseTopSpeed);
+        agent += 1;
+    }
+}

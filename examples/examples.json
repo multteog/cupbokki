@@ -1,0 +1,243 @@
+[
+  {
+    "name": "example-cloth-3d",
+    "title": "Cloth 3D · position-based constraints",
+    "description": "A cloth of up to 512 × 512 particles: structural, shear and bend constraints solved four at a time with SIMD, wind, a circling sphere, the ground. Release the corners.",
+    "computation": "Every step: substeps × iterations over structural, shear and bend constraints, four per SIMD vector, plus collisions.",
+    "hasPage": true,
+    "entityLabel": "particles",
+    "defaultCount": 16384,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
+  },
+  {
+    "name": "example-crowd-2d",
+    "title": "Crowd 2D · flow fields and ORCA",
+    "description": "Tens of thousands of agents: SIMD neighbor search, flow fields by Dijkstra, reciprocal collision avoidance (ORCA) with a linear program per agent, flocking.",
+    "computation": "Every step: neighbor search for every agent, flow fields by Dijkstra, one ORCA linear program per agent.",
+    "hasPage": true,
+    "entityLabel": "agents",
+    "defaultCount": 20000,
+    "variantLabel": "scenario",
+    "defaultVariant": "crossing-4",
+    "variants": [
+      {
+        "name": "crossing-4",
+        "label": "four groups crossing"
+      },
+      {
+        "name": "crossing-2",
+        "label": "two groups crossing"
+      },
+      {
+        "name": "circle-swap",
+        "label": "circle swap"
+      },
+      {
+        "name": "evacuation",
+        "label": "evacuation"
+      },
+      {
+        "name": "flocking",
+        "label": "free flocking"
+      }
+    ]
+  },
+  {
+    "name": "example-crowd-3d",
+    "title": "Crowd 3D · flock and hill walkers",
+    "description": "A flock of boids with predators and obstacles (SIMD sums over 3D grid neighbors), and a crowd crossing hills on flow fields with ORCA; light and crisp shadows.",
+    "computation": "Every step: boids rules summed over 3D grid neighbors, or flow fields and ORCA on a height field.",
+    "hasPage": true,
+    "entityLabel": "agents",
+    "defaultCount": 16000,
+    "variantLabel": "scenario",
+    "defaultVariant": "flock",
+    "variants": [
+      {
+        "name": "flock",
+        "label": "flock with predators"
+      },
+      {
+        "name": "terrain",
+        "label": "crowd on hills"
+      }
+    ]
+  },
+  {
+    "name": "example-fluid-2d",
+    "title": "Fluid 2D · position-based particles",
+    "description": "A dam break of tens of thousands of particles: grid neighbor search and density constraints, four neighbors per SIMD lane group. Tilt the box, push the fluid.",
+    "computation": "Every step: neighbor search and density constraints of a position-based fluid, with viscosity.",
+    "hasPage": true,
+    "entityLabel": "particles",
+    "defaultCount": 16000,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
+  },
+  {
+    "name": "example-pathfinding-2d",
+    "title": "Pathfinding 2D · grid A*, jump points, nav-mesh",
+    "description": "Thousands of agents on a cave-and-room map ask for paths every step: grid A*, jump point search, or nav-mesh A* with the funnel algorithm. Click to send everyone to one goal, draw walls to force new plans.",
+    "computation": "Every step: N shortest-path queries on a 256 × 256 map — grid A*, jump point search, or nav-mesh A* with the funnel.",
+    "hasPage": true,
+    "entityLabel": "queries / step",
+    "defaultCount": 32,
+    "variantLabel": "search",
+    "defaultVariant": "grid",
+    "variants": [
+      {
+        "name": "grid",
+        "label": "grid A*"
+      },
+      {
+        "name": "jump",
+        "label": "jump point search"
+      },
+      {
+        "name": "mesh",
+        "label": "nav-mesh + funnel"
+      }
+    ]
+  },
+  {
+    "name": "example-pathfinding-3d",
+    "title": "Pathfinding 3D · nav-mesh over terraces and ramps",
+    "description": "A crowd crosses terraces joined by ramps: every step thousands of path queries run A* over a navigation mesh and pull the path tight with the funnel algorithm, following the slopes.",
+    "computation": "Every step: N nav-mesh A* queries over terraces and ramps, each pulled tight by the funnel algorithm.",
+    "hasPage": true,
+    "entityLabel": "queries / step",
+    "defaultCount": 512,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
+  },
+  {
+    "name": "example-physics-2d",
+    "title": "Physics 2D · circles and boxes",
+    "description": "Tens of thousands of circles and boxes of very different sizes pile up in a container: grid broadphase, separating axes, sequential impulses; two instanced draw calls.",
+    "computation": "Every step: uniform-grid broadphase, separating-axis contacts, sequential impulses over colored contacts.",
+    "hasPage": true,
+    "entityLabel": "bodies",
+    "defaultCount": 10000,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
+  },
+  {
+    "name": "example-physics-3d",
+    "title": "Physics 3D · spheres and boxes",
+    "description": "Spheres and boxes rain into a walled yard with ramps and domes and pile up: grid broadphase, separating axes with face clipping, sequential impulses; one light, crisp shadows.",
+    "computation": "Every step: uniform-grid broadphase, separating axes with face clipping, sequential impulses over colored contacts.",
+    "hasPage": true,
+    "entityLabel": "bodies",
+    "defaultCount": 4000,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
+  },
+  {
+    "name": "example-raycasting-2d",
+    "title": "Ray casting 2D · visibility of many lights",
+    "description": "Hundreds of moving lights each cast a full circle of rays against thousands of wall segments: brute force with SIMD, grid walk, hierarchy or tile map, with a first-person strip view.",
+    "computation": "Every step: lights × rays against thousands of wall segments — brute force, grid walk, hierarchy or tile map.",
+    "hasPage": true,
+    "entityLabel": "rays",
+    "defaultCount": 65536,
+    "variantLabel": "find walls by",
+    "defaultVariant": "grid",
+    "variants": [
+      {
+        "name": "brute-force",
+        "label": "brute force"
+      },
+      {
+        "name": "grid",
+        "label": "grid"
+      },
+      {
+        "name": "hierarchy",
+        "label": "hierarchy"
+      },
+      {
+        "name": "tile-map",
+        "label": "tile map"
+      }
+    ]
+  },
+  {
+    "name": "example-raycasting-3d",
+    "title": "Ray casting 3D · CPU ray tracer",
+    "description": "A real-time CPU ray tracer: a bounding volume hierarchy rebuilt every step over moving triangles, one primary and one shadow ray per pixel, SIMD box and triangle tests in WASM.",
+    "computation": "Every step: rebuild a bounding volume hierarchy, then one primary and one shadow ray per pixel.",
+    "hasPage": true,
+    "entityLabel": "pixels",
+    "defaultCount": 129600,
+    "variantLabel": "variant",
+    "defaultVariant": "moving",
+    "variants": [
+      {
+        "name": "moving",
+        "label": "moving · 16k"
+      },
+      {
+        "name": "still",
+        "label": "still · 16k"
+      },
+      {
+        "name": "moving-4k",
+        "label": "moving · 4k"
+      },
+      {
+        "name": "moving-64k",
+        "label": "moving · 64k"
+      },
+      {
+        "name": "moving-256k",
+        "label": "moving · 256k"
+      },
+      {
+        "name": "still-256k",
+        "label": "still · 256k"
+      }
+    ]
+  },
+  {
+    "name": "example-template",
+    "title": "Template · N-body gravity 2D",
+    "description": "The pattern every example follows: gravity between every pair of particles, O(n²), SIMD in WASM against scalar JavaScript.",
+    "computation": "Every step: the force between every pair of particles (n² / 2 pairs), four pairs per SIMD vector.",
+    "hasPage": true,
+    "entityLabel": "particles",
+    "defaultCount": 2000,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
+  },
+  {
+    "name": "example-template-3d",
+    "title": "Template 3D · bouncing solids",
+    "description": "The 3D pattern: instanced boxes and spheres, one light, one crisp shadow map, a mesh and lines.",
+    "computation": "Every step: move and bounce every body and pack its instance data for the renderer.",
+    "hasPage": true,
+    "entityLabel": "bodies",
+    "defaultCount": 4000,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
+  },
+  {
+    "name": "example-terrain-3d",
+    "title": "Terrain 3D · fractal noise and surface nets",
+    "description": "Millions of 3D gradient-noise evaluations per frame, four per SIMD vector, meshed with surface nets while the terrain scrolls and morphs.",
+    "computation": "Every step: fractal gradient noise for every field sample, then a surface-nets mesh of the result.",
+    "hasPage": true,
+    "entityLabel": "field samples",
+    "defaultCount": 442368,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
+  }
+]

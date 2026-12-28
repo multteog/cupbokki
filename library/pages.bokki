@@ -1,0 +1,36 @@
+// pages.bokki: the one owner of the memory above memory.heap(); heap.bokki and allocator.bokki both take their memory here, in turn, so they can be used in one program.
+
+const u64 PAGE_SHIFT = 16;
+const u64 PAGE_BYTES = 65536;
+const u64 ADDRESS_LIMIT = 4294967296;
+
+u8* frontier = null;
+
+// The first address that nobody has taken yet. Everything from memory.heap() up to it is taken.
+export u8* end() {
+    if (frontier == null) {
+        frontier = memory.heap();
+    }
+    return frontier;
+}
+
+// Takes the byteCount bytes that start at from, which must be end(), and grows the memory when
+// they do not fit. 1 when the bytes are taken: the caller owns them, end() is from + byteCount,
+// and bytes of freshly grown memory are 0. 0, with nothing changed, when from is not end() (somebody
+// else took memory in between), when the memory cannot grow that far, or when the bytes would
+// reach the last address.
+export i32 extend(u8* from, u64 byteCount) {
+    u64 target = cast(u64, cast(u32, from)) + byteCount;
+    if (from != end() || target >= ADDRESS_LIMIT) {
+        return 0;
+    }
+    u64 available = cast(u64, memory.size()) << PAGE_SHIFT;
+    if (target > available) {
+        u64 missingPages = (target - available + PAGE_BYTES - 1) >> PAGE_SHIFT;
+        if (memory.grow(cast(u32, missingPages)) < 0) {
+            return 0;
+        }
+    }
+    frontier = cast(u8*, cast(u32, target));
+    return 1;
+}

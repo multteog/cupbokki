@@ -1,0 +1,1945 @@
+{
+  "timestamp": "2026-12-27T18:42:11.126Z",
+  "node": "v26.12.1",
+  "v8": "14.6.202.34-node.40",
+  "cpu": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S",
+  "logicalProcessors": 32,
+  "memoryGigabytes": 56,
+  "system": "win32 10.0.26300",
+  "busyShareBefore": 0.065,
+  "steps": 200,
+  "warmup": 50,
+  "seconds": 1229,
+  "entries": [
+    {
+      "example": "example-cloth-3d",
+      "title": "Cloth 3D · position-based constraints",
+      "variant": "default",
+      "variantLabel": "default",
+      "entityLabel": "particles",
+      "configuration": {
+        "seed": 1
+      },
+      "wasmBytes": 9268,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 4096,
+          "wasm": {
+            "median": 0.25215000000002874,
+            "mean": 0.25626549999999954,
+            "p95": 0.26142500000008795
+          },
+          "js": {
+            "median": 1.2831499999999778,
+            "mean": 1.2874114999999995,
+            "p95": 1.3119449999999686
+          },
+          "ratio": 5.088836010310654,
+          "ratioOfMeans": 5.023741002983241
+        },
+        {
+          "count": 16384,
+          "wasm": {
+            "median": 1.0026000000000295,
+            "mean": 1.0063689999999996,
+            "p95": 1.0299099999999952
+          },
+          "js": {
+            "median": 5.390899999999874,
+            "mean": 5.4241455,
+            "p95": 5.63391999999983
+          },
+          "ratio": 5.3769200079789705,
+          "ratioOfMeans": 5.389817750745504
+        },
+        {
+          "count": 65536,
+          "wasm": {
+            "median": 4.038649999999961,
+            "mean": 4.055188999999998,
+            "p95": 4.175234999999975
+          },
+          "js": {
+            "median": 21.6899499999995,
+            "mean": 21.850397999999995,
+            "p95": 22.406280000000876
+          },
+          "ratio": 5.370594134178427,
+          "ratioOfMeans": 5.38825637966566
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 4096,
+        "steps": 10
+      }
+    },
+    {
+      "example": "example-crowd-2d",
+      "title": "Crowd 2D · flow fields and ORCA",
+      "variant": "crossing-4",
+      "variantLabel": "four groups crossing",
+      "entityLabel": "agents",
+      "configuration": {
+        "seed": 1,
+        "scenario": "crossing-4"
+      },
+      "wasmBytes": 18865,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 5000,
+          "wasm": {
+            "median": 1.2405999999991764,
+            "mean": 1.2768444999999975,
+            "p95": 1.3267199999995565
+          },
+          "js": {
+            "median": 2.4797000000007756,
+            "mean": 2.564319000000005,
+            "p95": 3.3004949999990396
+          },
+          "ratio": 1.9987909076272947,
+          "ratioOfMeans": 2.0083252110965826
+        },
+        {
+          "count": 20000,
+          "wasm": {
+            "median": 4.952749999999469,
+            "mean": 5.1203179999999975,
+            "p95": 5.976174999999205
+          },
+          "js": {
+            "median": 10.597200000001067,
+            "mean": 10.877139500000004,
+            "p95": 11.762615000001023
+          },
+          "ratio": 2.139659784968392,
+          "ratioOfMeans": 2.1243093690665322
+        },
+        {
+          "count": 80000,
+          "wasm": {
+            "median": 21.1791000000012,
+            "mean": 22.018506000000006,
+            "p95": 25.65144500000043
+          },
+          "js": {
+            "median": 51.115350000000035,
+            "mean": 52.364273499999996,
+            "p95": 56.91267999999695
+          },
+          "ratio": 2.413480742807633,
+          "ratioOfMeans": 2.37819375665179
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 5000,
+        "steps": 30
+      }
+    },
+    {
+      "example": "example-crowd-2d",
+      "title": "Crowd 2D · flow fields and ORCA",
+      "variant": "crossing-2",
+      "variantLabel": "two groups crossing",
+      "entityLabel": "agents",
+      "configuration": {
+        "seed": 1,
+        "scenario": "crossing-2"
+      },
+      "wasmBytes": 18865,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 5000,
+          "wasm": {
+            "median": 1.3512999999984459,
+            "mean": 1.3881074999999692,
+            "p95": 1.4554449999952237
+          },
+          "js": {
+            "median": 2.691999999999098,
+            "mean": 2.7578180000000065,
+            "p95": 3.34090999999934
+          },
+          "ratio": 1.9921557019182963,
+          "ratioOfMeans": 1.986746703695548
+        },
+        {
+          "count": 20000,
+          "wasm": {
+            "median": 5.632950000002893,
+            "mean": 5.772482500000006,
+            "p95": 6.094194999999268
+          },
+          "js": {
+            "median": 10.942900000001828,
+            "mean": 11.228366499999975,
+            "p95": 12.26021999999678
+          },
+          "ratio": 1.9426588199782011,
+          "ratioOfMeans": 1.9451538397907595
+        },
+        {
+          "count": 80000,
+          "wasm": {
+            "median": 23.69930000000386,
+            "mean": 24.423439999999975,
+            "p95": 27.44065999999895
+          },
+          "js": {
+            "median": 47.73660000000018,
+            "mean": 49.10347900000001,
+            "p95": 68.04802499999639
+          },
+          "ratio": 2.0142620246164404,
+          "ratioOfMeans": 2.0105062595604903
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 5000,
+        "steps": 30
+      }
+    },
+    {
+      "example": "example-crowd-2d",
+      "title": "Crowd 2D · flow fields and ORCA",
+      "variant": "circle-swap",
+      "variantLabel": "circle swap",
+      "entityLabel": "agents",
+      "configuration": {
+        "seed": 1,
+        "scenario": "circle-swap"
+      },
+      "wasmBytes": 18865,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 5000,
+          "wasm": {
+            "median": 1.3436999999976251,
+            "mean": 1.3401350000000094,
+            "p95": 1.4087249999996856
+          },
+          "js": {
+            "median": 2.6391999999977998,
+            "mean": 2.667078500000025,
+            "p95": 2.741525000002002
+          },
+          "ratio": 1.9641288978212876,
+          "ratioOfMeans": 1.9901565887018893
+        },
+        {
+          "count": 20000,
+          "wasm": {
+            "median": 5.204050000000279,
+            "mean": 5.1923549999999885,
+            "p95": 5.37394499999682
+          },
+          "js": {
+            "median": 10.737550000001647,
+            "mean": 10.778718000000008,
+            "p95": 11.139335000001301
+          },
+          "ratio": 2.0633064632355707,
+          "ratioOfMeans": 2.075882330849881
+        },
+        {
+          "count": 80000,
+          "wasm": {
+            "median": 21.906700000006822,
+            "mean": 21.806885500000025,
+            "p95": 22.30643500000224
+          },
+          "js": {
+            "median": 45.42829999999958,
+            "mean": 45.65275949999996,
+            "p95": 48.59432499999457
+          },
+          "ratio": 2.0737171732842206,
+          "ratioOfMeans": 2.0935020500749593
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 5000,
+        "steps": 30
+      }
+    },
+    {
+      "example": "example-crowd-2d",
+      "title": "Crowd 2D · flow fields and ORCA",
+      "variant": "evacuation",
+      "variantLabel": "evacuation",
+      "entityLabel": "agents",
+      "configuration": {
+        "seed": 1,
+        "scenario": "evacuation"
+      },
+      "wasmBytes": 18865,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 5000,
+          "wasm": {
+            "median": 1.1722999999983585,
+            "mean": 1.192514500000034,
+            "p95": 1.5046100000094156
+          },
+          "js": {
+            "median": 2.2819499999968684,
+            "mean": 2.3060190000000147,
+            "p95": 2.724305000001914
+          },
+          "ratio": 1.946558048281211,
+          "ratioOfMeans": 1.9337450404166567
+        },
+        {
+          "count": 20000,
+          "wasm": {
+            "median": 4.557800000002317,
+            "mean": 4.635936000000002,
+            "p95": 5.830340000001888
+          },
+          "js": {
+            "median": 8.761200000000827,
+            "mean": 8.84934650000003,
+            "p95": 10.485620000005293
+          },
+          "ratio": 1.9222431875019468,
+          "ratioOfMeans": 1.9088586425697045
+        },
+        {
+          "count": 80000,
+          "wasm": {
+            "median": 18.105350000005274,
+            "mean": 18.219568999999975,
+            "p95": 22.284584999999062
+          },
+          "js": {
+            "median": 36.6675000000032,
+            "mean": 36.832278,
+            "p95": 42.98273999999946
+          },
+          "ratio": 2.025230111541203,
+          "ratioOfMeans": 2.0215778979184442
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 5000,
+        "steps": 30
+      }
+    },
+    {
+      "example": "example-crowd-2d",
+      "title": "Crowd 2D · flow fields and ORCA",
+      "variant": "flocking",
+      "variantLabel": "free flocking",
+      "entityLabel": "agents",
+      "configuration": {
+        "seed": 1,
+        "scenario": "flocking"
+      },
+      "wasmBytes": 18865,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 5000,
+          "wasm": {
+            "median": 0.32964999999967404,
+            "mean": 0.32993649999996705,
+            "p95": 0.3347049999923911
+          },
+          "js": {
+            "median": 1.2238500000021304,
+            "mean": 1.2266960000000109,
+            "p95": 1.301900000005844
+          },
+          "ratio": 3.712573942069894,
+          "ratioOfMeans": 3.717976034782855
+        },
+        {
+          "count": 20000,
+          "wasm": {
+            "median": 1.3619499999986147,
+            "mean": 1.3654355000000213,
+            "p95": 1.3895150000040304
+          },
+          "js": {
+            "median": 4.9082000000053085,
+            "mean": 4.9219800000000395,
+            "p95": 5.1913250000056
+          },
+          "ratio": 3.6038033701753376,
+          "ratioOfMeans": 3.6046960841430904
+        },
+        {
+          "count": 80000,
+          "wasm": {
+            "median": 5.641400000000431,
+            "mean": 5.656191499999986,
+            "p95": 5.785790000007546
+          },
+          "js": {
+            "median": 20.29290000000765,
+            "mean": 20.252589999999984,
+            "p95": 21.60673000001043
+          },
+          "ratio": 3.5971390080487287,
+          "ratioOfMeans": 3.5806054303500923
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 5000,
+        "steps": 30
+      }
+    },
+    {
+      "example": "example-crowd-3d",
+      "title": "Crowd 3D · flock and hill walkers",
+      "variant": "flock",
+      "variantLabel": "flock with predators",
+      "entityLabel": "agents",
+      "configuration": {
+        "seed": 1,
+        "scenario": "flock",
+        "predators": 3
+      },
+      "wasmBytes": 27349,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 4000,
+          "wasm": {
+            "median": 0.4334999999991851,
+            "mean": 0.4332719999999972,
+            "p95": 0.44370999998936894
+          },
+          "js": {
+            "median": 1.808549999994284,
+            "mean": 1.8170945000000212,
+            "p95": 1.8796949999916248
+          },
+          "ratio": 4.171972318333757,
+          "ratioOfMeans": 4.193888596539893
+        },
+        {
+          "count": 16000,
+          "wasm": {
+            "median": 1.8555000000051223,
+            "mean": 1.8660139999999956,
+            "p95": 1.9394849999895085
+          },
+          "js": {
+            "median": 8.056100000001607,
+            "mean": 8.074960499999943,
+            "p95": 8.186864999996033
+          },
+          "ratio": 4.341740770670637,
+          "ratioOfMeans": 4.327384735591459
+        },
+        {
+          "count": 64000,
+          "wasm": {
+            "median": 7.630400000009104,
+            "mean": 7.631128499999977,
+            "p95": 7.959889999992447
+          },
+          "js": {
+            "median": 37.58439999999973,
+            "mean": 37.75144100000005,
+            "p95": 38.770930000005315
+          },
+          "ratio": 4.925613336123256,
+          "ratioOfMeans": 4.947032539158548
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 4000,
+        "steps": 10
+      }
+    },
+    {
+      "example": "example-crowd-3d",
+      "title": "Crowd 3D · flock and hill walkers",
+      "variant": "terrain",
+      "variantLabel": "crowd on hills",
+      "entityLabel": "agents",
+      "configuration": {
+        "seed": 1,
+        "scenario": "terrain",
+        "predators": 3
+      },
+      "wasmBytes": 27349,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 4000,
+          "wasm": {
+            "median": 1.6405500000037136,
+            "mean": 1.656582500000004,
+            "p95": 1.756509999992698
+          },
+          "js": {
+            "median": 2.9310000000041327,
+            "mean": 2.9708924999999726,
+            "p95": 3.710935000006429
+          },
+          "ratio": 1.7865959586708713,
+          "ratioOfMeans": 1.793386384318297
+        },
+        {
+          "count": 16000,
+          "wasm": {
+            "median": 6.245349999997416,
+            "mean": 6.372122999999992,
+            "p95": 7.194504999997988
+          },
+          "js": {
+            "median": 10.797000000005937,
+            "mean": 11.05827250000002,
+            "p95": 15.60572000000538
+          },
+          "ratio": 1.7288062318381525,
+          "ratioOfMeans": 1.735414162595423
+        },
+        {
+          "count": 64000,
+          "wasm": {
+            "median": 23.18279999999504,
+            "mean": 24.050343499999943,
+            "p95": 27.228794999999597
+          },
+          "js": {
+            "median": 43.268249999993714,
+            "mean": 44.800997999999964,
+            "p95": 49.5836799999899
+          },
+          "ratio": 1.8663944821161798,
+          "ratioOfMeans": 1.8628007537605469
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 4000,
+        "steps": 10
+      }
+    },
+    {
+      "example": "example-fluid-2d",
+      "title": "Fluid 2D · position-based particles",
+      "variant": "default",
+      "variantLabel": "default",
+      "entityLabel": "particles",
+      "configuration": {
+        "seed": 1
+      },
+      "wasmBytes": 6981,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 4000,
+          "wasm": {
+            "median": 1.0366500000091037,
+            "mean": 1.038438499999902,
+            "p95": 1.0577050000050803
+          },
+          "js": {
+            "median": 7.804749999995693,
+            "mean": 7.8204469999999855,
+            "p95": 8.042890000005718
+          },
+          "ratio": 7.528818791228623,
+          "ratioOfMeans": 7.530967890732792
+        },
+        {
+          "count": 16000,
+          "wasm": {
+            "median": 4.348900000011781,
+            "mean": 4.37042849999998,
+            "p95": 4.564454999993904
+          },
+          "js": {
+            "median": 32.093900000007125,
+            "mean": 32.07920249999996,
+            "p95": 33.091049999992535
+          },
+          "ratio": 7.3797741957552905,
+          "ratioOfMeans": 7.340058875233884
+        },
+        {
+          "count": 64000,
+          "wasm": {
+            "median": 18.290299999993294,
+            "mean": 18.944298500000006,
+            "p95": 21.89499999999098
+          },
+          "js": {
+            "median": 132.6883000000089,
+            "mean": 137.97536400000013,
+            "p95": 161.49492999999202
+          },
+          "ratio": 7.254572095594798,
+          "ratioOfMeans": 7.283213152495464
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 4000,
+        "steps": 8
+      }
+    },
+    {
+      "example": "example-pathfinding-2d",
+      "title": "Pathfinding 2D · grid A*, jump points, nav-mesh",
+      "variant": "grid",
+      "variantLabel": "grid A*",
+      "entityLabel": "queries / step",
+      "configuration": {
+        "seed": 1,
+        "mode": "grid",
+        "density": 0.5
+      },
+      "wasmBytes": 19300,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 16,
+          "wasm": {
+            "median": 5.406200000012177,
+            "mean": 5.568083999999945,
+            "p95": 7.960079999982552
+          },
+          "js": {
+            "median": 14.466400000004796,
+            "mean": 14.83008449999994,
+            "p95": 21.4984650000013
+          },
+          "ratio": 2.675890644070181,
+          "ratioOfMeans": 2.6634089033139743
+        },
+        {
+          "count": 32,
+          "wasm": {
+            "median": 10.58190000000468,
+            "mean": 10.80850099999996,
+            "p95": 14.715914999993402
+          },
+          "js": {
+            "median": 27.482850000000326,
+            "mean": 28.405221500000042,
+            "p95": 38.946185000003595
+          },
+          "ratio": 2.5971564652839443,
+          "ratioOfMeans": 2.628044490165671
+        },
+        {
+          "count": 64,
+          "wasm": {
+            "median": 21.22544999999809,
+            "mean": 21.37442949999997,
+            "p95": 27.21313499999232
+          },
+          "js": {
+            "median": 57.459049999990384,
+            "mean": 58.307028500000015,
+            "p95": 74.99723500001272
+          },
+          "ratio": 2.707082770918664,
+          "ratioOfMeans": 2.7278870062941376
+        },
+        {
+          "count": 128,
+          "wasm": {
+            "median": 41.401250000009895,
+            "mean": 42.17047000000006,
+            "p95": 50.936110000000916
+          },
+          "js": {
+            "median": 108.66915000000154,
+            "mean": 110.41703649999995,
+            "p95": 134.15436999999073
+          },
+          "ratio": 2.6247794450644744,
+          "ratioOfMeans": 2.6183496769184647
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 32,
+        "steps": 90
+      }
+    },
+    {
+      "example": "example-pathfinding-2d",
+      "title": "Pathfinding 2D · grid A*, jump points, nav-mesh",
+      "variant": "jump",
+      "variantLabel": "jump point search",
+      "entityLabel": "queries / step",
+      "configuration": {
+        "seed": 1,
+        "mode": "jump",
+        "density": 0.5
+      },
+      "wasmBytes": 19300,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 64,
+          "wasm": {
+            "median": 8.712200000009034,
+            "mean": 8.863659000000043,
+            "p95": 11.975585000019054
+          },
+          "js": {
+            "median": 13.335149999998976,
+            "mean": 13.64387149999995,
+            "p95": 18.46713500000187
+          },
+          "ratio": 1.530629462131855,
+          "ratioOfMeans": 1.5393046483399107
+        },
+        {
+          "count": 128,
+          "wasm": {
+            "median": 17.137750000023516,
+            "mean": 17.402597999999998,
+            "p95": 21.932210000010674
+          },
+          "js": {
+            "median": 27.292949999973644,
+            "mean": 27.822902999999933,
+            "p95": 35.30596000000369
+          },
+          "ratio": 1.5925632011166106,
+          "ratioOfMeans": 1.5987786995941604
+        },
+        {
+          "count": 256,
+          "wasm": {
+            "median": 33.74090000000433,
+            "mean": 34.480217500000144,
+            "p95": 42.471580000015095
+          },
+          "js": {
+            "median": 52.99010000002454,
+            "mean": 54.31911049999995,
+            "p95": 68.10268999998515
+          },
+          "ratio": 1.57050049050315,
+          "ratioOfMeans": 1.5753702974756387
+        },
+        {
+          "count": 512,
+          "wasm": {
+            "median": 68.72835000001942,
+            "mean": 69.05563750000002,
+            "p95": 77.93514499996671
+          },
+          "js": {
+            "median": 109.73059999998077,
+            "mean": 110.67986350000021,
+            "p95": 125.72055500001879
+          },
+          "ratio": 1.5965842334342344,
+          "ratioOfMeans": 1.6027636194076142
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 128,
+        "steps": 90
+      }
+    },
+    {
+      "example": "example-pathfinding-2d",
+      "title": "Pathfinding 2D · grid A*, jump points, nav-mesh",
+      "variant": "mesh",
+      "variantLabel": "nav-mesh + funnel",
+      "entityLabel": "queries / step",
+      "configuration": {
+        "seed": 1,
+        "mode": "mesh",
+        "density": 0.5
+      },
+      "wasmBytes": 19300,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 256,
+          "wasm": {
+            "median": 5.233899999991991,
+            "mean": 5.319355499999947,
+            "p95": 6.457574999998905
+          },
+          "js": {
+            "median": 6.042549999983748,
+            "mean": 6.121197500000125,
+            "p95": 7.275344999998923
+          },
+          "ratio": 1.1545023787219846,
+          "ratioOfMeans": 1.1507404421457048
+        },
+        {
+          "count": 512,
+          "wasm": {
+            "median": 10.474799999967217,
+            "mean": 10.527380000000122,
+            "p95": 11.960129999963101
+          },
+          "js": {
+            "median": 12.253749999974389,
+            "mean": 12.322255000000006,
+            "p95": 13.880609999981242
+          },
+          "ratio": 1.169831404896775,
+          "ratioOfMeans": 1.1704958878657237
+        },
+        {
+          "count": 1024,
+          "wasm": {
+            "median": 21.374849999992875,
+            "mean": 21.39872650000005,
+            "p95": 23.3171700000239
+          },
+          "js": {
+            "median": 24.688950000010664,
+            "mean": 24.68947050000017,
+            "p95": 26.539915000015753
+          },
+          "ratio": 1.1550467020830038,
+          "ratioOfMeans": 1.1537822355923897
+        },
+        {
+          "count": 2048,
+          "wasm": {
+            "median": 43.311049999989336,
+            "mean": 43.39449900000007,
+            "p95": 46.24350500000874
+          },
+          "js": {
+            "median": 49.895550000015646,
+            "mean": 50.15880200000014,
+            "p95": 53.66140499998
+          },
+          "ratio": 1.1520281775673398,
+          "ratioOfMeans": 1.1558792740065986
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 512,
+        "steps": 90
+      }
+    },
+    {
+      "example": "example-pathfinding-3d",
+      "title": "Pathfinding 3D · nav-mesh over terraces and ramps",
+      "variant": "default",
+      "variantLabel": "default",
+      "entityLabel": "queries / step",
+      "configuration": {
+        "seed": 1,
+        "density": 0.5
+      },
+      "wasmBytes": 10414,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 256,
+          "wasm": {
+            "median": 1.8338999999687076,
+            "mean": 1.849561500000127,
+            "p95": 2.1694649999815736
+          },
+          "js": {
+            "median": 2.161699999967823,
+            "mean": 2.1914984999998706,
+            "p95": 2.5812599999771915
+          },
+          "ratio": 1.1787447516247933,
+          "ratioOfMeans": 1.1848746310948406
+        },
+        {
+          "count": 512,
+          "wasm": {
+            "median": 3.662049999984447,
+            "mean": 3.674703499999887,
+            "p95": 4.182990000004065
+          },
+          "js": {
+            "median": 4.214500000001863,
+            "mean": 4.231049500000081,
+            "p95": 4.772914999967906
+          },
+          "ratio": 1.1508581259184778,
+          "ratioOfMeans": 1.151398881569686
+        },
+        {
+          "count": 1024,
+          "wasm": {
+            "median": 7.139599999994971,
+            "mean": 7.149839499999944,
+            "p95": 7.991375000032712
+          },
+          "js": {
+            "median": 8.559750000014901,
+            "mean": 8.553502000000153,
+            "p95": 9.394745000000693
+          },
+          "ratio": 1.1989117037398356,
+          "ratioOfMeans": 1.1963208404888277
+        },
+        {
+          "count": 2048,
+          "wasm": {
+            "median": 14.166899999981979,
+            "mean": 14.207217999999994,
+            "p95": 15.834095000047817
+          },
+          "js": {
+            "median": 16.763749999983702,
+            "mean": 16.752604500000015,
+            "p95": 18.366664999962087
+          },
+          "ratio": 1.1833040396985244,
+          "ratioOfMeans": 1.1791615008652658
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 512,
+        "steps": 240
+      }
+    },
+    {
+      "example": "example-physics-2d",
+      "title": "Physics 2D · circles and boxes",
+      "variant": "default",
+      "variantLabel": "default",
+      "entityLabel": "bodies",
+      "configuration": {
+        "seed": 1,
+        "boxFraction": 0.5,
+        "iterations": 8,
+        "gravity": 9.8
+      },
+      "wasmBytes": 16122,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 2500,
+          "wasm": {
+            "median": 0.5515999999770429,
+            "mean": 0.4920524999999907,
+            "p95": 0.5626150000054622
+          },
+          "js": {
+            "median": 1.5892000000167172,
+            "mean": 1.4024934999999823,
+            "p95": 1.6540199999813923
+          },
+          "ratio": 2.8810732416295473,
+          "ratioOfMeans": 2.8502923976608368
+        },
+        {
+          "count": 10000,
+          "wasm": {
+            "median": 1.9250499999907333,
+            "mean": 1.8934299999999349,
+            "p95": 2.517255000001751
+          },
+          "js": {
+            "median": 5.454100000002654,
+            "mean": 5.481732000000193,
+            "p95": 7.7385099999752125
+          },
+          "ratio": 2.833225111051094,
+          "ratioOfMeans": 2.8951331710178785
+        },
+        {
+          "count": 40000,
+          "wasm": {
+            "median": 6.2229499999957625,
+            "mean": 6.330829000000085,
+            "p95": 8.585840000014286
+          },
+          "js": {
+            "median": 17.120300000038696,
+            "mean": 17.817818000000262,
+            "p95": 24.98299500000139
+          },
+          "ratio": 2.7511549988430493,
+          "ratioOfMeans": 2.814452578011509
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 4000,
+        "steps": 20
+      }
+    },
+    {
+      "example": "example-physics-3d",
+      "title": "Physics 3D · spheres and boxes",
+      "variant": "default",
+      "variantLabel": "default",
+      "entityLabel": "bodies",
+      "configuration": {
+        "seed": 1,
+        "boxFraction": 0.5,
+        "iterations": 8,
+        "gravity": 9.8
+      },
+      "wasmBytes": 21755,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 2000,
+          "wasm": {
+            "median": 1.1450999999942724,
+            "mean": 0.9628214999998455,
+            "p95": 1.4927350000012667
+          },
+          "js": {
+            "median": 3.84230000001844,
+            "mean": 3.1690179999999235,
+            "p95": 5.027035000000614
+          },
+          "ratio": 3.35542747361598,
+          "ratioOfMeans": 3.29138682507654
+        },
+        {
+          "count": 8000,
+          "wasm": {
+            "median": 3.5684999999939464,
+            "mean": 3.427498499999929,
+            "p95": 5.973039999997127
+          },
+          "js": {
+            "median": 11.649750000011409,
+            "mean": 10.944833999999974,
+            "p95": 19.38542000001471
+          },
+          "ratio": 3.264606977730467,
+          "ratioOfMeans": 3.19324253533596
+        },
+        {
+          "count": 32000,
+          "wasm": {
+            "median": 6.582800000003772,
+            "mean": 10.198114999999817,
+            "p95": 23.082549999959884
+          },
+          "js": {
+            "median": 19.244699999981094,
+            "mean": 31.371561499999952,
+            "p95": 74.65084000001079
+          },
+          "ratio": 2.923482408696917,
+          "ratioOfMeans": 3.076211780314354
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 2000,
+        "steps": 50
+      }
+    },
+    {
+      "example": "example-raycasting-2d",
+      "title": "Ray casting 2D · visibility of many lights",
+      "variant": "brute-force",
+      "variantLabel": "brute force",
+      "entityLabel": "rays",
+      "configuration": {
+        "seed": 1,
+        "mode": 0,
+        "raysPerLight": 2048,
+        "shapes": 120,
+        "reach": 24
+      },
+      "wasmBytes": 9902,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 8192,
+          "wasm": {
+            "median": 14.221699999994598,
+            "mean": 14.300797500000044,
+            "p95": 14.484114999943994
+          },
+          "js": {
+            "median": 26.261150000005728,
+            "mean": 26.307601999999896,
+            "p95": 26.924534999992463
+          },
+          "ratio": 1.8465549125642997,
+          "ratioOfMeans": 1.8395898550412881
+        },
+        {
+          "count": 16384,
+          "wasm": {
+            "median": 28.371899999998277,
+            "mean": 28.38779099999985,
+            "p95": 28.4110850000201
+          },
+          "js": {
+            "median": 51.662799999990966,
+            "mean": 51.820332999999806,
+            "p95": 53.14480999998923
+          },
+          "ratio": 1.8209143554007348,
+          "ratioOfMeans": 1.825444360922626
+        },
+        {
+          "count": 32768,
+          "wasm": {
+            "median": 56.78754999997909,
+            "mean": 57.00649950000021,
+            "p95": 57.83673999998136
+          },
+          "js": {
+            "median": 103.11524999997346,
+            "mean": 103.52128599999968,
+            "p95": 107.10345499995746
+          },
+          "ratio": 1.8158073380522919,
+          "ratioOfMeans": 1.8159558455259877
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 16384,
+        "steps": 30
+      }
+    },
+    {
+      "example": "example-raycasting-2d",
+      "title": "Ray casting 2D · visibility of many lights",
+      "variant": "grid",
+      "variantLabel": "grid",
+      "entityLabel": "rays",
+      "configuration": {
+        "seed": 1,
+        "mode": 1,
+        "raysPerLight": 2048,
+        "shapes": 120,
+        "reach": 24
+      },
+      "wasmBytes": 9902,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 32768,
+          "wasm": {
+            "median": 0.8981999999377877,
+            "mean": 0.8980444999999599,
+            "p95": 0.9282050000794697
+          },
+          "js": {
+            "median": 2.337549999996554,
+            "mean": 2.3402974999998696,
+            "p95": 2.417100000067148
+          },
+          "ratio": 2.6024827434407265,
+          "ratioOfMeans": 2.6059927987978035
+        },
+        {
+          "count": 131072,
+          "wasm": {
+            "median": 3.588500000012573,
+            "mean": 3.587936500000069,
+            "p95": 3.6439149999117944
+          },
+          "js": {
+            "median": 9.32620000001043,
+            "mean": 9.330894500000285,
+            "p95": 9.450959999940824
+          },
+          "ratio": 2.598913194922044,
+          "ratioOfMeans": 2.6006297770320366
+        },
+        {
+          "count": 524288,
+          "wasm": {
+            "median": 14.463850000000093,
+            "mean": 14.524140500000213,
+            "p95": 14.846029999962775
+          },
+          "js": {
+            "median": 38.33344999997644,
+            "mean": 38.34626099999994,
+            "p95": 40.343024999991755
+          },
+          "ratio": 2.6502936631654914,
+          "ratioOfMeans": 2.640174198259744
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 65536,
+        "steps": 30
+      }
+    },
+    {
+      "example": "example-raycasting-2d",
+      "title": "Ray casting 2D · visibility of many lights",
+      "variant": "hierarchy",
+      "variantLabel": "hierarchy",
+      "entityLabel": "rays",
+      "configuration": {
+        "seed": 1,
+        "mode": 2,
+        "raysPerLight": 2048,
+        "shapes": 120,
+        "reach": 24
+      },
+      "wasmBytes": 9902,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 32768,
+          "wasm": {
+            "median": 2.1366500000003725,
+            "mean": 2.1314055000001098,
+            "p95": 2.1737349999311846
+          },
+          "js": {
+            "median": 4.465750000032131,
+            "mean": 4.469334500000113,
+            "p95": 4.551439999992726
+          },
+          "ratio": 2.0900709054039512,
+          "ratioOfMeans": 2.0968954523200223
+        },
+        {
+          "count": 131072,
+          "wasm": {
+            "median": 8.778849999944214,
+            "mean": 8.802437500000233,
+            "p95": 8.919945000077131
+          },
+          "js": {
+            "median": 18.995899999979883,
+            "mean": 18.821452500000014,
+            "p95": 19.42843000002904
+          },
+          "ratio": 2.163825558028739,
+          "ratioOfMeans": 2.138209160814776
+        },
+        {
+          "count": 524288,
+          "wasm": {
+            "median": 36.16860000003362,
+            "mean": 36.08965049999999,
+            "p95": 36.53136500000255
+          },
+          "js": {
+            "median": 75.17015000007814,
+            "mean": 75.21659649999987,
+            "p95": 76.12076999999117
+          },
+          "ratio": 2.0783262277226173,
+          "ratioOfMeans": 2.084159737152342
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 65536,
+        "steps": 30
+      }
+    },
+    {
+      "example": "example-raycasting-2d",
+      "title": "Ray casting 2D · visibility of many lights",
+      "variant": "tile-map",
+      "variantLabel": "tile map",
+      "entityLabel": "rays",
+      "configuration": {
+        "seed": 1,
+        "mode": 3,
+        "raysPerLight": 2048,
+        "shapes": 120,
+        "reach": 24
+      },
+      "wasmBytes": 9902,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 32768,
+          "wasm": {
+            "median": 0.9262500000186265,
+            "mean": 0.9281455000001005,
+            "p95": 0.9664049999206327
+          },
+          "js": {
+            "median": 2.1343500000075437,
+            "mean": 2.1474800000002143,
+            "p95": 2.2208799999963955
+          },
+          "ratio": 2.304291497937515,
+          "ratioOfMeans": 2.3137320603288836
+        },
+        {
+          "count": 131072,
+          "wasm": {
+            "median": 3.6405500000109896,
+            "mean": 3.659464999999618,
+            "p95": 3.767329999950016
+          },
+          "js": {
+            "median": 8.360500000067987,
+            "mean": 8.395385499999975,
+            "p95": 8.60483500008122
+          },
+          "ratio": 2.2964936616837424,
+          "ratioOfMeans": 2.294156522879943
+        },
+        {
+          "count": 524288,
+          "wasm": {
+            "median": 14.775850000034552,
+            "mean": 14.800743999999831,
+            "p95": 14.959579999995185
+          },
+          "js": {
+            "median": 33.39199999999255,
+            "mean": 33.73854449999985,
+            "p95": 34.698055000038586
+          },
+          "ratio": 2.2599038295539318,
+          "ratioOfMeans": 2.2795167932098703
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 65536,
+        "steps": 30
+      }
+    },
+    {
+      "example": "example-raycasting-3d",
+      "title": "Ray casting 3D · CPU ray tracer",
+      "variant": "moving",
+      "variantLabel": "moving · 16k",
+      "entityLabel": "pixels",
+      "configuration": {
+        "seed": 1,
+        "triangles": 16000,
+        "dynamic": 1
+      },
+      "wasmBytes": 10826,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 32400,
+          "wasm": {
+            "median": 5.614549999998417,
+            "mean": 5.611125500000198,
+            "p95": 5.654349999991245
+          },
+          "js": {
+            "median": 17.957800000032876,
+            "mean": 17.968816000000224,
+            "p95": 18.084715000004508
+          },
+          "ratio": 3.1984397681092767,
+          "ratioOfMeans": 3.202355035544935
+        },
+        {
+          "count": 129600,
+          "wasm": {
+            "median": 15.370150000031572,
+            "mean": 15.423342999999877,
+            "p95": 15.618239999969955
+          },
+          "js": {
+            "median": 38.39240000001155,
+            "mean": 38.68991649999982,
+            "p95": 39.25139499995858
+          },
+          "ratio": 2.4978546077906,
+          "ratioOfMeans": 2.508529862818983
+        },
+        {
+          "count": 518400,
+          "wasm": {
+            "median": 53.4829000000027,
+            "mean": 53.48562199999986,
+            "p95": 54.08161500002025
+          },
+          "js": {
+            "median": 112.61560000001919,
+            "mean": 112.67251199999998,
+            "p95": 114.70930999994161
+          },
+          "ratio": 2.1056375028282592,
+          "ratioOfMeans": 2.1065944040063753
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 57600,
+        "steps": 4
+      }
+    },
+    {
+      "example": "example-raycasting-3d",
+      "title": "Ray casting 3D · CPU ray tracer",
+      "variant": "still",
+      "variantLabel": "still · 16k",
+      "entityLabel": "pixels",
+      "configuration": {
+        "seed": 1,
+        "triangles": 16000,
+        "dynamic": 0
+      },
+      "wasmBytes": 10826,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 32400,
+          "wasm": {
+            "median": 3.6216000000131316,
+            "mean": 3.6174810000002617,
+            "p95": 3.642265000002226
+          },
+          "js": {
+            "median": 8.560649999999441,
+            "mean": 8.570335000000195,
+            "p95": 8.645440000022063
+          },
+          "ratio": 2.3637756792490614,
+          "ratioOfMeans": 2.3691444405650164
+        },
+        {
+          "count": 129600,
+          "wasm": {
+            "median": 13.52990000002319,
+            "mean": 13.605066499999957,
+            "p95": 13.863699999987148
+          },
+          "js": {
+            "median": 29.73404999997001,
+            "mean": 29.703010499999507,
+            "p95": 30.20862000004854
+          },
+          "ratio": 2.1976548237547244,
+          "ratioOfMeans": 2.183231555685494
+        },
+        {
+          "count": 518400,
+          "wasm": {
+            "median": 50.37630000000354,
+            "mean": 50.38417250000057,
+            "p95": 51.57802000007359
+          },
+          "js": {
+            "median": 103.80309999996098,
+            "mean": 104.1831329999998,
+            "p95": 106.4980899999966
+          },
+          "ratio": 2.0605542685737874,
+          "ratioOfMeans": 2.067775014068131
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 57600,
+        "steps": 4
+      }
+    },
+    {
+      "example": "example-raycasting-3d",
+      "title": "Ray casting 3D · CPU ray tracer",
+      "variant": "moving-4k",
+      "variantLabel": "moving · 4k",
+      "entityLabel": "pixels",
+      "configuration": {
+        "seed": 1,
+        "triangles": 4000,
+        "dynamic": 1
+      },
+      "wasmBytes": 10826,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 32400,
+          "wasm": {
+            "median": 3.3106499999412335,
+            "mean": 3.313783500000136,
+            "p95": 3.3442550001025664
+          },
+          "js": {
+            "median": 8.718450000043958,
+            "mean": 8.720121500000241,
+            "p95": 8.841415000060806
+          },
+          "ratio": 2.6334556658658324,
+          "ratioOfMeans": 2.631469889327376
+        },
+        {
+          "count": 129600,
+          "wasm": {
+            "median": 11.336599999980535,
+            "mean": 11.34780150000006,
+            "p95": 11.459270000038668
+          },
+          "js": {
+            "median": 24.455100000021048,
+            "mean": 24.484639000000314,
+            "p95": 24.701184999983525
+          },
+          "ratio": 2.1571811654343485,
+          "ratioOfMeans": 2.157654854995497
+        },
+        {
+          "count": 518400,
+          "wasm": {
+            "median": 41.20240000000922,
+            "mean": 41.189423499999684,
+            "p95": 41.64831000008271
+          },
+          "js": {
+            "median": 82.99364999996033,
+            "mean": 82.89161699999997,
+            "p95": 83.83883000003989
+          },
+          "ratio": 2.0142916432038365,
+          "ratioOfMeans": 2.0124490696015838
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 57600,
+        "steps": 4
+      }
+    },
+    {
+      "example": "example-raycasting-3d",
+      "title": "Ray casting 3D · CPU ray tracer",
+      "variant": "moving-64k",
+      "variantLabel": "moving · 64k",
+      "entityLabel": "pixels",
+      "configuration": {
+        "seed": 1,
+        "triangles": 64000,
+        "dynamic": 1
+      },
+      "wasmBytes": 10826,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 32400,
+          "wasm": {
+            "median": 12.90739999996731,
+            "mean": 12.943680000000167,
+            "p95": 13.011964999930933
+          },
+          "js": {
+            "median": 49.165799999958836,
+            "mean": 49.1617995000002,
+            "p95": 49.61940999996732
+          },
+          "ratio": 3.809117250575899,
+          "ratioOfMeans": 3.7981315591856073
+        },
+        {
+          "count": 129600,
+          "wasm": {
+            "median": 24.760799999930896,
+            "mean": 24.738227499999923,
+            "p95": 24.91746000002604
+          },
+          "js": {
+            "median": 75.88409999996657,
+            "mean": 75.72318399999989,
+            "p95": 76.98150000001188
+          },
+          "ratio": 3.0646869245007573,
+          "ratioOfMeans": 3.060978560408183
+        },
+        {
+          "count": 518400,
+          "wasm": {
+            "median": 68.3905500000692,
+            "mean": 68.65737100000028,
+            "p95": 70.14639000002644
+          },
+          "js": {
+            "median": 167.3150500000338,
+            "mean": 168.3862004999997,
+            "p95": 171.9897599999851
+          },
+          "ratio": 2.446464460365716,
+          "ratioOfMeans": 2.4525582329681543
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 57600,
+        "steps": 4
+      }
+    },
+    {
+      "example": "example-raycasting-3d",
+      "title": "Ray casting 3D · CPU ray tracer",
+      "variant": "moving-256k",
+      "variantLabel": "moving · 256k",
+      "entityLabel": "pixels",
+      "configuration": {
+        "seed": 1,
+        "triangles": 256000,
+        "dynamic": 1
+      },
+      "wasmBytes": 10826,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 32400,
+          "wasm": {
+            "median": 44.823199999984354,
+            "mean": 44.81710000000021,
+            "p95": 45.57185499996994
+          },
+          "js": {
+            "median": 163.64785000000848,
+            "mean": 164.16622600000002,
+            "p95": 167.81494999991847
+          },
+          "ratio": 3.6509631173157113,
+          "ratioOfMeans": 3.6630265233582553
+        },
+        {
+          "count": 129600,
+          "wasm": {
+            "median": 59.48050000000512,
+            "mean": 59.66940699999977,
+            "p95": 61.15172500000917
+          },
+          "js": {
+            "median": 201.3715000000666,
+            "mean": 201.3102084999997,
+            "p95": 203.55349999996832
+          },
+          "ratio": 3.385504493069985,
+          "ratioOfMeans": 3.3737591610387625
+        },
+        {
+          "count": 518400,
+          "wasm": {
+            "median": 113.04954999999609,
+            "mean": 113.06545500000007,
+            "p95": 114.97775499999989
+          },
+          "js": {
+            "median": 315.468200000003,
+            "mean": 314.9679845,
+            "p95": 320.44688999981156
+          },
+          "ratio": 2.7905303470912877,
+          "ratioOfMeans": 2.7857136779752913
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 57600,
+        "steps": 4
+      }
+    },
+    {
+      "example": "example-raycasting-3d",
+      "title": "Ray casting 3D · CPU ray tracer",
+      "variant": "still-256k",
+      "variantLabel": "still · 256k",
+      "entityLabel": "pixels",
+      "configuration": {
+        "seed": 1,
+        "triangles": 256000,
+        "dynamic": 0
+      },
+      "wasmBytes": 10826,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 32400,
+          "wasm": {
+            "median": 5.106900000013411,
+            "mean": 5.12030700000003,
+            "p95": 5.179900000081397
+          },
+          "js": {
+            "median": 13.382699999958277,
+            "mean": 13.4074794999999,
+            "p95": 14.188194999808909
+          },
+          "ratio": 2.620513423000868,
+          "ratioOfMeans": 2.618491332648574
+        },
+        {
+          "count": 129600,
+          "wasm": {
+            "median": 19.62650000001304,
+            "mean": 19.76047050000052,
+            "p95": 20.465110000094864
+          },
+          "js": {
+            "median": 47.738250000053085,
+            "mean": 47.9012910000002,
+            "p95": 49.661329999961886
+          },
+          "ratio": 2.43233638193368,
+          "ratioOfMeans": 2.4240966833253763
+        },
+        {
+          "count": 518400,
+          "wasm": {
+            "median": 73.75500000000466,
+            "mean": 73.90727199999965,
+            "p95": 75.9351100000902
+          },
+          "js": {
+            "median": 165.1152000000002,
+            "mean": 165.0172034999996,
+            "p95": 169.16449999992037
+          },
+          "ratio": 2.238698393329127,
+          "ratioOfMeans": 2.232760038822707
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 57600,
+        "steps": 4
+      }
+    },
+    {
+      "example": "example-template",
+      "title": "Template · N-body gravity 2D",
+      "variant": "default",
+      "variantLabel": "default",
+      "entityLabel": "particles",
+      "configuration": {
+        "seed": 1
+      },
+      "wasmBytes": 1600,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 1000,
+          "wasm": {
+            "median": 0.4185999999754131,
+            "mean": 0.4188610000000335,
+            "p95": 0.4227049999986775
+          },
+          "js": {
+            "median": 2.5437999999849126,
+            "mean": 2.5436114999989514,
+            "p95": 2.5533500000368803
+          },
+          "ratio": 6.076923077243969,
+          "ratioOfMeans": 6.072686404317299
+        },
+        {
+          "count": 2000,
+          "wasm": {
+            "median": 1.6554000000469387,
+            "mean": 1.6496540000010282,
+            "p95": 1.6643049998325297
+          },
+          "js": {
+            "median": 9.994350000168197,
+            "mean": 10.003645499999402,
+            "p95": 10.01963499999838
+          },
+          "ratio": 6.037422979270755,
+          "ratioOfMeans": 6.0640870752249665
+        },
+        {
+          "count": 4000,
+          "wasm": {
+            "median": 6.530849999981001,
+            "mean": 6.532795499999775,
+            "p95": 6.548500000033528
+          },
+          "js": {
+            "median": 39.967249999870546,
+            "mean": 40.08303549999953,
+            "p95": 40.77105500011239
+          },
+          "ratio": 6.119762358649612,
+          "ratioOfMeans": 6.135663591490184
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 1000,
+        "steps": 20
+      }
+    },
+    {
+      "example": "example-template-3d",
+      "title": "Template 3D · bouncing solids",
+      "variant": "default",
+      "variantLabel": "default",
+      "entityLabel": "bodies",
+      "configuration": {
+        "seed": 1
+      },
+      "wasmBytes": 2448,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 4000,
+          "wasm": {
+            "median": 0.02649999991990626,
+            "mean": 0.027341000000014902,
+            "p95": 0.029810000129509715
+          },
+          "js": {
+            "median": 0.09305000002495944,
+            "mean": 0.116851500000339,
+            "p95": 0.3980300001334389
+          },
+          "ratio": 3.511320766271482,
+          "ratioOfMeans": 4.2738561135392015
+        },
+        {
+          "count": 16000,
+          "wasm": {
+            "median": 0.10709999990649521,
+            "mean": 0.1084244999999646,
+            "p95": 0.11749999993480742
+          },
+          "js": {
+            "median": 0.21579999988898635,
+            "mean": 0.21993699999991803,
+            "p95": 0.23270500005455688
+          },
+          "ratio": 2.014939309779578,
+          "ratioOfMeans": 2.0284806478239683
+        },
+        {
+          "count": 64000,
+          "wasm": {
+            "median": 0.4299499999033287,
+            "mean": 0.43615400000009685,
+            "p95": 0.4777200001524761
+          },
+          "js": {
+            "median": 0.8684000000357628,
+            "mean": 0.880886500000488,
+            "p95": 0.9239750000531785
+          },
+          "ratio": 2.0197697412048297,
+          "ratioOfMeans": 2.0196685115814423
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 2000,
+        "steps": 240
+      }
+    },
+    {
+      "example": "example-terrain-3d",
+      "title": "Terrain 3D · fractal noise and surface nets",
+      "variant": "default",
+      "variantLabel": "default",
+      "entityLabel": "field samples",
+      "configuration": {
+        "seed": 1
+      },
+      "wasmBytes": 6020,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 131072,
+          "wasm": {
+            "median": 2.723949999897741,
+            "mean": 2.7303174999996553,
+            "p95": 2.762819999922067
+          },
+          "js": {
+            "median": 6.788449999992736,
+            "mean": 6.823278999999165,
+            "p95": 6.94091499998467
+          },
+          "ratio": 2.4921345840590243,
+          "ratioOfMeans": 2.499078953271928
+        },
+        {
+          "count": 442368,
+          "wasm": {
+            "median": 8.942350000026636,
+            "mean": 8.96170550000039,
+            "p95": 8.992765000159853
+          },
+          "js": {
+            "median": 23.0576000000583,
+            "mean": 23.216182500000578,
+            "p95": 23.55248999997275
+          },
+          "ratio": 2.578472101851261,
+          "ratioOfMeans": 2.5905986868235704
+        },
+        {
+          "count": 1048576,
+          "wasm": {
+            "median": 21.510499999974854,
+            "mean": 21.5282164999994,
+            "p95": 21.618599999928847
+          },
+          "js": {
+            "median": 55.159900000086054,
+            "mean": 54.91103949999902,
+            "p95": 55.6777750001289
+          },
+          "ratio": 2.564324399718767,
+          "ratioOfMeans": 2.550654370277285
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 131072,
+        "steps": 5
+      }
+    }
+  ]
+}

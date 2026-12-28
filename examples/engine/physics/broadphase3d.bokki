@@ -1,0 +1,130 @@
+// broadphase3d.bokki: finds the pairs of bodies whose bounds overlap, with the shared uniform grid.
+//
+// exports  findPairs(world)   fills world.pairs (two body indices per pair) and world.pairCount; needs refreshTransforms first
+//
+// A body is listed in every cell its bounds overlap: one proxy point per cell, placed at the cell's center, and the grid
+// sorts the proxies. A pair that shares several cells is reported once: only in the cell that holds the lower corner of
+// the overlap of both bounds. Bounds and cell ranges are compared three lanes at a time. Pairs of two bodies without
+// mass are skipped.
+
+import bodies "physics/body3d.bokki";
+import uniformGrid "collections/uniform_grid3.bokki";
+
+void placeProxies(bodies.World3* world) {
+    uniformGrid.UniformGrid3* grid = world.grid;
+    f32 originX = grid.originX;
+    f32 originY = grid.originY;
+    f32 originZ = grid.originZ;
+    f32 cellSize = world.cellSize;
+    u32* cell = world.cells;
+    f32* proxyX = world.proxyX;
+    f32* proxyY = world.proxyY;
+    f32* proxyZ = world.proxyZ;
+    u32* proxyBody = world.proxyBody;
+    u32 proxyCapacity = world.proxyCapacity;
+    u32 proxyCount = 0;
+    u32 count = world.count;
+    u32 body = 0;
+    while (body < count) {
+        u32 firstColumn = cell[0];
+        u32 firstRow = cell[1];
+        u32 lastColumn = cell[4];
+        u32 lastRow = cell[5];
+        u32 lastLayer = cell[6];
+        u32 layer = cell[2];
+        if (proxyCount + (lastColumn - firstColumn + 1) * (lastRow - firstRow + 1) * (lastLayer - layer + 1) > proxyCapacity) {
+            break;
+        }
+        while (layer <= lastLayer) {
+            f32 centerZ = originZ + (cast(f32, layer) + 0.5) * cellSize;
+            u32 row = firstRow;
+            while (row <= lastRow) {
+                f32 centerY = originY + (cast(f32, row) + 0.5) * cellSize;
+                u32 column = firstColumn;
+                while (column <= lastColumn) {
+                    proxyX[proxyCount] = originX + (cast(f32, column) + 0.5) * cellSize;
+                    proxyY[proxyCount] = centerY;
+                    proxyZ[proxyCount] = centerZ;
+                    proxyBody[proxyCount] = body;
+                    proxyCount += 1;
+                    column += 1;
+                }
+                row += 1;
+            }
+            layer += 1;
+        }
+        cell += bodies.BOUND_FLOATS;
+        body += 1;
+    }
+    world.proxyCount = proxyCount;
+}
+
+export void findPairs(bodies.World3* world) {
+    placeProxies(world);
+    uniformGrid.UniformGrid3* grid = world.grid;
+    u32 proxyCount = world.proxyCount;
+    uniformGrid.build(grid, world.proxyX, world.proxyY, world.proxyZ, proxyCount);
+
+    u32* cellItems = grid.cellItems;
+    u32* proxyBody = world.proxyBody;
+    u32* slotBody = world.slotBody;
+    u32 slot = 0;
+    while (slot < proxyCount) {
+        slotBody[slot] = proxyBody[cellItems[slot]];
+        slot += 1;
+    }
+
+    u32* cellStart = grid.cellStart;
+    u32 columns = grid.columns;
+    u32 rows = grid.rows;
+    u32 layers = grid.layers;
+    u32* cells = world.cells;
+    f32* bounds = world.bounds;
+    f32* inverseMass = world.inverseMass;
+    u32* pairs = world.pairs;
+    u32 pairCapacity = world.pairCapacity;
+    u32 pairCount = 0;
+    u32 cellNumber = 0;
+    u32 layer = 0;
+    while (layer < layers) {
+        u32 row = 0;
+        while (row < rows) {
+            u32 column = 0;
+            while (column < columns) {
+                u32 first = cellStart[cellNumber];
+                u32 end = cellStart[cellNumber + 1];
+                u32x4 here = u32x4.make(column, row, layer, 0);
+                while (first + 1 < end) {
+                    u32 bodyA = slotBody[first];
+                    u32x4 cellA = u32x4.load(cells + bodyA * bodies.BOUND_FLOATS);
+                    f32x4 lowA = f32x4.load(bounds + bodyA * bodies.BOUND_FLOATS);
+                    f32x4 highA = f32x4.load(bounds + bodyA * bodies.BOUND_FLOATS + 4);
+                    f32 inverseMassA = inverseMass[bodyA];
+                    u32 second = first + 1;
+                    while (second < end) {
+                        u32 bodyB = slotBody[second];
+                        second += 1;
+                        i32x4 sameCell = u32x4.max(cellA, u32x4.load(cells + bodyB * bodies.BOUND_FLOATS)) == here;
+                        i32x4 overlaps = (lowA <= f32x4.load(bounds + bodyB * bodies.BOUND_FLOATS + 4))
+                            & (f32x4.load(bounds + bodyB * bodies.BOUND_FLOATS) <= highA);
+                        if ((i32x4.bitmask(sameCell & overlaps) & 7) != 7) {
+                            continue;
+                        }
+                        if (inverseMassA + inverseMass[bodyB] == 0.0 || pairCount >= pairCapacity) {
+                            continue;
+                        }
+                        pairs[pairCount * 2] = bodyA;
+                        pairs[pairCount * 2 + 1] = bodyB;
+                        pairCount += 1;
+                    }
+                    first += 1;
+                }
+                cellNumber += 1;
+                column += 1;
+            }
+            row += 1;
+        }
+        layer += 1;
+    }
+    world.pairCount = pairCount;
+}

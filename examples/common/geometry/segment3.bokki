@@ -1,0 +1,78 @@
+// segment3.bokki: 3D line segments — the nearest point of a segment to a point, and the nearest points of two segments.
+//
+// struct                  Pair { first, second } — one parameter in [0, 1] for each of two segments
+// closestParameter        the parameter in [0, 1] of the point of the segment nearest to point
+// closestPoint            that point
+// distanceSquared         squared distance from point to the segment
+// closestBetween          the parameters of the nearest points of two segments
+// distanceSquaredBetween  squared distance between two segments (capsule against capsule)
+//
+// A point at parameter t is start + (end - start) * t.
+// In JavaScript (segment3.js) every Vector3 is three numbers; closestPoint and closestBetween write to (output, offset) given first.
+
+import vector3 "math/vector3.bokki";
+
+const f32 DEGENERATE_LIMIT = 1.0e-12;
+
+export struct Pair {
+    f32 first;
+    f32 second;
+}
+
+export f32 closestParameter(vector3.Vector3 start, vector3.Vector3 end, vector3.Vector3 point) {
+    vector3.Vector3 direction = vector3.subtract(end, start);
+    f32 squared = vector3.dot(direction, direction);
+    if (squared <= 0.0) {
+        return 0.0;
+    }
+    f32 ratio = vector3.dot(vector3.subtract(point, start), direction) / squared;
+    return f32.min(f32.max(ratio, 0.0), 1.0);
+}
+
+export vector3.Vector3 closestPoint(vector3.Vector3 start, vector3.Vector3 end, vector3.Vector3 point) {
+    return vector3.addScaled(start, vector3.subtract(end, start), closestParameter(start, end, point));
+}
+
+export f32 distanceSquared(vector3.Vector3 start, vector3.Vector3 end, vector3.Vector3 point) {
+    return vector3.distanceSquared(point, closestPoint(start, end, point));
+}
+
+export Pair closestBetween(vector3.Vector3 firstStart, vector3.Vector3 firstEnd, vector3.Vector3 secondStart, vector3.Vector3 secondEnd) {
+    vector3.Vector3 firstDirection = vector3.subtract(firstEnd, firstStart);
+    vector3.Vector3 secondDirection = vector3.subtract(secondEnd, secondStart);
+    vector3.Vector3 offset = vector3.subtract(firstStart, secondStart);
+    f32 firstSquared = vector3.dot(firstDirection, firstDirection);
+    f32 secondSquared = vector3.dot(secondDirection, secondDirection);
+    f32 secondOffset = vector3.dot(secondDirection, offset);
+    if (firstSquared <= DEGENERATE_LIMIT) {
+        if (secondSquared <= DEGENERATE_LIMIT) {
+            return Pair.make(0.0, 0.0);
+        }
+        return Pair.make(0.0, f32.min(f32.max(secondOffset / secondSquared, 0.0), 1.0));
+    }
+    f32 firstOffset = vector3.dot(firstDirection, offset);
+    if (secondSquared <= DEGENERATE_LIMIT) {
+        return Pair.make(f32.min(f32.max(-firstOffset / firstSquared, 0.0), 1.0), 0.0);
+    }
+    f32 mixed = vector3.dot(firstDirection, secondDirection);
+    f32 denominator = firstSquared * secondSquared - mixed * mixed;
+    f32 firstRatio = 0.0;
+    if (denominator != 0.0) {
+        firstRatio = f32.min(f32.max((mixed * secondOffset - firstOffset * secondSquared) / denominator, 0.0), 1.0);
+    }
+    f32 secondRatio = (mixed * firstRatio + secondOffset) / secondSquared;
+    if (secondRatio < 0.0) {
+        return Pair.make(f32.min(f32.max(-firstOffset / firstSquared, 0.0), 1.0), 0.0);
+    }
+    if (secondRatio > 1.0) {
+        return Pair.make(f32.min(f32.max((mixed - firstOffset) / firstSquared, 0.0), 1.0), 1.0);
+    }
+    return Pair.make(firstRatio, secondRatio);
+}
+
+export f32 distanceSquaredBetween(vector3.Vector3 firstStart, vector3.Vector3 firstEnd, vector3.Vector3 secondStart, vector3.Vector3 secondEnd) {
+    Pair ratios = closestBetween(firstStart, firstEnd, secondStart, secondEnd);
+    vector3.Vector3 firstPoint = vector3.addScaled(firstStart, vector3.subtract(firstEnd, firstStart), ratios.first);
+    vector3.Vector3 secondPoint = vector3.addScaled(secondStart, vector3.subtract(secondEnd, secondStart), ratios.second);
+    return vector3.distanceSquared(firstPoint, secondPoint);
+}

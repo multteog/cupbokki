@@ -1,0 +1,512 @@
+// narrowphase3d.bokki: turns the pairs of the broadphase and the static planes into contact points.
+//
+// exports  collidePlanes(world)   spheres and box corners against every plane; the second body is world.worldBody
+//          collidePairs(world)    sphere–sphere, sphere–box, box–box
+//          Both append to world.contacts: normal (first body toward second) in 0 … 2, the contact point in 4 … 6,
+//          penetration in 7.
+//
+// Box against box tests the fifteen separating axes (three faces of each box, nine edge pairs). When a face separates
+// least, the face of the other box that looks at it most is clipped against the four sides of that face; the corners
+// left below the face become contacts, at most four (the outermost along the diagonals). When an edge pair separates
+// least, the one contact lies between the closest points of the two edges.
+
+import bodies "physics/body3d.bokki";
+
+const u32 FEATURE_FACE_A = 0;
+const u32 FEATURE_FACE_B = 1;
+const u32 FEATURE_EDGES = 2;
+const f32 FACE_B_MARGIN = 0.005;
+const f32 EDGE_MARGIN = 0.015;
+const u32 VERTEX_FLOATS = 3;
+const u32 CONTACT_LIMIT = 4;
+
+f32[9] rotation;
+f32[9] absolute;
+f32[3] offsetA;
+f32[3] offsetB;
+f32[48] polygon;
+f32[48] clipped;
+
+inline void addContact(bodies.World3* world, u32 bodyA, u32 bodyB, f32 normalX, f32 normalY, f32 normalZ,
+                f32 pointX, f32 pointY, f32 pointZ, f32 penetration) {
+    u32 contactIndex = world.contactCount;
+    if (contactIndex >= world.contactCapacity) {
+        return;
+    }
+    f32* contact = world.contacts + contactIndex * bodies.CONTACT_FLOATS;
+    contact[0] = normalX;
+    contact[1] = normalY;
+    contact[2] = normalZ;
+    contact[4] = pointX;
+    contact[5] = pointY;
+    contact[6] = pointZ;
+    contact[7] = penetration;
+    world.contactBodies[contactIndex * 2] = bodyA;
+    world.contactBodies[contactIndex * 2 + 1] = bodyB;
+    world.contactCount = contactIndex + 1;
+}
+
+export void collidePlanes(bodies.World3* world) {
+    f32* inverseMass = world.inverseMass;
+    u32* shapeKind = world.shapeKind;
+    f32* planes = world.planes;
+    u32 planeCount = world.planeCount;
+    u32 worldBody = world.worldBody;
+    f32* transform = world.transforms;
+    u32 count = world.count;
+    u32 body = 0;
+    while (body < count) {
+        f32 centerX = transform[12];
+        f32 centerY = transform[13];
+        f32 centerZ = transform[14];
+        f32 radius = transform[15];
+        u32 planeIndex = 0;
+        while (planeIndex < planeCount) {
+            f32* plane = planes + planeIndex * bodies.PLANE_FLOATS;
+            planeIndex += 1;
+            f32 normalX = plane[0];
+            f32 normalY = plane[1];
+            f32 normalZ = plane[2];
+            f32 distance = normalX * centerX + normalY * centerY + normalZ * centerZ - plane[3];
+            if (distance >= radius || inverseMass[body] == 0.0) {
+                continue;
+            }
+            if (shapeKind[body] == bodies.SHAPE_SPHERE) {
+                addContact(world, body, worldBody, -normalX, -normalY, -normalZ,
+                    centerX - normalX * distance, centerY - normalY * distance, centerZ - normalZ * distance, radius - distance);
+                continue;
+            }
+            f32 reachX = transform[3] * (normalX * transform[0] + normalY * transform[1] + normalZ * transform[2]);
+            f32 reachY = transform[7] * (normalX * transform[4] + normalY * transform[5] + normalZ * transform[6]);
+            f32 reachZ = transform[11] * (normalX * transform[8] + normalY * transform[9] + normalZ * transform[10]);
+            u32 corner = 0;
+            while (corner < 8) {
+                f32 signX = 1.0 - 2.0 * cast(f32, corner & 1);
+                f32 signY = 1.0 - cast(f32, corner & 2);
+                f32 signZ = 1.0 - 0.5 * cast(f32, corner & 4);
+                corner += 1;
+                f32 depth = -(distance + signX * reachX + signY * reachY + signZ * reachZ);
+                if (depth > 0.0) {
+                    f32 scaleX = signX * transform[3];
+                    f32 scaleY = signY * transform[7];
+                    f32 scaleZ = signZ * transform[11];
+                    addContact(world, body, worldBody, -normalX, -normalY, -normalZ,
+                        centerX + scaleX * transform[0] + scaleY * transform[4] + scaleZ * transform[8],
+                        centerY + scaleX * transform[1] + scaleY * transform[5] + scaleZ * transform[9],
+                        centerZ + scaleX * transform[2] + scaleY * transform[6] + scaleZ * transform[10], depth);
+                }
+            }
+        }
+        transform += bodies.TRANSFORM_FLOATS;
+        body += 1;
+    }
+}
+
+inline void collideSpheres(bodies.World3* world, u32 bodyA, u32 bodyB) {
+    f32* transformA = world.transforms + bodyA * bodies.TRANSFORM_FLOATS;
+    f32* transformB = world.transforms + bodyB * bodies.TRANSFORM_FLOATS;
+    f32 radiusA = transformA[15];
+    f32 differenceX = transformB[12] - transformA[12];
+    f32 differenceY = transformB[13] - transformA[13];
+    f32 differenceZ = transformB[14] - transformA[14];
+    f32 reach = radiusA + transformB[15];
+    f32 distanceSquared = differenceX * differenceX + differenceY * differenceY + differenceZ * differenceZ;
+    if (distanceSquared >= reach * reach) {
+        return;
+    }
+    f32 distance = f32.sqrt(distanceSquared);
+    f32 normalX = 0.0;
+    f32 normalY = 1.0;
+    f32 normalZ = 0.0;
+    if (distance > 0.000001) {
+        normalX = differenceX / distance;
+        normalY = differenceY / distance;
+        normalZ = differenceZ / distance;
+    }
+    f32 penetration = reach - distance;
+    f32 along = radiusA - 0.5 * penetration;
+    addContact(world, bodyA, bodyB, normalX, normalY, normalZ,
+        transformA[12] + normalX * along, transformA[13] + normalY * along, transformA[14] + normalZ * along, penetration);
+}
+
+inline void collideSphereBox(bodies.World3* world, u32 sphere, u32 box) {
+    f32* transformA = world.transforms + sphere * bodies.TRANSFORM_FLOATS;
+    f32* transformB = world.transforms + box * bodies.TRANSFORM_FLOATS;
+    f32 radius = transformA[15];
+    f32 differenceX = transformA[12] - transformB[12];
+    f32 differenceY = transformA[13] - transformB[13];
+    f32 differenceZ = transformA[14] - transformB[14];
+    f32 halfX = transformB[3];
+    f32 halfY = transformB[7];
+    f32 halfZ = transformB[11];
+    f32 localX = differenceX * transformB[0] + differenceY * transformB[1] + differenceZ * transformB[2];
+    f32 localY = differenceX * transformB[4] + differenceY * transformB[5] + differenceZ * transformB[6];
+    f32 localZ = differenceX * transformB[8] + differenceY * transformB[9] + differenceZ * transformB[10];
+    f32 closestX = f32.min(f32.max(localX, -halfX), halfX);
+    f32 closestY = f32.min(f32.max(localY, -halfY), halfY);
+    f32 closestZ = f32.min(f32.max(localZ, -halfZ), halfZ);
+    f32 outsideX = localX - closestX;
+    f32 outsideY = localY - closestY;
+    f32 outsideZ = localZ - closestZ;
+    f32 distanceSquared = outsideX * outsideX + outsideY * outsideY + outsideZ * outsideZ;
+    if (distanceSquared >= radius * radius) {
+        return;
+    }
+    f32 normalLocalX = 0.0;
+    f32 normalLocalY = 0.0;
+    f32 normalLocalZ = 0.0;
+    f32 penetration = 0.0;
+    if (distanceSquared > 0.00000001) {
+        f32 distance = f32.sqrt(distanceSquared);
+        normalLocalX = -outsideX / distance;
+        normalLocalY = -outsideY / distance;
+        normalLocalZ = -outsideZ / distance;
+        penetration = radius - distance;
+    } else {
+        f32 depthX = halfX - f32.abs(localX);
+        f32 depthY = halfY - f32.abs(localY);
+        f32 depthZ = halfZ - f32.abs(localZ);
+        if (depthX <= depthY && depthX <= depthZ) {
+            normalLocalX = -f32.copysign(1.0, localX);
+            closestX = f32.copysign(halfX, localX);
+            penetration = radius + depthX;
+        } else if (depthY <= depthZ) {
+            normalLocalY = -f32.copysign(1.0, localY);
+            closestY = f32.copysign(halfY, localY);
+            penetration = radius + depthY;
+        } else {
+            normalLocalZ = -f32.copysign(1.0, localZ);
+            closestZ = f32.copysign(halfZ, localZ);
+            penetration = radius + depthZ;
+        }
+    }
+    addContact(world, sphere, box,
+        normalLocalX * transformB[0] + normalLocalY * transformB[4] + normalLocalZ * transformB[8],
+        normalLocalX * transformB[1] + normalLocalY * transformB[5] + normalLocalZ * transformB[9],
+        normalLocalX * transformB[2] + normalLocalY * transformB[6] + normalLocalZ * transformB[10],
+        transformB[12] + closestX * transformB[0] + closestY * transformB[4] + closestZ * transformB[8],
+        transformB[13] + closestX * transformB[1] + closestY * transformB[5] + closestZ * transformB[9],
+        transformB[14] + closestX * transformB[2] + closestY * transformB[6] + closestZ * transformB[10], penetration);
+}
+
+// Keeps the part of a polygon where direction * vertex[coordinate] <= limit. A vertex is three floats; returns the new vertex count.
+u32 clipPolygon(f32* source, f32* target, u32 vertexCount, u32 coordinate, f32 direction, f32 limit) {
+    u32 kept = 0;
+    u32 index = 0;
+    while (index < vertexCount) {
+        f32* current = source + index * VERTEX_FLOATS;
+        index += 1;
+        f32* following = source + (index % vertexCount) * VERTEX_FLOATS;
+        f32 currentDistance = direction * current[coordinate] - limit;
+        f32 followingDistance = direction * following[coordinate] - limit;
+        if (currentDistance <= 0.0) {
+            f32* copied = target + kept * VERTEX_FLOATS;
+            copied[0] = current[0];
+            copied[1] = current[1];
+            copied[2] = current[2];
+            kept += 1;
+        }
+        if (currentDistance * followingDistance < 0.0) {
+            f32 ratio = currentDistance / (currentDistance - followingDistance);
+            f32* crossing = target + kept * VERTEX_FLOATS;
+            crossing[0] = current[0] + ratio * (following[0] - current[0]);
+            crossing[1] = current[1] + ratio * (following[1] - current[1]);
+            crossing[2] = current[2] + ratio * (following[2] - current[2]);
+            kept += 1;
+        }
+    }
+    return kept;
+}
+
+// The vertex of `clipped` that lies farthest along (directionU, directionV); vertexCount is at least one.
+u32 farthestVertex(u32 vertexCount, f32 directionU, f32 directionV) {
+    u32 best = 0;
+    f32 bestScore = -1.0e30;
+    u32 index = 0;
+    while (index < vertexCount) {
+        f32 score = clipped[index * VERTEX_FLOATS] * directionU + clipped[index * VERTEX_FLOATS + 1] * directionV;
+        if (score > bestScore) {
+            bestScore = score;
+            best = index;
+        }
+        index += 1;
+    }
+    return best;
+}
+
+// Contacts between a face of the reference box (its axis `axis`, on the side `side`) and the other box.
+// flip is 1 when the reference box is the first body of the contact and -1 when it is the second.
+void collideFace(bodies.World3* world, u32 bodyA, u32 bodyB, f32* reference, f32* incident, u32 axis, f32 side, f32 flip) {
+    f32* referenceAxis = reference + axis * 4;
+    f32 normalX = side * referenceAxis[0];
+    f32 normalY = side * referenceAxis[1];
+    f32 normalZ = side * referenceAxis[2];
+    f32* tangentU = reference + ((axis + 1) % 3) * 4;
+    f32* tangentV = reference + ((axis + 2) % 3) * 4;
+    f32 faceX = reference[12] + normalX * referenceAxis[3];
+    f32 faceY = reference[13] + normalY * referenceAxis[3];
+    f32 faceZ = reference[14] + normalZ * referenceAxis[3];
+
+    u32 incidentAxis = 0;
+    f32 strongest = 0.0;
+    u32 candidate = 0;
+    while (candidate < 3) {
+        f32* candidateAxis = incident + candidate * 4;
+        f32 facing = normalX * candidateAxis[0] + normalY * candidateAxis[1] + normalZ * candidateAxis[2];
+        if (f32.abs(facing) > f32.abs(strongest)) {
+            strongest = facing;
+            incidentAxis = candidate;
+        }
+        candidate += 1;
+    }
+    f32* incidentNormal = incident + incidentAxis * 4;
+    f32* edgeU = incident + ((incidentAxis + 1) % 3) * 4;
+    f32* edgeV = incident + ((incidentAxis + 2) % 3) * 4;
+    f32 toward = -f32.copysign(incidentNormal[3], strongest);
+    f32 centerX = incident[12] + toward * incidentNormal[0] - faceX;
+    f32 centerY = incident[13] + toward * incidentNormal[1] - faceY;
+    f32 centerZ = incident[14] + toward * incidentNormal[2] - faceZ;
+    u32 vertex = 0;
+    while (vertex < 4) {
+        f32 scaleU = edgeU[3];
+        f32 scaleV = edgeV[3];
+        if (vertex == 1 || vertex == 2) {
+            scaleU = -scaleU;
+        }
+        if (vertex >= 2) {
+            scaleV = -scaleV;
+        }
+        f32 cornerX = centerX + scaleU * edgeU[0] + scaleV * edgeV[0];
+        f32 cornerY = centerY + scaleU * edgeU[1] + scaleV * edgeV[1];
+        f32 cornerZ = centerZ + scaleU * edgeU[2] + scaleV * edgeV[2];
+        polygon[vertex * VERTEX_FLOATS] = cornerX * tangentU[0] + cornerY * tangentU[1] + cornerZ * tangentU[2];
+        polygon[vertex * VERTEX_FLOATS + 1] = cornerX * tangentV[0] + cornerY * tangentV[1] + cornerZ * tangentV[2];
+        polygon[vertex * VERTEX_FLOATS + 2] = -(cornerX * normalX + cornerY * normalY + cornerZ * normalZ);
+        vertex += 1;
+    }
+    u32 vertexCount = clipPolygon(polygon, clipped, 4, 0, 1.0, tangentU[3]);
+    vertexCount = clipPolygon(clipped, polygon, vertexCount, 0, -1.0, tangentU[3]);
+    vertexCount = clipPolygon(polygon, clipped, vertexCount, 1, 1.0, tangentV[3]);
+    vertexCount = clipPolygon(clipped, polygon, vertexCount, 1, -1.0, tangentV[3]);
+
+    u32 below = 0;
+    vertex = 0;
+    while (vertex < vertexCount) {
+        if (polygon[vertex * VERTEX_FLOATS + 2] >= 0.0) {
+            clipped[below * VERTEX_FLOATS] = polygon[vertex * VERTEX_FLOATS];
+            clipped[below * VERTEX_FLOATS + 1] = polygon[vertex * VERTEX_FLOATS + 1];
+            clipped[below * VERTEX_FLOATS + 2] = polygon[vertex * VERTEX_FLOATS + 2];
+            below += 1;
+        }
+        vertex += 1;
+    }
+    if (below == 0) {
+        return;
+    }
+    u32 chosen0 = 0;
+    u32 chosen1 = 1;
+    u32 chosen2 = 2;
+    u32 chosen3 = 3;
+    u32 emitted = below;
+    if (below > CONTACT_LIMIT) {
+        chosen0 = farthestVertex(below, tangentV[3], tangentU[3]);
+        chosen1 = farthestVertex(below, -tangentV[3], tangentU[3]);
+        chosen2 = farthestVertex(below, -tangentV[3], -tangentU[3]);
+        chosen3 = farthestVertex(below, tangentV[3], -tangentU[3]);
+        emitted = CONTACT_LIMIT;
+    }
+    u32 order = 0;
+    while (order < emitted) {
+        u32 pick = chosen0;
+        if (order == 1) {
+            pick = chosen1;
+        } else if (order == 2) {
+            pick = chosen2;
+        } else if (order == 3) {
+            pick = chosen3;
+        }
+        order += 1;
+        if (below > CONTACT_LIMIT && ((order > 1 && pick == chosen0) || (order > 2 && pick == chosen1) || (order > 3 && pick == chosen2))) {
+            continue;
+        }
+        f32 alongU = clipped[pick * VERTEX_FLOATS];
+        f32 alongV = clipped[pick * VERTEX_FLOATS + 1];
+        f32 depth = clipped[pick * VERTEX_FLOATS + 2];
+        addContact(world, bodyA, bodyB, flip * normalX, flip * normalY, flip * normalZ,
+            faceX + alongU * tangentU[0] + alongV * tangentV[0] - 0.5 * depth * normalX,
+            faceY + alongU * tangentU[1] + alongV * tangentV[1] - 0.5 * depth * normalY,
+            faceZ + alongU * tangentU[2] + alongV * tangentV[2] - 0.5 * depth * normalZ, depth);
+    }
+}
+
+// The one contact of two crossing edges: edge `first` of the first box and edge `second` of the second.
+void collideEdges(bodies.World3* world, u32 bodyA, u32 bodyB, f32* transformA, f32* transformB, u32 first, u32 second, f32 penetration) {
+    f32* axisA = transformA + first * 4;
+    f32* axisB = transformB + second * 4;
+    f32 normalX = axisA[1] * axisB[2] - axisA[2] * axisB[1];
+    f32 normalY = axisA[2] * axisB[0] - axisA[0] * axisB[2];
+    f32 normalZ = axisA[0] * axisB[1] - axisA[1] * axisB[0];
+    f32 scale = 1.0 / f32.sqrt(normalX * normalX + normalY * normalY + normalZ * normalZ);
+    if (normalX * (transformB[12] - transformA[12]) + normalY * (transformB[13] - transformA[13]) + normalZ * (transformB[14] - transformA[14]) < 0.0) {
+        scale = -scale;
+    }
+    normalX = normalX * scale;
+    normalY = normalY * scale;
+    normalZ = normalZ * scale;
+    f32 pointAX = transformA[12];
+    f32 pointAY = transformA[13];
+    f32 pointAZ = transformA[14];
+    f32 pointBX = transformB[12];
+    f32 pointBY = transformB[13];
+    f32 pointBZ = transformB[14];
+    u32 other = 0;
+    while (other < 3) {
+        if (other != first) {
+            f32* sideA = transformA + other * 4;
+            f32 reachA = f32.copysign(sideA[3], normalX * sideA[0] + normalY * sideA[1] + normalZ * sideA[2]);
+            pointAX += reachA * sideA[0];
+            pointAY += reachA * sideA[1];
+            pointAZ += reachA * sideA[2];
+        }
+        if (other != second) {
+            f32* sideB = transformB + other * 4;
+            f32 reachB = f32.copysign(sideB[3], normalX * sideB[0] + normalY * sideB[1] + normalZ * sideB[2]);
+            pointBX -= reachB * sideB[0];
+            pointBY -= reachB * sideB[1];
+            pointBZ -= reachB * sideB[2];
+        }
+        other += 1;
+    }
+    f32 betweenX = pointAX - pointBX;
+    f32 betweenY = pointAY - pointBY;
+    f32 betweenZ = pointAZ - pointBZ;
+    f32 cosine = rotation[first * 3 + second];
+    f32 alongA = axisA[0] * betweenX + axisA[1] * betweenY + axisA[2] * betweenZ;
+    f32 alongB = axisB[0] * betweenX + axisB[1] * betweenY + axisB[2] * betweenZ;
+    f32 denominator = 1.0 - cosine * cosine;
+    f32 stepA = (cosine * alongB - alongA) / denominator;
+    f32 stepB = (alongB - cosine * alongA) / denominator;
+    addContact(world, bodyA, bodyB, normalX, normalY, normalZ,
+        0.5 * (pointAX + stepA * axisA[0] + pointBX + stepB * axisB[0]),
+        0.5 * (pointAY + stepA * axisA[1] + pointBY + stepB * axisB[1]),
+        0.5 * (pointAZ + stepA * axisA[2] + pointBZ + stepB * axisB[2]), penetration);
+}
+
+void collideBoxes(bodies.World3* world, u32 bodyA, u32 bodyB) {
+    f32* transformA = world.transforms + bodyA * bodies.TRANSFORM_FLOATS;
+    f32* transformB = world.transforms + bodyB * bodies.TRANSFORM_FLOATS;
+    f32 differenceX = transformB[12] - transformA[12];
+    f32 differenceY = transformB[13] - transformA[13];
+    f32 differenceZ = transformB[14] - transformA[14];
+    u32 first = 0;
+    u32 second = 0;
+    while (first < 3) {
+        f32* axisA = transformA + first * 4;
+        offsetA[first] = differenceX * axisA[0] + differenceY * axisA[1] + differenceZ * axisA[2];
+        second = 0;
+        while (second < 3) {
+            f32* axisB = transformB + second * 4;
+            f32 cosine = axisA[0] * axisB[0] + axisA[1] * axisB[1] + axisA[2] * axisB[2];
+            rotation[first * 3 + second] = cosine;
+            absolute[first * 3 + second] = f32.abs(cosine) + 0.000001;
+            second += 1;
+        }
+        first += 1;
+    }
+
+    f32 best = -1.0e30;
+    u32 bestFeature = FEATURE_FACE_A;
+    u32 bestFirst = 0;
+    u32 bestSecond = 0;
+    f32 separation = 0.0;
+    first = 0;
+    while (first < 3) {
+        separation = f32.abs(offsetA[first]) - transformA[first * 4 + 3]
+            - (transformB[3] * absolute[first * 3] + transformB[7] * absolute[first * 3 + 1] + transformB[11] * absolute[first * 3 + 2]);
+        if (separation > 0.0) {
+            return;
+        }
+        if (separation > best) {
+            best = separation;
+            bestFirst = first;
+        }
+        first += 1;
+    }
+    second = 0;
+    while (second < 3) {
+        f32* faceB = transformB + second * 4;
+        offsetB[second] = differenceX * faceB[0] + differenceY * faceB[1] + differenceZ * faceB[2];
+        separation = f32.abs(offsetB[second]) - faceB[3]
+            - (transformA[3] * absolute[second] + transformA[7] * absolute[3 + second] + transformA[11] * absolute[6 + second]);
+        if (separation > 0.0) {
+            return;
+        }
+        if (separation > best + FACE_B_MARGIN) {
+            best = separation;
+            bestFeature = FEATURE_FACE_B;
+            bestSecond = second;
+        }
+        second += 1;
+    }
+    first = 0;
+    while (first < 3) {
+        u32 nextA = (first + 1) % 3;
+        u32 afterA = (first + 2) % 3;
+        second = 0;
+        while (second < 3) {
+            u32 nextB = (second + 1) % 3;
+            u32 afterB = (second + 2) % 3;
+            f32 lengthSquared = 1.0 - rotation[first * 3 + second] * rotation[first * 3 + second];
+            if (lengthSquared > 0.001) {
+                separation = (f32.abs(offsetA[afterA] * rotation[nextA * 3 + second] - offsetA[nextA] * rotation[afterA * 3 + second])
+                    - (transformA[nextA * 4 + 3] * absolute[afterA * 3 + second] + transformA[afterA * 4 + 3] * absolute[nextA * 3 + second])
+                    - (transformB[nextB * 4 + 3] * absolute[first * 3 + afterB] + transformB[afterB * 4 + 3] * absolute[first * 3 + nextB]))
+                    / f32.sqrt(lengthSquared);
+                if (separation > 0.0) {
+                    return;
+                }
+                if (separation > best + EDGE_MARGIN) {
+                    best = separation;
+                    bestFeature = FEATURE_EDGES;
+                    bestFirst = first;
+                    bestSecond = second;
+                }
+            }
+            second += 1;
+        }
+        first += 1;
+    }
+
+    if (bestFeature == FEATURE_FACE_A) {
+        collideFace(world, bodyA, bodyB, transformA, transformB, bestFirst, f32.copysign(1.0, offsetA[bestFirst]), 1.0);
+    } else if (bestFeature == FEATURE_FACE_B) {
+        collideFace(world, bodyA, bodyB, transformB, transformA, bestSecond, -f32.copysign(1.0, offsetB[bestSecond]), -1.0);
+    } else {
+        collideEdges(world, bodyA, bodyB, transformA, transformB, bestFirst, bestSecond, -best);
+    }
+}
+
+export void collidePairs(bodies.World3* world) {
+    u32* pairs = world.pairs;
+    u32* shapeKind = world.shapeKind;
+    u32 pairCount = world.pairCount;
+    u32 pairIndex = 0;
+    while (pairIndex < pairCount) {
+        u32 bodyA = pairs[pairIndex * 2];
+        u32 bodyB = pairs[pairIndex * 2 + 1];
+        pairIndex += 1;
+        u32 kindA = shapeKind[bodyA];
+        u32 kindB = shapeKind[bodyB];
+        if (kindA == bodies.SHAPE_SPHERE) {
+            if (kindB == bodies.SHAPE_SPHERE) {
+                collideSpheres(world, bodyA, bodyB);
+            } else {
+                collideSphereBox(world, bodyA, bodyB);
+            }
+        } else if (kindB == bodies.SHAPE_SPHERE) {
+            collideSphereBox(world, bodyB, bodyA);
+        } else {
+            collideBoxes(world, bodyA, bodyB);
+        }
+    }
+}

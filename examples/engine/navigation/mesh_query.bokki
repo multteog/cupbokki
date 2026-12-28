@@ -1,0 +1,24 @@
+// mesh_query.bokki: one path query on a navigation mesh — corridor search, then the funnel.
+//
+// exports  findRoute
+//
+// findRoute returns the number of points of the path and leaves them in funnel.points (start first) and its length in
+// funnel.pathLength; 0 means there is no way or one of the polygons is ABSENT.
+
+import funnels "navigation/funnel.bokki";
+import searches "navigation/mesh_search.bokki";
+import navigation "navigation/navigation_mesh.bokki";
+
+export u32 findRoute(navigation.NavigationMesh* mesh, searches.MeshSearch* search, funnels.Funnel* funnel, u32 startPolygon, f64 startX, f64 startY, f64 startHeight, u32 goalPolygon, f64 goalX, f64 goalY, f64 goalHeight, i32 includeCrossings) {
+    funnel.pointCount = 0;
+    funnel.pathLength = 0.0;
+    if (startPolygon == navigation.ABSENT || goalPolygon == navigation.ABSENT) {
+        return 0;
+    }
+    if (searches.findCorridor(search, mesh, startPolygon, startX, startY, startHeight, goalPolygon, goalX, goalY, goalHeight) == 0) {
+        return 0;
+    }
+    funnels.buildPortals(funnel, mesh, search.corridorLinks, search.corridorLength, startX, startY, startHeight, goalX, goalY, goalHeight, search.portalMargin);
+    funnels.pullString(funnel);
+    return funnels.writePoints(funnel, includeCrossings);
+}

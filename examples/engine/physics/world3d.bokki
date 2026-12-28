@@ -1,0 +1,44 @@
+// world3d.bokki: one time step of a World3 — the order in which the parts of the 3D physics run.
+//
+// exports  step(world, timeStep)   gravity, transforms, broadphase, narrowphase, world.iterations solver passes, positions
+//          kineticEnergy(world)    the sum of 0.5 * mass * speed² over the bodies that have mass (turning is left out)
+
+import bodies "physics/body3d.bokki";
+import integration "physics/integration3d.bokki";
+import broadphase "physics/broadphase3d.bokki";
+import narrowphase "physics/narrowphase3d.bokki";
+import solver "physics/solver3d.bokki";
+
+export void step(bodies.World3* world, f32 timeStep) {
+    integration.integrateVelocities(world, timeStep);
+    bodies.refreshTransforms(world);
+    broadphase.findPairs(world);
+    world.contactCount = 0;
+    narrowphase.collidePlanes(world);
+    narrowphase.collidePairs(world);
+    solver.prepareContacts(world, timeStep);
+    u32 iteration = 0;
+    while (iteration < world.iterations) {
+        solver.solveVelocities(world);
+        iteration += 1;
+    }
+    solver.storeVelocities(world);
+    integration.integratePositions(world, timeStep);
+}
+
+export f32 kineticEnergy(bodies.World3* world) {
+    f32 total = 0.0;
+    u32 count = world.count;
+    u32 index = 0;
+    while (index < count) {
+        f32 inverseMass = world.inverseMass[index];
+        if (inverseMass > 0.0) {
+            f32 velocityX = world.velocityX[index];
+            f32 velocityY = world.velocityY[index];
+            f32 velocityZ = world.velocityZ[index];
+            total += 0.5 * (velocityX * velocityX + velocityY * velocityY + velocityZ * velocityZ) / inverseMass;
+        }
+        index += 1;
+    }
+    return total;
+}

@@ -1,0 +1,116 @@
+// binary_heap.bokki: a minimum heap of (f32 key, u32 value) pairs in two caller-provided arrays; the smallest key leaves first.
+//
+// struct   BinaryHeap { keys 0, values 4, count 8, capacity 12, lastKey 16 }   20 bytes
+// storage  keys: capacity * 4 bytes (f32), values: capacity * 4 bytes (u32)
+// exports  initialize clear push pop peek peekKey lastKey count isEmpty isFull
+//
+// Decrease-key for A* is done by pushing the node again with the smaller key and skipping stale pops
+// (compare lastKey with the best known cost of the popped node), or with indexed_heap.bokki.
+
+export struct BinaryHeap {
+    f32* keys;
+    u32* values;
+    u32 count;
+    u32 capacity;
+    f32 lastKey;
+}
+
+export void initialize(BinaryHeap* heap, f32* keys, u32* values, u32 capacity) {
+    heap.keys = keys;
+    heap.values = values;
+    heap.count = 0;
+    heap.capacity = capacity;
+    heap.lastKey = 0.0;
+}
+
+export void clear(BinaryHeap* heap) {
+    heap.count = 0;
+}
+
+export u32 count(BinaryHeap* heap) {
+    return heap.count;
+}
+
+export i32 isEmpty(BinaryHeap* heap) {
+    return heap.count == 0;
+}
+
+export i32 isFull(BinaryHeap* heap) {
+    return heap.count >= heap.capacity;
+}
+
+// Adds a pair; the result is 0 when the heap is full and nothing was added.
+export i32 push(BinaryHeap* heap, f32 key, u32 value) {
+    u32 index = heap.count;
+    if (index >= heap.capacity) {
+        return 0;
+    }
+    f32* keys = heap.keys;
+    u32* values = heap.values;
+    heap.count = index + 1;
+    while (index > 0) {
+        u32 parent = (index - 1) >> 1;
+        f32 parentKey = keys[parent];
+        if (parentKey <= key) {
+            break;
+        }
+        keys[index] = parentKey;
+        values[index] = values[parent];
+        index = parent;
+    }
+    keys[index] = key;
+    values[index] = value;
+    return 1;
+}
+
+// Removes the pair with the smallest key and returns its value; its key is then in lastKey. The heap must not be empty.
+export u32 pop(BinaryHeap* heap) {
+    f32* keys = heap.keys;
+    u32* values = heap.values;
+    u32 top = values[0];
+    heap.lastKey = keys[0];
+    u32 remaining = heap.count - 1;
+    heap.count = remaining;
+    if (remaining == 0) {
+        return top;
+    }
+    f32 key = keys[remaining];
+    u32 value = values[remaining];
+    u32 index = 0;
+    u32 child = 1;
+    while (child < remaining) {
+        f32 childKey = keys[child];
+        u32 sibling = child + 1;
+        if (sibling < remaining) {
+            f32 siblingKey = keys[sibling];
+            if (siblingKey < childKey) {
+                child = sibling;
+                childKey = siblingKey;
+            }
+        }
+        if (childKey >= key) {
+            break;
+        }
+        keys[index] = childKey;
+        values[index] = values[child];
+        index = child;
+        child = index * 2 + 1;
+    }
+    keys[index] = key;
+    values[index] = value;
+    return top;
+}
+
+// The value with the smallest key, without removing it. The heap must not be empty.
+export u32 peek(BinaryHeap* heap) {
+    return heap.values[0];
+}
+
+export f32 peekKey(BinaryHeap* heap) {
+    return heap.keys[0];
+}
+
+// The key of the pair that the last pop removed.
+export f32 lastKey(BinaryHeap* heap) {
+    return heap.lastKey;
+}

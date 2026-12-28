@@ -1,0 +1,171 @@
+// tracer.bokki: a small ray tracer — one ray per pixel to the nearest triangle, flat color, one directional light and
+// one shadow ray, written as RGBA8 into linear memory.
+//
+// struct    Tracer — image size, the image and per-pixel triangle arrays, camera, light, and the arrays of one row of rays
+// allocate  reserves the arrays for an image of width × height
+// setLight  direction toward the light (made length one), ambient share 0…1, sky colors (0xRRGGBB) for top and bottom row
+// render    traces the whole image through a Hierarchy3; triangleColor is one 0xRRGGBB per triangle
+//
+// pixels         width × height u32, row 0 on top, bytes in memory order red, green, blue, 255 (what ImageData wants)
+// pixelTriangle  width × height i32: the triangle seen in each pixel, -1 for sky
+//
+// Shading: color × (ambient × (0.75 + 0.25 × normal.y) + (1 − ambient) × max(0, normal · light)), the second term only
+// where the shadow ray reaches the light. The normal is the face normal turned toward the viewer, so faces are flat.
+
+import heap "heap.bokki";
+import hierarchy3 "raycast/hierarchy3.bokki";
+import traversal3 "raycast/traversal3.bokki";
+import camera_rays "raycast/camera_rays.bokki";
+
+const f32 INFINITE = 1.0 / 0.0;
+const u32 ROW_ARRAYS = 8;
+const u32 OPAQUE = 0xFF000000;
+
+export struct Tracer {
+    u32 width;
+    u32 height;
+    u32* pixels;
+    i32* pixelTriangle;
+    f32* camera;
+    f32* rowRays;
+    u32 rowStride;
+    f32 lightX;
+    f32 lightY;
+    f32 lightZ;
+    f32 ambient;
+    f32 surfaceOffset;
+    u32 skyTop;
+    u32 skyBottom;
+    u32 shadowRays;
+}
+
+export void allocate(Tracer* tracer, u32 width, u32 height) {
+    u32 pixelCount = width * height;
+    tracer.width = width;
+    tracer.height = height;
+    tracer.pixels = cast(u32*, heap.allocate(pixelCount * size(u32), 16));
+    tracer.pixelTriangle = cast(i32*, heap.allocate(pixelCount * size(i32), 16));
+    tracer.camera = cast(f32*, heap.allocate(camera_rays.CAMERA_FLOATS * size(f32), 16));
+    tracer.rowStride = (width + 3) & ~3;
+    tracer.rowRays = cast(f32*, heap.allocate(tracer.rowStride * ROW_ARRAYS * size(f32), 16));
+    if (tracer.pixels == null || tracer.pixelTriangle == null || tracer.camera == null || tracer.rowRays == null) {
+        unreachable();
+    }
+    memory.fill(tracer.pixels, 0, pixelCount * size(u32));
+    memory.fill(tracer.pixelTriangle, 0, pixelCount * size(i32));
+    tracer.surfaceOffset = 0.001;
+    tracer.shadowRays = 0;
+}
+
+export void setLight(Tracer* tracer, f32 towardX, f32 towardY, f32 towardZ, f32 ambient, u32 skyTop, u32 skyBottom) {
+    f32 inverseLength = 1.0 / f32.sqrt(towardX * towardX + towardY * towardY + towardZ * towardZ);
+    tracer.lightX = towardX * inverseLength;
+    tracer.lightY = towardY * inverseLength;
+    tracer.lightZ = towardZ * inverseLength;
+    tracer.ambient = ambient;
+    tracer.skyTop = skyTop;
+    tracer.skyBottom = skyBottom;
+}
+
+f32 channel(u32 color, u32 shift) {
+    return cast(f32, (color >> shift) & 255);
+}
+
+u32 skyColor(Tracer* tracer, u32 row) {
+    f32 ratio = cast(f32, row) / cast(f32, tracer.height);
+    u32 top = tracer.skyTop;
+    u32 bottom = tracer.skyBottom;
+    u32 red = cast(u32, channel(top, 16) + (channel(bottom, 16) - channel(top, 16)) * ratio);
+    u32 green = cast(u32, channel(top, 8) + (channel(bottom, 8) - channel(top, 8)) * ratio);
+    u32 blue = cast(u32, channel(top, 0) + (channel(bottom, 0) - channel(top, 0)) * ratio);
+    return OPAQUE | (blue << 16) | (green << 8) | red;
+}
+
+void shadeRow(Tracer* tracer, hierarchy3.Hierarchy3* hierarchy, u32* triangleColor, u32 row) {
+    u32 width = tracer.width;
+    u32 stride = tracer.rowStride;
+    f32* rays = tracer.rowRays;
+    f32* directionX = rays + stride * 3;
+    f32* directionY = rays + stride * 4;
+    f32* directionZ = rays + stride * 5;
+    f32* distances = rays + stride * 6;
+    i32* triangles = cast(i32*, rays + stride * 7);
+    u32* pixelRow = tracer.pixels + row * width;
+    i32* triangleRow = tracer.pixelTriangle + row * width;
+    f32* vertices = hierarchy.vertices;
+    f32 eyeX = tracer.camera[0];
+    f32 eyeY = tracer.camera[1];
+    f32 eyeZ = tracer.camera[2];
+    f32 lightX = tracer.lightX;
+    f32 lightY = tracer.lightY;
+    f32 lightZ = tracer.lightZ;
+    f32 ambient = tracer.ambient;
+    f32 direct = 1.0 - ambient;
+    f32 surfaceOffset = tracer.surfaceOffset;
+    u32 sky = skyColor(tracer, row);
+    u32 shadowRays = 0;
+    u32 column = 0;
+    while (column < width) {
+        i32 triangle = triangles[column];
+        triangleRow[column] = triangle;
+        if (triangle < 0) {
+            pixelRow[column] = sky;
+        } else {
+            f32* vertex = vertices + cast(u32, triangle) * hierarchy3.TRIANGLE_FLOATS;
+            f32 secondX = vertex[3] - vertex[0];
+            f32 secondY = vertex[4] - vertex[1];
+            f32 secondZ = vertex[5] - vertex[2];
+            f32 thirdX = vertex[6] - vertex[0];
+            f32 thirdY = vertex[7] - vertex[1];
+            f32 thirdZ = vertex[8] - vertex[2];
+            f32 normalX = secondY * thirdZ - secondZ * thirdY;
+            f32 normalY = secondZ * thirdX - secondX * thirdZ;
+            f32 normalZ = secondX * thirdY - secondY * thirdX;
+            f32 alongX = directionX[column];
+            f32 alongY = directionY[column];
+            f32 alongZ = directionZ[column];
+            f32 scale = 1.0 / f32.sqrt(normalX * normalX + normalY * normalY + normalZ * normalZ);
+            if (normalX * alongX + normalY * alongY + normalZ * alongZ > 0.0) {
+                scale = -scale;
+            }
+            normalX = normalX * scale;
+            normalY = normalY * scale;
+            normalZ = normalZ * scale;
+            f32 shade = ambient * (0.75 + 0.25 * normalY);
+            f32 facing = normalX * lightX + normalY * lightY + normalZ * lightZ;
+            if (facing > 0.0) {
+                f32 distance = distances[column];
+                shadowRays += 1;
+                if (traversal3.anyHit(hierarchy,
+                                      eyeX + alongX * distance + normalX * surfaceOffset,
+                                      eyeY + alongY * distance + normalY * surfaceOffset,
+                                      eyeZ + alongZ * distance + normalZ * surfaceOffset,
+                                      lightX, lightY, lightZ, INFINITE) == 0) {
+                    shade += direct * facing;
+                }
+            }
+            u32 color = triangleColor[triangle];
+            pixelRow[column] = OPAQUE | (cast(u32, channel(color, 0) * shade) << 16)
+                             | (cast(u32, channel(color, 8) * shade) << 8) | cast(u32, channel(color, 16) * shade);
+        }
+        column += 1;
+    }
+    tracer.shadowRays += shadowRays;
+}
+
+export void render(Tracer* tracer, hierarchy3.Hierarchy3* hierarchy, u32* triangleColor) {
+    u32 width = tracer.width;
+    u32 stride = tracer.rowStride;
+    f32* rays = tracer.rowRays;
+    tracer.shadowRays = 0;
+    camera_rays.fillOrigins(tracer.camera, width, rays, rays + stride, rays + stride * 2);
+    u32 row = 0;
+    while (row < tracer.height) {
+        camera_rays.generateRow(tracer.camera, row, width, rays + stride * 3, rays + stride * 4, rays + stride * 5);
+        traversal3.castRays(hierarchy, width, rays, rays + stride, rays + stride * 2,
+                            rays + stride * 3, rays + stride * 4, rays + stride * 5,
+                            INFINITE, rays + stride * 6, cast(i32*, rays + stride * 7));
+        shadeRow(tracer, hierarchy, triangleColor, row);
+        row += 1;
+    }
+}

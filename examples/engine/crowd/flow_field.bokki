@@ -1,0 +1,262 @@
+// flow_field.bokki: flow fields over a grid of cells — a cost field, the integration field (cheapest travel cost to the nearest goal, by Dijkstra over eight neighbors) and the direction field that leads downhill.
+//
+// costs        f32 per cell; BLOCKED and above is a wall. buildCosts makes them from u8 base costs (255 = wall) plus crowding.
+// integration  f32 per cell; UNREACHABLE where no goal can be reached. Goals are the cells with a nonzero byte in goals.
+// directions   two f32 per cell (separate arrays), unit length or zero; walls point at their cheapest open neighbor.
+// Cell number = row * columns + column; the grid needs at least six columns and three rows.
+// flow_field.js rounds every sum to single precision, so integration fields are equal bit for bit.
+
+import indexedHeap "collections/indexed_heap.bokki";
+import vector2 "math/vector2.bokki";
+
+export const f32 BLOCKED = 1.0e30;
+export const f32 UNREACHABLE = 1.0e30;
+export const u32 WALL = 255;
+const f32 DIAGONAL = 1.4142135;
+const f32 SMALLEST_SLOPE_SQUARED = 0.0000000001;
+
+// Where a grid lies in the world.
+export struct Layout {
+    f32 originX;
+    f32 originY;
+    f32 inverseCellSize;
+    u32 columns;
+    u32 rows;
+}
+
+// The cell number of a position, clamped to the grid.
+export u32 cellAt(Layout layout, f32 x, f32 y) {
+    u32 column = cast(u32, f32.min(f32.max((x - layout.originX) * layout.inverseCellSize, 0.0), cast(f32, layout.columns - 1)));
+    u32 row = cast(u32, f32.min(f32.max((y - layout.originY) * layout.inverseCellSize, 0.0), cast(f32, layout.rows - 1)));
+    return row * layout.columns + column;
+}
+
+// density[cell] = number of the positions that lie in the cell.
+export void countDensity(Layout layout, f32* positionX, f32* positionY, u32 count, f32* density) {
+    memory.fill(density, 0, layout.columns * layout.rows * size(f32));
+    u32 index = 0;
+    while (index < count) {
+        f32* cell = density + cellAt(layout, positionX[index], positionY[index]);
+        *cell = *cell + 1.0;
+        index += 1;
+    }
+}
+
+// costs[cell] = baseCosts[cell] + crowdingWeight * density[cell], or BLOCKED for a wall. density may be null.
+export void buildCosts(f32* costs, u8* baseCosts, f32* density, f32 crowdingWeight, u32 cellCount) {
+    u32 cell = 0;
+    while (cell < cellCount) {
+        u32 base = baseCosts[cell];
+        f32 cost = BLOCKED;
+        if (base != WALL) {
+            cost = cast(f32, base);
+            if (density != null) {
+                cost += crowdingWeight * density[cell];
+            }
+        }
+        costs[cell] = cost;
+        cell += 1;
+    }
+}
+
+void relax(indexedHeap.IndexedHeap* frontier, f32* integration, u32 cell, f32 candidate) {
+    if (candidate < integration[cell]) {
+        integration[cell] = candidate;
+        indexedHeap.pushOrDecrease(frontier, candidate, cell);
+    }
+}
+
+// Fills integration with the cheapest cost to reach a goal cell; entering a cell costs its cost, times √2 diagonally,
+// and a diagonal step needs both cells beside it to be open. frontier must hold columns * rows items.
+// Returns the number of cells that were reached.
+export u32 integrate(indexedHeap.IndexedHeap* frontier, f32* costs, u8* goals, f32* integration, u32 columns, u32 rows) {
+    u32 cellCount = columns * rows;
+    f32x4 farthest = f32x4.splat(UNREACHABLE);
+    u32 cell = 0;
+    while (cell + 4 <= cellCount) {
+        f32x4.store(integration + cell, farthest);
+        cell += 4;
+    }
+    while (cell < cellCount) {
+        integration[cell] = UNREACHABLE;
+        cell += 1;
+    }
+    indexedHeap.clear(frontier);
+    cell = 0;
+    while (cell < cellCount) {
+        if (goals[cell] != 0) {
+            integration[cell] = 0.0;
+            indexedHeap.pushOrDecrease(frontier, 0.0, cell);
+        }
+        cell += 1;
+    }
+    u32 lastColumn = columns - 1;
+    u32 lastRow = rows - 1;
+    u32 reached = 0;
+    while (frontier.count != 0) {
+        u32 current = indexedHeap.pop(frontier);
+        f32 distance = frontier.lastKey;
+        reached += 1;
+        u32 column = current % columns;
+        u32 row = current / columns;
+        f32 left = BLOCKED;
+        f32 right = BLOCKED;
+        f32 below = BLOCKED;
+        f32 above = BLOCKED;
+        if (column > 0) {
+            left = costs[current - 1];
+        }
+        if (column < lastColumn) {
+            right = costs[current + 1];
+        }
+        if (row > 0) {
+            below = costs[current - columns];
+        }
+        if (row < lastRow) {
+            above = costs[current + columns];
+        }
+        if (left < BLOCKED) {
+            relax(frontier, integration, current - 1, distance + left);
+        }
+        if (right < BLOCKED) {
+            relax(frontier, integration, current + 1, distance + right);
+        }
+        if (below < BLOCKED) {
+            relax(frontier, integration, current - columns, distance + below);
+            if (left < BLOCKED) {
+                f32 belowLeft = costs[current - columns - 1];
+                if (belowLeft < BLOCKED) {
+                    relax(frontier, integration, current - columns - 1, distance + belowLeft * DIAGONAL);
+                }
+            }
+            if (right < BLOCKED) {
+                f32 belowRight = costs[current - columns + 1];
+                if (belowRight < BLOCKED) {
+                    relax(frontier, integration, current - columns + 1, distance + belowRight * DIAGONAL);
+                }
+            }
+        }
+        if (above < BLOCKED) {
+            relax(frontier, integration, current + columns, distance + above);
+            if (left < BLOCKED) {
+                f32 aboveLeft = costs[current + columns - 1];
+                if (aboveLeft < BLOCKED) {
+                    relax(frontier, integration, current + columns - 1, distance + aboveLeft * DIAGONAL);
+                }
+            }
+            if (right < BLOCKED) {
+                f32 aboveRight = costs[current + columns + 1];
+                if (aboveRight < BLOCKED) {
+                    relax(frontier, integration, current + columns + 1, distance + aboveRight * DIAGONAL);
+                }
+            }
+        }
+    }
+    return reached;
+}
+
+// The direction from a cell to its lowest neighbor below the limit, or zero when there is none.
+void pointAtLowestNeighbor(f32* integration, f32* directionX, f32* directionY, u32 cell, u32 columns, u32 rows, f32 limit) {
+    i32 column = cast(i32, cell % columns);
+    i32 row = cast(i32, cell / columns);
+    f32 lowest = limit;
+    f32 bestX = 0.0;
+    f32 bestY = 0.0;
+    i32 stepY = -1;
+    while (stepY <= 1) {
+        i32 stepX = -1;
+        while (stepX <= 1) {
+            i32 neighborColumn = column + stepX;
+            i32 neighborRow = row + stepY;
+            if (neighborColumn >= 0 && neighborRow >= 0 && neighborColumn < cast(i32, columns) && neighborRow < cast(i32, rows)) {
+                f32 value = integration[neighborRow * cast(i32, columns) + neighborColumn];
+                if (value < lowest) {
+                    lowest = value;
+                    bestX = cast(f32, stepX);
+                    bestY = cast(f32, stepY);
+                }
+            }
+            stepX += 1;
+        }
+        stepY += 1;
+    }
+    f32 squared = bestX * bestX + bestY * bestY;
+    if (squared > 0.0) {
+        f32 inverse = 1.0 / f32.sqrt(squared);
+        bestX = bestX * inverse;
+        bestY = bestY * inverse;
+    }
+    directionX[cell] = bestX;
+    directionY[cell] = bestY;
+}
+
+// Writes the downhill direction of four neighboring cells of one row; a neighbor that cannot be reached counts as level.
+void slopeOfFour(f32* integration, f32* directionX, f32* directionY, u32 cell, u32 columns) {
+    f32x4 farthest = f32x4.splat(UNREACHABLE);
+    f32x4 center = f32x4.load(integration + cell);
+    f32x4 left = f32x4.load(integration + cell - 1);
+    f32x4 right = f32x4.load(integration + cell + 1);
+    f32x4 below = f32x4.load(integration + cell - columns);
+    f32x4 above = f32x4.load(integration + cell + columns);
+    left = v128.bitselect(center, left, left >= farthest);
+    right = v128.bitselect(center, right, right >= farthest);
+    below = v128.bitselect(center, below, below >= farthest);
+    above = v128.bitselect(center, above, above >= farthest);
+    f32x4 slopeX = left - right;
+    f32x4 slopeY = below - above;
+    f32x4 squared = slopeX * slopeX + slopeY * slopeY;
+    i32x4 usable = (squared > f32x4.splat(SMALLEST_SLOPE_SQUARED)) & (center < farthest);
+    f32x4 inverse = f32x4.reinterpret(i32x4.reinterpret(f32x4.splat(1.0) / f32x4.sqrt(squared)) & usable);
+    f32x4.store(directionX + cell, slopeX * inverse);
+    f32x4.store(directionY + cell, slopeY * inverse);
+}
+
+// Makes the direction field of an integration field: the normalized downhill slope inside, and for walls, level cells
+// and the border the direction to the lowest neighbor.
+export void directions(f32* integration, f32* directionX, f32* directionY, u32 columns, u32 rows) {
+    u32 cellCount = columns * rows;
+    memory.fill(directionX, 0, cellCount * size(f32));
+    memory.fill(directionY, 0, cellCount * size(f32));
+    u32 row = 1;
+    while (row + 1 < rows) {
+        u32 rowStart = row * columns;
+        u32 column = 1;
+        while (column + 4 <= columns - 1) {
+            slopeOfFour(integration, directionX, directionY, rowStart + column, columns);
+            column += 4;
+        }
+        if (column < columns - 1) {
+            slopeOfFour(integration, directionX, directionY, rowStart + columns - 5, columns);
+        }
+        row += 1;
+    }
+    u32 cell = 0;
+    while (cell < cellCount) {
+        f32 value = integration[cell];
+        if (value >= UNREACHABLE) {
+            pointAtLowestNeighbor(integration, directionX, directionY, cell, columns, rows, UNREACHABLE);
+        } else if (value > 0.0 && directionX[cell] == 0.0 && directionY[cell] == 0.0) {
+            pointAtLowestNeighbor(integration, directionX, directionY, cell, columns, rows, value);
+        }
+        cell += 1;
+    }
+}
+
+// The field at a position, blended from the four nearest cell centers.
+export vector2.Vector2 sample(Layout layout, f32* fieldX, f32* fieldY, f32 x, f32 y) {
+    f32 column = f32.min(f32.max((x - layout.originX) * layout.inverseCellSize - 0.5, 0.0), cast(f32, layout.columns) - 1.001);
+    f32 row = f32.min(f32.max((y - layout.originY) * layout.inverseCellSize - 0.5, 0.0), cast(f32, layout.rows) - 1.001);
+    u32 baseColumn = cast(u32, column);
+    u32 baseRow = cast(u32, row);
+    f32 shareX = column - cast(f32, baseColumn);
+    f32 shareY = row - cast(f32, baseRow);
+    u32 cell = baseRow * layout.columns + baseColumn;
+    u32 upper = cell + layout.columns;
+    f32 lowerLeft = (1.0 - shareX) * (1.0 - shareY);
+    f32 lowerRight = shareX * (1.0 - shareY);
+    f32 upperLeft = (1.0 - shareX) * shareY;
+    f32 upperRight = shareX * shareY;
+    return vector2.Vector2.make(
+        fieldX[cell] * lowerLeft + fieldX[cell + 1] * lowerRight + fieldX[upper] * upperLeft + fieldX[upper + 1] * upperRight,
+        fieldY[cell] * lowerLeft + fieldY[cell + 1] * lowerRight + fieldY[upper] * upperLeft + fieldY[upper + 1] * upperRight);
+}

@@ -1,0 +1,116 @@
+// quaternion.bokki: the rotation quaternion as a value struct of four f32 (x, y, z the vector part, w the scalar part).
+//
+// struct      Quaternion { x, y, z, w }
+// make        identity load store fromAxisAngle
+// algebra     multiply conjugate dot normalize nlerp
+// rotation    rotate inverseRotate integrate
+//
+// In JavaScript (quaternion.js) a Quaternion or Vector3 parameter is its numbers in order, and a Quaternion or Vector3
+// result is written to (output, offset) given as the first two arguments.
+
+import vector3 "math/vector3.bokki";
+import trigonometry "math/trigonometry.bokki";
+
+export struct Quaternion {
+    f32 x;
+    f32 y;
+    f32 z;
+    f32 w;
+}
+
+export Quaternion identity() {
+    return Quaternion.make(0.0, 0.0, 0.0, 1.0);
+}
+
+// Reads x, y, z and w that lie next to each other in memory.
+export Quaternion load(f32* source) {
+    return Quaternion.make(source[0], source[1], source[2], source[3]);
+}
+
+export void store(f32* target, Quaternion value) {
+    target[0] = value.x;
+    target[1] = value.y;
+    target[2] = value.z;
+    target[3] = value.w;
+}
+
+// The rotation by angle (radians, counterclockwise seen from the tip) about the unit vector axis.
+export Quaternion fromAxisAngle(vector3.Vector3 axis, f32 angle) {
+    f32 half = angle * 0.5;
+    f32 sine = trigonometry.sin(half);
+    return Quaternion.make(axis.x * sine, axis.y * sine, axis.z * sine, trigonometry.cos(half));
+}
+
+// The rotation that applies right first and then left.
+export Quaternion multiply(Quaternion left, Quaternion right) {
+    return Quaternion.make(
+        left.w * right.x + left.x * right.w + left.y * right.z - left.z * right.y,
+        left.w * right.y - left.x * right.z + left.y * right.w + left.z * right.x,
+        left.w * right.z + left.x * right.y - left.y * right.x + left.z * right.w,
+        left.w * right.w - left.x * right.x - left.y * right.y - left.z * right.z);
+}
+
+// The opposite rotation of a unit quaternion.
+export Quaternion conjugate(Quaternion value) {
+    return Quaternion.make(-value.x, -value.y, -value.z, value.w);
+}
+
+export f32 dot(Quaternion left, Quaternion right) {
+    return left.x * right.x + left.y * right.y + left.z * right.z + left.w * right.w;
+}
+
+// A quaternion of length zero becomes the identity.
+export Quaternion normalize(Quaternion value) {
+    f32 magnitude = f32.sqrt(value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w);
+    if (magnitude > 0.0) {
+        f32 inverse = 1.0 / magnitude;
+        return Quaternion.make(value.x * inverse, value.y * inverse, value.z * inverse, value.w * inverse);
+    }
+    return Quaternion.make(0.0, 0.0, 0.0, 1.0);
+}
+
+// Blends along the shorter arc and normalizes; ratio 0 gives from, 1 gives to.
+export Quaternion nlerp(Quaternion from, Quaternion to, f32 ratio) {
+    f32 toward = ratio;
+    if (from.x * to.x + from.y * to.y + from.z * to.z + from.w * to.w < 0.0) {
+        toward = -ratio;
+    }
+    f32 keep = 1.0 - ratio;
+    return normalize(Quaternion.make(
+        from.x * keep + to.x * toward,
+        from.y * keep + to.y * toward,
+        from.z * keep + to.z * toward,
+        from.w * keep + to.w * toward));
+}
+
+// Turns value by the unit quaternion rotation.
+export vector3.Vector3 rotate(Quaternion rotation, vector3.Vector3 value) {
+    f32 twiceX = 2.0 * (rotation.y * value.z - rotation.z * value.y);
+    f32 twiceY = 2.0 * (rotation.z * value.x - rotation.x * value.z);
+    f32 twiceZ = 2.0 * (rotation.x * value.y - rotation.y * value.x);
+    return vector3.Vector3.make(
+        value.x + rotation.w * twiceX + (rotation.y * twiceZ - rotation.z * twiceY),
+        value.y + rotation.w * twiceY + (rotation.z * twiceX - rotation.x * twiceZ),
+        value.z + rotation.w * twiceZ + (rotation.x * twiceY - rotation.y * twiceX));
+}
+
+// Turns value by the opposite of the unit quaternion rotation.
+export vector3.Vector3 inverseRotate(Quaternion rotation, vector3.Vector3 value) {
+    f32 twiceX = 2.0 * (rotation.z * value.y - rotation.y * value.z);
+    f32 twiceY = 2.0 * (rotation.x * value.z - rotation.z * value.x);
+    f32 twiceZ = 2.0 * (rotation.y * value.x - rotation.x * value.y);
+    return vector3.Vector3.make(
+        value.x + rotation.w * twiceX + (rotation.z * twiceY - rotation.y * twiceZ),
+        value.y + rotation.w * twiceY + (rotation.x * twiceZ - rotation.z * twiceX),
+        value.z + rotation.w * twiceZ + (rotation.y * twiceX - rotation.x * twiceY));
+}
+
+// One step of turning with angularVelocity (radians per second, world axes) for timeStep seconds; the result is normalized.
+export Quaternion integrate(Quaternion rotation, vector3.Vector3 angularVelocity, f32 timeStep) {
+    f32 half = 0.5 * timeStep;
+    return normalize(Quaternion.make(
+        rotation.x + half * (angularVelocity.x * rotation.w + angularVelocity.y * rotation.z - angularVelocity.z * rotation.y),
+        rotation.y + half * (angularVelocity.y * rotation.w + angularVelocity.z * rotation.x - angularVelocity.x * rotation.z),
+        rotation.z + half * (angularVelocity.z * rotation.w + angularVelocity.x * rotation.y - angularVelocity.y * rotation.x),
+        rotation.w - half * (angularVelocity.x * rotation.x + angularVelocity.y * rotation.y + angularVelocity.z * rotation.z)));
+}

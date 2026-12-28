@@ -1,0 +1,58 @@
+// trigonometry.bokki: the f32 trigonometric functions of the standard math module under one roof with a JavaScript
+// mirror (trigonometry.js) that gives the same bits, plus Rotation, the cosine and sine of an angle as a value struct.
+//
+// struct      Rotation { cosine, sine }
+// functions   sin cos tan asin acos atan atan2
+// rotation    fromAngle toAngle combine
+//
+// In JavaScript a Rotation result is written to (output, offset) given first: cosine, then sine.
+
+import math "math.bokki";
+
+export struct Rotation {
+    f32 cosine;
+    f32 sine;
+}
+
+export f32 sin(f32 angle) {
+    return math.sin(angle);
+}
+
+export f32 cos(f32 angle) {
+    return math.cos(angle);
+}
+
+export f32 tan(f32 angle) {
+    return math.tan(angle);
+}
+
+export f32 asin(f32 value) {
+    return math.asin(value);
+}
+
+export f32 acos(f32 value) {
+    return math.acos(value);
+}
+
+export f32 atan(f32 value) {
+    return math.atan(value);
+}
+
+export f32 atan2(f32 y, f32 x) {
+    return math.atan2(y, x);
+}
+
+export Rotation fromAngle(f32 angle) {
+    return Rotation.make(math.cos(angle), math.sin(angle));
+}
+
+export f32 toAngle(Rotation rotation) {
+    return math.atan2(rotation.sine, rotation.cosine);
+}
+
+// The rotation that turns by first and then by second.
+export Rotation combine(Rotation first, Rotation second) {
+    return Rotation.make(
+        first.cosine * second.cosine - first.sine * second.sine,
+        first.sine * second.cosine + first.cosine * second.sine);
+}

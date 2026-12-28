@@ -1,0 +1,124 @@
+// 2D physics step with AABB collision
+struct Vec2 { f32 x; f32 y; }
+struct Body {
+    Vec2 position;
+    Vec2 velocity;
+    Vec2 half;
+    f32 inverseMass;
+    f32 restitution;
+    u32 flags;
+}
+const u32 MAX_BODIES = 256;
+const u32 FLAG_ACTIVE = 1;
+const u32 FLAG_STATIC = 2;
+const f32 GRAVITY = 9.81;
+
+Body[MAX_BODIES] bodies;
+u32 bodyCount = 0;
+u32 contactCount = 0;
+
+Vec2 add(Vec2 a, Vec2 b) { return Vec2.make(a.x + b.x, a.y + b.y); }
+Vec2 sub(Vec2 a, Vec2 b) { return Vec2.make(a.x - b.x, a.y - b.y); }
+Vec2 scale(Vec2 a, f32 s) { return Vec2.make(a.x * s, a.y * s); }
+f32 dot(Vec2 a, Vec2 b) { return a.x * b.x + a.y * b.y; }
+
+export u32 addBody(f32 x, f32 y, f32 halfWidth, f32 halfHeight, f32 mass) {
+    if (bodyCount >= MAX_BODIES) {
+        return 0xFFFFFFFF;
+    }
+    Body* body = &bodies[bodyCount];
+    body.position = Vec2.make(x, y);
+    body.velocity = Vec2.make(0.0, 0.0);
+    body.half = Vec2.make(halfWidth, halfHeight);
+    body.restitution = 0.5;
+    if (mass > 0.0) {
+        body.inverseMass = 1.0 / mass;
+        body.flags = FLAG_ACTIVE;
+    } else {
+        body.inverseMass = 0.0;
+        body.flags = FLAG_ACTIVE | FLAG_STATIC;
+    }
+    bodyCount += 1;
+    return bodyCount - 1;
+}
+
+i32 overlaps(Body* a, Body* b) {
+    f32 dx = f32.abs(a.position.x - b.position.x);
+    f32 dy = f32.abs(a.position.y - b.position.y);
+    return cast(i32, dx < a.half.x + b.half.x && dy < a.half.y + b.half.y);
+}
+
+void resolve(Body* a, Body* b) {
+    Vec2 delta = sub(b.position, a.position);
+    f32 overlapX = a.half.x + b.half.x - f32.abs(delta.x);
+    f32 overlapY = a.half.y + b.half.y - f32.abs(delta.y);
+    Vec2 normal = Vec2.make(0.0, 0.0);
+    f32 depth = 0.0;
+    if (overlapX < overlapY) {
+        depth = overlapX;
+        if (delta.x < 0.0) { normal.x = -1.0; } else { normal.x = 1.0; }
+    } else {
+        depth = overlapY;
+        if (delta.y < 0.0) { normal.y = -1.0; } else { normal.y = 1.0; }
+    }
+    f32 totalInverse = a.inverseMass + b.inverseMass;
+    if (totalInverse == 0.0) {
+        return;
+    }
+    Vec2 relative = sub(b.velocity, a.velocity);
+    f32 along = dot(relative, normal);
+    if (along > 0.0) {
+        return;
+    }
+    f32 restitution = f32.min(a.restitution, b.restitution);
+    f32 impulse = -(1.0 + restitution) * along / totalInverse;
+    Vec2 push = scale(normal, impulse);
+    a.velocity = sub(a.velocity, scale(push, a.inverseMass));
+    b.velocity = add(b.velocity, scale(push, b.inverseMass));
+    Vec2 correction = scale(normal, depth / totalInverse * 0.8);
+    a.position = sub(a.position, scale(correction, a.inverseMass));
+    b.position = add(b.position, scale(correction, b.inverseMass));
+    contactCount += 1;
+}
+
+export void step(f32 dt) {
+    u32 index = 0;
+    contactCount = 0;
+    while (index < bodyCount) {
+        Body* body = &bodies[index];
+        if ((body.flags & FLAG_STATIC) == 0) {
+            body.velocity.y += GRAVITY * dt;
+            body.position = add(body.position, scale(body.velocity, dt));
+        }
+        index += 1;
+    }
+    u32 first = 0;
+    while (first < bodyCount) {
+        u32 second = first + 1;
+        while (second < bodyCount) {
+            Body* a = &bodies[first];
+            Body* b = &bodies[second];
+            if (overlaps(a, b)) {
+                resolve(a, b);
+            }
+            second += 1;
+        }
+        first += 1;
+    }
+}
+
+export f32 positionX(u32 index) { return bodies[index].position.x; }
+export f32 positionY(u32 index) { return bodies[index].position.y; }
+export u32 contacts() { return contactCount; }
+export f32 kineticEnergy() {
+    f32 total = 0.0;
+    u32 index = 0;
+    while (index < bodyCount) {
+        Body* body = &bodies[index];
+        if (body.inverseMass > 0.0) {
+            total += 0.5 * dot(body.velocity, body.velocity) / body.inverseMass;
+        }
+        index += 1;
+    }
+    return total;
+}

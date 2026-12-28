@@ -1,0 +1,116 @@
+// string formatting / parsing: a tiny "score board" + key=value config parser
+import text "text.bokki";
+import environment "env" {
+    void print(u8[] message);
+}
+
+u8[256] line;
+u8[64] scratch;
+u32 lineLength = 0;
+
+i32 volume = 50;
+i32 width = 800;
+i32 height = 600;
+f64 speed = 1.0;
+u32 errorCount = 0;
+
+void append(u8[] part) {
+    u32 room = 256 - lineLength;
+    u32 count = part.length;
+    if (count > room) {
+        count = room;
+    }
+    memory.copy(&line[lineLength], part.address, count);
+    lineLength += count;
+}
+void appendInteger(i64 value) {
+    append(text.formatInteger(value, slice(&scratch[0], 64)));
+}
+void appendReal(f64 value) {
+    append(text.formatReal(value, slice(&scratch[0], 64)));
+}
+void flush() {
+    environment.print(slice(&line[0], lineLength));
+    lineLength = 0;
+}
+
+export void reportScore(u32 player, i32 score, f64 seconds) {
+    append("player ");
+    appendInteger(cast(i64, player));
+    append(": score ");
+    appendInteger(cast(i64, score));
+    append(" in ");
+    appendReal(seconds);
+    append(" s");
+    if (score < 0) {
+        append(" (penalty)");
+    }
+    flush();
+}
+
+u8[] trim(u8[] input) {
+    u32 start = 0;
+    u32 end = input.length;
+    while (start < end && (input[start] == ' ' || input[start] == '\t')) {
+        start += 1;
+    }
+    while (end > start && (input[end - 1] == ' ' || input[end - 1] == '\t' || input[end - 1] == '\r')) {
+        end -= 1;
+    }
+    return slice(input.address + start, end - start);
+}
+
+void applySetting(u8[] key, u8[] value) {
+    if (text.equal(key, "volume")) {
+        text.ParsedInteger parsed = text.parseInteger(value);
+        if (parsed.length == value.length) { volume = cast(i32, parsed.value); return; }
+    } else if (text.equal(key, "width")) {
+        text.ParsedInteger parsed2 = text.parseInteger(value);
+        if (parsed2.length == value.length) { width = cast(i32, parsed2.value); return; }
+    } else if (text.equal(key, "height")) {
+        text.ParsedInteger parsed3 = text.parseInteger(value);
+        if (parsed3.length == value.length) { height = cast(i32, parsed3.value); return; }
+    } else if (text.equal(key, "speed")) {
+        text.ParsedReal real = text.parseReal(value);
+        if (real.length == value.length) { speed = real.value; return; }
+    }
+    errorCount += 1;
+    append("bad setting: ");
+    append(key);
+    flush();
+}
+
+// parses "key = value\n" lines; '#' starts a comment
+export u32 loadConfig(u8[] source) {
+    u32 position = 0;
+    u32 applied = 0;
+    errorCount = 0;
+    while (position < source.length) {
+        u8[] rest = slice(source.address + position, source.length - position);
+        i32 newline = text.findByte(rest, '\n');
+        u32 length = rest.length;
+        if (newline >= 0) {
+            length = cast(u32, newline);
+        }
+        u8[] row = trim(slice(rest.address, length));
+        position += length + 1;
+        if (row.length == 0 || row[0] == '#') {
+            continue;
+        }
+        i32 equals = text.findByte(row, '=');
+        if (equals < 0) {
+            errorCount += 1;
+            continue;
+        }
+        u8[] key = trim(slice(row.address, cast(u32, equals)));
+        u8[] value = trim(slice(row.address + cast(u32, equals) + 1, row.length - cast(u32, equals) - 1));
+        applySetting(key, value);
+        applied += 1;
+    }
+    return applied - errorCount;
+}
+export i32 getVolume() { return volume; }
+export i32 getWidth() { return width; }
+export i32 getHeight() { return height; }
+export f64 getSpeed() { return speed; }
+export u8* inputBuffer() { return memory.heap(); }

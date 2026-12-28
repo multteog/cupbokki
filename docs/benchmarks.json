@@ -1,0 +1,96 @@
+{
+  "system": "win32 10.0.26300 x64",
+  "cpu": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S",
+  "node": "v26.12.1",
+  "v8": "14.6.202.34-node.40",
+  "seed": 1,
+  "warmup": 50,
+  "steps": 200,
+  "measurements": [
+    {
+      "scene": "fluid-2d",
+      "variant": "default",
+      "count": 16000,
+      "unit": "particles",
+      "bytes": 6981,
+      "configuration": {
+        "seed": 1
+      },
+      "deltaSeconds": 0.016666666666666666,
+      "milliseconds": {
+        "steps": 200,
+        "mean": 4.2549405,
+        "median": 4.226550000000032,
+        "p95": 4.520130000000002,
+        "minimum": 4.062900000000013,
+        "maximum": 4.794099999999958,
+        "total": 850.9881
+      }
+    },
+    {
+      "scene": "cloth-3d",
+      "variant": "default",
+      "count": 16384,
+      "unit": "particles",
+      "bytes": 9268,
+      "configuration": {
+        "seed": 1
+      },
+      "deltaSeconds": 0.016666666666666666,
+      "milliseconds": {
+        "steps": 200,
+        "mean": 0.9915885000000003,
+        "median": 0.9799500000000307,
+        "p95": 1.0402100000000132,
+        "minimum": 0.9721000000001823,
+        "maximum": 1.26949999999988,
+        "total": 198.31770000000006
+      }
+    },
+    {
+      "scene": "physics-3d",
+      "variant": "default",
+      "count": 4000,
+      "unit": "bodies",
+      "bytes": 21755,
+      "configuration": {
+        "seed": 1,
+        "boxFraction": 0.5,
+        "iterations": 8,
+        "gravity": 9.8
+      },
+      "deltaSeconds": 0.016666666666666666,
+      "milliseconds": {
+        "steps": 200,
+        "mean": 1.8273395000000006,
+        "median": 2.1172500000000127,
+        "p95": 2.939819999999929,
+        "minimum": 0.37370000000009895,
+        "maximum": 2.9810999999999694,
+        "total": 365.4679000000001
+      }
+    },
+    {
+      "scene": "pathfinding-2d",
+      "variant": "mesh",
+      "count": 512,
+      "unit": "queries / step",
+      "bytes": 19300,
+      "configuration": {
+        "seed": 1,
+        "mode": "mesh",
+        "density": 0.5
+      },
+      "deltaSeconds": 0.016666666666666666,
+      "milliseconds": {
+        "steps": 200,
+        "mean": 10.113998500000001,
+        "median": 10.048949999999877,
+        "p95": 11.439200000000051,
+        "minimum": 8.504100000000108,
+        "maximum": 12.034100000000308,
+        "total": 2022.7997
+      }
+    }
+  ]
+}

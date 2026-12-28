@@ -1,0 +1,333 @@
+// hierarchy2.bokki: a bounding volume hierarchy over a SegmentSet — built by halving the longer side of the box of the
+// segment centers, flat two-child nodes, segments packed in leaf order — and rays through it with an explicit stack.
+//
+// struct      Hierarchy2 — scratch of the build, nodes, packed segments
+// allocate    reserves every array for up to segmentCapacity segments from the standard heap
+// build       builds the hierarchy over a SegmentSet
+// closestHit  the nearest segment before limit; castRays does it for count rays given as four arrays
+// counters    visitedNodes since resetCounters
+//
+// node    12 words: bounds of both children as [minimum0, minimum1, maximum0, maximum1] for x, then for y — two f32x4
+//         that test both children at once —, child references 0 and 1 as i32, two unused words. A reference >= 0 is
+//         a node index; a negative one is a leaf: ~reference = (first slot << 3) | segment count.
+// packed  four arrays of packedStride floats indexed by leaf slot: start x, start y, delta x, delta y. A leaf holds at
+//         most 4 segments in neighboring slots; order[slot] is the segment in that slot.
+
+import heap "heap.bokki";
+import segments2 "raycast/segments2.bokki";
+
+export const u32 NODE_WORDS = 12;
+export const u32 LEAF_SEGMENTS = 4;
+const u32 BOUNDS_FLOATS = 4;
+const u32 CENTER_FLOATS = 2;
+const u32 PACKED_ARRAYS = 4;
+const u32 TASK_WORDS = 3;
+const f32 INFINITE = 1.0 / 0.0;
+
+export struct Hierarchy2 {
+    u32 segmentCapacity;
+    u32 segmentCount;
+    f32* bounds;
+    f32* centers;
+    u32* order;
+    f32* nodes;
+    u32 nodeCount;
+    f32* packed;
+    u32 packedStride;
+}
+
+u32[384] tasks;
+u32 visitedNodes = 0;
+
+export u32 getVisitedNodes() {
+    return visitedNodes;
+}
+
+export void resetCounters() {
+    visitedNodes = 0;
+}
+
+f32* allocateFloats(u32 count) {
+    u32 byteCount = count * size(f32);
+    u8* block = heap.allocate(byteCount, 16);
+    if (block == null) {
+        unreachable();
+    }
+    memory.fill(block, 0, byteCount);
+    return cast(f32*, block);
+}
+
+export void allocate(Hierarchy2* hierarchy, u32 segmentCapacity) {
+    u32 nodeCapacity = segmentCapacity;
+    if (nodeCapacity < 1) {
+        nodeCapacity = 1;
+    }
+    hierarchy.segmentCapacity = segmentCapacity;
+    hierarchy.segmentCount = 0;
+    hierarchy.bounds = allocateFloats(segmentCapacity * BOUNDS_FLOATS + 4);
+    hierarchy.centers = allocateFloats(segmentCapacity * CENTER_FLOATS + 4);
+    hierarchy.order = cast(u32*, allocateFloats(segmentCapacity + 4));
+    hierarchy.nodes = allocateFloats(nodeCapacity * NODE_WORDS);
+    hierarchy.nodeCount = 0;
+    hierarchy.packedStride = (segmentCapacity + 4 + 3) & ~3;
+    hierarchy.packed = allocateFloats(hierarchy.packedStride * PACKED_ARRAYS);
+}
+
+i32 leafReference(u32 firstSlot, u32 count) {
+    return ~cast(i32, (firstSlot << 3) | count);
+}
+
+// Writes the box of the slots first … end − 1 as child number side (0 or 1) of a node.
+void writeChildBounds(Hierarchy2* hierarchy, f32* node, u32 side, u32 first, u32 end) {
+    f32* boxes = hierarchy.bounds;
+    u32* order = hierarchy.order;
+    f32 lowestX = INFINITE;
+    f32 lowestY = INFINITE;
+    f32 highestX = -INFINITE;
+    f32 highestY = -INFINITE;
+    u32 slot = first;
+    while (slot < end) {
+        f32* box = boxes + order[slot] * BOUNDS_FLOATS;
+        lowestX = f32.min(lowestX, box[0]);
+        lowestY = f32.min(lowestY, box[1]);
+        highestX = f32.max(highestX, box[2]);
+        highestY = f32.max(highestY, box[3]);
+        slot += 1;
+    }
+    node[side] = lowestX;
+    node[side + 2] = highestX;
+    node[side + 4] = lowestY;
+    node[side + 6] = highestY;
+}
+
+// Splits the range of one node and queues the children that are no leaves; returns the new task count.
+u32 splitNode(Hierarchy2* hierarchy, u32 taskCount, u32 nodeIndex, u32 first, u32 count) {
+    f32* centerList = hierarchy.centers;
+    u32* order = hierarchy.order;
+    u32 end = first + count;
+    f32 lowestX = INFINITE;
+    f32 lowestY = INFINITE;
+    f32 highestX = -INFINITE;
+    f32 highestY = -INFINITE;
+    u32 slot = first;
+    while (slot < end) {
+        f32* center = centerList + order[slot] * CENTER_FLOATS;
+        lowestX = f32.min(lowestX, center[0]);
+        lowestY = f32.min(lowestY, center[1]);
+        highestX = f32.max(highestX, center[0]);
+        highestY = f32.max(highestY, center[1]);
+        slot += 1;
+    }
+    u32 axis = 0;
+    f32 border = (lowestX + highestX) * 0.5;
+    if (highestY - lowestY > highestX - lowestX) {
+        axis = 1;
+        border = (lowestY + highestY) * 0.5;
+    }
+    u32 low = first;
+    u32 high = end;
+    while (low < high) {
+        u32 segment = order[low];
+        if (centerList[segment * CENTER_FLOATS + axis] < border) {
+            low += 1;
+        } else {
+            high -= 1;
+            order[low] = order[high];
+            order[high] = segment;
+        }
+    }
+    u32 middle = low;
+    if (middle == first || middle == end) {
+        middle = first + (count >> 1);
+    }
+    f32* node = hierarchy.nodes + nodeIndex * NODE_WORDS;
+    i32* children = cast(i32*, node + 8);
+    writeChildBounds(hierarchy, node, 0, first, middle);
+    writeChildBounds(hierarchy, node, 1, middle, end);
+    children[2] = 0;
+    children[3] = 0;
+    u32 pending = taskCount;
+    u32 side = 0;
+    u32 sideFirst = first;
+    u32 sideCount = middle - first;
+    while (side < 2) {
+        if (sideCount <= LEAF_SEGMENTS) {
+            children[side] = leafReference(sideFirst, sideCount);
+        } else {
+            u32* task = tasks + pending * TASK_WORDS;
+            children[side] = cast(i32, hierarchy.nodeCount);
+            task[0] = hierarchy.nodeCount;
+            task[1] = sideFirst;
+            task[2] = sideCount;
+            hierarchy.nodeCount += 1;
+            pending += 1;
+        }
+        side += 1;
+        sideFirst = middle;
+        sideCount = end - middle;
+    }
+    return pending;
+}
+
+export void build(Hierarchy2* hierarchy, segments2.SegmentSet* set) {
+    u32 count = set.count;
+    f32* boxes = hierarchy.bounds;
+    f32* centerList = hierarchy.centers;
+    u32* order = hierarchy.order;
+    hierarchy.segmentCount = count;
+    hierarchy.nodeCount = 1;
+    u32 index = 0;
+    while (index < count) {
+        f32 startX = set.startX[index];
+        f32 startY = set.startY[index];
+        f32 endX = startX + set.deltaX[index];
+        f32 endY = startY + set.deltaY[index];
+        f32* box = boxes + index * BOUNDS_FLOATS;
+        box[0] = f32.min(startX, endX);
+        box[1] = f32.min(startY, endY);
+        box[2] = f32.max(startX, endX);
+        box[3] = f32.max(startY, endY);
+        centerList[index * CENTER_FLOATS] = box[0] + box[2];
+        centerList[index * CENTER_FLOATS + 1] = box[1] + box[3];
+        order[index] = index;
+        index += 1;
+    }
+    f32* root = hierarchy.nodes;
+    memory.fill(root, 0, NODE_WORDS * size(f32));
+    if (count <= LEAF_SEGMENTS) {
+        i32* children = cast(i32*, root + 8);
+        writeChildBounds(hierarchy, root, 0, 0, count);
+        children[0] = leafReference(0, count);
+        children[1] = leafReference(0, 0);
+        root[1] = INFINITE;
+        root[3] = -INFINITE;
+        root[5] = INFINITE;
+        root[7] = -INFINITE;
+    } else {
+        tasks[0] = 0;
+        tasks[1] = 0;
+        tasks[2] = count;
+        u32 taskCount = 1;
+        while (taskCount > 0) {
+            taskCount -= 1;
+            u32* task = tasks + taskCount * TASK_WORDS;
+            taskCount = splitNode(hierarchy, taskCount, task[0], task[1], task[2]);
+        }
+    }
+    u32 stride = hierarchy.packedStride;
+    f32* packed = hierarchy.packed;
+    u32 slot = 0;
+    while (slot < count) {
+        u32 segment = order[slot];
+        packed[slot] = set.startX[segment];
+        packed[slot + stride] = set.startY[segment];
+        packed[slot + stride * 2] = set.deltaX[segment];
+        packed[slot + stride * 3] = set.deltaY[segment];
+        slot += 1;
+    }
+    u32 array = 0;
+    while (array < PACKED_ARRAYS) {
+        memory.fill(packed + array * stride + count, 0, 4 * size(f32));
+        array += 1;
+    }
+}
+
+export segments2.Hit closestHit(Hierarchy2* hierarchy, f32 originX, f32 originY, f32 directionX, f32 directionY, f32 limit) {
+    f32* nodes = hierarchy.nodes;
+    f32* packed = hierarchy.packed;
+    u32 stride = hierarchy.packedStride;
+    f32x4 fromX = f32x4.splat(originX);
+    f32x4 fromY = f32x4.splat(originY);
+    f32x4 alongX = f32x4.splat(directionX);
+    f32x4 alongY = f32x4.splat(directionY);
+    f32x4 inverseX = f32x4.splat(1.0 / directionX);
+    f32x4 inverseY = f32x4.splat(1.0 / directionY);
+    f32x4 zero = f32x4.splat(0.0);
+    f32x4 one = f32x4.splat(1.0);
+    i32[128] pendingReference = uninitialized;
+    f32[128] pendingDistance = uninitialized;
+    f32 best = limit;
+    i32 bestSlot = -1;
+    u32 depth = 0;
+    u32 visited = 0;
+    i32 current = 0;
+    while (true) {
+        if (current >= 0) {
+            f32* node = nodes + cast(u32, current) * NODE_WORDS;
+            visited += 1;
+            f32x4 slabX = (f32x4.load(node) - fromX) * inverseX;
+            f32x4 slabY = (f32x4.load(node + 4) - fromY) * inverseY;
+            f32x4 otherX = f32x4.shuffle(slabX, slabX, 2, 3, 0, 1);
+            f32x4 otherY = f32x4.shuffle(slabY, slabY, 2, 3, 0, 1);
+            f32x4 entry = f32x4.pmax(f32x4.pmax(f32x4.pmin(slabX, otherX), f32x4.pmin(slabY, otherY)), zero);
+            f32x4 leave = f32x4.pmin(f32x4.pmin(f32x4.pmax(slabX, otherX), f32x4.pmax(slabY, otherY)), f32x4.splat(best));
+            u32 reached = i32x4.bitmask(entry <= leave) & 3;
+            i32* children = cast(i32*, node + 8);
+            if (reached == 3) {
+                f32 entryLeft = entry[0];
+                f32 entryRight = entry[1];
+                if (entryLeft <= entryRight) {
+                    pendingReference[depth] = children[1];
+                    pendingDistance[depth] = entryRight;
+                    current = children[0];
+                } else {
+                    pendingReference[depth] = children[0];
+                    pendingDistance[depth] = entryLeft;
+                    current = children[1];
+                }
+                depth += 1;
+                continue;
+            }
+            if (reached != 0) {
+                current = children[reached - 1];
+                continue;
+            }
+        } else {
+            u32 firstSlot = cast(u32, ~current) >> 3;
+            f32* corner = packed + firstSlot;
+            f32x4 segmentX = f32x4.load(corner + stride * 2);
+            f32x4 segmentY = f32x4.load(corner + stride * 3);
+            f32x4 offsetX = f32x4.load(corner) - fromX;
+            f32x4 offsetY = f32x4.load(corner + stride) - fromY;
+            f32x4 inverse = one / (alongX * segmentY - alongY * segmentX);
+            f32x4 distance = (offsetX * segmentY - offsetY * segmentX) * inverse;
+            f32x4 across = (offsetX * alongY - offsetY * alongX) * inverse;
+            i32x4 hit = (distance > zero) & (distance < f32x4.splat(best)) & (across >= zero) & (across <= one);
+            if (v128.any_true(hit)) {
+                f32x4 candidates = f32x4.select(distance, f32x4.splat(best), hit);
+                f32x4 pairs = f32x4.pmin(candidates, f32x4.shuffle(candidates, candidates, 2, 3, 0, 1));
+                f32x4 nearest = f32x4.pmin(pairs, f32x4.shuffle(pairs, pairs, 1, 0, 3, 2));
+                bestSlot = cast(i32, firstSlot + u32.ctz(i32x4.bitmask(candidates == nearest)));
+                best = nearest[0];
+            }
+        }
+        i32 found = 0;
+        while (depth > 0) {
+            depth -= 1;
+            if (pendingDistance[depth] < best) {
+                current = pendingReference[depth];
+                found = 1;
+                break;
+            }
+        }
+        if (found == 0) {
+            break;
+        }
+    }
+    visitedNodes += visited;
+    if (bestSlot >= 0) {
+        bestSlot = cast(i32, hierarchy.order[bestSlot]);
+    }
+    return segments2.Hit.make(best, bestSlot);
+}
+
+export void castRays(Hierarchy2* hierarchy, u32 count, f32* originX, f32* originY, f32* directionX, f32* directionY,
+                     f32 limit, f32* distances, i32* identifiers) {
+    u32 index = 0;
+    while (index < count) {
+        segments2.Hit hit = closestHit(hierarchy, originX[index], originY[index], directionX[index], directionY[index], limit);
+        distances[index] = hit.distance;
+        identifiers[index] = hit.identifier;
+        index += 1;
+    }
+}

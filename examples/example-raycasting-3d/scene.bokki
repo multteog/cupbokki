@@ -1,0 +1,140 @@
+// scene.bokki: the WebAssembly backend of the 3D ray casting example — a field of turning boxes and bobbing spheres over
+// a terrain, all triangles, traced on the CPU into an RGBA image. scene.js holds the same scene in JavaScript.
+//
+// Filled by the host after allocate (the same generator fills both backends):
+//   baseVertices   triangleCount × 9 floats — the terrain in world space, every object around its own center
+//   triangleColor  triangleCount × u32, 0xRRGGBB
+//   objects        objectCount × 8 floats — center xyz, turn speed, bob height, bob speed, phase, unused
+//   objectRanges   objectCount × 2 u32 — first triangle, triangle count
+// Made here:
+//   vertices       triangleCount × 9 floats — where the triangles are now (hierarchy.vertices)
+//   pixels         width × height u32 RGBA, row 0 on top;  pixelTriangle  width × height i32, -1 for sky
+// State: sceneTime and orbitAngle (scalars); everything else follows from them.
+
+import heap "heap.bokki";
+import trigonometry "math/trigonometry.bokki";
+import hierarchy3 "raycast/hierarchy3.bokki";
+import traversal3 "raycast/traversal3.bokki";
+import camera_rays "raycast/camera_rays.bokki";
+import tracer "raycast/tracer.bokki";
+import triangle_transform "raycast/triangle_transform.bokki";
+
+const u32 OBJECT_FLOATS = 8;
+const f32 ORBIT_SPEED = 0.12;
+
+hierarchy3.Hierarchy3 hierarchy;
+tracer.Tracer image;
+f32* baseVertices = null;
+u32* triangleColor = null;
+f32* objects = null;
+u32* objectRanges = null;
+u32 triangleCount = 0;
+u32 objectCount = 0;
+u32 terrainTriangleCount = 0;
+f32 sceneTime = 0.0;
+f32 orbitAngle = 0.0;
+f32 viewYaw = 0.0;
+f32 viewPitch = 0.4;
+f32 viewDistance = 60.0;
+f32 viewTargetX = 0.0;
+f32 viewTargetY = 0.0;
+f32 viewTargetZ = 0.0;
+f32 viewTangent = 0.41421357;
+
+export void allocate(u32 triangles, u32 objectTotal, u32 terrainTriangles, u32 width, u32 height) {
+    heap.reset();
+    triangleCount = triangles;
+    objectCount = objectTotal;
+    terrainTriangleCount = terrainTriangles;
+    hierarchy3.allocate(&hierarchy, triangles);
+    tracer.allocate(&image, width, height);
+    baseVertices = cast(f32*, heap.allocate(triangles * hierarchy3.TRIANGLE_FLOATS * size(f32), 16));
+    triangleColor = cast(u32*, heap.allocate(triangles * size(u32), 16));
+    objects = cast(f32*, heap.allocate(objectTotal * OBJECT_FLOATS * size(f32) + 16, 16));
+    objectRanges = cast(u32*, heap.allocate(objectTotal * 2 * size(u32) + 16, 16));
+    if (baseVertices == null || triangleColor == null || objects == null || objectRanges == null) {
+        unreachable();
+    }
+    sceneTime = 0.0;
+    orbitAngle = 0.0;
+}
+
+export u32 getTriangleCount() { return triangleCount; }
+export u32 getObjectCount() { return objectCount; }
+export u32 getWidth() { return image.width; }
+export u32 getHeight() { return image.height; }
+export f32* getBaseVertices() { return baseVertices; }
+export f32* getVertices() { return hierarchy.vertices; }
+export u32* getTriangleColor() { return triangleColor; }
+export f32* getObjects() { return objects; }
+export u32* getObjectRanges() { return objectRanges; }
+export u32* getPixels() { return image.pixels; }
+export i32* getPixelTriangle() { return image.pixelTriangle; }
+export u32 getNodeCount() { return hierarchy.nodeCount; }
+export u32 getDeepestLevel() { return hierarchy.deepestLevel; }
+export u32 getVisitedNodes() { return traversal3.getVisitedNodes(); }
+export u32 getShadowRays() { return image.shadowRays; }
+export f32 getSceneTime() { return sceneTime; }
+export f32 getOrbitAngle() { return orbitAngle; }
+
+export void setState(f32 time, f32 angle) {
+    sceneTime = time;
+    orbitAngle = angle;
+}
+
+export void setView(f32 yaw, f32 pitch, f32 distance, f32 targetX, f32 targetY, f32 targetZ, f32 tangentOfHalfAngle) {
+    viewYaw = yaw;
+    viewPitch = pitch;
+    viewDistance = distance;
+    viewTargetX = targetX;
+    viewTargetY = targetY;
+    viewTargetZ = targetZ;
+    viewTangent = tangentOfHalfAngle;
+}
+
+export void setLight(f32 towardX, f32 towardY, f32 towardZ, f32 ambient, u32 skyTop, u32 skyBottom) {
+    tracer.setLight(&image, towardX, towardY, towardZ, ambient, skyTop, skyBottom);
+}
+
+// Puts the terrain and every object where they are at sceneTime.
+export void placeTriangles() {
+    triangle_transform.copy(baseVertices, hierarchy.vertices, 0, terrainTriangleCount);
+    placeObjects();
+}
+
+export void placeObjects() {
+    f32* target = hierarchy.vertices;
+    u32 index = 0;
+    while (index < objectCount) {
+        f32* object = objects + index * OBJECT_FLOATS;
+        f32 angle = object[3] * sceneTime + object[6];
+        f32 lift = object[4] * trigonometry.sin(object[5] * sceneTime + object[6]);
+        triangle_transform.turnAndMove(baseVertices, target, objectRanges[index * 2], objectRanges[index * 2 + 1],
+                                       trigonometry.cos(angle), trigonometry.sin(angle),
+                                       object[0], object[1] + lift, object[2]);
+        index += 1;
+    }
+}
+
+export void buildHierarchy() {
+    hierarchy3.build(&hierarchy, triangleCount);
+}
+
+export void advance(f32 deltaSeconds, i32 moving) {
+    orbitAngle = orbitAngle + deltaSeconds * ORBIT_SPEED;
+    if (moving != 0) {
+        sceneTime = sceneTime + deltaSeconds;
+    }
+}
+
+export void renderImage() {
+    f32 yaw = orbitAngle + viewYaw;
+    f32 level = trigonometry.cos(viewPitch) * viewDistance;
+    camera_rays.setLookAt(image.camera,
+                          viewTargetX + trigonometry.sin(yaw) * level,
+                          viewTargetY + trigonometry.sin(viewPitch) * viewDistance,
+                          viewTargetZ + trigonometry.cos(yaw) * level,
+                          viewTargetX, viewTargetY, viewTargetZ, viewTangent, image.width, image.height);
+    traversal3.resetCounters();
+    tracer.render(&image, &hierarchy, triangleColor);
+}

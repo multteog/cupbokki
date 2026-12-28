@@ -1,0 +1,160 @@
+// traffic.bokki: keeps a crowd of agents asking for paths — whose turn it is, where each one starts, which goal it gets.
+//
+// struct   Traffic { mesh, agents, generator, width, height, cursor, queryCount, failedCount, pathLengthSum }
+// turns    nextAgent hands out the agents one after the other, so a step that plans N paths serves the N agents that
+//          have waited longest; an agent that still walks is planned again from where it stands, which is how a
+//          crowd follows a changing map.
+// goals    the centers of the cells of a width × height grid of unit cells, drawn from the generator and taken only when
+//          the mesh has a polygon there that can be reached from the agent.
+// exports  initialize beginStep nextAgent anchor chooseGoal ensureGoal finishQuery planOnMesh planBatchOnMesh
+//
+// anchor returns the polygon an agent stands on; an agent that is nowhere on the mesh (a wall was built over it) comes
+// back at a random free cell. finishQuery stores the path of a query that the caller ran with any search it likes.
+
+import crowd "navigation/agents.bokki";
+import funnels "navigation/funnel.bokki";
+import query "navigation/mesh_query.bokki";
+import searches "navigation/mesh_search.bokki";
+import navigation "navigation/navigation_mesh.bokki";
+import random "random/random.bokki";
+
+const u32 GOAL_ATTEMPTS = 16;
+const u32 RETURN_ATTEMPTS = 64;
+const f64 LOCATE_TOLERANCE = 0.001;
+
+export struct Traffic {
+    navigation.NavigationMesh* mesh;
+    crowd.AgentSet* agents;
+    random.Generator* generator;
+    u32 width;
+    u32 height;
+    u32 cursor;
+    u32 queryCount;
+    u32 failedCount;
+    f64 pathLengthSum;
+}
+
+export void initialize(Traffic* traffic, navigation.NavigationMesh* mesh, crowd.AgentSet* agents, random.Generator* generator, u32 width, u32 height) {
+    traffic.mesh = mesh;
+    traffic.agents = agents;
+    traffic.generator = generator;
+    traffic.width = width;
+    traffic.height = height;
+    traffic.cursor = 0;
+    beginStep(traffic);
+}
+
+export void beginStep(Traffic* traffic) {
+    traffic.queryCount = 0;
+    traffic.failedCount = 0;
+    traffic.pathLengthSum = 0.0;
+}
+
+export u32 nextAgent(Traffic* traffic) {
+    u32 agent = traffic.cursor;
+    traffic.cursor = agent + 1;
+    if (traffic.cursor >= traffic.agents.count) {
+        traffic.cursor = 0;
+    }
+    return agent;
+}
+
+export u32 anchor(Traffic* traffic, u32 agent) {
+    navigation.NavigationMesh* mesh = traffic.mesh;
+    crowd.AgentSet* agents = traffic.agents;
+    f32* position = agents.positions + agent * crowd.POSITION_FLOATS;
+    u32 polygon = navigation.locateTolerant(mesh, cast(f64, position[0]), cast(f64, position[1]), cast(f64, position[2]), LOCATE_TOLERANCE);
+    u32 attempt = 0;
+    while (attempt < RETURN_ATTEMPTS && polygon == navigation.ABSENT) {
+        f64 x = cast(f64, random.below(traffic.generator, traffic.width)) + 0.5;
+        f64 y = cast(f64, random.below(traffic.generator, traffic.height)) + 0.5;
+        polygon = navigation.locate(mesh, x, y, 0.0);
+        if (polygon != navigation.ABSENT) {
+            position[0] = cast(f32, x);
+            position[1] = cast(f32, y);
+            position[2] = cast(f32, navigation.heightAt(mesh, polygon, x, y));
+            agents.waypointCounts[agent] = 0;
+            agents.waypointCursors[agent] = 0;
+            agents.states[agent] = crowd.STATE_NEEDS_GOAL;
+        }
+        attempt += 1;
+    }
+    return polygon;
+}
+
+export u32 chooseGoal(Traffic* traffic, u32 agent, u32 startPolygon) {
+    navigation.NavigationMesh* mesh = traffic.mesh;
+    crowd.AgentSet* agents = traffic.agents;
+    f32* goal = agents.goals + agent * crowd.POSITION_FLOATS;
+    u32 component = mesh.polygonComponents[startPolygon];
+    agents.states[agent] = crowd.STATE_NEEDS_PATH;
+    u32 attempt = 0;
+    while (attempt < GOAL_ATTEMPTS) {
+        f64 x = cast(f64, random.below(traffic.generator, traffic.width)) + 0.5;
+        f64 y = cast(f64, random.below(traffic.generator, traffic.height)) + 0.5;
+        u32 polygon = navigation.locate(mesh, x, y, 0.0);
+        if (polygon != navigation.ABSENT && mesh.polygonComponents[polygon] == component) {
+            goal[0] = cast(f32, x);
+            goal[1] = cast(f32, y);
+            goal[2] = cast(f32, navigation.heightAt(mesh, polygon, x, y));
+            return polygon;
+        }
+        attempt += 1;
+    }
+    f32* position = agents.positions + agent * crowd.POSITION_FLOATS;
+    goal[0] = position[0];
+    goal[1] = position[1];
+    goal[2] = position[2];
+    return startPolygon;
+}
+
+export u32 ensureGoal(Traffic* traffic, u32 agent, u32 startPolygon) {
+    navigation.NavigationMesh* mesh = traffic.mesh;
+    crowd.AgentSet* agents = traffic.agents;
+    if ((agents.states[agent] & crowd.STATE_MASK) == crowd.STATE_NEEDS_GOAL) {
+        return chooseGoal(traffic, agent, startPolygon);
+    }
+    f32* goal = agents.goals + agent * crowd.POSITION_FLOATS;
+    u32 polygon = navigation.locate(mesh, cast(f64, goal[0]), cast(f64, goal[1]), cast(f64, goal[2]));
+    if (polygon == navigation.ABSENT || mesh.polygonComponents[polygon] != mesh.polygonComponents[startPolygon]) {
+        return chooseGoal(traffic, agent, startPolygon);
+    }
+    return polygon;
+}
+
+export void finishQuery(Traffic* traffic, u32 agent, f32* points, u32 pointCount, f64 pathLength) {
+    crowd.AgentSet* agents = traffic.agents;
+    traffic.queryCount += 1;
+    if (pointCount == 0) {
+        traffic.failedCount += 1;
+        agents.waypointCounts[agent] = 0;
+        agents.waypointCursors[agent] = 0;
+        agents.states[agent] = crowd.STATE_NEEDS_GOAL;
+        return;
+    }
+    crowd.setPath(agents, agent, points, pointCount);
+    traffic.pathLengthSum += pathLength;
+}
+
+export void planOnMesh(Traffic* traffic, searches.MeshSearch* search, funnels.Funnel* funnel, u32 agent, i32 includeCrossings) {
+    u32 startPolygon = anchor(traffic, agent);
+    if (startPolygon == navigation.ABSENT) {
+        return;
+    }
+    u32 goalPolygon = ensureGoal(traffic, agent, startPolygon);
+    crowd.AgentSet* agents = traffic.agents;
+    f32* position = agents.positions + agent * crowd.POSITION_FLOATS;
+    f32* goal = agents.goals + agent * crowd.POSITION_FLOATS;
+    u32 pointCount = query.findRoute(traffic.mesh, search, funnel, startPolygon,
+        cast(f64, position[0]), cast(f64, position[1]), cast(f64, position[2]),
+        goalPolygon, cast(f64, goal[0]), cast(f64, goal[1]), cast(f64, goal[2]), includeCrossings);
+    finishQuery(traffic, agent, funnel.points, pointCount, funnel.pathLength);
+}
+
+export void planBatchOnMesh(Traffic* traffic, searches.MeshSearch* search, funnels.Funnel* funnel, u32 queryCount, i32 includeCrossings) {
+    u32 served = 0;
+    while (served < queryCount) {
+        planOnMesh(traffic, search, funnel, nextAgent(traffic), includeCrossings);
+        served += 1;
+    }
+}

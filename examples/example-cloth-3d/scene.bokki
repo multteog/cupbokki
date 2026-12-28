@@ -1,0 +1,113 @@
+// scene.bokki: the WebAssembly backend of the 3D cloth example — one cloth from engine/cloth above a resting and a circling
+// sphere in a gusting wind, its triangle mesh and the sphere instances.
+
+import heap "heap.bokki";
+import trigonometry "math/trigonometry.bokki";
+import clothModule "cloth/cloth.bokki";
+import mesh "cloth/mesh.bokki";
+
+const f32 STRETCH_COLOR_SCALE = 150.0;
+const u32 SPHERE_FLOATS = 12;
+const u32 SPHERE_COUNT = 2;
+const f32 RESTING_HEIGHT = 1.6;
+const f32 RESTING_RADIUS = 1.6;
+const f32 CIRCLING_RADIUS = 1.7;
+const f32 CIRCLING_HEIGHT = 5.0;
+const f32 CIRCLING_ORBIT = 2.6;
+const f32 CIRCLING_RATE = 0.7;
+const f32 GUST_RATE = 1.1;
+const f32 WIND_DIRECTION_X = 0.8;
+const f32 WIND_DIRECTION_Y = 0.25;
+const f32 WIND_DIRECTION_Z = 0.55;
+const f32 DRAWN_RADIUS_SHARE = 0.97;
+
+f32[2] sphereColors = { 7320048.0, 9426580.0 };
+
+clothModule.Cloth cloth;
+f32 time = 0.0;
+f32 windStrength = 6.0;
+f32* vertices = null;
+f32* colors = null;
+u32* indices = null;
+f32* spheres = null;
+
+void placeScene() {
+    f32 angle = time * CIRCLING_RATE;
+    clothModule.setSphere(&cloth, 0, 0.0, RESTING_HEIGHT, 0.0, RESTING_RADIUS);
+    clothModule.setSphere(&cloth, 1, CIRCLING_ORBIT * trigonometry.cos(angle), CIRCLING_HEIGHT,
+                          CIRCLING_ORBIT * trigonometry.sin(angle), CIRCLING_RADIUS);
+    cloth.sphereCount = SPHERE_COUNT;
+    f32 gust = windStrength * (0.65 + 0.35 * trigonometry.sin(time * GUST_RATE));
+    cloth.windX = WIND_DIRECTION_X * gust;
+    cloth.windY = WIND_DIRECTION_Y * gust;
+    cloth.windZ = WIND_DIRECTION_Z * gust;
+}
+
+export void refreshOutputs() {
+    placeScene();
+    mesh.writeVertices(&cloth, vertices, colors, STRETCH_COLOR_SCALE);
+    u32 sphere = 0;
+    while (sphere < SPHERE_COUNT) {
+        f32* instance = spheres + sphere * SPHERE_FLOATS;
+        f32 radius = cloth.sphereRadius[sphere] * DRAWN_RADIUS_SHARE;
+        instance[0] = cloth.sphereX[sphere];
+        instance[1] = cloth.sphereY[sphere];
+        instance[2] = cloth.sphereZ[sphere];
+        instance[3] = sphereColors[sphere];
+        instance[4] = radius;
+        instance[5] = radius;
+        instance[6] = radius;
+        instance[11] = 1.0;
+        sphere += 1;
+    }
+}
+
+export void initialize(u32 side, f32 clothSize, f32 clothHeight) {
+    heap.reset();
+    clothModule.setDefaults(&cloth);
+    f32 half = clothSize / 2.0;
+    clothModule.initialize(&cloth, side, side, clothSize / cast(f32, side - 1), -half, clothHeight, -half);
+    time = 0.0;
+    vertices = cast(f32*, heap.allocate(cloth.count * 3 * size(f32), 16));
+    colors = cast(f32*, heap.allocate(cloth.count * size(f32), 16));
+    indices = cast(u32*, heap.allocate(mesh.indexCount(&cloth) * size(u32), 16));
+    spheres = cast(f32*, heap.allocate(SPHERE_COUNT * SPHERE_FLOATS * size(f32), 16));
+    if (vertices == null || colors == null || indices == null || spheres == null) {
+        unreachable();
+    }
+    memory.fill(colors, 0, cloth.count * size(f32));
+    memory.fill(spheres, 0, SPHERE_COUNT * SPHERE_FLOATS * size(f32));
+    mesh.writeIndices(&cloth, indices);
+    refreshOutputs();
+}
+
+export u32 getParticleCount() { return cloth.count; }
+export f32* getPositionX() { return cloth.positionX; }
+export f32* getPositionY() { return cloth.positionY; }
+export f32* getPositionZ() { return cloth.positionZ; }
+export f32* getPreviousX() { return cloth.previousX; }
+export f32* getPreviousY() { return cloth.previousY; }
+export f32* getPreviousZ() { return cloth.previousZ; }
+export f32* getInverseMass() { return cloth.inverseMass; }
+export f32* getVertices() { return vertices; }
+export f32* getColors() { return colors; }
+export u32* getIndices() { return indices; }
+export u32 getIndexCount() { return mesh.indexCount(&cloth); }
+export f32* getSpheres() { return spheres; }
+export u32 getConstraintCount() { return clothModule.constraintCount(&cloth); }
+export u32 getIterationCount() { return cloth.substeps * cloth.iterations; }
+export f32 getTime() { return time; }
+export void setTime(f32 seconds) { time = seconds; }
+
+export void setControls(u32 substeps, u32 iterations, f32 strength) {
+    cloth.substeps = substeps;
+    cloth.iterations = iterations;
+    windStrength = strength;
+}
+
+export void step(f32 deltaSeconds) {
+    time += deltaSeconds;
+    placeScene();
+    clothModule.step(&cloth, deltaSeconds);
+    refreshOutputs();
+}

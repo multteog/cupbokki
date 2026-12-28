@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terrain 3D · fractal noise and surface nets</title>
+<meta name="description" content="Millions of 3D gradient-noise evaluations per frame, four per SIMD vector, meshed with surface nets while the terrain scrolls and morphs.">
+<meta name="computation" content="Every step: fractal gradient noise for every field sample, then a surface-nets mesh of the result.">
+<link rel="stylesheet" href="../engine/status/page.css">
+</head>
+<body>
+<div id="stage">
+  <canvas class="scene"></canvas>
+  <a class="page-back" href="../">examples</a>
+</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

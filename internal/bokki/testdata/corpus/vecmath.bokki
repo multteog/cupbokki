@@ -1,0 +1,91 @@
+// vector / matrix math with value structs (scalar)
+struct Vec3 { f32 x; f32 y; f32 z; }
+struct Mat3 { Vec3 a; Vec3 b; Vec3 c; }
+struct Quat { f32 x; f32 y; f32 z; f32 w; }
+
+Vec3 add(Vec3 a, Vec3 b) { return Vec3.make(a.x + b.x, a.y + b.y, a.z + b.z); }
+Vec3 sub(Vec3 a, Vec3 b) { return Vec3.make(a.x - b.x, a.y - b.y, a.z - b.z); }
+Vec3 scale(Vec3 a, f32 s) { return Vec3.make(a.x * s, a.y * s, a.z * s); }
+f32 dot(Vec3 a, Vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+Vec3 cross(Vec3 a, Vec3 b) {
+    return Vec3.make(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+}
+f32 length(Vec3 a) { return f32.sqrt(dot(a, a)); }
+Vec3 normalize(Vec3 a) {
+    f32 len = length(a);
+    if (len == 0.0) {
+        return a;
+    }
+    return scale(a, 1.0 / len);
+}
+Vec3 lerp(Vec3 a, Vec3 b, f32 t) { return add(a, scale(sub(b, a), t)); }
+Vec3 reflect(Vec3 v, Vec3 n) { return sub(v, scale(n, 2.0 * dot(v, n))); }
+
+Vec3 transform(Mat3* m, Vec3 v) {
+    return Vec3.make(dot(m.a, v), dot(m.b, v), dot(m.c, v));
+}
+
+void multiply(Mat3* out, Mat3* left, Mat3* right) {
+    Vec3 c0 = Vec3.make(right.a.x, right.b.x, right.c.x);
+    Vec3 c1 = Vec3.make(right.a.y, right.b.y, right.c.y);
+    Vec3 c2 = Vec3.make(right.a.z, right.b.z, right.c.z);
+    out.a = Vec3.make(dot(left.a, c0), dot(left.a, c1), dot(left.a, c2));
+    out.b = Vec3.make(dot(left.b, c0), dot(left.b, c1), dot(left.b, c2));
+    out.c = Vec3.make(dot(left.c, c0), dot(left.c, c1), dot(left.c, c2));
+}
+
+Quat quatMultiply(Quat a, Quat b) {
+    return Quat.make(
+        a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+        a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+        a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+        a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z);
+}
+
+Vec3 rotate(Quat q, Vec3 v) {
+    Vec3 u = Vec3.make(q.x, q.y, q.z);
+    Vec3 t = scale(cross(u, v), 2.0);
+    return add(add(v, scale(t, q.w)), cross(u, t));
+}
+
+Mat3[4] matrices;
+Vec3[64] points;
+Quat orientation;
+
+export void setPoint(u32 index, f32 x, f32 y, f32 z) {
+    points[index] = Vec3.make(x, y, z);
+}
+export void setMatrixRow(u32 matrix, u32 row, f32 x, f32 y, f32 z) {
+    Mat3* m = &matrices[matrix];
+    Vec3 value = Vec3.make(x, y, z);
+    if (row == 0) { m.a = value; }
+    else if (row == 1) { m.b = value; }
+    else { m.c = value; }
+}
+export void setOrientation(f32 x, f32 y, f32 z, f32 w) {
+    orientation = Quat.make(x, y, z, w);
+}
+export void spin(f32 x, f32 y, f32 z, f32 w) {
+    orientation = quatMultiply(orientation, Quat.make(x, y, z, w));
+}
+export void combine() {
+    multiply(&matrices[2], &matrices[0], &matrices[1]);
+}
+export f32 run(u32 count, f32 t) {
+    f32 total = 0.0;
+    u32 index = 0;
+    while (index + 1 < count) {
+        Vec3 p = transform(&matrices[2], points[index]);
+        Vec3 q = rotate(orientation, points[index + 1]);
+        Vec3 mixed = lerp(p, q, t);
+        Vec3 n = normalize(cross(p, q));
+        Vec3 r = reflect(mixed, n);
+        points[index] = r;
+        total += length(r) + dot(n, mixed);
+        index += 1;
+    }
+    return total;
+}
+export f32 pointX(u32 index) { return points[index].x; }
+export f32 pointY(u32 index) { return points[index].y; }
+export f32 pointZ(u32 index) { return points[index].z; }

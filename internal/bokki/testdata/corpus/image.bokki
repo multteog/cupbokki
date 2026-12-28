@@ -1,0 +1,120 @@
+// image filters over an RGBA u8 buffer
+u8[256] gammaTable;
+i32[9] kernel = { 1, 2, 1, 2, 4, 2, 1, 2, 1 };
+
+u32 clampByte(i32 value) {
+    if (value < 0) { return 0; }
+    if (value > 255) { return 255; }
+    return cast(u32, value);
+}
+export void grayscale(u8[] pixels) {
+    u32 index = 0;
+    while (index + 4 <= pixels.length) {
+        u32 r = pixels[index];
+        u32 g = pixels[index + 1];
+        u32 b = pixels[index + 2];
+        u32 luma = (r * 77 + g * 150 + b * 29) >> 8;
+        pixels[index] = luma;
+        pixels[index + 1] = luma;
+        pixels[index + 2] = luma;
+        index += 4;
+    }
+}
+export void brightnessContrast(u8[] pixels, i32 brightness, i32 contrast) {
+    i32 factor = (259 * (contrast + 255)) / (255 * (259 - contrast) / 256 + 1);
+    u32 index = 0;
+    while (index < pixels.length) {
+        if ((index & 3) != 3) {
+            i32 value = cast(i32, cast(u32, pixels[index]));
+            value = ((factor * (value - 128)) >> 8) + 128 + brightness;
+            pixels[index] = clampByte(value);
+        }
+        index += 1;
+    }
+}
+export void invert(u8[] pixels) {
+    u32 index = 0;
+    u8x16 mask = u8x16.make(255, 255, 255, 0, 255, 255, 255, 0, 255, 255, 255, 0, 255, 255, 255, 0);
+    while (index + 16 <= pixels.length) {
+        u8x16 v = u8x16.load(pixels.address + index);
+        u8x16.store(pixels.address + index, v ^ mask);
+        index += 16;
+    }
+    while (index < pixels.length) {
+        if ((index & 3) != 3) {
+            pixels[index] = 255 - pixels[index];
+        }
+        index += 1;
+    }
+}
+export void blur(u8[] source, u8[] target, u32 width, u32 height) {
+    u32 y = 1;
+    while (y + 1 < height) {
+        u32 x = 1;
+        while (x + 1 < width) {
+            u32 channel = 0;
+            while (channel < 3) {
+                i32 sum = 0;
+                u32 ky = 0;
+                while (ky < 3) {
+                    u32 kx = 0;
+                    while (kx < 3) {
+                        u32 at = ((y + ky - 1) * width + (x + kx - 1)) * 4 + channel;
+                        sum += cast(i32, cast(u32, source[at])) * kernel[ky * 3 + kx];
+                        kx += 1;
+                    }
+                    ky += 1;
+                }
+                target[(y * width + x) * 4 + channel] = clampByte(sum >> 4);
+                channel += 1;
+            }
+            target[(y * width + x) * 4 + 3] = source[(y * width + x) * 4 + 3];
+            x += 1;
+        }
+        y += 1;
+    }
+}
+export void buildGamma(f32 exponentScale) {
+    u32 index = 0;
+    while (index < 256) {
+        f32 unit = cast(f32, index) / 255.0;
+        f32 curved = unit * (1.0 + exponentScale * (unit - 1.0));
+        gammaTable[index] = clampByte(cast(i32, curved * 255.0 + 0.5));
+        index += 1;
+    }
+}
+export void applyGamma(u8[] pixels) {
+    u32 index = 0;
+    while (index + 4 <= pixels.length) {
+        pixels[index] = gammaTable[pixels[index]];
+        pixels[index + 1] = gammaTable[pixels[index + 1]];
+        pixels[index + 2] = gammaTable[pixels[index + 2]];
+        index += 4;
+    }
+}
+export void threshold(u8[] pixels, u32 level) {
+    u32 index = 0;
+    while (index + 4 <= pixels.length) {
+        u32 luma = (cast(u32, pixels[index]) + pixels[index + 1] + pixels[index + 2]) / 3;
+        u32 out = 0;
+        if (luma >= level) { out = 255; }
+        pixels[index] = out;
+        pixels[index + 1] = out;
+        pixels[index + 2] = out;
+        index += 4;
+    }
+}
+export void alphaBlend(u8[] bottom, u8[] top) {
+    u32 index = 0;
+    while (index + 4 <= bottom.length && index + 4 <= top.length) {
+        u32 alpha = top[index + 3];
+        u32 inverse = 255 - alpha;
+        u32 c = 0;
+        while (c < 3) {
+            bottom[index + c] = (top[index + c] * alpha + bottom[index + c] * inverse + 127) / 255;
+            c += 1;
+        }
+        index += 4;
+    }
+}
+export u8* buffer() { return memory.heap(); }

@@ -1,0 +1,149 @@
+// random.bokki: xoshiro128** — a fast generator with 16 bytes of state in memory; random.js gives the same sequence bit for bit.
+//
+// struct      Generator { a, b, c, d }   four u32 at offsets 0 4 8 12; never all zero
+// state       seed(generator, seedValue)
+// integers    nextUnsigned(generator)  below(generator, limit)
+// f32         nextFloat [0, 1)  signedUnit [-1, 1)  range(generator, low, high) [low, high)
+// vectors     pointInCircle  direction2  pointInSphere  direction3   (rejection sampling: no trigonometry)
+// arrays      fillFloats(generator, target, count, low, high)  fillUnsigned(generator, target, count)
+//
+// In JavaScript the Generator* is a Uint32Array of four elements, which may be a view of the same memory.
+
+import vector2 "math/vector2.bokki";
+import vector3 "math/vector3.bokki";
+
+const f32 FLOAT_STEP = 0.000000059604645;   // 2 to the power -24
+
+export struct Generator {
+    u32 a;
+    u32 b;
+    u32 c;
+    u32 d;
+}
+
+// One step of a 32-bit mixer; used only to spread the seed over the state.
+u32 mix(u32 value) {
+    u32 mixed = (value ^ (value >> 16)) * 0x85EBCA6B;
+    mixed = (mixed ^ (mixed >> 13)) * 0xC2B2AE35;
+    return mixed ^ (mixed >> 16);
+}
+
+export void seed(Generator* generator, u32 seedValue) {
+    generator.a = mix(seedValue + 0x9E3779B9);
+    generator.b = mix(seedValue + 0x3C6EF372);
+    generator.c = mix(seedValue + 0xDAA66D2B);
+    generator.d = mix(seedValue + 0x78DDE6E4) | 1;
+}
+
+export u32 nextUnsigned(Generator* generator) {
+    u32 second = generator.b;
+    u32 result = u32.rotl(second * 5, 7) * 9;
+    u32 third = generator.c ^ generator.a;
+    u32 fourth = generator.d ^ second;
+    generator.b = second ^ third;
+    generator.a = generator.a ^ fourth;
+    generator.c = third ^ (second << 9);
+    generator.d = u32.rotl(fourth, 11);
+    return result;
+}
+
+// A number in [0, limit); limit must not be 0. The remainder is slightly uneven for limits that are not powers of two.
+export u32 below(Generator* generator, u32 limit) {
+    return nextUnsigned(generator) % limit;
+}
+
+// 24 random bits, so every result is exact and 1.0 never appears.
+export f32 nextFloat(Generator* generator) {
+    return cast(f32, nextUnsigned(generator) >> 8) * FLOAT_STEP;
+}
+
+export f32 signedUnit(Generator* generator) {
+    return nextFloat(generator) * 2.0 - 1.0;
+}
+
+export f32 range(Generator* generator, f32 low, f32 high) {
+    return low + (high - low) * nextFloat(generator);
+}
+
+// A point of the unit disc, every area equally likely.
+export vector2.Vector2 pointInCircle(Generator* generator) {
+    f32 x = 0.0;
+    f32 y = 0.0;
+    while (true) {
+        x = signedUnit(generator);
+        y = signedUnit(generator);
+        if (x * x + y * y <= 1.0) {
+            break;
+        }
+    }
+    return vector2.Vector2.make(x, y);
+}
+
+// A unit vector, every angle equally likely.
+export vector2.Vector2 direction2(Generator* generator) {
+    f32 x = 0.0;
+    f32 y = 0.0;
+    f32 squared = 0.0;
+    while (true) {
+        x = signedUnit(generator);
+        y = signedUnit(generator);
+        squared = x * x + y * y;
+        if (squared <= 1.0 && squared > 0.0001) {
+            break;
+        }
+    }
+    f32 inverse = 1.0 / f32.sqrt(squared);
+    return vector2.Vector2.make(x * inverse, y * inverse);
+}
+
+// A point of the unit ball, every volume equally likely.
+export vector3.Vector3 pointInSphere(Generator* generator) {
+    f32 x = 0.0;
+    f32 y = 0.0;
+    f32 z = 0.0;
+    while (true) {
+        x = signedUnit(generator);
+        y = signedUnit(generator);
+        z = signedUnit(generator);
+        if (x * x + y * y + z * z <= 1.0) {
+            break;
+        }
+    }
+    return vector3.Vector3.make(x, y, z);
+}
+
+// A unit vector, every direction equally likely.
+export vector3.Vector3 direction3(Generator* generator) {
+    f32 x = 0.0;
+    f32 y = 0.0;
+    f32 z = 0.0;
+    f32 squared = 0.0;
+    while (true) {
+        x = signedUnit(generator);
+        y = signedUnit(generator);
+        z = signedUnit(generator);
+        squared = x * x + y * y + z * z;
+        if (squared <= 1.0 && squared > 0.0001) {
+            break;
+        }
+    }
+    f32 inverse = 1.0 / f32.sqrt(squared);
+    return vector3.Vector3.make(x * inverse, y * inverse, z * inverse);
+}
+
+export void fillFloats(Generator* generator, f32* target, u32 count, f32 low, f32 high) {
+    f32 width = high - low;
+    u32 index = 0;
+    while (index < count) {
+        target[index] = low + width * nextFloat(generator);
+        index += 1;
+    }
+}
+
+export void fillUnsigned(Generator* generator, u32* target, u32 count) {
+    u32 index = 0;
+    while (index < count) {
+        target[index] = nextUnsigned(generator);
+        index += 1;
+    }
+}

@@ -1,0 +1,87 @@
+// ray2.bokki: 2D rays against segments, circles and boxes.
+//
+// pointAt            origin + direction * distance
+// inverseDirection   (1 / x, 1 / y) of a direction, computed once per ray for the box tests
+// intersectSegment   ray against a segment
+// intersectCircle    ray against a circle; from inside, the way out
+// intersectBox       ray against a box (slab method); 0 when the origin is inside
+// overlapsBox        1 when the ray reaches the box within limit, else 0
+//
+// A ray is origin + direction * t with t >= 0; the direction need not have length one, and t is in units of its length.
+// Every intersect function returns the smallest such t, or scalar.INFINITY when there is none, so the nearest of many
+// hits is f32.min over the results. A box is missed when a direction component is 0 and the origin lies exactly on
+// that side's line (0 times infinity has no value).
+// In JavaScript (ray2.js) a Vector2 is two numbers and a Box2 four; vector results go to (output, offset) given first.
+
+import scalar "math/scalar.bokki";
+import vector2 "math/vector2.bokki";
+import aabb2 "geometry/aabb2.bokki";
+
+export vector2.Vector2 pointAt(vector2.Vector2 origin, vector2.Vector2 direction, f32 distance) {
+    return vector2.Vector2.make(origin.x + direction.x * distance, origin.y + direction.y * distance);
+}
+
+export vector2.Vector2 inverseDirection(vector2.Vector2 direction) {
+    return vector2.Vector2.make(1.0 / direction.x, 1.0 / direction.y);
+}
+
+export f32 intersectSegment(vector2.Vector2 origin, vector2.Vector2 direction, vector2.Vector2 start, vector2.Vector2 end) {
+    f32 segmentX = end.x - start.x;
+    f32 segmentY = end.y - start.y;
+    f32 denominator = direction.x * segmentY - direction.y * segmentX;
+    if (denominator == 0.0) {
+        return scalar.INFINITY;
+    }
+    f32 offsetX = start.x - origin.x;
+    f32 offsetY = start.y - origin.y;
+    f32 along = (offsetX * segmentY - offsetY * segmentX) / denominator;
+    f32 across = (offsetX * direction.y - offsetY * direction.x) / denominator;
+    if ((along >= 0.0) & (across >= 0.0) & (across <= 1.0)) {
+        return along;
+    }
+    return scalar.INFINITY;
+}
+
+export f32 intersectCircle(vector2.Vector2 origin, vector2.Vector2 direction, vector2.Vector2 middle, f32 radius) {
+    f32 offsetX = origin.x - middle.x;
+    f32 offsetY = origin.y - middle.y;
+    f32 squared = direction.x * direction.x + direction.y * direction.y;
+    f32 half = offsetX * direction.x + offsetY * direction.y;
+    f32 discriminant = half * half - squared * (offsetX * offsetX + offsetY * offsetY - radius * radius);
+    if (!(discriminant >= 0.0)) {
+        return scalar.INFINITY;
+    }
+    f32 root = f32.sqrt(discriminant);
+    f32 near = (-half - root) / squared;
+    if (near >= 0.0) {
+        return near;
+    }
+    f32 far = (root - half) / squared;
+    if (far >= 0.0) {
+        return far;
+    }
+    return scalar.INFINITY;
+}
+
+export f32 intersectBox(vector2.Vector2 origin, vector2.Vector2 inverse, aabb2.Box2 box) {
+    f32 firstX = (box.minimumX - origin.x) * inverse.x;
+    f32 secondX = (box.maximumX - origin.x) * inverse.x;
+    f32 firstY = (box.minimumY - origin.y) * inverse.y;
+    f32 secondY = (box.maximumY - origin.y) * inverse.y;
+    f32 near = f32.max(f32.max(f32.min(firstX, secondX), f32.min(firstY, secondY)), 0.0);
+    f32 far = f32.min(f32.max(firstX, secondX), f32.max(firstY, secondY));
+    if (near <= far) {
+        return near;
+    }
+    return scalar.INFINITY;
+}
+
+export i32 overlapsBox(vector2.Vector2 origin, vector2.Vector2 inverse, aabb2.Box2 box, f32 limit) {
+    f32 firstX = (box.minimumX - origin.x) * inverse.x;
+    f32 secondX = (box.maximumX - origin.x) * inverse.x;
+    f32 firstY = (box.minimumY - origin.y) * inverse.y;
+    f32 secondY = (box.maximumY - origin.y) * inverse.y;
+    f32 near = f32.max(f32.max(f32.min(firstX, secondX), f32.min(firstY, secondY)), 0.0);
+    f32 far = f32.min(f32.min(f32.max(firstX, secondX), f32.max(firstY, secondY)), limit);
+    return near <= far;
+}

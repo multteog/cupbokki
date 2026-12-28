@@ -1,0 +1,23 @@
+# Keep workspace configuration and local notes private
+.*/
+!/.github/
+!/.github/workflows/
+/reports/
+[Pp][Rr][Oo][Gg][Rr][Ee][Ss][Ss].md
+/tests/*_experiment/
+/docs/*.txt
+!/docs/reference.txt
+
+# Local tools and compiler outputs
+/cupbokki
+/cupbokki.exe
+/command/cupbokki/cupbokki
+/command/cupbokki/cupbokki.exe
+/examples/common/tests/build/
+/examples/example-*/scene.wasm
+
+# Local diagnostics and the separately cloned official test suite
+/tests/differential/failures/
+/tests/specification/testdata/testsuite/
+
+/_site/

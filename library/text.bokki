@@ -1,0 +1,1352 @@
+// text.bokki: comparison, search, splitting, case, UTF-8, C strings and number conversion for byte slices (u8[]); every length and position counts bytes, and nothing is allocated: the caller gives the buffers.
+
+const u32 LIMB_COUNT = 130;
+const u32 MOST_EXACT_DIGITS = 770;
+const u32 MOST_WORD_DIGITS = 19;
+const u64 TWO_POWER_53 = 9007199254740992;
+const u64 TWO_POWER_24 = 16777216;
+const f64 INFINITY = 1.0 / 0.0;
+
+export struct ParsedInteger {
+    i64 value;
+    u32 length;
+}
+
+export struct ParsedUnsigned {
+    u64 value;
+    u32 length;
+}
+
+export struct ParsedReal {
+    f64 value;
+    u32 length;
+}
+
+export struct ParsedReal32 {
+    f32 value;
+    u32 length;
+}
+
+// A natural number of any size: limbs holds count digits of base 2 to the power 32, lowest first.
+struct Natural {
+    u32 count;
+    u32[LIMB_COUNT] limbs;
+}
+
+// The digits d1 d2 ... of the number 0.d1d2... times 10 to the power point.
+struct Decimal {
+    u32 count;
+    i32 point;
+}
+
+struct Mantissa {
+    u64 digits;
+    u32 digitCount;
+    i32 exponent;
+    u32 end;
+    i32 hasDigits;
+    i32 isTruncated;
+}
+
+i32 sameBytes(u8* left, u8* right, u32 count) {
+    u32 index = 0;
+    while (index + 8 <= count) {
+        if (*cast(u64*, left + index) != *cast(u64*, right + index)) {
+            return 0;
+        }
+        index += 8;
+    }
+    while (index < count) {
+        if (left[index] != right[index]) {
+            return 0;
+        }
+        index += 1;
+    }
+    return 1;
+}
+
+export i32 equal(u8[] left, u8[] right) {
+    if (left.length != right.length) {
+        return 0;
+    }
+    return sameBytes(left.address, right.address, left.length);
+}
+
+// -1, 0 or 1; the order of bytes, which for UTF-8 is the order of code points.
+export i32 compare(u8[] left, u8[] right) {
+    u32 shared = left.length;
+    if (right.length < shared) {
+        shared = right.length;
+    }
+    u32 index = 0;
+    while (index < shared) {
+        u32 leftByte = left[index];
+        u32 rightByte = right[index];
+        if (leftByte != rightByte) {
+            if (leftByte < rightByte) {
+                return -1;
+            }
+            return 1;
+        }
+        index += 1;
+    }
+    if (left.length < right.length) {
+        return -1;
+    }
+    return cast(i32, left.length > right.length);
+}
+
+export i32 startsWith(u8[] text, u8[] prefix) {
+    if (prefix.length > text.length) {
+        return 0;
+    }
+    return sameBytes(text.address, prefix.address, prefix.length);
+}
+
+export i32 endsWith(u8[] text, u8[] suffix) {
+    if (suffix.length > text.length) {
+        return 0;
+    }
+    return sameBytes(text.address + (text.length - suffix.length), suffix.address, suffix.length);
+}
+
+// The position of the first byte equal to value, or -1.
+export i32 findByte(u8[] text, u32 value) {
+    u32 index = 0;
+    while (index < text.length) {
+        if (text[index] == value) {
+            return cast(i32, index);
+        }
+        index += 1;
+    }
+    return -1;
+}
+
+// The position of the first occurrence of pattern, or -1. An empty pattern is found at 0.
+export i32 find(u8[] text, u8[] pattern) {
+    if (pattern.length > text.length) {
+        return -1;
+    }
+    if (pattern.length == 0) {
+        return 0;
+    }
+    u32 last = text.length - pattern.length;
+    u32 first = pattern[0];
+    u32 index = 0;
+    while (index <= last) {
+        if (text[index] == first) {
+            if (sameBytes(text.address + index, pattern.address, pattern.length)) {
+                return cast(i32, index);
+            }
+        }
+        index += 1;
+    }
+    return -1;
+}
+
+// The position of the last occurrence of pattern, or -1. An empty pattern is found at the end.
+export i32 findLast(u8[] text, u8[] pattern) {
+    if (pattern.length > text.length) {
+        return -1;
+    }
+    u32 index = text.length - pattern.length + 1;
+    while (index > 0) {
+        index -= 1;
+        if (sameBytes(text.address + index, pattern.address, pattern.length)) {
+            return cast(i32, index);
+        }
+    }
+    return -1;
+}
+
+// Decimal digits without a sign. length is the number of bytes read; it is 0 when the text does
+// not start with a digit or the number does not fit.
+export ParsedUnsigned parseUnsigned(u8[] text) {
+    return parseDigits(text, 0, 0xFFFFFFFFFFFFFFFF);
+}
+
+ParsedUnsigned parseDigits(u8[] text, u32 start, u64 limit) {
+    u64 value = 0;
+    u32 index = start;
+    while (index < text.length) {
+        u32 digit = text[index] - '0';
+        if (digit > 9) {
+            break;
+        }
+        u64 wide = cast(u64, digit);
+        if (value > (limit - wide) / 10) {
+            return ParsedUnsigned.make(0, 0);
+        }
+        value = value * 10 + wide;
+        index += 1;
+    }
+    if (index == start) {
+        return ParsedUnsigned.make(0, 0);
+    }
+    return ParsedUnsigned.make(value, index);
+}
+
+// Decimal digits after an optional + or -. length is the number of bytes read; it is 0 when
+// there is no digit or the number does not fit.
+export ParsedInteger parseInteger(u8[] text) {
+    u32 start = 0;
+    i32 isNegative = 0;
+    u64 limit = 0x7FFFFFFFFFFFFFFF;
+    if (text.length > 0) {
+        u32 first = text[0];
+        if (first == '-') {
+            isNegative = 1;
+            limit = 0x8000000000000000;
+            start = 1;
+        } else if (first == '+') {
+            start = 1;
+        }
+    }
+    ParsedUnsigned parsed = parseDigits(text, start, limit);
+    if (isNegative) {
+        return ParsedInteger.make(cast(i64, 0 - parsed.value), parsed.length);
+    }
+    return ParsedInteger.make(cast(i64, parsed.value), parsed.length);
+}
+
+// The digits are written at the start of buffer and the written part is returned; the result is
+// empty when buffer is too short. 20 bytes are always enough.
+export u8[] formatUnsigned(u64 value, u8[] buffer) {
+    return writeInteger(value, 0, buffer);
+}
+
+export u8[] formatInteger(i64 value, u8[] buffer) {
+    if (value < 0) {
+        return writeInteger(0 - cast(u64, value), 1, buffer);
+    }
+    return writeInteger(cast(u64, value), 0, buffer);
+}
+
+u8[] writeInteger(u64 magnitude, u32 signLength, u8[] buffer) {
+    u8[20] reversed;
+    u32 count = 0;
+    while (magnitude != 0 || count == 0) {
+        reversed[count] = '0' + cast(u32, magnitude % 10);
+        magnitude /= 10;
+        count += 1;
+    }
+    if (signLength + count > buffer.length) {
+        return slice(buffer.address, 0);
+    }
+    u8* target = buffer.address;
+    if (signLength != 0) {
+        target[0] = '-';
+    }
+    u32 index = 0;
+    while (index < count) {
+        target[signLength + index] = reversed[count - 1 - index];
+        index += 1;
+    }
+    return slice(target, signLength + count);
+}
+
+void setNatural(Natural* number, u64 value) {
+    u32 low = cast(u32, value);
+    u32 high = cast(u32, value >> 32);
+    number.limbs[0] = low;
+    number.limbs[1] = high;
+    if (high != 0) {
+        number.count = 2;
+    } else {
+        number.count = cast(u32, low != 0);
+    }
+}
+
+void multiplyAdd(Natural* number, u32 factor, u32 addend) {
+    u32* limbs = number.limbs;
+    u32 count = number.count;
+    u64 carry = cast(u64, addend);
+    u64 wideFactor = cast(u64, factor);
+    u32 index = 0;
+    while (index < count) {
+        carry += cast(u64, limbs[index]) * wideFactor;
+        limbs[index] = cast(u32, carry);
+        carry >>= 32;
+        index += 1;
+    }
+    if (carry != 0) {
+        limbs[count] = cast(u32, carry);
+        number.count = count + 1;
+    }
+}
+
+void multiplyByPowerOfTen(Natural* number, u32 exponent) {
+    while (exponent >= 9) {
+        multiplyAdd(number, 1000000000, 0);
+        exponent -= 9;
+    }
+    u32 factor = 1;
+    while (exponent > 0) {
+        factor *= 10;
+        exponent -= 1;
+    }
+    multiplyAdd(number, factor, 0);
+}
+
+void shiftLeft(Natural* number, u32 bitCount) {
+    u32 count = number.count;
+    if (count == 0 || bitCount == 0) {
+        return;
+    }
+    u32* limbs = number.limbs;
+    u32 limbShift = bitCount >> 5;
+    u32 bitShift = bitCount & 31;
+    if (bitShift == 0) {
+        memory.copy(limbs + limbShift, limbs, count * 4);
+        count += limbShift;
+    } else {
+        u32 opposite = 32 - bitShift;
+        u32 highest = limbs[count - 1] >> opposite;
+        limbs[count + limbShift] = highest;
+        u32 index = count;
+        while (index > 1) {
+            index -= 1;
+            limbs[index + limbShift] = (limbs[index] << bitShift) | (limbs[index - 1] >> opposite);
+        }
+        limbs[limbShift] = limbs[0] << bitShift;
+        count += limbShift + cast(u32, highest != 0);
+    }
+    memory.fill(limbs, 0, limbShift * 4);
+    number.count = count;
+}
+
+u32 bitLength(Natural* number) {
+    u32 count = number.count;
+    if (count == 0) {
+        return 0;
+    }
+    return count * 32 - u32.clz(number.limbs[count - 1]);
+}
+
+i32 compareNaturals(Natural* left, Natural* right) {
+    u32 index = left.count;
+    if (index != right.count) {
+        if (index < right.count) {
+            return -1;
+        }
+        return 1;
+    }
+    while (index > 0) {
+        index -= 1;
+        u32 leftLimb = left.limbs[index];
+        u32 rightLimb = right.limbs[index];
+        if (leftLimb != rightLimb) {
+            if (leftLimb < rightLimb) {
+                return -1;
+            }
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// target must not be smaller than amount.
+void subtractNatural(Natural* target, Natural* amount) {
+    u32* limbs = target.limbs;
+    u32 count = target.count;
+    u32 amountCount = amount.count;
+    u64 borrow = 0;
+    u32 index = 0;
+    while (index < count) {
+        u64 taken = borrow;
+        if (index < amountCount) {
+            taken += cast(u64, amount.limbs[index]);
+        }
+        u64 difference = cast(u64, limbs[index]) - taken;
+        limbs[index] = cast(u32, difference);
+        borrow = (difference >> 32) & 1;
+        index += 1;
+    }
+    while (count > 0 && limbs[count - 1] == 0) {
+        count -= 1;
+    }
+    target.count = count;
+}
+
+void addNatural(Natural* target, Natural* amount) {
+    u32* limbs = target.limbs;
+    u32 targetCount = target.count;
+    u32 amountCount = amount.count;
+    u32 count = targetCount;
+    if (amountCount > count) {
+        count = amountCount;
+    }
+    u64 carry = 0;
+    u32 index = 0;
+    while (index < count) {
+        if (index < targetCount) {
+            carry += cast(u64, limbs[index]);
+        }
+        if (index < amountCount) {
+            carry += cast(u64, amount.limbs[index]);
+        }
+        limbs[index] = cast(u32, carry);
+        carry >>= 32;
+        index += 1;
+    }
+    if (carry != 0) {
+        limbs[count] = cast(u32, carry);
+        count += 1;
+    }
+    target.count = count;
+}
+
+// The shortest digits that read back as significand times 2 to the power exponent and as no
+// other number of the same format, the closest such digits when there are several
+// (the free-format algorithm of Steele and White as refined by Burger and Dybvig).
+// hasNarrowLowerGap says that the next smaller number is half as far away as the next larger one.
+Decimal shortestDecimal(u64 significand, i32 exponent, u32 hasNarrowLowerGap, u8* digits) {
+    Natural remainder;
+    Natural scale;
+    Natural upperGap;
+    Natural lowerGap;
+    Natural sum;
+    i32 isEven = (significand & 1) == 0;
+    u32 raised = 0;
+    u32 lowered = 0;
+    if (exponent > 0) {
+        raised = cast(u32, exponent);
+    } else {
+        lowered = cast(u32, -exponent);
+    }
+    setNatural(&remainder, significand);
+    shiftLeft(&remainder, raised + 1 + hasNarrowLowerGap);
+    setNatural(&scale, 1);
+    shiftLeft(&scale, lowered + 1 + hasNarrowLowerGap);
+    setNatural(&upperGap, 1);
+    shiftLeft(&upperGap, raised + hasNarrowLowerGap);
+    setNatural(&lowerGap, 1);
+    shiftLeft(&lowerGap, raised);
+
+    i32 binaryMagnitude = exponent + 63 - cast(i32, u64.clz(significand));
+    i32 point = 0 - cast(i32, (0 - cast(i64, binaryMagnitude) * 1292913986) >> 32);
+    if (point >= 0) {
+        multiplyByPowerOfTen(&scale, cast(u32, point));
+    } else {
+        multiplyByPowerOfTen(&remainder, cast(u32, -point));
+        multiplyByPowerOfTen(&upperGap, cast(u32, -point));
+        multiplyByPowerOfTen(&lowerGap, cast(u32, -point));
+    }
+    sum = remainder;
+    addNatural(&sum, &upperGap);
+    i32 comparison = compareNaturals(&sum, &scale);
+    if (comparison > 0 || (isEven && comparison == 0)) {
+        point += 1;
+        multiplyAdd(&scale, 10, 0);
+    }
+
+    u32 count = 0;
+    while (true) {
+        multiplyAdd(&remainder, 10, 0);
+        multiplyAdd(&upperGap, 10, 0);
+        multiplyAdd(&lowerGap, 10, 0);
+        u32 digit = 0;
+        while (compareNaturals(&remainder, &scale) >= 0) {
+            subtractNatural(&remainder, &scale);
+            digit += 1;
+        }
+        comparison = compareNaturals(&remainder, &lowerGap);
+        i32 isLowEnough = comparison < 0 || (isEven && comparison == 0);
+        sum = remainder;
+        addNatural(&sum, &upperGap);
+        comparison = compareNaturals(&sum, &scale);
+        i32 isHighEnough = comparison > 0 || (isEven && comparison == 0);
+        if (isHighEnough) {
+            i32 roundsUp = 1;
+            if (isLowEnough) {
+                sum = remainder;
+                shiftLeft(&sum, 1);
+                comparison = compareNaturals(&sum, &scale);
+                roundsUp = comparison > 0 || (comparison == 0 && (digit & 1) != 0);
+            }
+            if (roundsUp) {
+                digit += 1;
+            }
+        }
+        digits[count] = '0' + digit;
+        count += 1;
+        if (isLowEnough || isHighEnough) {
+            break;
+        }
+    }
+    return Decimal.make(count, point);
+}
+
+u32 appendBytes(u8* target, u32 used, u8* source, u32 count) {
+    memory.copy(target + used, source, count);
+    return used + count;
+}
+
+u32 appendZeros(u8* target, u32 used, u32 count) {
+    memory.fill(target + used, '0', count);
+    return used + count;
+}
+
+// The layout of JavaScript: plain digits up to 21 places, an exponent beyond that and below 1e-6.
+u8[] writeDecimal(i32 isNegative, u8* digits, Decimal decimal, u8[] buffer) {
+    u8[32] characters;
+    u32 used = 0;
+    if (isNegative) {
+        characters[0] = '-';
+        used = 1;
+    }
+    u32 count = decimal.count;
+    i32 point = decimal.point;
+    if (point >= cast(i32, count) && point <= 21) {
+        used = appendBytes(characters, used, digits, count);
+        used = appendZeros(characters, used, cast(u32, point) - count);
+    } else if (point > 0 && point <= 21) {
+        used = appendBytes(characters, used, digits, cast(u32, point));
+        characters[used] = '.';
+        used = appendBytes(characters, used + 1, digits + point, count - cast(u32, point));
+    } else if (point > -6 && point <= 0) {
+        characters[used] = '0';
+        characters[used + 1] = '.';
+        used = appendZeros(characters, used + 2, cast(u32, -point));
+        used = appendBytes(characters, used, digits, count);
+    } else {
+        characters[used] = digits[0];
+        used += 1;
+        if (count > 1) {
+            characters[used] = '.';
+            used = appendBytes(characters, used + 1, digits + 1, count - 1);
+        }
+        characters[used] = 'e';
+        i32 power = point - 1;
+        if (power < 0) {
+            characters[used + 1] = '-';
+            power = -power;
+        } else {
+            characters[used + 1] = '+';
+        }
+        used += 2;
+        u32 magnitude = cast(u32, power);
+        if (magnitude >= 100) {
+            characters[used] = '0' + magnitude / 100;
+            used += 1;
+        }
+        if (magnitude >= 10) {
+            characters[used] = '0' + magnitude / 10 % 10;
+            used += 1;
+        }
+        characters[used] = '0' + magnitude % 10;
+        used += 1;
+    }
+    return copyOut(characters, used, buffer);
+}
+
+u8[] copyOut(u8* characters, u32 used, u8[] buffer) {
+    if (used > buffer.length) {
+        return slice(buffer.address, 0);
+    }
+    memory.copy(buffer.address, characters, used);
+    return slice(buffer.address, used);
+}
+
+u8[] writeSpecial(i32 isNegative, i32 isNotNumber, u8[] buffer) {
+    if (isNotNumber) {
+        return copyOut("NaN".address, 3, buffer);
+    }
+    if (isNegative) {
+        return copyOut("-Infinity".address, 9, buffer);
+    }
+    return copyOut("Infinity".address, 8, buffer);
+}
+
+// The shortest decimal text that reads back as the same f64, laid out as JavaScript does:
+// "0.1", "-1e+21", "1.5e-7", "0" for both zeros, "Infinity", "-Infinity", "NaN".
+// The text is written at the start of buffer and the written part is returned; the result is
+// empty when buffer is too short. 25 bytes are always enough.
+export u8[] formatReal(f64 value, u8[] buffer) {
+    u64 bits = u64.reinterpret(value);
+    i32 isNegative = (bits >> 63) != 0;
+    u32 biased = cast(u32, bits >> 52) & 0x7FF;
+    u64 fraction = bits & 0x000FFFFFFFFFFFFF;
+    if (biased == 0x7FF) {
+        return writeSpecial(isNegative, fraction != 0, buffer);
+    }
+    if (biased == 0 && fraction == 0) {
+        return copyOut("0".address, 1, buffer);
+    }
+    u8[20] digits;
+    if (biased == 0) {
+        return writeDecimal(isNegative, digits, shortestDecimal(fraction, -1074, 0, digits), buffer);
+    }
+    u32 hasNarrowLowerGap = cast(u32, fraction == 0 && biased > 1);
+    return writeDecimal(isNegative, digits, shortestDecimal(fraction | 0x0010000000000000, cast(i32, biased) - 1075, hasNarrowLowerGap, digits), buffer);
+}
+
+// The same for f32: the shortest text that reads back as the same f32. 22 bytes are always enough.
+export u8[] formatReal32(f32 value, u8[] buffer) {
+    u32 bits = u32.reinterpret(value);
+    i32 isNegative = (bits >> 31) != 0;
+    u32 biased = (bits >> 23) & 0xFF;
+    u32 fraction = bits & 0x007FFFFF;
+    if (biased == 0xFF) {
+        return writeSpecial(isNegative, fraction != 0, buffer);
+    }
+    if (biased == 0 && fraction == 0) {
+        return copyOut("0".address, 1, buffer);
+    }
+    u8[20] digits;
+    if (biased == 0) {
+        return writeDecimal(isNegative, digits, shortestDecimal(cast(u64, fraction), -149, 0, digits), buffer);
+    }
+    u32 hasNarrowLowerGap = cast(u32, fraction == 0 && biased > 1);
+    return writeDecimal(isNegative, digits, shortestDecimal(cast(u64, fraction | 0x00800000), cast(i32, biased) - 150, hasNarrowLowerGap, digits), buffer);
+}
+
+// Reads digits with at most one point from position start and keeps the first digitLimit digits
+// that count: the number is digits times 10 to the power exponent, and isTruncated says that a
+// digit other than 0 was left out. When numerator is not null it receives the digits instead,
+// and a 1 is appended in place of what was left out.
+Mantissa readMantissa(u8[] text, u32 start, u32 digitLimit, Natural* numerator) {
+    u64 digits = 0;
+    u32 digitCount = 0;
+    i32 exponent = 0;
+    i32 hasDigits = 0;
+    i32 hasPoint = 0;
+    i32 isTruncated = 0;
+    u32 index = start;
+    while (index < text.length) {
+        u32 character = text[index];
+        u32 digit = character - '0';
+        if (digit > 9) {
+            if (character != '.' || hasPoint) {
+                break;
+            }
+            hasPoint = 1;
+            index += 1;
+            continue;
+        }
+        hasDigits = 1;
+        index += 1;
+        i32 isLeadingZero = digitCount == 0 && digit == 0;
+        if (isLeadingZero) {
+            exponent -= hasPoint;
+            continue;
+        }
+        if (digitCount < digitLimit) {
+            if (numerator != null) {
+                multiplyAdd(numerator, 10, digit);
+            } else {
+                digits = digits * 10 + cast(u64, digit);
+            }
+            digitCount += 1;
+            exponent -= hasPoint;
+            continue;
+        }
+        exponent += 1 - hasPoint;
+        if (digit != 0) {
+            isTruncated = 1;
+        }
+    }
+    if (isTruncated && numerator != null) {
+        multiplyAdd(numerator, 10, 1);
+        digitCount += 1;
+        exponent -= 1;
+    }
+    return Mantissa.make(digits, digitCount, exponent, index, hasDigits, isTruncated);
+}
+
+// The bits of significand times 2 to the power exponent, plus a little when hasRemainder,
+// rounded to a binary format with precision digits and the largest exponent given: 53 and 1023
+// for f64, 24 and 127 for f32. significand is not 0.
+u64 roundToBits(u64 significand, i32 exponent, i32 hasRemainder, i32 precision, i32 largestExponent) {
+    u64 leading = u64.clz(significand);
+    significand <<= leading;
+    i32 top = exponent + 63 - cast(i32, leading);
+    u64 exponentShift = cast(u64, precision - 1);
+    if (top > largestExponent) {
+        return cast(u64, 2 * largestExponent + 1) << exponentShift;
+    }
+    i32 smallestExponent = 1 - largestExponent;
+    i32 kept = precision;
+    if (top < smallestExponent) {
+        kept += top - smallestExponent;
+    }
+    if (kept < 0) {
+        return 0;
+    }
+    u64 rounded = 0;
+    i32 isHalfOrMore = 1;
+    i32 hasLower = hasRemainder;
+    if (kept == 0) {
+        hasLower = hasLower || (significand << 1) != 0;
+    } else {
+        u64 dropped = cast(u64, 64 - kept);
+        rounded = significand >> dropped;
+        isHalfOrMore = ((significand >> (dropped - 1)) & 1) != 0;
+        hasLower = hasLower || (significand << (65 - dropped)) != 0;
+    }
+    if (isHalfOrMore && (hasLower || (rounded & 1) != 0)) {
+        rounded += 1;
+    }
+    if (top >= smallestExponent) {
+        rounded += cast(u64, top - smallestExponent) << exponentShift;
+    }
+    return rounded;
+}
+
+// The bits of numerator times 10 to the power exponent, rounded as roundToBits does.
+// numerator is not 0.
+u64 scaleToBits(Natural* numerator, i32 exponent, i32 precision, i32 largestExponent) {
+    Natural denominator;
+    setNatural(&denominator, 1);
+    if (exponent >= 0) {
+        multiplyByPowerOfTen(numerator, cast(u32, exponent));
+    } else {
+        multiplyByPowerOfTen(&denominator, cast(u32, -exponent));
+    }
+    i32 difference = cast(i32, bitLength(numerator)) - cast(i32, bitLength(&denominator));
+    if (difference > 0) {
+        shiftLeft(&denominator, cast(u32, difference));
+    } else {
+        shiftLeft(numerator, cast(u32, -difference));
+    }
+    u64 quotient = 0;
+    u32 step = 0;
+    while (step < 64) {
+        quotient <<= 1;
+        if (compareNaturals(numerator, &denominator) >= 0) {
+            subtractNatural(numerator, &denominator);
+            quotient |= 1;
+        }
+        shiftLeft(numerator, 1);
+        step += 1;
+    }
+    return roundToBits(quotient, difference - 63, numerator.count != 0, precision, largestExponent);
+}
+
+const i32 SCANNED_NOTHING = 0;
+const i32 SCANNED_ZERO = 1;
+const i32 SCANNED_INFINITY = 2;
+const i32 SCANNED_NOT_NUMBER = 3;
+const i32 SCANNED_FINITE = 4;
+
+// What a decimal number says before it is rounded: the number is digits times 10 to the power
+// exponent when isTruncated is 0; mantissaExponent is the part of exponent that the digits
+// themselves gave, without the written exponent.
+struct Scanned {
+    i32 kind;
+    i32 isNegative;
+    u32 start;
+    u32 end;
+    u64 digits;
+    u32 digitCount;
+    i32 exponent;
+    i32 mantissaExponent;
+    i32 isTruncated;
+}
+
+Scanned scanReal(u8[] text) {
+    u32 start = 0;
+    i32 isNegative = 0;
+    if (text.length > 0) {
+        u32 first = text[0];
+        if (first == '-') {
+            isNegative = 1;
+            start = 1;
+        } else if (first == '+') {
+            start = 1;
+        }
+    }
+    u8[] rest = slice(text.address + start, text.length - start);
+    if (startsWith(rest, "Infinity")) {
+        return Scanned.make(SCANNED_INFINITY, isNegative, start, start + 8, 0, 0, 0, 0, 0);
+    }
+    if (startsWith(rest, "NaN")) {
+        return Scanned.make(SCANNED_NOT_NUMBER, isNegative, start, start + 3, 0, 0, 0, 0, 0);
+    }
+    Mantissa mantissa = readMantissa(text, start, MOST_WORD_DIGITS, null);
+    if (!mantissa.hasDigits) {
+        return Scanned.make(SCANNED_NOTHING, 0, start, 0, 0, 0, 0, 0, 0);
+    }
+    u32 end = mantissa.end;
+    i32 exponent = mantissa.exponent;
+    if (end < text.length && (text[end] | 0x20) == 'e') {
+        u32 index = end + 1;
+        i32 isNegativeExponent = 0;
+        if (index < text.length && (text[index] == '-' || text[index] == '+')) {
+            isNegativeExponent = text[index] == '-';
+            index += 1;
+        }
+        i32 written = 0;
+        u32 firstDigit = index;
+        while (index < text.length) {
+            u32 digit = text[index] - '0';
+            if (digit > 9) {
+                break;
+            }
+            if (written < 100000) {
+                written = written * 10 + cast(i32, digit);
+            }
+            index += 1;
+        }
+        if (index > firstDigit) {
+            end = index;
+            if (isNegativeExponent) {
+                exponent -= written;
+            } else {
+                exponent += written;
+            }
+        }
+    }
+    i32 kind = SCANNED_FINITE;
+    if (mantissa.digitCount == 0) {
+        kind = SCANNED_ZERO;
+    }
+    return Scanned.make(kind, isNegative, start, end, mantissa.digits, mantissa.digitCount, exponent, mantissa.exponent, mantissa.isTruncated);
+}
+
+// The bits of the magnitude of a finite number other than 0, rounded once from all its digits.
+// Beyond 10 to the power mostPoint the result is infinity.
+u64 exactBits(u8[] text, Scanned scanned, i32 precision, i32 largestExponent, i32 mostPoint) {
+    i32 exponent = scanned.exponent;
+    i32 point = cast(i32, scanned.digitCount) + exponent;
+    if (point > mostPoint) {
+        return cast(u64, 2 * largestExponent + 1) << cast(u64, precision - 1);
+    }
+    if (point < -20 - mostPoint) {
+        return 0;
+    }
+    Natural numerator;
+    if (scanned.isTruncated) {
+        exponent += readMantissa(text, scanned.start, MOST_EXACT_DIGITS, &numerator).exponent - scanned.mantissaExponent;
+    } else {
+        setNatural(&numerator, scanned.digits);
+    }
+    return scaleToBits(&numerator, exponent, precision, largestExponent);
+}
+
+// A decimal number: an optional + or -, digits with an optional point (digits on at least one
+// side), and an optional exponent e or E with an optional sign; or Infinity or NaN after the
+// optional sign. The result is the f64 closest to the number that was written. length is the
+// number of bytes read, 0 when the text does not start with a number.
+export ParsedReal parseReal(u8[] text) {
+    Scanned scanned = scanReal(text);
+    f64 sign = 1.0;
+    if (scanned.isNegative) {
+        sign = -1.0;
+    }
+    if (scanned.kind != SCANNED_FINITE) {
+        f64 special = 0.0;
+        if (scanned.kind == SCANNED_INFINITY) {
+            special = INFINITY;
+        } else if (scanned.kind == SCANNED_NOT_NUMBER) {
+            special = INFINITY - INFINITY;
+        }
+        return ParsedReal.make(sign * special, scanned.end);
+    }
+    i32 exponent = scanned.exponent;
+    i32 isExact = !scanned.isTruncated && scanned.digits < TWO_POWER_53;
+    if (isExact && exponent >= -22 && exponent <= 22) {
+        f64 power = 1.0;
+        i32 remaining = exponent;
+        if (remaining < 0) {
+            remaining = -remaining;
+        }
+        while (remaining > 0) {
+            power *= 10.0;
+            remaining -= 1;
+        }
+        f64 exact = cast(f64, scanned.digits);
+        if (exponent < 0) {
+            return ParsedReal.make(sign * (exact / power), scanned.end);
+        }
+        return ParsedReal.make(sign * (exact * power), scanned.end);
+    }
+    return ParsedReal.make(sign * f64.reinterpret(exactBits(text, scanned, 53, 1023, 310)), scanned.end);
+}
+
+// The same syntax as parseReal, but the result is the f32 closest to the number that was
+// written: it is rounded once, where cast(f32, parseReal(text).value) rounds twice and can be
+// one representable value off.
+export ParsedReal32 parseReal32(u8[] text) {
+    Scanned scanned = scanReal(text);
+    f32 sign = 1.0;
+    if (scanned.isNegative) {
+        sign = -1.0;
+    }
+    if (scanned.kind != SCANNED_FINITE) {
+        f32 special = 0.0;
+        if (scanned.kind == SCANNED_INFINITY) {
+            special = cast(f32, INFINITY);
+        } else if (scanned.kind == SCANNED_NOT_NUMBER) {
+            special = cast(f32, INFINITY - INFINITY);
+        }
+        return ParsedReal32.make(sign * special, scanned.end);
+    }
+    i32 exponent = scanned.exponent;
+    i32 isExact = !scanned.isTruncated && scanned.digits < TWO_POWER_24;
+    if (isExact && exponent >= -10 && exponent <= 10) {
+        f32 power = 1.0;
+        i32 remaining = exponent;
+        if (remaining < 0) {
+            remaining = -remaining;
+        }
+        while (remaining > 0) {
+            power *= 10.0;
+            remaining -= 1;
+        }
+        f32 exact = cast(f32, scanned.digits);
+        if (exponent < 0) {
+            return ParsedReal32.make(sign * (exact / power), scanned.end);
+        }
+        return ParsedReal32.make(sign * (exact * power), scanned.end);
+    }
+    return ParsedReal32.make(sign * f32.reinterpret(cast(u32, exactBits(text, scanned, 24, 127, 40))), scanned.end);
+}
+
+u8[] emptyAt(u8[] buffer) {
+    return slice(buffer.address, 0);
+}
+
+// Copies source to the start of buffer and returns the written part; the result is empty when
+// buffer is too short. The two may overlap.
+export u8[] copy(u8[] source, u8[] buffer) {
+    return copyOut(source.address, source.length, buffer);
+}
+
+// Writes left and then right to the start of buffer and returns the written part; the result
+// is empty when buffer is too short. buffer may start where left starts, which appends right to
+// left in place; right must not lie inside the part of buffer that left is written to.
+export u8[] concatenate(u8[] left, u8[] right, u8[] buffer) {
+    u32 total = left.length + right.length;
+    if (total < left.length || total > buffer.length) {
+        return emptyAt(buffer);
+    }
+    u8* target = buffer.address;
+    memory.copy(target, left.address, left.length);
+    memory.copy(target + left.length, right.address, right.length);
+    return slice(target, total);
+}
+
+// The number of bytes before the first 0 byte, as strlen of C; 0 for null. Memory is read eight
+// bytes at a time at addresses that are multiples of 8, so up to 7 bytes after the 0 byte are
+// read as well; they are inside the memory whenever the 0 byte is.
+export u32 zeroTerminatedLength(u8* pointer) {
+    if (pointer == null) {
+        return 0;
+    }
+    u8* cursor = pointer;
+    while ((cast(u32, cursor) & 7) != 0) {
+        if (*cursor == 0) {
+            return cast(u32, cursor) - cast(u32, pointer);
+        }
+        cursor += 1;
+    }
+    while (true) {
+        u64 word = *cast(u64*, cursor);
+        u64 zeroMarks = (word - 0x0101010101010101) & ~word & 0x8080808080808080;
+        if (zeroMarks != 0) {
+            return cast(u32, cursor) - cast(u32, pointer) + cast(u32, u64.ctz(zeroMarks) >> 3);
+        }
+        cursor += 8;
+    }
+    return 0;
+}
+
+// The text of a C string: the bytes from pointer up to the first 0 byte, which is not part of
+// the result. Nothing is copied. null gives an empty slice.
+export u8[] fromZeroTerminated(u8* pointer) {
+    return slice(pointer, zeroTerminatedLength(pointer));
+}
+
+// Copies text to the start of buffer, appends a 0 byte and returns the address of the copy, a
+// C string. The result is null when buffer is shorter than text.length + 1. A 0 byte inside
+// text ends the C string early.
+export u8* toZeroTerminated(u8[] text, u8[] buffer) {
+    if (buffer.length <= text.length) {
+        return null;
+    }
+    u8* target = buffer.address;
+    memory.copy(target, text.address, text.length);
+    target[text.length] = 0;
+    return target;
+}
+
+// 1 for the ASCII digits 0 to 9.
+export i32 isDigit(u32 character) {
+    return character - '0' < 10;
+}
+
+// 1 for the ASCII letters A to Z and a to z.
+export i32 isLetter(u32 character) {
+    return (character | 0x20) - 'a' < 26;
+}
+
+// 1 for the white space of C: space, \t, \n, vertical tab, form feed and \r.
+export i32 isWhiteSpace(u32 character) {
+    return character == ' ' || character - 9 < 5;
+}
+
+// Copies text with every letter from firstLetter to 25 after it moved to the other case.
+u8[] changeCase(u8[] text, u8[] buffer, u32 firstLetter) {
+    u32 count = text.length;
+    if (count > buffer.length) {
+        return emptyAt(buffer);
+    }
+    u8* target = buffer.address;
+    u32 index = 0;
+    while (index < count) {
+        u32 character = text[index];
+        if (character - firstLetter < 26) {
+            character ^= 0x20;
+        }
+        target[index] = character;
+        index += 1;
+    }
+    return slice(target, count);
+}
+
+// Writes text with A to Z turned into a to z at the start of buffer and returns the written
+// part; the result is empty when buffer is too short. Other bytes, the bytes of UTF-8
+// characters beyond ASCII included, are copied as they are. buffer may be text itself, which
+// converts in place.
+export u8[] toLowerCase(u8[] text, u8[] buffer) {
+    return changeCase(text, buffer, 'A');
+}
+
+// The same with a to z turned into A to Z.
+export u8[] toUpperCase(u8[] text, u8[] buffer) {
+    return changeCase(text, buffer, 'a');
+}
+
+// 1 when the two texts are the same apart from the case of the ASCII letters.
+export i32 equalIgnoringCase(u8[] left, u8[] right) {
+    u32 count = left.length;
+    if (count != right.length) {
+        return 0;
+    }
+    u32 index = 0;
+    while (index < count) {
+        u32 leftByte = left[index];
+        u32 rightByte = right[index];
+        if (leftByte != rightByte) {
+            if ((leftByte ^ rightByte) != 0x20 || (leftByte | 0x20) - 'a' >= 26) {
+                return 0;
+            }
+        }
+        index += 1;
+    }
+    return 1;
+}
+
+// The part of text after the white space at its start (see isWhiteSpace). Nothing is copied.
+export u8[] trimStart(u8[] text) {
+    u32 index = 0;
+    while (index < text.length && isWhiteSpace(text[index])) {
+        index += 1;
+    }
+    return slice(text.address + index, text.length - index);
+}
+
+// The part of text before the white space at its end. Nothing is copied.
+export u8[] trimEnd(u8[] text) {
+    u32 count = text.length;
+    while (count > 0 && isWhiteSpace(text[count - 1])) {
+        count -= 1;
+    }
+    return slice(text.address, count);
+}
+
+// The part of text without the white space at its start and at its end. Nothing is copied.
+export u8[] trim(u8[] text) {
+    return trimEnd(trimStart(text));
+}
+
+// The position of the first byte equal to value at or after start, or -1.
+export i32 findByteFrom(u8[] text, u32 value, u32 start) {
+    u32 index = start;
+    while (index < text.length) {
+        if (text[index] == value) {
+            return cast(i32, index);
+        }
+        index += 1;
+    }
+    return -1;
+}
+
+// The position of the first occurrence of pattern that begins at or after start, or -1.
+export i32 findFrom(u8[] text, u8[] pattern, u32 start) {
+    if (start > text.length) {
+        return -1;
+    }
+    i32 found = find(slice(text.address + start, text.length - start), pattern);
+    if (found < 0) {
+        return -1;
+    }
+    return found + cast(i32, start);
+}
+
+// The number of occurrences of pattern that do not overlap, counted from the start. An empty
+// pattern occurs 0 times.
+export u32 countOccurrences(u8[] text, u8[] pattern) {
+    u32 occurrences = 0;
+    if (pattern.length == 0) {
+        return 0;
+    }
+    i32 found = find(text, pattern);
+    while (found >= 0) {
+        occurrences += 1;
+        found = findFrom(text, pattern, cast(u32, found) + pattern.length);
+    }
+    return occurrences;
+}
+
+// Writes text with every occurrence of pattern (those that countOccurrences counts) replaced by
+// replacement at the start of buffer and returns the written part; the result is empty when
+// buffer is too short. buffer must not overlap text or replacement.
+export u8[] replace(u8[] text, u8[] pattern, u8[] replacement, u8[] buffer) {
+    u8* target = buffer.address;
+    u32 used = 0;
+    u32 position = 0;
+    while (true) {
+        i32 found = -1;
+        if (pattern.length != 0) {
+            found = findFrom(text, pattern, position);
+        }
+        u32 end = text.length;
+        u32 added = 0;
+        if (found >= 0) {
+            end = cast(u32, found);
+            added = replacement.length;
+        }
+        u32 kept = end - position;
+        if (kept > buffer.length - used || added > buffer.length - used - kept) {
+            return emptyAt(buffer);
+        }
+        used = appendBytes(target, used, text.address + position, kept);
+        used = appendBytes(target, used, replacement.address, added);
+        if (found < 0) {
+            break;
+        }
+        position = end + pattern.length;
+    }
+    return slice(target, used);
+}
+
+// One field of a text that is split at a separator: the field is the bytes
+// slice(text.address + start, length), and next is where the search for the following field
+// starts. After the last field next is text.length + 1.
+export struct Token {
+    u32 start;
+    u32 length;
+    u32 next;
+}
+
+// The field of text that begins at start and ends before the next byte equal to separator, or
+// at the end of text. To visit every field, begin with a position of 0 and go on while the
+// position is not beyond the end:
+//     u32 position = 0;
+//     while (position <= line.length) {
+//         text.Token token = text.nextToken(line, position, ',');
+//         u8[] field = slice(line.address + token.start, token.length);
+//         position = token.next;
+//     }
+// The fields are those of split in JavaScript: "a,,b," has the four fields "a", "", "b" and "",
+// and an empty text has one empty field.
+export Token nextToken(u8[] text, u32 start, u32 separator) {
+    i32 found = findByteFrom(text, separator, start);
+    if (found < 0) {
+        return tokenUpToEnd(text, start);
+    }
+    return Token.make(start, cast(u32, found) - start, cast(u32, found) + 1);
+}
+
+Token tokenUpToEnd(u8[] text, u32 start) {
+    u32 length = 0;
+    if (start < text.length) {
+        length = text.length - start;
+    }
+    return Token.make(start, length, text.length + 1);
+}
+
+// The same with a separator of several bytes, such as "\r\n" or ", ". With an empty separator
+// the rest of text is one field.
+export Token nextTokenBy(u8[] text, u32 start, u8[] separator) {
+    i32 found = -1;
+    if (separator.length != 0) {
+        found = findFrom(text, separator, start);
+    }
+    if (found < 0) {
+        return tokenUpToEnd(text, start);
+    }
+    return Token.make(start, cast(u32, found) - start, cast(u32, found) + separator.length);
+}
+
+const u32 REPLACEMENT_CHARACTER = 0xFFFD;
+
+// A code point of Unicode and the number of bytes that write it in UTF-8.
+export struct CodePoint {
+    u32 codePoint;
+    u32 length;
+}
+
+// The code point that is written at position. length is the number of its bytes, 1 to 4, and 0
+// when position is at or beyond the end. A byte that does not begin a well-formed sequence gives
+// U+FFFD with length 1: a stray continuation byte, a sequence cut short by the end or by another
+// byte, an overlong form, a surrogate (U+D800 to U+DFFF) and anything above U+10FFFF. So every
+// byte of an ill-formed sequence is one U+FFFD; TextDecoder of JavaScript gives one U+FFFD for
+// each longest ill-formed prefix instead, which is the same or fewer.
+export CodePoint decodeCodePoint(u8[] text, u32 position) {
+    if (position >= text.length) {
+        return CodePoint.make(0, 0);
+    }
+    u32 first = text[position];
+    if (first < 0x80) {
+        return CodePoint.make(first, 1);
+    }
+    u32 count = 0;
+    u32 value = 0;
+    u32 least = 0;
+    if (first < 0xE0) {
+        count = 2;
+        value = first & 0x1F;
+        least = 0x80;
+    } else if (first < 0xF0) {
+        count = 3;
+        value = first & 0x0F;
+        least = 0x800;
+    } else {
+        count = 4;
+        value = first & 0x07;
+        least = 0x10000;
+    }
+    if (first < 0xC2 || first > 0xF4 || count > text.length - position) {
+        return CodePoint.make(REPLACEMENT_CHARACTER, 1);
+    }
+    u32 index = 1;
+    while (index < count) {
+        u32 following = text[position + index];
+        if ((following & 0xC0) != 0x80) {
+            return CodePoint.make(REPLACEMENT_CHARACTER, 1);
+        }
+        value = (value << 6) | (following & 0x3F);
+        index += 1;
+    }
+    if (value < least || value > 0x10FFFF || value - 0xD800 < 0x800) {
+        return CodePoint.make(REPLACEMENT_CHARACTER, 1);
+    }
+    return CodePoint.make(value, count);
+}
+
+// The number of code points in text, as decodeCodePoint reads them: every byte that is not part
+// of a well-formed sequence counts as one.
+export u32 codePointCount(u8[] text) {
+    u32 total = 0;
+    u32 position = 0;
+    while (position < text.length) {
+        if (text[position] < 0x80) {
+            position += 1;
+        } else {
+            position += decodeCodePoint(text, position).length;
+        }
+        total += 1;
+    }
+    return total;
+}
+
+// 1 when text is well-formed UTF-8 from its first byte to its last. An empty text is.
+export i32 isValidUtf8(u8[] text) {
+    u32 position = 0;
+    while (position < text.length) {
+        if (text[position] < 0x80) {
+            position += 1;
+        } else {
+            CodePoint decoded = decodeCodePoint(text, position);
+            if (decoded.length == 1) {
+                return 0;
+            }
+            position += decoded.length;
+        }
+    }
+    return 1;
+}
+
+// Writes codePoint in UTF-8 at the start of buffer and returns the written part, 1 to 4 bytes.
+// The result is empty when buffer is too short or codePoint is a surrogate or above U+10FFFF.
+// 4 bytes are always enough.
+export u8[] encodeCodePoint(u32 codePoint, u8[] buffer) {
+    u32 count = 1;
+    if (codePoint >= 0x80) {
+        count = 2;
+        if (codePoint >= 0x800) {
+            count = 3;
+            if (codePoint >= 0x10000) {
+                count = 4;
+            }
+        }
+    }
+    if (count > buffer.length || codePoint > 0x10FFFF || codePoint - 0xD800 < 0x800) {
+        return emptyAt(buffer);
+    }
+    u8* target = buffer.address;
+    if (count == 1) {
+        target[0] = codePoint;
+        return slice(target, 1);
+    }
+    u32 index = count - 1;
+    while (index > 0) {
+        target[index] = 0x80 | (codePoint & 0x3F);
+        codePoint >>= 6;
+        index -= 1;
+    }
+    target[0] = (0xF00 >> count) | codePoint;
+    return slice(target, count);
+}
+
+// The digits of value in base 16, lowercase, without a prefix and without leading zeros, at the
+// start of buffer; the written part is returned and is empty when buffer is too short. 16 bytes
+// are always enough.
+export u8[] formatHexadecimal(u64 value, u8[] buffer) {
+    return formatHexadecimalPadded(value, (67 - cast(u32, u64.clz(value | 1))) >> 2, buffer);
+}
+
+// Exactly digitCount digits of base 16: leading zeros are added, and when value needs more
+// digits only its lowest digitCount digits are written. The result is empty when buffer is
+// shorter than digitCount.
+export u8[] formatHexadecimalPadded(u64 value, u32 digitCount, u8[] buffer) {
+    if (digitCount > buffer.length) {
+        return emptyAt(buffer);
+    }
+    u8* target = buffer.address;
+    u32 index = digitCount;
+    while (index > 0) {
+        index -= 1;
+        u32 digit = cast(u32, value) & 15;
+        target[index] = '0' + digit + cast(u32, digit > 9) * 39;
+        value >>= 4;
+    }
+    return slice(target, digitCount);
+}
+
+// Digits of base 16 in either case, without a sign and without a prefix such as 0x. length is
+// the number of bytes read; it is 0 when the text does not start with a digit or the number
+// does not fit.
+export ParsedUnsigned parseHexadecimal(u8[] text) {
+    u64 value = 0;
+    u32 index = 0;
+    while (index < text.length) {
+        u32 character = text[index];
+        u32 digit = character - '0';
+        if (digit > 9) {
+            digit = (character | 0x20) - 'a' + 10;
+            if (digit - 10 > 5) {
+                break;
+            }
+        }
+        if ((value >> 60) != 0) {
+            return ParsedUnsigned.make(0, 0);
+        }
+        value = (value << 4) | cast(u64, digit);
+        index += 1;
+    }
+    return ParsedUnsigned.make(value, index);
+}

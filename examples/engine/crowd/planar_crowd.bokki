@@ -1,0 +1,463 @@
+// planar_crowd.bokki: a whole crowd in the plane, one per module — agents as structure of arrays, the step that strings the crowd modules together, and the rules for agent states.
+//
+// A step: (flow field of one route, every FIELD_INTERVAL steps) → sort agents into the neighbor grid → flocking sums →
+// nearest neighbors → preferred velocity of every agent from goal, walls, influence and state → collision avoidance →
+// move → push out of walls.
+//
+// state buffers    positionX positionY velocityX velocityY goalX goalY homeX homeY wanderX wanderY radii maximumSpeeds
+//                  stateTimers (f32, capacity each) · groups routes states (u32, capacity each) · baseCosts (u8 per cell,
+//                  255 = wall, border all wall) · goals (u8 per cell per route) · parameters (f32, PARAMETER_COUNT)
+// derived          everything else; rebuildFields makes the fields again after baseCosts, goals or positions were written.
+// capacity is the agent count rounded up to four, plus four. The host allocates with allocate, fills the state buffers and
+// calls rebuildFields. planar_crowd.js is the same crowd in JavaScript.
+
+import heap "heap.bokki";
+import uniformGrid "collections/uniform_grid2.bokki";
+import indexedHeap "collections/indexed_heap.bokki";
+import vector2 "math/vector2.bokki";
+import neighbors "crowd/neighbors2.bokki";
+import boids "crowd/boids2.bokki";
+import steering "crowd/steering2.bokki";
+import avoidance "crowd/avoidance2.bokki";
+import flowField "crowd/flow_field.bokki";
+import movement "crowd/movement2.bokki";
+
+export const u32 NEIGHBOR_DISTANCE = 0;
+export const u32 TIME_HORIZON = 1;
+export const u32 AVOIDANCE = 2;
+export const u32 SEPARATION_WEIGHT = 3;
+export const u32 ALIGNMENT_WEIGHT = 4;
+export const u32 COHESION_WEIGHT = 5;
+export const u32 FLOCK_RADIUS = 6;
+export const u32 WANDER_WEIGHT = 7;
+export const u32 GOAL_MODE = 8;
+export const u32 ARRIVAL_RULE = 9;
+export const u32 ARRIVAL_DISTANCE = 10;
+export const u32 INFLUENCE_X = 11;
+export const u32 INFLUENCE_Y = 12;
+export const u32 INFLUENCE_RADIUS = 13;
+export const u32 INFLUENCE_STRENGTH = 14;
+export const u32 PANIC_SPEED_SCALE = 15;
+export const u32 PANIC_SECONDS = 16;
+export const u32 FIELD_INTERVAL = 17;
+export const u32 CROWDING_WEIGHT = 18;
+export const u32 MAXIMUM_ACCELERATION = 19;
+export const u32 WALL_WEIGHT = 20;
+export const u32 WALL_MARGIN = 21;
+export const u32 FOLLOW_GROUP = 22;
+export const u32 FOLLOW_OFFSET = 23;
+export const u32 WANDER_JITTER = 24;
+export const u32 COLOR_MODE = 25;       // for the scene that draws the crowd: appearance.COLOR_BY_…
+export const u32 TOP_SPEED = 26;        // the speed that gets the last color of the speed ramp
+export const u32 PARAMETER_COUNT = 32;
+
+export const u32 GOAL_NONE = 0;
+export const u32 GOAL_POINT = 1;
+export const u32 GOAL_FIELD = 2;
+
+export const u32 ARRIVAL_STOP = 0;
+export const u32 ARRIVAL_SWAP = 1;
+export const u32 ARRIVAL_RESPAWN = 2;
+
+export const u32 STATE_IDLE = 0;
+export const u32 STATE_MOVING = 1;
+export const u32 STATE_ARRIVED = 2;
+export const u32 STATE_PANICKED = 3;
+
+const f32 GRID_CELL_MARGIN = 1.02;
+const f32 IDLE_SPEED_SQUARED = 0.0004;
+const f32 SLOWING_DISTANCES = 3.0;
+const f32 FLOCK_RESPONSE_SECONDS = 0.5;
+const f32 SLOWEST_FLOCK_SHARE = 0.4;
+const f32 WANDER_DISTANCE = 2.0;
+const f32 WANDER_RADIUS = 1.0;
+const f32 WEAKEST_BLEND_SQUARED = 0.09;
+
+export u32 agentCount = 0;
+export u32 capacity = 0;
+export u32 neighborLimit = 0;
+export u32 fieldCount = 0;
+export u32 cellCount = 0;
+export flowField.Layout layout;
+export f32[32] parameters;
+
+export f32* positionX = null;
+export f32* positionY = null;
+export f32* velocityX = null;
+export f32* velocityY = null;
+export f32* goalX = null;
+export f32* goalY = null;
+export f32* homeX = null;
+export f32* homeY = null;
+export f32* wanderX = null;
+export f32* wanderY = null;
+export f32* radii = null;
+export f32* maximumSpeeds = null;
+export f32* stateTimers = null;
+export u32* groups = null;
+export u32* routes = null;
+export u32* states = null;
+export u8* baseCosts = null;
+export u8* goals = null;
+
+export f32* preferredX = null;
+export f32* preferredY = null;
+export f32* speedLimits = null;
+export f32* integration = null;
+export f32* fieldDirectionX = null;
+export f32* fieldDirectionY = null;
+export f32* clearance = null;
+export f32* wallDirectionX = null;
+export f32* wallDirectionY = null;
+
+f32* nextX = null;
+f32* nextY = null;
+f32* accelerationX = null;
+f32* accelerationY = null;
+f32* sortedX = null;
+f32* sortedY = null;
+f32* sortedVelocityX = null;
+f32* sortedVelocityY = null;
+u32* neighborCount = null;
+u32* neighborIndex = null;
+f32* neighborDistance = null;
+f32* costs = null;
+f32* density = null;
+u8* wallGoals = null;
+uniformGrid.UniformGrid2 cells;
+indexedHeap.IndexedHeap frontier;
+u32[1] neighborTotal;
+
+export u32 pairsExamined = 0;
+export u32 neighborLinks = 0;
+export u32 cellsUpdated = 0;
+export u32 wallContacts = 0;
+export u32 arrivals = 0;
+export u32 stepIndex = 0;
+export u32 fieldCursor = 0;
+
+u8* allocateBytes(u32 byteCount) {
+    u8* block = heap.allocate(byteCount, 16);
+    if (block == null) {
+        unreachable();
+    }
+    memory.fill(block, 0, byteCount);
+    return block;
+}
+
+f32* allocateFloats(u32 count) {
+    return cast(f32*, allocateBytes(count * size(f32)));
+}
+
+u32* allocateUnsigned(u32 count) {
+    return cast(u32*, allocateBytes(count * size(u32)));
+}
+
+// Takes memory from the heap module for count agents on a cost grid of columns by rows cells of cellSize starting at
+// (originX, originY), with fields routes. Does not reset the heap. Agents find at most neighborsPerAgent others within
+// searchDistance, which is the largest NEIGHBOR_DISTANCE and FLOCK_RADIUS that may be set later.
+export void allocate(u32 count, f32 originX, f32 originY, f32 cellSize, u32 columns, u32 rows, u32 fields,
+                     f32 searchDistance, u32 neighborsPerAgent) {
+    agentCount = count;
+    capacity = ((count + 3) & ~3) + neighbors.PADDING;
+    neighborLimit = neighborsPerAgent;
+    fieldCount = fields;
+    cellCount = columns * rows;
+    layout.originX = originX;
+    layout.originY = originY;
+    layout.inverseCellSize = 1.0 / cellSize;
+    layout.columns = columns;
+    layout.rows = rows;
+    stepIndex = 0;
+    fieldCursor = 0;
+    pairsExamined = 0;
+    neighborLinks = 0;
+    cellsUpdated = 0;
+    wallContacts = 0;
+    arrivals = 0;
+
+    positionX = allocateFloats(capacity);
+    positionY = allocateFloats(capacity);
+    velocityX = allocateFloats(capacity);
+    velocityY = allocateFloats(capacity);
+    goalX = allocateFloats(capacity);
+    goalY = allocateFloats(capacity);
+    homeX = allocateFloats(capacity);
+    homeY = allocateFloats(capacity);
+    wanderX = allocateFloats(capacity);
+    wanderY = allocateFloats(capacity);
+    radii = allocateFloats(capacity);
+    maximumSpeeds = allocateFloats(capacity);
+    stateTimers = allocateFloats(capacity);
+    groups = allocateUnsigned(capacity);
+    routes = allocateUnsigned(capacity);
+    states = allocateUnsigned(capacity);
+    preferredX = allocateFloats(capacity);
+    preferredY = allocateFloats(capacity);
+    speedLimits = allocateFloats(capacity);
+    nextX = allocateFloats(capacity);
+    nextY = allocateFloats(capacity);
+    accelerationX = allocateFloats(capacity);
+    accelerationY = allocateFloats(capacity);
+    sortedX = allocateFloats(capacity);
+    sortedY = allocateFloats(capacity);
+    sortedVelocityX = allocateFloats(capacity);
+    sortedVelocityY = allocateFloats(capacity);
+    neighborCount = allocateUnsigned(capacity);
+    neighborIndex = allocateUnsigned(capacity * neighborsPerAgent);
+    neighborDistance = allocateFloats(capacity * neighborsPerAgent);
+    avoidance.setScratch(allocateFloats(neighborsPerAgent * avoidance.SCRATCH_FLOATS_PER_NEIGHBOR), neighborsPerAgent);
+
+    baseCosts = allocateBytes(cellCount);
+    wallGoals = allocateBytes(cellCount);
+    goals = allocateBytes(cellCount * fields + 16);
+    costs = allocateFloats(cellCount);
+    density = allocateFloats(cellCount);
+    clearance = allocateFloats(cellCount);
+    wallDirectionX = allocateFloats(cellCount);
+    wallDirectionY = allocateFloats(cellCount);
+    integration = allocateFloats(cellCount * fields + 4);
+    fieldDirectionX = allocateFloats(cellCount * fields + 4);
+    fieldDirectionY = allocateFloats(cellCount * fields + 4);
+    indexedHeap.initialize(&frontier, allocateFloats(cellCount), allocateUnsigned(cellCount), allocateUnsigned(cellCount),
+                           cellCount, cellCount);
+
+    f32 gridCellSize = searchDistance * GRID_CELL_MARGIN;
+    u32 gridColumns = cast(u32, cast(f32, columns) * cellSize / gridCellSize) + 1;
+    u32 gridRows = cast(u32, cast(f32, rows) * cellSize / gridCellSize) + 1;
+    if (gridColumns < 4) {
+        gridColumns = 4;
+    }
+    uniformGrid.initialize(&cells, originX, originY, gridCellSize, gridColumns, gridRows,
+                           allocateUnsigned(gridColumns * gridRows + 1), allocateUnsigned(capacity), allocateUnsigned(capacity),
+                           count);
+}
+
+// The flow field of one route again, from baseCosts, its goals and — when crowded — the agents standing in every cell.
+void rebuildField(u32 field, i32 crowded) {
+    f32 crowdingWeight = parameters[CROWDING_WEIGHT];
+    f32* crowd = null;
+    if (crowded && crowdingWeight > 0.0) {
+        flowField.countDensity(layout, positionX, positionY, agentCount, density);
+        crowd = density;
+    }
+    flowField.buildCosts(costs, baseCosts, crowd, crowdingWeight, cellCount);
+    u32 first = field * cellCount;
+    u32 reached = flowField.integrate(&frontier, costs, goals + first, integration + first, layout.columns, layout.rows);
+    if (reached != 0) {
+        cellsUpdated = reached;
+    }
+    flowField.directions(integration + first, fieldDirectionX + first, fieldDirectionY + first, layout.columns, layout.rows);
+}
+
+// The distance to the nearest wall and the direction to it, for every cell, from baseCosts.
+export void rebuildWalls() {
+    u32 cell = 0;
+    while (cell < cellCount) {
+        wallGoals[cell] = cast(u32, baseCosts[cell] == flowField.WALL);
+        costs[cell] = 1.0;
+        cell += 1;
+    }
+    flowField.integrate(&frontier, costs, wallGoals, clearance, layout.columns, layout.rows);
+    flowField.directions(clearance, wallDirectionX, wallDirectionY, layout.columns, layout.rows);
+}
+
+// Everything derived from the state buffers again: call after the host wrote baseCosts, goals or a whole state.
+export void rebuildFields() {
+    rebuildWalls();
+    u32 field = 0;
+    while (field < fieldCount) {
+        rebuildField(field, true);
+        field += 1;
+    }
+}
+
+// The velocity every agent would like to have and how fast it may go, and its state for this step.
+void choosePreferredVelocities(f32 deltaSeconds, i32 flocking) {
+    u32 goalMode = cast(u32, parameters[GOAL_MODE]);
+    u32 arrivalRule = cast(u32, parameters[ARRIVAL_RULE]);
+    f32 arrivalDistance = parameters[ARRIVAL_DISTANCE];
+    f32 influenceX = parameters[INFLUENCE_X];
+    f32 influenceY = parameters[INFLUENCE_Y];
+    f32 influenceRadiusSquared = parameters[INFLUENCE_RADIUS] * parameters[INFLUENCE_RADIUS];
+    f32 influenceStrength = parameters[INFLUENCE_STRENGTH];
+    f32 panicSpeedScale = parameters[PANIC_SPEED_SCALE];
+    f32 panicSeconds = parameters[PANIC_SECONDS];
+    f32 wanderWeight = parameters[WANDER_WEIGHT];
+    f32 wanderJitter = parameters[WANDER_JITTER];
+    f32 wallWeight = parameters[WALL_WEIGHT];
+    f32 wallMargin = parameters[WALL_MARGIN];
+    i32 followGroup = cast(i32, parameters[FOLLOW_GROUP]);
+    f32 followOffset = parameters[FOLLOW_OFFSET];
+    f32 cellSize = 1.0 / layout.inverseCellSize;
+    u32 agent = 0;
+    while (agent < agentCount) {
+        f32 x = positionX[agent];
+        f32 y = positionY[agent];
+        vector2.Vector2 position = vector2.Vector2.make(x, y);
+        vector2.Vector2 velocity = vector2.Vector2.make(velocityX[agent], velocityY[agent]);
+        f32 topSpeed = maximumSpeeds[agent];
+        f32 timer = stateTimers[agent];
+        u32 mood = STATE_MOVING;
+        vector2.Vector2 wish = vector2.Vector2.make(0.0, 0.0);
+        i32 arrived = false;
+        u32 cell = flowField.cellAt(layout, x, y);
+
+        if (goalMode == GOAL_FIELD) {
+            u32 first = routes[agent] * cellCount;
+            if (integration[first + cell] <= arrivalDistance) {
+                arrived = true;
+            } else {
+                // Between cells whose directions oppose each other the blend says nothing: the agent's own cell decides.
+                vector2.Vector2 blend = flowField.sample(layout, fieldDirectionX + first, fieldDirectionY + first, x, y);
+                if (blend.x * blend.x + blend.y * blend.y < WEAKEST_BLEND_SQUARED) {
+                    blend = vector2.Vector2.make(fieldDirectionX[first + cell], fieldDirectionY[first + cell]);
+                }
+                wish = steering.withLength(blend, topSpeed);
+            }
+        } else if (goalMode == GOAL_POINT) {
+            vector2.Vector2 goal = vector2.Vector2.make(goalX[agent], goalY[agent]);
+            if (vector2.distanceSquared(position, goal) <= arrivalDistance * arrivalDistance) {
+                arrived = true;
+            } else {
+                wish = steering.arrive(position, goal, topSpeed, arrivalDistance * SLOWING_DISTANCES);
+            }
+        } else {
+            vector2.Vector2 wanderPoint = steering.wanderStep(vector2.Vector2.make(wanderX[agent], wanderY[agent]),
+                steering.noise(agent, stepIndex * 2) * wanderJitter, steering.noise(agent, stepIndex * 2 + 1) * wanderJitter, WANDER_RADIUS);
+            wanderX[agent] = wanderPoint.x;
+            wanderY[agent] = wanderPoint.y;
+            vector2.Vector2 roaming = steering.wander(velocity, wanderPoint, WANDER_DISTANCE, topSpeed);
+            wish = vector2.Vector2.make(velocity.x + (roaming.x - velocity.x) * wanderWeight * deltaSeconds,
+                                        velocity.y + (roaming.y - velocity.y) * wanderWeight * deltaSeconds);
+        }
+
+        if (arrived) {
+            if (arrivalRule == ARRIVAL_SWAP) {
+                f32 formerGoalX = goalX[agent];
+                f32 formerGoalY = goalY[agent];
+                goalX[agent] = homeX[agent];
+                goalY[agent] = homeY[agent];
+                homeX[agent] = formerGoalX;
+                homeY[agent] = formerGoalY;
+                routes[agent] = routes[agent] ^ 1;
+                arrivals += 1;
+            } else if (arrivalRule == ARRIVAL_RESPAWN) {
+                positionX[agent] = homeX[agent];
+                positionY[agent] = homeY[agent];
+                velocityX[agent] = 0.0;
+                velocityY[agent] = 0.0;
+                arrivals += 1;
+            } else {
+                mood = STATE_ARRIVED;
+                if (states[agent] != STATE_ARRIVED) {
+                    arrivals += 1;
+                }
+            }
+        }
+
+        if (flocking) {
+            f32 response = deltaSeconds;
+            if (goalMode != GOAL_NONE) {
+                response = FLOCK_RESPONSE_SECONDS;
+            }
+            wish = vector2.Vector2.make(wish.x + accelerationX[agent] * response, wish.y + accelerationY[agent] * response);
+        }
+
+        if (cast(i32, groups[agent]) == followGroup) {
+            wish = steering.followWall(velocity, flowField.sample(layout, wallDirectionX, wallDirectionY, x, y),
+                                       clearance[cell] * cellSize, followOffset, topSpeed);
+        } else if (wallWeight > 0.0) {
+            vector2.Vector2 ahead = steering.withLength(velocity, wallMargin);
+            f32 probeX = x + ahead.x;
+            f32 probeY = y + ahead.y;
+            vector2.Vector2 push = steering.avoidWall(flowField.sample(layout, wallDirectionX, wallDirectionY, probeX, probeY),
+                clearance[flowField.cellAt(layout, probeX, probeY)] * cellSize, wallMargin, topSpeed);
+            wish = vector2.Vector2.make(wish.x + push.x * wallWeight, wish.y + push.y * wallWeight);
+        }
+
+        if (influenceStrength != 0.0) {
+            vector2.Vector2 influence = vector2.Vector2.make(influenceX, influenceY);
+            if (vector2.distanceSquared(position, influence) < influenceRadiusSquared) {
+                if (influenceStrength > 0.0) {
+                    vector2.Vector2 pull = steering.seek(position, influence, topSpeed);
+                    f32 share = f32.min(influenceStrength, 1.0);
+                    wish = vector2.Vector2.make(wish.x + (pull.x - wish.x) * share, wish.y + (pull.y - wish.y) * share);
+                    if (mood == STATE_ARRIVED) {
+                        mood = STATE_MOVING;
+                    }
+                } else {
+                    timer = panicSeconds;
+                    wish = steering.flee(position, influence, topSpeed);
+                }
+            }
+        }
+
+        if (timer > 0.0) {
+            timer -= deltaSeconds;
+            mood = STATE_PANICKED;
+            topSpeed = topSpeed * panicSpeedScale;
+            wish = steering.withLength(wish, topSpeed);
+        } else if (goalMode == GOAL_NONE) {
+            f32 squared = wish.x * wish.x + wish.y * wish.y;
+            if (squared < topSpeed * topSpeed * SLOWEST_FLOCK_SHARE * SLOWEST_FLOCK_SHARE) {
+                wish = steering.withLength(wish, topSpeed * SLOWEST_FLOCK_SHARE);
+            }
+        }
+        wish = steering.limit(wish, topSpeed);
+        if (mood == STATE_MOVING && wish.x * wish.x + wish.y * wish.y < IDLE_SPEED_SQUARED) {
+            mood = STATE_IDLE;
+        }
+        preferredX[agent] = wish.x;
+        preferredY[agent] = wish.y;
+        speedLimits[agent] = topSpeed;
+        stateTimers[agent] = timer;
+        states[agent] = mood;
+        agent += 1;
+    }
+}
+
+export void step(f32 deltaSeconds) {
+    u32 interval = cast(u32, parameters[FIELD_INTERVAL]);
+    if (interval != 0 && fieldCount != 0 && (stepIndex + 1) % interval == 0) {
+        rebuildField(fieldCursor, true);
+        fieldCursor = (fieldCursor + 1) % fieldCount;
+    }
+
+    uniformGrid.build(&cells, positionX, positionY, agentCount);
+    neighbors.gatherPadded(&cells, positionX, sortedX);
+    neighbors.gatherPadded(&cells, positionY, sortedY);
+    u32 examined = 0;
+    u32 links = 0;
+    i32 flocking = parameters[SEPARATION_WEIGHT] != 0.0 || parameters[ALIGNMENT_WEIGHT] != 0.0 || parameters[COHESION_WEIGHT] != 0.0;
+    if (flocking) {
+        neighbors.gatherPadded(&cells, velocityX, sortedVelocityX);
+        neighbors.gatherPadded(&cells, velocityY, sortedVelocityY);
+        examined += boids.accumulate(&cells, sortedX, sortedY, sortedVelocityX, sortedVelocityY, parameters[FLOCK_RADIUS],
+                                     parameters[SEPARATION_WEIGHT], parameters[ALIGNMENT_WEIGHT], parameters[COHESION_WEIGHT],
+                                     accelerationX, accelerationY, neighborTotal);
+        links += neighborTotal[0];
+    }
+    i32 avoiding = parameters[AVOIDANCE] != 0.0;
+    if (avoiding) {
+        examined += neighbors.buildNearest(&cells, sortedX, sortedY, parameters[NEIGHBOR_DISTANCE], neighborLimit,
+                                           neighborCount, neighborIndex, neighborDistance);
+    }
+
+    choosePreferredVelocities(deltaSeconds, flocking);
+
+    if (avoiding) {
+        links += avoidance.solve(agentCount, positionX, positionY, velocityX, velocityY, preferredX, preferredY, radii, speedLimits,
+                                 neighborCount, neighborIndex, neighborLimit, parameters[TIME_HORIZON], deltaSeconds, nextX, nextY);
+        memory.copy(velocityX, nextX, agentCount * size(f32));
+        memory.copy(velocityY, nextY, agentCount * size(f32));
+    } else {
+        movement.approach(velocityX, velocityY, preferredX, preferredY, parameters[MAXIMUM_ACCELERATION] * deltaSeconds, capacity - neighbors.PADDING);
+    }
+    movement.advance(positionX, positionY, velocityX, velocityY, deltaSeconds, capacity - neighbors.PADDING);
+    wallContacts = movement.collideWalls(layout, baseCosts, clearance, positionX, positionY, velocityX, velocityY, radii, agentCount);
+
+    pairsExamined = examined;
+    neighborLinks = links;
+    stepIndex += 1;
+}

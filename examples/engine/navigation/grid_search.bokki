@@ -1,0 +1,184 @@
+// grid_search.bokki: A* over an 8-connected grid of weighted cells with integer costs, so both backends find the very same path.
+//
+// struct   GridSearch { cells, width, height, nodes, path, heap, generation, pathCost, expandedCount }
+// cells    u8 per cell: 0 is a wall, any other value multiplies the cost of stepping onto the cell. The outermost ring of
+//          cells must be wall: no neighbor is ever tested against the edges of the grid. Neither side is longer than 65535.
+// costs    a straight step costs STRAIGHT_COST, a diagonal one DIAGONAL_COST; a diagonal step needs both cells beside it free.
+// nodes    NODE_FIELDS u32 per cell, 16 bytes that share a cache line: cost so far, parent cell, state, x | y << 16.
+//          state is generation * 2 for a cell that is open and generation * 2 + 1 for a closed one, so nothing is cleared
+//          between searches.
+// heap     a QuadHeap of (cost so far + estimate, cell). A cell whose cost falls is pushed again; its older entries are
+//          skipped when they come out, because the cell is closed by then.
+// exports  ABSENT STRAIGHT_COST DIAGONAL_COST NODE_FIELDS initialize beginSearch estimate relax reconstruct findPath
+//
+// findPath returns the number of cells of the path and leaves them, start first, in search.path; 0 means there is no way.
+
+import arena "memory/arena.bokki";
+import quad "navigation/quad_heap.bokki";
+
+export const u32 ABSENT = 0xFFFFFFFF;
+export const u32 STRAIGHT_COST = 70;
+export const u32 DIAGONAL_COST = 99;
+export const u32 NODE_FIELDS = 4;
+const u32 DIAGONAL_SAVING = 2 * STRAIGHT_COST - DIAGONAL_COST;
+const u32 GENERATION_LIMIT = 0x7FFFFFF0;
+const u32 PUSHES_PER_CELL = 8;
+
+export struct GridSearch {
+    u8* cells;
+    u32 width;
+    u32 height;
+    u32* nodes;
+    u32* path;
+    quad.QuadHeap heap;
+    u32 generation;
+    u32 pathCost;
+    u32 expandedCount;
+}
+
+export void initialize(GridSearch* search, u8* cells, u32 width, u32 height) {
+    u32 cellCount = width * height;
+    search.cells = cells;
+    search.width = width;
+    search.height = height;
+    search.nodes = arena.allocateUnsigned(cellCount * NODE_FIELDS);
+    search.path = arena.allocateUnsigned(cellCount);
+    quad.initialize(&search.heap, cellCount * PUSHES_PER_CELL);
+    search.generation = 0;
+    search.pathCost = 0;
+    search.expandedCount = 0;
+}
+
+// Starts a new generation and returns the state value of an open cell in it.
+export u32 beginSearch(GridSearch* search) {
+    if (search.generation >= GENERATION_LIMIT) {
+        memory.fill(search.nodes, 0, search.width * search.height * NODE_FIELDS * size(u32));
+        search.generation = 0;
+    }
+    search.generation += 1;
+    quad.clear(&search.heap);
+    return search.generation << 1;
+}
+
+// The cost of the cheapest way between two cells on an empty grid.
+export inline u32 estimate(u32 fromX, u32 fromY, u32 toX, u32 toY) {
+    u32 distanceX = u32.max(fromX, toX) - u32.min(fromX, toX);
+    u32 distanceY = u32.max(fromY, toY) - u32.min(fromY, toY);
+    return STRAIGHT_COST * (distanceX + distanceY) - DIAGONAL_SAVING * u32.min(distanceX, distanceY);
+}
+
+// Offers a cell at (x, y) a way through current that costs newCost.
+export inline void relax(quad.QuadHeap* heap, u32* nodes, u32 openState, u32 current, u32 neighbor, u32 newCost, u32 x, u32 y, u32 goalX, u32 goalY) {
+    u32* node = nodes + neighbor * NODE_FIELDS;
+    u32 state = node[2];
+    if (state == (openState | 1)) {
+        return;
+    }
+    if (state != openState || newCost < node[0]) {
+        node[0] = newCost;
+        node[1] = current;
+        node[2] = openState;
+        node[3] = x | (y << 16);
+        quad.push(heap, cast(f32, newCost + estimate(x, y, goalX, goalY)), neighbor);
+    }
+}
+
+// Follows the parents back from the goal and writes the cells, start first, into search.path.
+export u32 reconstruct(GridSearch* search, u32 startCell, u32 goalCell) {
+    u32* nodes = search.nodes;
+    u32* path = search.path;
+    u32 length = 1;
+    u32 cell = goalCell;
+    while (cell != startCell) {
+        cell = nodes[cell * NODE_FIELDS + 1];
+        length += 1;
+    }
+    u32 slot = length;
+    cell = goalCell;
+    while (slot > 0) {
+        slot -= 1;
+        path[slot] = cell;
+        cell = nodes[cell * NODE_FIELDS + 1];
+    }
+    return length;
+}
+
+export u32 findPath(GridSearch* search, u32 startCell, u32 goalCell) {
+    u8* cells = search.cells;
+    u32 width = search.width;
+    u32* nodes = search.nodes;
+    quad.QuadHeap* heap = &search.heap;
+    u32 openState = beginSearch(search);
+    u32 closedState = openState | 1;
+    u32 goalX = goalCell % width;
+    u32 goalY = goalCell / width;
+    u32 expanded = 0;
+    i32 found = false;
+
+    relax(heap, nodes, openState, startCell, startCell, 0, startCell % width, startCell / width, goalX, goalY);
+
+    while (heap.count > 0) {
+        u32 current = quad.pop(heap);
+        u32* node = nodes + current * NODE_FIELDS;
+        if (node[2] == closedState) {
+            continue;
+        }
+        if (current == goalCell) {
+            found = true;
+            break;
+        }
+        node[2] = closedState;
+        expanded += 1;
+        u32 cost = node[0];
+        u32 x = node[3] & 0xFFFF;
+        u32 y = node[3] >> 16;
+        u32 west = cells[current - 1];
+        u32 east = cells[current + 1];
+        u32 north = cells[current - width];
+        u32 south = cells[current + width];
+        if (west != 0) {
+            relax(heap, nodes, openState, current, current - 1, cost + STRAIGHT_COST * west, x - 1, y, goalX, goalY);
+        }
+        if (east != 0) {
+            relax(heap, nodes, openState, current, current + 1, cost + STRAIGHT_COST * east, x + 1, y, goalX, goalY);
+        }
+        if (north != 0) {
+            relax(heap, nodes, openState, current, current - width, cost + STRAIGHT_COST * north, x, y - 1, goalX, goalY);
+        }
+        if (south != 0) {
+            relax(heap, nodes, openState, current, current + width, cost + STRAIGHT_COST * south, x, y + 1, goalX, goalY);
+        }
+        if (west != 0 && north != 0) {
+            u32 northWest = cells[current - width - 1];
+            if (northWest != 0) {
+                relax(heap, nodes, openState, current, current - width - 1, cost + DIAGONAL_COST * northWest, x - 1, y - 1, goalX, goalY);
+            }
+        }
+        if (east != 0 && north != 0) {
+            u32 northEast = cells[current - width + 1];
+            if (northEast != 0) {
+                relax(heap, nodes, openState, current, current - width + 1, cost + DIAGONAL_COST * northEast, x + 1, y - 1, goalX, goalY);
+            }
+        }
+        if (west != 0 && south != 0) {
+            u32 southWest = cells[current + width - 1];
+            if (southWest != 0) {
+                relax(heap, nodes, openState, current, current + width - 1, cost + DIAGONAL_COST * southWest, x - 1, y + 1, goalX, goalY);
+            }
+        }
+        if (east != 0 && south != 0) {
+            u32 southEast = cells[current + width + 1];
+            if (southEast != 0) {
+                relax(heap, nodes, openState, current, current + width + 1, cost + DIAGONAL_COST * southEast, x + 1, y + 1, goalX, goalY);
+            }
+        }
+    }
+    quad.clear(heap);
+    search.expandedCount += expanded;
+    if (!found) {
+        search.pathCost = 0;
+        return 0;
+    }
+    search.pathCost = nodes[goalCell * NODE_FIELDS];
+    return reconstruct(search, startCell, goalCell);
+}

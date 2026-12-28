@@ -1,0 +1,33 @@
+// appearance2d.bokki: circle instances (x, y, radius, color) with the color chosen by speed.
+
+import fluid2d "fluid2d.bokki";
+
+export const u32 CIRCLE_FLOATS = 4;
+export const u32 PALETTE_SIZE = 32;
+
+f32[32] palette = {
+    1064076.0, 1197462.0, 1265055.0, 1398441.0, 1466290.0, 1599420.0, 1667269.0, 1800655.0,
+    1933783.0, 2264025.0, 2528475.0, 2858718.0, 3123168.0, 3453154.0, 3717861.0, 4047847.0,
+    4705257.0, 5689578.0, 6739436.0, 7789293.0, 8773615.0, 9823473.0, 10808050.0, 11857908.0,
+    12579317.0, 13169654.0, 13759992.0, 14350329.0, 15006203.0, 15596540.0, 16186878.0, 16777215.0
+};
+
+// speedScale: palette steps per unit of speed.
+export void writeCircles(fluid2d.Fluid2* fluid, f32* circles, f32 circleRadius, f32 speedScale) {
+    f32* positionX = fluid.positionX;
+    f32* positionY = fluid.positionY;
+    f32* velocityX = fluid.velocityX;
+    f32* velocityY = fluid.velocityY;
+    f32 lastColor = cast(f32, PALETTE_SIZE - 1);
+    u32 count = fluid.count;
+    u32 index = 0;
+    while (index < count) {
+        f32 speed = f32.sqrt(velocityX[index] * velocityX[index] + velocityY[index] * velocityY[index]);
+        f32* circle = circles + index * CIRCLE_FLOATS;
+        circle[0] = positionX[index];
+        circle[1] = positionY[index];
+        circle[2] = circleRadius;
+        circle[3] = palette[cast(u32, f32.min(speed * speedScale, lastColor))];
+        index += 1;
+    }
+}

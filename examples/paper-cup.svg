@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>CUPBOKKI</title>
+  <path fill="#FFFCF4" stroke="#553938" stroke-width="4" d="M19 38h90l-13 68c-3 17-61 17-64 0Z"/>
+  <ellipse cx="64" cy="38" rx="46" ry="29" fill="#F4E6D5" stroke="#553938" stroke-width="9"/>
+  <ellipse cx="64" cy="38" rx="46" ry="29" fill="none" stroke="#FFFCF4" stroke-width="3"/>
+  <path fill="#DF4932" d="M26 48c14-16 62-16 76 0-14 22-62 22-76 0Z"/>
+  <g fill="#FF9762" stroke="#DF4932" stroke-width="3">
+    <rect x="32" y="37" width="32" height="13" rx="6" transform="rotate(-21 48 43)"/>
+    <rect x="64" y="38" width="32" height="13" rx="6" transform="rotate(19 80 44)"/>
+    <rect x="48" y="50" width="32" height="12" rx="6" transform="rotate(-5 64 56)"/>
+  </g>
+</svg>

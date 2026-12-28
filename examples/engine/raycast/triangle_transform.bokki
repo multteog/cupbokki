@@ -1,0 +1,28 @@
+// triangle_transform.bokki: moves ranges of triangles — the per-frame animation of rigid objects made of triangles.
+//
+// turnAndMove  target = source turned around the y axis (cosine, sine of the angle), then moved; 9 floats per triangle
+// copy         target = source for a range of triangles
+
+const u32 TRIANGLE_FLOATS = 9;
+
+export void turnAndMove(f32* source, f32* target, u32 firstTriangle, u32 triangleCount,
+                        f32 cosine, f32 sine, f32 moveX, f32 moveY, f32 moveZ) {
+    f32* from = source + firstTriangle * TRIANGLE_FLOATS;
+    f32* to = target + firstTriangle * TRIANGLE_FLOATS;
+    u32 remaining = triangleCount * 3;
+    while (remaining > 0) {
+        f32 x = from[0];
+        f32 z = from[2];
+        to[0] = moveX + cosine * x + sine * z;
+        to[1] = moveY + from[1];
+        to[2] = moveZ + cosine * z - sine * x;
+        from = from + 3;
+        to = to + 3;
+        remaining -= 1;
+    }
+}
+
+export void copy(f32* source, f32* target, u32 firstTriangle, u32 triangleCount) {
+    memory.copy(target + firstTriangle * TRIANGLE_FLOATS, source + firstTriangle * TRIANGLE_FLOATS,
+                triangleCount * TRIANGLE_FLOATS * size(f32));
+}

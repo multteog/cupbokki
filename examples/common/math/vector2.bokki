@@ -1,0 +1,158 @@
+// vector2.bokki: the 2D vector as a value struct of two f32; passed and returned in WebAssembly locals, never in memory.
+//
+// struct      Vector2 { x, y }
+// make        zero load store loadSplit storeSplit
+// arithmetic  add subtract multiply scale negate addScaled lerp minimum maximum
+// products    dot cross crossScalar crossVector
+// length      lengthSquared length distanceSquared distance normalize clampLength
+// direction   perpendicular rotate reflect project
+//
+// In JavaScript (vector2.js) a Vector2 parameter is its two numbers in order, and a Vector2 result is written to
+// (output, offset) given as the first two arguments.
+
+export struct Vector2 {
+    f32 x;
+    f32 y;
+}
+
+export Vector2 zero() {
+    return Vector2.make(0.0, 0.0);
+}
+
+// Reads x and y that lie next to each other in memory.
+export Vector2 load(f32* source) {
+    return Vector2.make(source[0], source[1]);
+}
+
+export void store(f32* target, Vector2 value) {
+    target[0] = value.x;
+    target[1] = value.y;
+}
+
+// Reads element index of two separate arrays, one for x and one for y.
+export Vector2 loadSplit(f32* sourceX, f32* sourceY, u32 index) {
+    return Vector2.make(sourceX[index], sourceY[index]);
+}
+
+export void storeSplit(f32* targetX, f32* targetY, u32 index, Vector2 value) {
+    targetX[index] = value.x;
+    targetY[index] = value.y;
+}
+
+export Vector2 add(Vector2 left, Vector2 right) {
+    return Vector2.make(left.x + right.x, left.y + right.y);
+}
+
+export Vector2 subtract(Vector2 left, Vector2 right) {
+    return Vector2.make(left.x - right.x, left.y - right.y);
+}
+
+export Vector2 multiply(Vector2 left, Vector2 right) {
+    return Vector2.make(left.x * right.x, left.y * right.y);
+}
+
+export Vector2 scale(Vector2 value, f32 factor) {
+    return Vector2.make(value.x * factor, value.y * factor);
+}
+
+export Vector2 negate(Vector2 value) {
+    return Vector2.make(-value.x, -value.y);
+}
+
+// start + direction * factor
+export Vector2 addScaled(Vector2 start, Vector2 direction, f32 factor) {
+    return Vector2.make(start.x + direction.x * factor, start.y + direction.y * factor);
+}
+
+export Vector2 lerp(Vector2 from, Vector2 to, f32 ratio) {
+    return Vector2.make(from.x + (to.x - from.x) * ratio, from.y + (to.y - from.y) * ratio);
+}
+
+export Vector2 minimum(Vector2 left, Vector2 right) {
+    return Vector2.make(f32.min(left.x, right.x), f32.min(left.y, right.y));
+}
+
+export Vector2 maximum(Vector2 left, Vector2 right) {
+    return Vector2.make(f32.max(left.x, right.x), f32.max(left.y, right.y));
+}
+
+export f32 dot(Vector2 left, Vector2 right) {
+    return left.x * right.x + left.y * right.y;
+}
+
+// The z of the 3D cross product: positive when right is counterclockwise from left.
+export f32 cross(Vector2 left, Vector2 right) {
+    return left.x * right.y - left.y * right.x;
+}
+
+// The cross product of the z axis scaled by factor with value: (-factor * y, factor * x).
+export Vector2 crossScalar(f32 factor, Vector2 value) {
+    return Vector2.make(-factor * value.y, factor * value.x);
+}
+
+// The cross product of value with the z axis scaled by factor: (factor * y, -factor * x).
+export Vector2 crossVector(Vector2 value, f32 factor) {
+    return Vector2.make(factor * value.y, -factor * value.x);
+}
+
+export f32 lengthSquared(Vector2 value) {
+    return value.x * value.x + value.y * value.y;
+}
+
+export f32 length(Vector2 value) {
+    return f32.sqrt(value.x * value.x + value.y * value.y);
+}
+
+export f32 distanceSquared(Vector2 left, Vector2 right) {
+    f32 differenceX = left.x - right.x;
+    f32 differenceY = left.y - right.y;
+    return differenceX * differenceX + differenceY * differenceY;
+}
+
+export f32 distance(Vector2 left, Vector2 right) {
+    f32 differenceX = left.x - right.x;
+    f32 differenceY = left.y - right.y;
+    return f32.sqrt(differenceX * differenceX + differenceY * differenceY);
+}
+
+// A vector of length zero stays zero.
+export Vector2 normalize(Vector2 value) {
+    f32 magnitude = f32.sqrt(value.x * value.x + value.y * value.y);
+    if (magnitude > 0.0) {
+        f32 inverse = 1.0 / magnitude;
+        return Vector2.make(value.x * inverse, value.y * inverse);
+    }
+    return Vector2.make(0.0, 0.0);
+}
+
+// Shortens value to maximumLength when it is longer.
+export Vector2 clampLength(Vector2 value, f32 maximumLength) {
+    f32 squared = value.x * value.x + value.y * value.y;
+    if (squared > maximumLength * maximumLength) {
+        f32 factor = maximumLength / f32.sqrt(squared);
+        return Vector2.make(value.x * factor, value.y * factor);
+    }
+    return value;
+}
+
+// Turned a quarter counterclockwise: (-y, x).
+export Vector2 perpendicular(Vector2 value) {
+    return Vector2.make(-value.y, value.x);
+}
+
+// Turned counterclockwise by the angle whose cosine and sine are given.
+export Vector2 rotate(Vector2 value, f32 cosine, f32 sine) {
+    return Vector2.make(value.x * cosine - value.y * sine, value.x * sine + value.y * cosine);
+}
+
+// Mirrors value at the line whose unit normal is given.
+export Vector2 reflect(Vector2 value, Vector2 normal) {
+    f32 twice = 2.0 * (value.x * normal.x + value.y * normal.y);
+    return Vector2.make(value.x - twice * normal.x, value.y - twice * normal.y);
+}
+
+// The part of value along the unit vector axis.
+export Vector2 project(Vector2 value, Vector2 axis) {
+    f32 amount = value.x * axis.x + value.y * axis.y;
+    return Vector2.make(axis.x * amount, axis.y * amount);
+}

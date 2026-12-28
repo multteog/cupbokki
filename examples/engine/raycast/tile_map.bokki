@@ -1,0 +1,145 @@
+// tile_map.bokki: rays over a map of square tiles — the walk from tile border to tile border of the classic first-person ray casters.
+//
+// struct      TileMap { tiles, columns, rows, originX, originY, tileSize } — one u8 per tile, 0 is empty
+//             TileHit { distance, identifier } — identifier is tile index × 2 + side, where side 0 means the ray came
+//             in through a border that runs along y (it was moving in x) and side 1 the other way; -1 without a hit
+// isSolid     1 when the tile under a point is not empty; points outside the map are solid
+// closestHit  the first tile that is not empty; a ray that starts inside one hits it at distance 0
+// castRays    closestHit for count rays given as four arrays
+// hitNormals  for count hits the unit normal of the tile side that was hit; (0, 0) without a hit
+// counters    visitedTiles since resetCounters
+//
+// Rays must start inside the map; a ray that leaves the map without a hit returns limit.
+
+const f32 INFINITE = 1.0 / 0.0;
+
+export struct TileMap {
+    u8* tiles;
+    u32 columns;
+    u32 rows;
+    f32 originX;
+    f32 originY;
+    f32 tileSize;
+}
+
+export struct TileHit {
+    f32 distance;
+    i32 identifier;
+}
+
+u32 visitedTiles = 0;
+
+export u32 getVisitedTiles() {
+    return visitedTiles;
+}
+
+export void resetCounters() {
+    visitedTiles = 0;
+}
+
+export i32 isSolid(TileMap* map, f32 x, f32 y) {
+    f32 column = f32.floor((x - map.originX) / map.tileSize);
+    f32 row = f32.floor((y - map.originY) / map.tileSize);
+    if (!((column >= 0.0) & (column < cast(f32, map.columns)) & (row >= 0.0) & (row < cast(f32, map.rows)))) {
+        return 1;
+    }
+    return map.tiles[cast(u32, row) * map.columns + cast(u32, column)] != 0;
+}
+
+export TileHit closestHit(TileMap* map, f32 originX, f32 originY, f32 directionX, f32 directionY, f32 limit) {
+    u8* tiles = map.tiles;
+    u32 columns = map.columns;
+    u32 rows = map.rows;
+    f32 tileSize = map.tileSize;
+    f32 localX = originX - map.originX;
+    f32 localY = originY - map.originY;
+    u32 tileX = cast(u32, localX / tileSize);
+    u32 tileY = cast(u32, localY / tileSize);
+    if (tileX >= columns || tileY >= rows) {
+        return TileHit.make(limit, -1);
+    }
+    u32 tile = tileY * columns + tileX;
+    if (tiles[tile] != 0) {
+        return TileHit.make(0.0, cast(i32, tile * 2));
+    }
+    u32 stepX = 1;
+    u32 stepY = 1;
+    f32 nextX = INFINITE;
+    f32 nextY = INFINITE;
+    f32 strideX = INFINITE;
+    f32 strideY = INFINITE;
+    if (directionX > 0.0) {
+        strideX = tileSize / directionX;
+        nextX = (cast(f32, tileX + 1) * tileSize - localX) / directionX;
+    } else if (directionX < 0.0) {
+        stepX = 0xFFFFFFFF;
+        strideX = -tileSize / directionX;
+        nextX = (cast(f32, tileX) * tileSize - localX) / directionX;
+    }
+    if (directionY > 0.0) {
+        strideY = tileSize / directionY;
+        nextY = (cast(f32, tileY + 1) * tileSize - localY) / directionY;
+    } else if (directionY < 0.0) {
+        stepY = 0xFFFFFFFF;
+        strideY = -tileSize / directionY;
+        nextY = (cast(f32, tileY) * tileSize - localY) / directionY;
+    }
+    f32 distance = limit;
+    i32 identifier = -1;
+    u32 visited = 1;
+    while (true) {
+        f32 reached = nextX;
+        u32 side = 0;
+        if (nextX < nextY) {
+            tileX += stepX;
+            nextX += strideX;
+        } else {
+            reached = nextY;
+            side = 1;
+            tileY += stepY;
+            nextY += strideY;
+        }
+        if (!(reached < limit) || tileX >= columns || tileY >= rows) {
+            break;
+        }
+        visited += 1;
+        tile = tileY * columns + tileX;
+        if (tiles[tile] != 0) {
+            distance = reached;
+            identifier = cast(i32, tile * 2 + side);
+            break;
+        }
+    }
+    visitedTiles += visited;
+    return TileHit.make(distance, identifier);
+}
+
+export void castRays(TileMap* map, u32 count, f32* originX, f32* originY, f32* directionX, f32* directionY,
+                     f32 limit, f32* distances, i32* identifiers) {
+    u32 index = 0;
+    while (index < count) {
+        TileHit hit = closestHit(map, originX[index], originY[index], directionX[index], directionY[index], limit);
+        distances[index] = hit.distance;
+        identifiers[index] = hit.identifier;
+        index += 1;
+    }
+}
+
+export void hitNormals(u32 count, f32* directionX, f32* directionY, i32* identifiers, f32* normalX, f32* normalY) {
+    u32 index = 0;
+    while (index < count) {
+        i32 identifier = identifiers[index];
+        f32 acrossX = 0.0;
+        f32 acrossY = 0.0;
+        if (identifier >= 0) {
+            if ((identifier & 1) == 0) {
+                acrossX = f32.copysign(1.0, -directionX[index]);
+            } else {
+                acrossY = f32.copysign(1.0, -directionY[index]);
+            }
+        }
+        normalX[index] = acrossX;
+        normalY[index] = acrossY;
+        index += 1;
+    }
+}

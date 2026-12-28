@@ -1,0 +1,238 @@
+// traversal3.bokki: rays against a Hierarchy3 — nearest hit, any hit (shadow rays), and whole batches of rays.
+//
+// struct      Hit { distance, slot } — slot is the leaf slot of the triangle, hierarchy.order[slot] the triangle; -1 without a hit
+// closestHit  the nearest triangle before limit, front or back face
+// anyHit      1 when some triangle lies before limit, else 0; stops at the first one found
+// castRays    closestHit for count rays given as six arrays; writes distance (limit without a hit) and triangle index (-1)
+// counters    visitedNodes — nodes tested since resetCounters, by all three functions
+//
+// A ray is origin + direction * t with t > 0; the direction need not have length one. One node visit tests the boxes
+// of both children with three f32x4; the nearer child is followed first and the other waits on a stack with its entry
+// distance. A leaf is one four-wide Möller–Trumbore test over the packed triangles: lanes past the end of the leaf
+// belong to neighboring leaves (or are cleared), so whatever they hit is a true hit as well.
+
+import hierarchy3 "raycast/hierarchy3.bokki";
+
+export struct Hit {
+    f32 distance;
+    i32 slot;
+}
+
+u32 visitedNodes = 0;
+
+export u32 getVisitedNodes() {
+    return visitedNodes;
+}
+
+export void resetCounters() {
+    visitedNodes = 0;
+}
+
+export Hit closestHit(hierarchy3.Hierarchy3* hierarchy, f32 originX, f32 originY, f32 originZ,
+                      f32 directionX, f32 directionY, f32 directionZ, f32 limit) {
+    f32* nodes = hierarchy.nodes;
+    f32* packed = hierarchy.packed;
+    u32 stride = hierarchy.packedStride;
+    f32x4 startX = f32x4.splat(originX);
+    f32x4 startY = f32x4.splat(originY);
+    f32x4 startZ = f32x4.splat(originZ);
+    f32x4 alongX = f32x4.splat(directionX);
+    f32x4 alongY = f32x4.splat(directionY);
+    f32x4 alongZ = f32x4.splat(directionZ);
+    f32x4 inverseX = f32x4.splat(1.0 / directionX);
+    f32x4 inverseY = f32x4.splat(1.0 / directionY);
+    f32x4 inverseZ = f32x4.splat(1.0 / directionZ);
+    f32x4 zero = f32x4.splat(0.0);
+    f32x4 one = f32x4.splat(1.0);
+    i32[128] pendingReference = uninitialized;
+    f32[128] pendingDistance = uninitialized;
+    f32 best = limit;
+    i32 bestSlot = -1;
+    u32 depth = 0;
+    u32 visited = 0;
+    i32 current = 0;
+    while (true) {
+        if (current >= 0) {
+            f32* node = nodes + cast(u32, current) * hierarchy3.NODE_WORDS;
+            visited += 1;
+            f32x4 slabX = (f32x4.load(node) - startX) * inverseX;
+            f32x4 slabY = (f32x4.load(node + 4) - startY) * inverseY;
+            f32x4 slabZ = (f32x4.load(node + 8) - startZ) * inverseZ;
+            f32x4 otherX = f32x4.shuffle(slabX, slabX, 2, 3, 0, 1);
+            f32x4 otherY = f32x4.shuffle(slabY, slabY, 2, 3, 0, 1);
+            f32x4 otherZ = f32x4.shuffle(slabZ, slabZ, 2, 3, 0, 1);
+            f32x4 entry = f32x4.pmax(f32x4.pmax(f32x4.pmin(slabX, otherX), f32x4.pmin(slabY, otherY)),
+                                    f32x4.pmax(f32x4.pmin(slabZ, otherZ), zero));
+            f32x4 leave = f32x4.pmin(f32x4.pmin(f32x4.pmax(slabX, otherX), f32x4.pmax(slabY, otherY)),
+                                    f32x4.pmin(f32x4.pmax(slabZ, otherZ), f32x4.splat(best)));
+            u32 reached = i32x4.bitmask(entry <= leave) & 3;
+            i32* children = cast(i32*, node + 12);
+            if (reached == 3) {
+                f32 entryLeft = entry[0];
+                f32 entryRight = entry[1];
+                if (entryLeft <= entryRight) {
+                    pendingReference[depth] = children[1];
+                    pendingDistance[depth] = entryRight;
+                    current = children[0];
+                } else {
+                    pendingReference[depth] = children[0];
+                    pendingDistance[depth] = entryLeft;
+                    current = children[1];
+                }
+                depth += 1;
+                continue;
+            }
+            if (reached != 0) {
+                current = children[reached - 1];
+                continue;
+            }
+        } else {
+            u32 firstSlot = cast(u32, ~current) >> 3;
+            f32* corner = packed + firstSlot;
+            f32x4 secondX = f32x4.load(corner + stride * 3);
+            f32x4 secondY = f32x4.load(corner + stride * 4);
+            f32x4 secondZ = f32x4.load(corner + stride * 5);
+            f32x4 thirdX = f32x4.load(corner + stride * 6);
+            f32x4 thirdY = f32x4.load(corner + stride * 7);
+            f32x4 thirdZ = f32x4.load(corner + stride * 8);
+            f32x4 acrossX = alongY * thirdZ - alongZ * thirdY;
+            f32x4 acrossY = alongZ * thirdX - alongX * thirdZ;
+            f32x4 acrossZ = alongX * thirdY - alongY * thirdX;
+            f32x4 inverse = one / (secondX * acrossX + secondY * acrossY + secondZ * acrossZ);
+            f32x4 offsetX = startX - f32x4.load(corner);
+            f32x4 offsetY = startY - f32x4.load(corner + stride);
+            f32x4 offsetZ = startZ - f32x4.load(corner + stride * 2);
+            f32x4 weightSecond = (offsetX * acrossX + offsetY * acrossY + offsetZ * acrossZ) * inverse;
+            f32x4 aroundX = offsetY * secondZ - offsetZ * secondY;
+            f32x4 aroundY = offsetZ * secondX - offsetX * secondZ;
+            f32x4 aroundZ = offsetX * secondY - offsetY * secondX;
+            f32x4 weightThird = (alongX * aroundX + alongY * aroundY + alongZ * aroundZ) * inverse;
+            f32x4 distance = (thirdX * aroundX + thirdY * aroundY + thirdZ * aroundZ) * inverse;
+            i32x4 hit = (weightSecond >= zero) & (weightThird >= zero) & (weightSecond + weightThird <= one)
+                                     & (distance > zero) & (distance < f32x4.splat(best));
+            if (v128.any_true(hit)) {
+                f32x4 candidates = f32x4.select(distance, f32x4.splat(best), hit);
+                f32x4 pairs = f32x4.pmin(candidates, f32x4.shuffle(candidates, candidates, 2, 3, 0, 1));
+                f32x4 nearest = f32x4.pmin(pairs, f32x4.shuffle(pairs, pairs, 1, 0, 3, 2));
+                bestSlot = cast(i32, firstSlot + u32.ctz(i32x4.bitmask(candidates == nearest)));
+                best = nearest[0];
+            }
+        }
+        i32 found = 0;
+        while (depth > 0) {
+            depth -= 1;
+            if (pendingDistance[depth] < best) {
+                current = pendingReference[depth];
+                found = 1;
+                break;
+            }
+        }
+        if (found == 0) {
+            break;
+        }
+    }
+    visitedNodes += visited;
+    return Hit.make(best, bestSlot);
+}
+
+export i32 anyHit(hierarchy3.Hierarchy3* hierarchy, f32 originX, f32 originY, f32 originZ,
+                  f32 directionX, f32 directionY, f32 directionZ, f32 limit) {
+    f32* nodes = hierarchy.nodes;
+    f32* packed = hierarchy.packed;
+    u32 stride = hierarchy.packedStride;
+    f32x4 startX = f32x4.splat(originX);
+    f32x4 startY = f32x4.splat(originY);
+    f32x4 startZ = f32x4.splat(originZ);
+    f32x4 alongX = f32x4.splat(directionX);
+    f32x4 alongY = f32x4.splat(directionY);
+    f32x4 alongZ = f32x4.splat(directionZ);
+    f32x4 inverseX = f32x4.splat(1.0 / directionX);
+    f32x4 inverseY = f32x4.splat(1.0 / directionY);
+    f32x4 inverseZ = f32x4.splat(1.0 / directionZ);
+    f32x4 zero = f32x4.splat(0.0);
+    f32x4 one = f32x4.splat(1.0);
+    i32[128] pendingReference = uninitialized;
+    f32x4 farthest = f32x4.splat(limit);
+    u32 depth = 0;
+    u32 visited = 0;
+    i32 current = 0;
+    i32 blocked = 0;
+    while (true) {
+        if (current >= 0) {
+            f32* node = nodes + cast(u32, current) * hierarchy3.NODE_WORDS;
+            visited += 1;
+            f32x4 slabX = (f32x4.load(node) - startX) * inverseX;
+            f32x4 slabY = (f32x4.load(node + 4) - startY) * inverseY;
+            f32x4 slabZ = (f32x4.load(node + 8) - startZ) * inverseZ;
+            f32x4 otherX = f32x4.shuffle(slabX, slabX, 2, 3, 0, 1);
+            f32x4 otherY = f32x4.shuffle(slabY, slabY, 2, 3, 0, 1);
+            f32x4 otherZ = f32x4.shuffle(slabZ, slabZ, 2, 3, 0, 1);
+            f32x4 entry = f32x4.pmax(f32x4.pmax(f32x4.pmin(slabX, otherX), f32x4.pmin(slabY, otherY)),
+                                    f32x4.pmax(f32x4.pmin(slabZ, otherZ), zero));
+            f32x4 leave = f32x4.pmin(f32x4.pmin(f32x4.pmax(slabX, otherX), f32x4.pmax(slabY, otherY)),
+                                    f32x4.pmin(f32x4.pmax(slabZ, otherZ), farthest));
+            u32 reached = i32x4.bitmask(entry <= leave) & 3;
+            i32* children = cast(i32*, node + 12);
+            if (reached == 3) {
+                pendingReference[depth] = children[1];
+                depth += 1;
+                current = children[0];
+                continue;
+            }
+            if (reached != 0) {
+                current = children[reached - 1];
+                continue;
+            }
+        } else {
+            f32* corner = packed + (cast(u32, ~current) >> 3);
+            f32x4 secondX = f32x4.load(corner + stride * 3);
+            f32x4 secondY = f32x4.load(corner + stride * 4);
+            f32x4 secondZ = f32x4.load(corner + stride * 5);
+            f32x4 thirdX = f32x4.load(corner + stride * 6);
+            f32x4 thirdY = f32x4.load(corner + stride * 7);
+            f32x4 thirdZ = f32x4.load(corner + stride * 8);
+            f32x4 acrossX = alongY * thirdZ - alongZ * thirdY;
+            f32x4 acrossY = alongZ * thirdX - alongX * thirdZ;
+            f32x4 acrossZ = alongX * thirdY - alongY * thirdX;
+            f32x4 inverse = one / (secondX * acrossX + secondY * acrossY + secondZ * acrossZ);
+            f32x4 offsetX = startX - f32x4.load(corner);
+            f32x4 offsetY = startY - f32x4.load(corner + stride);
+            f32x4 offsetZ = startZ - f32x4.load(corner + stride * 2);
+            f32x4 weightSecond = (offsetX * acrossX + offsetY * acrossY + offsetZ * acrossZ) * inverse;
+            f32x4 aroundX = offsetY * secondZ - offsetZ * secondY;
+            f32x4 aroundY = offsetZ * secondX - offsetX * secondZ;
+            f32x4 aroundZ = offsetX * secondY - offsetY * secondX;
+            f32x4 weightThird = (alongX * aroundX + alongY * aroundY + alongZ * aroundZ) * inverse;
+            f32x4 distance = (thirdX * aroundX + thirdY * aroundY + thirdZ * aroundZ) * inverse;
+            if (v128.any_true((weightSecond >= zero) & (weightThird >= zero) & (weightSecond + weightThird <= one)
+                              & (distance > zero) & (distance < farthest))) {
+                blocked = 1;
+                break;
+            }
+        }
+        if (depth == 0) {
+            break;
+        }
+        depth -= 1;
+        current = pendingReference[depth];
+    }
+    visitedNodes += visited;
+    return blocked;
+}
+
+export void castRays(hierarchy3.Hierarchy3* hierarchy, u32 count, f32* originX, f32* originY, f32* originZ,
+                     f32* directionX, f32* directionY, f32* directionZ, f32 limit, f32* distances, i32* triangles) {
+    u32* order = hierarchy.order;
+    u32 index = 0;
+    while (index < count) {
+        Hit hit = closestHit(hierarchy, originX[index], originY[index], originZ[index],
+                             directionX[index], directionY[index], directionZ[index], limit);
+        distances[index] = hit.distance;
+        if (hit.slot >= 0) {
+            triangles[index] = cast(i32, order[hit.slot]);
+        } else {
+            triangles[index] = -1;
+        }
+        index += 1;
+    }
+}

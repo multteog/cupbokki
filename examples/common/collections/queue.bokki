@@ -1,0 +1,62 @@
+// queue.bokki: a first-in first-out ring buffer of u32 in a caller-provided array whose capacity is a power of two.
+//
+// struct   Queue { items 0, mask 4, head 8, count 12 }   16 bytes
+// storage  items: capacity * 4 bytes (u32)
+// exports  initialize clear push pop peek count isEmpty isFull
+
+export struct Queue {
+    u32* items;
+    u32 mask;
+    u32 head;
+    u32 count;
+}
+
+// capacity must be a power of two.
+export void initialize(Queue* queue, u32* items, u32 capacity) {
+    queue.items = items;
+    queue.mask = capacity - 1;
+    queue.head = 0;
+    queue.count = 0;
+}
+
+export void clear(Queue* queue) {
+    queue.head = 0;
+    queue.count = 0;
+}
+
+export u32 count(Queue* queue) {
+    return queue.count;
+}
+
+export i32 isEmpty(Queue* queue) {
+    return queue.count == 0;
+}
+
+export i32 isFull(Queue* queue) {
+    return queue.count > queue.mask;
+}
+
+// Adds a value at the back; the result is 0 when the queue is full and nothing was added.
+export i32 push(Queue* queue, u32 value) {
+    u32 held = queue.count;
+    u32 mask = queue.mask;
+    if (held > mask) {
+        return 0;
+    }
+    queue.items[(queue.head + held) & mask] = value;
+    queue.count = held + 1;
+    return 1;
+}
+
+// Removes and returns the value at the front. The queue must not be empty.
+export u32 pop(Queue* queue) {
+    u32 head = queue.head;
+    queue.head = (head + 1) & queue.mask;
+    queue.count -= 1;
+    return queue.items[head];
+}
+
+// The value at the front, without removing it. The queue must not be empty.
+export u32 peek(Queue* queue) {
+    return queue.items[queue.head];
+}

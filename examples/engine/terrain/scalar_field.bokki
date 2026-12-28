@@ -1,0 +1,72 @@
+// scalar_field.bokki: a box of density samples filled with fractal noise; positive is solid. scalar_field.js is its mirror.
+//
+// values[(z * sizeY + y) * sizeX + x]; a sample is cellSize apart from the next on every axis.
+// density = sum over octaves of amplitude * noise(position * frequency) - threshold - (height above the middle) * verticalFalloff
+// The samples on the four sides and on the top are EMPTY, so that a surface closes at the border of the box.
+
+import simd "math/simd.bokki";
+import noise3d "noise3d.bokki";
+
+export const f32 EMPTY = -1.0;
+
+export struct ScalarField {
+    u32 sizeX;
+    u32 sizeY;
+    u32 sizeZ;
+    f32 cellSize;
+    f32* values;
+}
+
+export struct FractalParameters {
+    f32 frequency;
+    u32 octaves;
+    f32 lacunarity;
+    f32 gain;
+    f32 threshold;
+    f32 verticalFalloff;
+    f32 offsetX;
+    f32 offsetY;
+    f32 offsetZ;
+    u32 seed;
+}
+
+// Fills every sample and returns the number of noise evaluations.
+export u32 fillFractal(ScalarField* field, FractalParameters* parameters) {
+    u32 sizeX = field.sizeX;
+    u32 sizeY = field.sizeY;
+    u32 sizeZ = field.sizeZ;
+    f32 cellSize = field.cellSize;
+    f32 middle = cast(f32, sizeY - 1) * cellSize * 0.5;
+    u32 evaluations = 0;
+    u32 z = 0;
+    while (z < sizeZ) {
+        f32 worldZ = cast(f32, z) * cellSize + parameters.offsetZ;
+        u32 y = 0;
+        while (y < sizeY) {
+            f32* row = field.values + (z * sizeY + y) * sizeX;
+            if (z == 0 || z + 1 == sizeZ || y + 1 == sizeY) {
+                simd.fill(row, EMPTY, sizeX);
+            } else {
+                f32 height = cast(f32, y) * cellSize;
+                simd.fill(row, -parameters.threshold - (height - middle) * parameters.verticalFalloff, sizeX);
+                f32 worldY = height + parameters.offsetY;
+                f32 frequency = parameters.frequency;
+                f32 amplitude = 1.0;
+                u32 octave = 0;
+                while (octave < parameters.octaves) {
+                    noise3d.addRow(row, sizeX, parameters.offsetX * frequency, cellSize * frequency, worldY * frequency,
+                                   worldZ * frequency, amplitude, parameters.seed + octave);
+                    frequency = frequency * parameters.lacunarity;
+                    amplitude = amplitude * parameters.gain;
+                    octave += 1;
+                }
+                row[0] = EMPTY;
+                row[sizeX - 1] = EMPTY;
+                evaluations += sizeX * parameters.octaves;
+            }
+            y += 1;
+        }
+        z += 1;
+    }
+    return evaluations;
+}

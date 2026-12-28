@@ -1,0 +1,927 @@
+# CUPBOKKI and bokki script — compact reference
+
+CUPBOKKI is a compiler: `cupbokki file.bokki` writes `file.wasm`, a plain WebAssembly module
+with no runtime and no glue code. bokki script is a small C-like language. This file is the
+whole language in compact form. Full documents: language.md, standard-library.md,
+porting-from-c.md, javascript-host.md, command-line.md, diagnostics.md (same folder).
+Everything below was verified against the compiler; do not assume any C feature that is not
+listed here.
+
+## Workflow
+
+```sh
+cupbokki program.bokki --check --diagnostics json   # no output file; errors as a JSON array on stderr; exit 0 = no error
+cupbokki program.bokki                              # writes program.wasm
+cupbokki program.bokki --wat                        # writes program.wat (to read the generated code)
+```
+
+Options: `--output <file|folder/>`, `--stack-size <bytes>` (default 65536), `--memory-pages <n>`
+(initial 64 KiB pages; default: smallest that fits), `--memory-limit <n>`, `--library <folder>`,
+`--feature relaxed-simd`, `--inline-limit <bytes>` (default 64; 0 = off), `--optimize 0|1`,
+(imported files must lie below the entry file's folder or a `--library` folder, else B0304)
+`--names`, `--validate`, `--jobs <n>`. Exit codes: 0 ok, 1 source error, 2 bad arguments,
+3 file error, 4 compiler defect. Each diagnostic is
+`file:line:column: error[B0203]: message` plus a `help:` line with the fix. Fix what the help
+says, re-run, repeat.
+
+## The rules that differ from C
+
+1. Declarations are `type name`: `f32 ratio = 0.5;` `u8* cursor;` `i32[16] table;` `u8[] text;`
+   (the `*` and `[]` belong to the type, never to the name).
+2. Types: `i32 u32 i64 u64 f32 f64` everywhere; `i8 u8 i16 u16` ONLY as struct fields, array or
+   slice elements and pointer targets (never variables, parameters, results, constants or cast
+   targets). No `int char bool float double size_t unsigned`. No `void*` (use `u8*`).
+3. NO implicit conversions. Both operands of an operator, both sides of `=`, every argument and
+   every `return` must have exactly the same type; `i32` and `u32` are different. Convert with
+   `cast(T, value)`. Only literals adapt to the context.
+4. Signedness is the type: `/ % >> < <= > >=` and widening casts are signed for `i32 i64`,
+   unsigned for `u32 u64`.
+5. A condition (`if`, `while`, `&&`, `||`, `!`) must be `i32`. Write `count != 0`,
+   `pointer != null`, `x != 0.0`. Comparisons give `i32` 0 or 1. `true`/`false` are `i32`.
+6. Bodies always have braces: `if (x) { return 1; }`. `else if` is allowed.
+7. The only loop is `while`. No `for`, `do`, `switch`, `goto`, `++`, `--`, `?:`, comma operator.
+   (`T.select(a, b, condition)` exists but evaluates BOTH `a` and `b`; see Built-in functions.)
+8. Statements are: declaration, assignment, call, `if`, `while`, `break`, `continue`,
+   `return`, block. Assignment is not an expression (`a = b = 0`, `if (a = b)` are errors). An
+   expression alone is not a statement. One variable per declaration. No empty statement `;`.
+9. Compound assignment exists: `+= -= *= /= %= &= |= ^= <<= >>=`.
+10. Member access is always `.`, also through a pointer (`p.x`, no `->`). Exactly one pointer
+    level is followed: for `P** pp` write `(*pp).x`.
+11. `size(T)` takes a TYPE (`size(u32)`, `size(Particle)`, `size(f32[4])`), result `u32`.
+12. Comments are `//` only. No preprocessor. No `typedef`, `enum`, `union`, bit-fields,
+    `static`, `extern`, `const` variables, varargs, overloading, closures. Function pointers
+    exist as named function types (section "Function types").
+13. Names. A local is visible from the end of its declaration to the end of its block. A name
+    cannot be declared while a parameter or a local of the SAME or an ENCLOSING block with that
+    name is visible (no shadowing of locals: B0401). Blocks NEXT to each other may reuse a name:
+    `{ i32 i = 0; … } { i32 i = 0; … }` is fine, also two `while` bodies or `if`/`else` bodies; but
+    `i32 i = 0; while … ; i32 i = 0;` in ONE block is an error (assign `i = 0;` instead). A local
+    or parameter MAY have the name of a function, global, constant or import of the file and
+    hides it in its scope (`u32 length = length(x);` still calls the function); it may NOT have
+    the name of a struct or function type (B0410). Reserved (not usable as variable/function
+    names): `true false null size cast slice unreachable memory void` and all type names.
+    Keywords: `if else while break continue return struct const import export`. `function`,
+    `inline` and `uninitialized` are not reserved: `function result Name(…);` at top level is
+    a function type, `inline i32 f(…) { … }` at top level is a function expanded at every
+    call, `u8[4096] buffer = uninitialized;` is a local array (or local struct) without the
+    zero fill.
+14. Top-level declarations can be in any order (no prototypes). Functions cannot be nested.
+    `const` only at top level.
+15. Locals without an initial value are zero. Globals are zero or a constant expression.
+16. Parameters are ordinary locals and can be assigned (`count -= 1;`).
+17. A constant expression is: literals, `const` names, `size(T)`, `cast`, and every operator
+    on those (`const u32 CLEAR = ~(MASK << SHIFT);` is fine). A call is never constant, not
+    even `u32.min(1, 2)` or `f32.sqrt(2.0)` (B0222). A `const` can be an array length.
+
+## Program skeleton
+
+```bokki run
+import heap "heap.bokki";            // a standard module (built into the compiler)
+
+const u32 CAPACITY = 64;             // compile-time constant: integer, real or "string" (u8[])
+const f32 GRAVITY = -9.81;
+
+struct Particle {                    // no ';' after '}'
+    f32 x;
+    f32 y;
+    f32 speedY;
+    u8  alive;                       // small integers only in memory
+}
+
+Particle[CAPACITY] particles;        // global array: zero-initialised, lives in linear memory
+u32 liveCount = 0;                   // global scalar
+i32[4] steps = {1, 2, 4, 8};         // list initialiser: global arrays of numbers/pointers only
+
+f32 clampLow(f32 value, f32 low) {   // private function
+    if (value < low) {
+        return low;
+    }
+    return value;
+}
+
+export u32 spawn(f32 x, f32 y) {     // 'export' in the entry file = WebAssembly export
+    if (liveCount == CAPACITY) {
+        return liveCount;
+    }
+    Particle* particle = &particles[liveCount];
+    particle.x = x;
+    particle.y = y;
+    particle.speedY = 0.0;
+    particle.alive = 1;
+    liveCount += 1;
+    return liveCount;
+}
+
+export void update(f32 seconds) {
+    u32 index = 0;
+    while (index < liveCount) {
+        Particle* particle = &particles[index];
+        if (particle.alive != 0) {                    // u8 reads as u32; the literal adapts
+            particle.speedY += GRAVITY * seconds;
+            particle.y = clampLow(particle.y + particle.speedY * seconds, 0.0);
+        }
+        index += 1;
+    }
+}
+
+export f32 heightOf(u32 index) {
+    return particles[index].y;
+}
+
+export f32* makeBuffer(u32 count) {                   // heap memory for the host to fill
+    return cast(f32*, heap.allocate(count * size(f32), 4));
+}
+
+export f32 mean(f32* values, u32 count) {
+    f32 total = 0.0;
+    u32 index = 0;
+    while (index < count) {
+        total += values[index];
+        index += 1;
+    }
+    return total / cast(f32, count);                  // u32 -> f32 needs a cast
+}
+```
+
+```js check
+assert.strictEqual(exports.spawn(0, 10), 1);
+exports.update(1);
+assert.ok(Math.abs(exports.heightOf(0) - 0.19) < 1e-5);
+const address = exports.makeBuffer(4) >>> 0;                         // pointers arrive signed
+new Float32Array(exports.memory.buffer, address, 4).set([1, 2, 3, 6]);   // create views AFTER allocating
+assert.strictEqual(exports.mean(address, 4), 3);
+```
+
+## Types
+
+| Type | Size | Notes |
+| --- | --- | --- |
+| `i32 u32 i64 u64 f32 f64` | 4 4 8 8 4 8 | value types |
+| `i8 u8 i16 u16` | 1 1 2 2 | memory only. Read → `i32` (i8, i16) or `u32` (u8, u16). Write takes that 32-bit type and stores the low bits. A CONSTANT written to one must lie in −128…255 (8-bit) or −32768…65535 (16-bit), else B0208: `*p = -1;` and `*p = 255;` are fine, `*p = 300;` is an error. Narrow a value with `& 0xFF`, not with cast |
+| `T*` | 4 | `*p`, `p[i]`, `p + n`, `p - n` (n is `i32`/`u32`, scaled by `size(T)`; pointer first). No `p - q`: `(cast(u32, q) - cast(u32, p)) / size(T)`. Compare with `== != < …` (same type). `null` is address 0 |
+| `T[]` slice | 8 | (address, length). `s.address` (`T*`), `s.length` (`u32`), `s[i]`, `slice(pointer, count)`. Passing copies the pair, not the elements. No `==` |
+| `T[N]` array | N×T | globals, locals (on the stack, zeroed), fields. N is a constant expression ≥ 1. One pair of brackets only (no 2-D arrays: `grid[row * WIDTH + column]`). The array name is a `T*`; no `&array`; no whole-array assignment; not a parameter or result |
+| `struct` | C layout | fields in order, each aligned to its size, total rounded to the largest alignment. `=` copies. No `==`. No initialiser |
+| vectors | 16 | `v128 i8x16 u8x16 i16x8 u16x8 i32x4 u32x4 f32x4 i64x2 u64x2 f64x2` (WebAssembly SIMD) |
+| function type | 4 | `function i32 Binary(i32 a, i32 b);` declares the type `Binary`; values are function names or `null`; see "Function types" |
+| `void` | – | only a function result. `f()` not `f(void)` |
+
+A struct can hold a pointer to its own type (`struct Node { i32 value; Node* next; }`). A
+global pointer is declared `Node* head;` (starts as `null`; `= null` may be written).
+Alignment equals size for scalars and pointers; vectors are aligned to 16. A
+single global struct is declared like any variable (`Machine machine;`, zero at start) and
+used as `machine.top` or through `&machine`. `=` copies the fields of a struct (padding bytes
+are unspecified: use `memory.copy` when the raw bytes matter).
+
+A struct with no array field (directly or nested) is a VALUE struct: it can be a parameter and
+a result, and is built with `Name.make(field1, field2, …)`. A struct with an array field is
+passed by pointer. `&x` gives the address of a variable, field or element.
+
+## Literals
+
+- `42`, `0xFF`, `0b1010`, `1.5`, `2.0e-3`, `'A'` (code point as integer), `"text"` (`u8[]`,
+  UTF-8, NOT zero-terminated, `.length` in bytes; write `"abc\0"` when a zero is needed).
+- No suffixes (`1u`, `1.0f`, `1L` are errors), no octal, no `1e3` or `.5` (write `1.0e3`, `0.5`).
+- Escapes: `\n \t \r \0 \a \b \f \v \\ \" \' \xHH \u{HHHH}`.
+- A literal takes the type the context expects (declared type, parameter, return type, the
+  other operand, the target of `cast`). With no context: integer → `i32`, real → `f64`.
+- An integer literal can be a real (`f32 x = 3;`, `x * 2`). A real literal cannot be an integer
+  (`count * 0.5` with integer `count` is error B0209: write `cast(f32, count) * 0.5`).
+- The value must fit: `u32 x = -1;` and `i32 x = 0xFFFFFFFF;` are errors (`~0`, `0 - 1` or
+  `cast(u32, …)` instead). `i32 x = -2147483648;` is fine.
+- An expression of only literals is typed as a whole: `f64 x = 7 / 2;` is 3.5 (not 3 as in C).
+- "The other operand" includes shifts, `~` and 64-bit operands: with `u32 n`, `u32 x`, `i64 w`:
+  `1 << n` is `u32`, `x & ~3` is `u32`, `w >> 16` and `w * 65536` are `i64`. `~x` has the type
+  of `x`. A character literal adapts the same way: `u32 c = 'a';`, `if (c == '\n')`.
+- Character literals with escapes: `'"'`, `'\''`, `'\\'`, `'\n'`, `'\0'`.
+- There are no `\a \b \f \v` escapes: write `7 8 12 11` or `'\x07'`.
+- A string constant: `const u8[] DIGITS = "0123456789abcdef";` then `DIGITS[i]` (a `u32`) and
+  `DIGITS.length`.
+- A string literal is a `u8[]`, not a `u8*`: use `"abc".address` for a pointer.
+
+## Operators (C precedence, all left-associative)
+
+postfix `f(x) a[i] a.b` > prefix `- ! ~ * &` > `* / %` > `+ -` > `<< >>` > `< <= > >=` >
+`== !=` > `&` > `^` > `|` > `&&` > `||`. As in C, write `(flags & 1) == 0` with parentheses.
+
+- `+ - *`: integers wrap. `/ %` on integers TRAP on zero; smallest-signed `/ -1` traps
+  (`% -1` gives 0, no trap).
+  `%` is integer only (reals: `math.fmod`). Shifts take the count modulo 32/64; both operands
+  have the same type (`u64 << u32` is an error: `x << cast(u64, n)`).
+- Prefix `-` is not defined for `u32`/`u64` (write `0 - x`). `!` takes an `i32` only.
+- Real comparisons follow IEEE 754: every comparison with NaN is 0 except `!=` (`x != x`
+  tests for NaN). Pointer comparisons are unsigned.
+- `&& ||` short-circuit, operands `i32`. Evaluation order is always left to right; arguments
+  left to right; in an assignment the target's address first, then the value.
+- `x & 1 == 0` parses as `x & (1 == 0)` (as in C). For an `i32 x` this compiles, is always 0,
+  and gets the WARNING B0602 (the build still succeeds: read the warnings). Always parenthesize
+  `&`, `|`, `^` next to a comparison.
+- Integer min/max: `i32.min(a, b)` … (below). Integer abs: `i32.abs(x)`, `i64.abs(x)` (no
+  branch; abs of the smallest value is that value).
+  Reals: `f32.abs/min/max`.
+- Real arithmetic is exactly what is written: every `f32` operation rounds to `f32`, every
+  `f64` one to `f64`; nothing is fused (no FMA), reordered or computed in higher precision.
+- An index (`a[i]`, `p[i]`, `s[i]`) is an `i32` or a `u32`; `p[-1]` is the element before.
+  Pointers take compound assignment: `p += 1;` `p -= n;`. Loads and stores of every type work
+  at any address (no alignment requirement), also through `u8**` or `cast(u32*, bytePointer)`.
+- `&` works on globals, locals, fields and elements: the C idiom `Node** link = &head;`
+  `*link = node;` `link = &(*link).next;` ports as written.
+
+## cast(T, value) — the only conversion
+
+| From → to | Result |
+| --- | --- |
+| `i32`↔`u32`, `i64`↔`u64` | same bits |
+| 32 → 64 bit integer | sign-extends from `i32`, zero-extends from `u32` |
+| 64 → 32 bit integer | low 32 bits |
+| integer → real | signed or unsigned by the source type |
+| real → integer | truncates toward zero, SATURATES (no trap), NaN → 0 |
+| `f32`↔`f64` | value conversion |
+| pointer ↔ pointer, pointer ↔ `u32` | same address (only `u32`, not `i32`) |
+
+Nothing converts to `i8 u8 i16 u16`. Bits of a real: `u32.reinterpret(f)`,
+`f32.reinterpret(bits)`, `u64.reinterpret(d)`, `f64.reinterpret(bits)` (also `i32`/`i64`).
+
+## Built-in functions (complete)
+
+- `size(T)`, `cast(T, x)`, `slice(pointer, u32 count)`, `unreachable()` (trap),
+  `Struct.make(fields…)`.
+- Integers, `T` in `i32 u32 i64 u64`: `T.clz(x)` `T.ctz(x)` `T.popcnt(x)` `T.rotl(x, n)`
+  `T.rotr(x, n)` `T.min(a, b)` `T.max(a, b)` (all operands and the result are `T`; clz/ctz of 0
+  is the bit width; min/max compare signed for `i32 i64`, unsigned for `u32 u64`).
+  `i32.abs(x)` `i64.abs(x)` (signed types only).
+- `T.select(whenTrue, whenFalse, condition)`, `T` in `i32 u32 i64 u64 f32 f64`; the condition is
+  an `i32` and comes LAST. It is NOT `?:`: all three operands are always evaluated (no short
+  circuit). Use it only when both values are cheap and safe; use `if`/`else` when one side
+  may trap (division, null pointer read) or has an effect.
+- Reals, `T` in `f32 f64`: `T.abs(x)` `T.neg(x)` `T.sqrt(x)` `T.ceil(x)` `T.floor(x)`
+  `T.trunc(x)` `T.nearest(x)` (ties to even, not C `round`) `T.min(a, b)` `T.max(a, b)`
+  `T.copysign(x, sign)`.
+- `T.reinterpret(x)`: `f32`↔`i32`/`u32`, `f64`↔`i64`/`u64`.
+- Memory: `memory.size()` → `u32` pages; `memory.grow(u32 pages)` → `i32` old size or −1;
+  `memory.copy(to, from, u32 bytes)` (overlap safe, any pointer types);
+  `memory.fill(to, u32 byteValue, u32 bytes)`; `memory.heap()` → `u8*` first free address.
+- No `sin cos tan exp log pow fmod …` built-ins: import `math.bokki` (f32) or `math64.bokki`
+  (f64). No `i32.abs`, no `T.clamp` (`T.max(low, T.min(x, high))`), no `f32.round`.
+- Vector built-ins: next section.
+
+## Vectors (SIMD)
+
+Lane types: `i8x16 u8x16 i16x8 u16x8 i32x4 u32x4 f32x4 i64x2 u64x2 f64x2`; `v128` is untyped.
+`E` is the element type in memory (`u8` for `u8x16`); a lane read is `i32`/`u32` for 8/16-bit
+lanes. Vectors cannot be parameters/results of exported or host functions (pass a pointer),
+cannot be constants, and global vectors start as zero.
+
+- Operators (both operands the same lane type): `+ -` all; `*` all but 8-bit; `/` reals;
+  `& | ^ ~` integers; `<< >>` integers with a `u32` scalar count; prefix `-` signed and reals;
+  `== !=` all; `< <= > >=` all but `u64x2`. Comparisons give a mask of the signed integer lane
+  type of the same shape (`f32x4` → `i32x4`), −1 for true.
+- Lanes: `v[2]` reads, `v[2] = x;` writes; the index is a constant. Computed lane number:
+  `T.lane(v, index)` (index `i32`/`u32`, taken modulo the lane count).
+- Vectors ARE allowed as locals, globals, fields, array elements, and as parameters and
+  results of functions that are not exported.
+- A scalar never mixes with a vector: `v * f32x4.splat(s)`.
+- Make/load/store: `T.splat(x)`, `T.make(lane0, lane1, …)`, `T.load(E* p)`, `T.store(E* p, v)`
+  (unaligned is fine), `T.load_splat(E* p)`, `T.load_zero(E* p)` (32/64-bit lanes),
+  `T.load_lane(E* p, v, n)`, `T.store_lane(E* p, v, n)`, `i16x8.load8x8(i8* p)`,
+  `i32x4.load16x4(i16* p)`, `i64x2.load32x2(i32* p)` (and the `u` forms),
+  `T.shuffle(a, b, n0, n1, …)` (constant lane numbers, lanes of `a` then of `b`),
+  `v128.load(p)`, `v128.store(p, v)`.
+- Convert: `cast(f32x4, i32x4 or u32x4)`, `cast(i32x4 or u32x4, f32x4)` (saturating),
+  `cast` between `v128` and a lane type or between same-shape signed/unsigned (bits);
+  `T.reinterpret(anyVector)` (bits); `f64x2.convert_low(i32x4|u32x4)`,
+  `f64x2.promote_low(f32x4)`, `f32x4.demote_zero(f64x2)`, `i32x4|u32x4.trunc_sat_zero(f64x2)`.
+- Reduce/select: `v128.any_true(v)` → `i32`, `T.all_true(v)` → `i32` (integer lanes),
+  `T.bitmask(v)` → `u32` (integer lanes), `v128.bitselect(a, b, mask)`, `v128.andnot(a, b)`.
+  Every lane type: `T.reduce_add(v)` (sum of the lanes; 8/16-bit lanes widened so it is
+  exact; `f32x4` adds `(v[0]+v[1]) + (v[2]+v[3])`), `T.reduce_min(v)`, `T.reduce_max(v)` —
+  results have the lane-read type. `T.select(whenTrue, whenFalse, mask)` picks per lane by a
+  comparison mask: `f32x4.select(low, v, v < low)`. First lane where a comparison holds:
+  `u32.ctz(T.bitmask(mask))` (32 when none).
+- Lane-wise: `abs neg` (signed integer and real lanes); `sqrt ceil floor trunc nearest pmin
+  pmax` (real lanes); `min max` (all but 64-bit integer lanes); `add_sat sub_sat` (8/16-bit);
+  `avgr` (`u8x16 u16x8`); `popcnt swizzle` (`i8x16 u8x16`); `q15mulr_sat` (`i16x8`);
+  `i32x4.dot(i16x8, i16x8)`; `T.extend_low(half) T.extend_high(half)`,
+  `T.extmul_low(half, half) T.extmul_high(half, half)` (16/32/64-bit integer lanes, argument of
+  half the lane width and the same sign); `T.extadd_pairwise(half)` (16/32-bit);
+  `T.narrow(a, b)` (8/16-bit result from signed lanes of double width).
+- Speed: on x86 `f32x4.min/max` (`f64x2` too) are several instructions because they propagate
+  NaN; `pmin/pmax` are one. In hot code where NaN handling does not matter prefer
+  `pmin`/`pmax` (2× measured on a ray–box test). Clamp:
+  `f32x4.pmin(f32x4.pmax(v, low), high)`. The compiler never swaps the two forms.
+- With `--feature relaxed-simd` only: `relaxed_madd relaxed_nmadd relaxed_min relaxed_max`
+  (`f32x4 f64x2`), `relaxed_laneselect` (all), `relaxed_swizzle` (`i8x16 u8x16`),
+  `relaxed_trunc(f32x4)`, `relaxed_trunc_zero(f64x2)` (`i32x4 u32x4`), `i16x8.relaxed_q15mulr`,
+  `i16x8.relaxed_dot(i8x16, i8x16)`, `i32x4.relaxed_dot_add(i8x16, i8x16, i32x4)`.
+
+```bokki
+f32 dot(f32* left, f32* right, u32 count) {
+    f32x4 sum = f32x4.splat(0.0);
+    u32 index = 0;
+    while (index + 4 <= count) {
+        sum += f32x4.load(left + index) * f32x4.load(right + index);
+        index += 4;
+    }
+    f32 total = sum[0] + sum[1] + sum[2] + sum[3];
+    while (index < count) {
+        total += left[index] * right[index];
+        index += 1;
+    }
+    return total;
+}
+
+export f32 dotOf(f32* left, f32* right, u32 count) {
+    return dot(left, right, count);
+}
+```
+
+## Function types (function pointers, callbacks)
+
+```bokki run
+function i32 Binary(i32 left, i32 right);     // a TYPE: 'function', result, Name, parameters, ';' — no body
+function void Visitor(u8* context, u32 index);
+
+struct Operation {                            // a function value in a field (4 bytes)
+    Binary apply;
+    i32 identity;
+}
+
+i32 add(i32 left, i32 right) { return left + right; }
+i32 multiply(i32 left, i32 right) { return left * right; }
+
+Binary[3] table = { add, multiply };          // global list of function names; table[2] is null
+Binary current = add;                         // global function value
+
+i32 fold(i32* values, u32 count, Operation operation) {      // callback inside a value struct
+    i32 total = operation.identity;
+    u32 index = 0;
+    while (index < count) {
+        total = operation.apply(total, values[index]);       // call through a field
+        index += 1;
+    }
+    return total;
+}
+
+i32[4] numbers = {1, 2, 3, 4};
+
+export i32 foldBy(u32 which) {
+    if (which >= 3 || table[which] == null) {                // check index and null yourself
+        return -1;
+    }
+    return fold(numbers, 4, Operation.make(table[which], cast(i32, which)));
+}
+export i32 apply(Binary operation, i32 left, i32 right) { return operation(left, right); }
+export Binary adder() { return add; }                        // the bare name is the value: no '&'
+export i32 isCurrent(Binary operation) { return operation == current; }
+```
+
+```js check
+assert.strictEqual(exports.foldBy(0), 10);
+assert.strictEqual(exports.foldBy(1), 24);
+assert.strictEqual(exports.foldBy(2), -1);
+const adder = exports.adder();                               // a number: index into exports.table
+assert.strictEqual(exports.apply(adder, 2, 3), 5);
+assert.strictEqual(exports.table.get(adder)(2, 3), 5);       // callable from JavaScript
+assert.strictEqual(exports.isCurrent(adder), 1);
+assert.throws(() => exports.apply(0, 2, 3), WebAssembly.RuntimeError);   // calling null traps
+```
+
+- Declare: `function result Name(type name, …);` at top level (`export function …` to share
+  with importers: `module.Name`). There is no anonymous form: a C `int (*f)(int)` needs a named
+  type. Usable for locals, parameters, results, globals, fields, array/slice elements, pointer
+  targets; not for `const`.
+- Value: the bare name of a function (also `alias.function` of an import, including HOST
+  functions) where that function type is expected, or `cast(Name, function)`. The function must
+  have EXACTLY the type's parameter and result types (B0233) — no `i32`/`u32` or pointer-type
+  leeway: a comparator for `function i32 Compare(u8* a, u8* b);` takes `u8*` and casts inside.
+- Types are nominal: two function types with equal signatures differ; `cast(Other, value)`.
+  `cast(u32, value)` / `cast(Name, number)` convert to/from the table index.
+- `null` is a value of every function type (the default). Only `==` and `!=` exist; a function
+  value is not a condition (`if (callback != null)`).
+- Call: `value(args)` where value is any expression: `f(x)`, `table[i](x)`, `object.field(x)`,
+  `choose()(x)`. No methods: `object.field(object, x)` passes the object explicitly.
+- Traps at run time: calling `null`; calling through a type the function does not have (after
+  a cast). A function type may name itself (`function State State(u32 c);`: a state that
+  returns the next state). A call can be a statement (`callback(x);`); `state = state(c);` and `if (state == idle)`
+  (comparison with a bare function name) work. A host import is a
+  value like any function: `Notify n = host.notify;`. Calls through values are never inlined (in hot loops with a few fixed targets an
+  `if` chain of direct calls is faster).
+- Host: a module that uses function values exports `table` next to `memory`; a function-type
+  parameter/result is a Number (index, 0 = null); `exports.table.get(index)` is callable. The
+  host cannot add functions; give it a bokki function, or import a host function and use
+  `alias.name` as the value.
+
+## Memory
+
+Layout from address 0: 16 guard bytes (so `null` points at nothing — but `*null` does NOT trap,
+it reads zeros) | stack up to `--stack-size` (default 65536; local arrays, structs with array
+fields, and variables whose address is taken) | static data from 65536 (strings, global
+arrays/structs) | heap from `memory.heap()` to the end of memory.
+
+- A global array of 16 bytes or more ALWAYS starts at a multiple of 16 (`u8[1024] buffer;` is
+  ready for aligned vector code and typed arrays); `allocator.allocate` returns multiples of
+  16 too. A shorter global array, a struct field and a local array are aligned only to their
+  element type.
+- Returning a pointer or slice into a local (`return &local;`, `return localArray;`,
+  `return slice(localArray, n);`) is the error B0234: the frame is gone after the return.
+- Give the host a buffer: `u8[4096] input;` `export u8* inputBuffer() { return input; }` (the
+  array name is the pointer). A global array without a list is zero and adds nothing to the
+  file size, even at megabytes. Small-integer arrays take lists: `u8[3] t = {1, 2, 255};`.
+- A pointer/slice to a LOCAL array dies when the function returns (not detected): never
+  return it or keep it in a global.
+- `u8[4096] scratch = uninitialized;` (locals only) skips the zero fill of a large local
+  array; read only what you wrote.
+
+- Initial memory is the smallest number of 64 KiB pages that fits the stack and static data.
+  With no static data the heap is EMPTY (memory.heap() == end of memory) until memory grows:
+  use an allocator module (both grow the memory), a global array as a buffer, or
+  `--memory-pages`. Never write at `memory.heap()` directly when an allocator module is used.
+- `allocator.allocate(byteCount)` → `u8*` at a multiple of 16 (null on failure; contents
+  NOT cleared), `allocator.release(block)` (`null` allowed), `allocator.resize(block,
+  byteCount)` (`resize(null, n)` allocates; on failure returns null and keeps the old block;
+  always continue with the returned address): malloc/free/realloc.
+  `allocator.allocateZeroed(n)` and `allocator.allocateArray(count, elementBytes)` return
+  zeroed memory (calloc).
+- `heap.allocate(byteCount, alignment)` → `u8*` (null on failure); `heap.reset()` frees
+  everything of `heap` at once (an arena: cheapest when all blocks die together). After a
+  reset the same addresses are handed out again and hold the old bytes (not cleared).
+- Stack overflow in functions with stack data always traps. Array indexes and pointers are
+  NOT bounds-checked; an access traps only when it is outside the whole memory.
+- A trap does not give stack frames back. A module with stack data exports the global
+  `stack_pointer`: the host saves `exports.stack_pointer.value` before a call and writes it
+  back in `catch`; or it discards the instance and makes a new one.
+- A value stored into a `u8`/`u16` place keeps its low bits: `bytes[i] = value;` needs no
+  mask for a computed value (only a CONSTANT out of range is B0208).
+
+## Modules and the host
+
+```bokki run
+import text "text.bokki";                 // another .bokki file or a standard module: name.member
+
+import console "env" {                    // host functions: WebAssembly import module "env"
+    void log(u8[] message);               // a slice is passed as (address, length)
+    f64 now();
+}
+
+export u32 greet(u8[] name) {
+    if (text.startsWith(name, "bok")) {
+        console.log("hello");
+    }
+    return name.length;
+}
+```
+
+```js imports
+{ env: { log: (address, length) => { globalThis.logged = [address, length]; }, now: () => Date.now() } }
+```
+
+```js check
+const bytes8 = new Uint8Array(exports.memory.buffer);
+const name = new TextEncoder().encode('bokki');
+const address = 32;                                   // inside the stack region, unused while no call is running
+bytes8.set(name, address);
+assert.strictEqual(exports.greet(address, name.length), 5);
+const [at, length] = globalThis.logged;
+assert.strictEqual(new TextDecoder().decode(bytes8.subarray(at, at + length)), 'hello');
+```
+
+- `import name "file.bokki";` — lookup: folder of the importing file, then `--library`
+  folders, then the built-in standard modules. Only `export`ed declarations are visible:
+  `name.function(…)`, `name.CONSTANT`, `name.variable`, `name.Struct`.
+- A file never imports itself first: in a user file `bytes.bokki`, `import bytes "bytes.bokki";`
+  is the standard module.
+- Everything compiles into ONE wasm module. Its exports are `memory`, `table` (only when
+  function values are used), `stack_pointer` (only when a function has stack data) and the
+  `export` functions of the entry file (which cannot be named `table`/`stack_pointer` then: B0411). Unused functions, globals and host imports are not emitted.
+- At the boundary: `i32` → Number; `u32` and pointers → Number, results arrive SIGNED
+  (`value >>> 0`); `i64 u64` → BigInt; `f32 f64` → Number; a slice parameter is two arguments
+  `(address, length)`, a slice result is an array `[address, length]`; a value struct is one
+  argument per field / an array result; a function type is a Number (index into
+  `exports.table`); vectors cannot cross (error B0229).
+- JavaScript: `const { instance } = await WebAssembly.instantiate(bytes, { env: { … } });`
+  then `instance.exports.fn(…)`. Typed-array views over `exports.memory.buffer` become invalid
+  when the memory grows (any call that allocates): create views after the call, never cache.
+- Strings in: `TextEncoder().encode(s)` → copy into memory at an address from an exported
+  allocator → pass `(address, length)`. Strings out: return a `u8[]` and decode
+  `new Uint8Array(memory.buffer, address, length)` with `TextDecoder`.
+- Required engine features: bulk memory, saturating float-to-int, multi-value (all baseline in
+  current browsers and Node); SIMD only when vector types are used.
+
+## Standard library (import by file name; every prototype)
+
+`heap` bump allocator (arena). `allocator` general allocator with release (malloc/free).
+`pages` is the low-level owner of the memory above `memory.heap()` that both use (rarely
+needed directly). `bytes` raw memory (memcmp/memchr family; `…Vector` are SIMD versions).
+`text` works on `u8[]`; functions that produce text write into a caller `buffer` and return the
+written part (empty slice when the buffer is too short); searches return a position or −1;
+`Parsed….length` is the number of bytes read, 0 = not a number. `sort` sorts ascending in
+place; `…ByKey` moves a `u32` payload with each key; binary searches return the first position
+whose element is not less than the target. `random` is PCG32 (seedable, not cryptographic);
+`random…()` use a shared generator. `math` is `f32`, `math64` is `f64`, same names; results are
+identical on every engine.
+
+<!-- library:start -->
+```text
+allocator.bokki
+  u8* allocate(u32 byteCount)
+  u8* allocateZeroed(u32 byteCount)
+  u8* allocateArray(u32 count, u32 elementBytes)
+  u8* allocateAligned(u32 byteCount, u32 alignment)
+  void release(u8* block)
+  u8* resize(u8* block, u32 byteCount)
+  u32 usableSize(u8* block)
+  u32 bytesInUse()
+  u32 bytesReserved()
+  i32 check()
+heap.bokki
+  u8* allocate(u32 byteCount, u32 alignment)
+  void reset()
+pages.bokki
+  u8* end()
+  i32 extend(u8* from, u64 byteCount)
+bytes.bokki
+  u32 mismatch(u8* left, u8* right, u32 count)
+  i32 equal(u8* left, u8* right, u32 count)
+  i32 compare(u8* left, u8* right, u32 count)
+  i32 find(u8* start, u32 value, u32 count)
+  i32 findLast(u8* start, u32 value, u32 count)
+  u32 countByte(u8* start, u32 value, u32 count)
+  void swap(u8* left, u8* right, u32 count)
+  void reverse(u8* start, u32 count)
+  void fillU16(u16* target, u32 value, u32 count)
+  void fillU32(u32* target, u32 value, u32 count)
+  void fillU64(u64* target, u64 value, u32 count)
+  void fillF32(f32* target, f32 value, u32 count)
+  void fillF64(f64* target, f64 value, u32 count)
+  u32 mismatchVector(u8* left, u8* right, u32 count)
+  i32 equalVector(u8* left, u8* right, u32 count)
+  i32 compareVector(u8* left, u8* right, u32 count)
+  i32 findVector(u8* start, u32 value, u32 count)
+  i32 findLastVector(u8* start, u32 value, u32 count)
+  u32 countByteVector(u8* start, u32 value, u32 count)
+text.bokki
+  i32 equal(u8[] left, u8[] right)
+  i32 compare(u8[] left, u8[] right)
+  i32 startsWith(u8[] text, u8[] prefix)
+  i32 endsWith(u8[] text, u8[] suffix)
+  i32 findByte(u8[] text, u32 value)
+  i32 find(u8[] text, u8[] pattern)
+  i32 findLast(u8[] text, u8[] pattern)
+  ParsedUnsigned parseUnsigned(u8[] text)
+  ParsedInteger parseInteger(u8[] text)
+  u8[] formatUnsigned(u64 value, u8[] buffer)
+  u8[] formatInteger(i64 value, u8[] buffer)
+  u8[] formatReal(f64 value, u8[] buffer)
+  u8[] formatReal32(f32 value, u8[] buffer)
+  ParsedReal parseReal(u8[] text)
+  ParsedReal32 parseReal32(u8[] text)
+  u8[] copy(u8[] source, u8[] buffer)
+  u8[] concatenate(u8[] left, u8[] right, u8[] buffer)
+  u32 zeroTerminatedLength(u8* pointer)
+  u8[] fromZeroTerminated(u8* pointer)
+  u8* toZeroTerminated(u8[] text, u8[] buffer)
+  i32 isDigit(u32 character)
+  i32 isLetter(u32 character)
+  i32 isWhiteSpace(u32 character)
+  u8[] toLowerCase(u8[] text, u8[] buffer)
+  u8[] toUpperCase(u8[] text, u8[] buffer)
+  i32 equalIgnoringCase(u8[] left, u8[] right)
+  u8[] trimStart(u8[] text)
+  u8[] trimEnd(u8[] text)
+  u8[] trim(u8[] text)
+  i32 findByteFrom(u8[] text, u32 value, u32 start)
+  i32 findFrom(u8[] text, u8[] pattern, u32 start)
+  u32 countOccurrences(u8[] text, u8[] pattern)
+  u8[] replace(u8[] text, u8[] pattern, u8[] replacement, u8[] buffer)
+  Token nextToken(u8[] text, u32 start, u32 separator)
+  Token nextTokenBy(u8[] text, u32 start, u8[] separator)
+  CodePoint decodeCodePoint(u8[] text, u32 position)
+  u32 codePointCount(u8[] text)
+  i32 isValidUtf8(u8[] text)
+  u8[] encodeCodePoint(u32 codePoint, u8[] buffer)
+  u8[] formatHexadecimal(u64 value, u8[] buffer)
+  u8[] formatHexadecimalPadded(u64 value, u32 digitCount, u8[] buffer)
+  ParsedUnsigned parseHexadecimal(u8[] text)
+sort.bokki
+  void sortI32(i32* values, u32 count)
+  void sortU32(u32* values, u32 count)
+  void sortF32(f32* values, u32 count)
+  void sortI64(i64* values, u32 count)
+  void sortU64(u64* values, u32 count)
+  void sortF64(f64* values, u32 count)
+  void sortU32ByKey(u32* keys, u32* payload, u32 count)
+  void sortByKeyF32(f32* keys, u32* payload, u32 count)
+  void radixSortU32(u32* values, u32* scratch, u32 count)
+  void radixSortU32ByKey(u32* keys, u32* payload, u32* scratchKeys, u32* scratchPayload, u32 count)
+  void radixSortByKeyF32(f32* keys, u32* payload, f32* scratchKeys, u32* scratchPayload, u32 count)
+  u32 binarySearchI32(i32* values, u32 count, i32 target)
+  u32 binarySearchU32(u32* values, u32 count, u32 target)
+  u32 binarySearchI64(i64* values, u32 count, i64 target)
+  u32 binarySearchU64(u64* values, u32 count, u64 target)
+  u32 binarySearchF32(f32* values, u32 count, f32 target)
+  u32 binarySearchF64(f64* values, u32 count, f64 target)
+random.bokki
+  void seed(Generator* generator, u64 initialState, u64 sequence)
+  u32 nextU32(Generator* generator)
+  u64 nextU64(Generator* generator)
+  f32 nextFloat(Generator* generator)
+  f64 nextDouble(Generator* generator)
+  u32 nextBelow(Generator* generator, u32 bound)
+  i32 nextBetween(Generator* generator, i32 low, i32 high)
+  f64 nextGaussian(Generator* generator)
+  f32 nextGaussianFloat(Generator* generator)
+  void shuffleU32(Generator* generator, u32* values, u32 count)
+  Generator* shared()
+  void seedShared(u64 initialState)
+  u32 randomU32()
+  u64 randomU64()
+  f32 randomFloat()
+  f64 randomDouble()
+  u32 randomBelow(u32 bound)
+  i32 randomBetween(i32 low, i32 high)
+  f64 randomGaussian()
+  f32 randomGaussianFloat()
+math.bokki
+  f32 sin(f32 x)
+  f32 cos(f32 x)
+  f32 tan(f32 x)
+  f32 asin(f32 x)
+  f32 acos(f32 x)
+  f32 atan(f32 x)
+  f32 atan2(f32 y, f32 x)
+  f32 exp(f32 x)
+  f32 log(f32 x)
+  f32 pow(f32 x, f32 y)
+  f32 fmod(f32 x, f32 y)
+  f32 remainder(f32 x, f32 y)
+  f32 cbrt(f32 x)
+  f32 exp2(f32 x)
+  f32 expm1(f32 x)
+  f32 log2(f32 x)
+  f32 log10(f32 x)
+  f32 log1p(f32 x)
+  f32 sinh(f32 x)
+  f32 cosh(f32 x)
+  f32 tanh(f32 x)
+  f32 asinh(f32 x)
+  f32 acosh(f32 x)
+  f32 atanh(f32 x)
+  f32 hypot(f32 x, f32 y)
+  f32 powi(f32 x, i32 n)
+math64.bokki
+  f64 sin(f64 x)
+  f64 cos(f64 x)
+  f64 tan(f64 x)
+  f64 asin(f64 x)
+  f64 acos(f64 x)
+  f64 atan(f64 x)
+  f64 atan2(f64 y, f64 x)
+  f64 exp(f64 x)
+  f64 log(f64 x)
+  f64 pow(f64 x, f64 y)
+  f64 fmod(f64 x, f64 y)
+  f64 remainder(f64 x, f64 y)
+  f64 cbrt(f64 x)
+  f64 exp2(f64 x)
+  f64 expm1(f64 x)
+  f64 log2(f64 x)
+  f64 log10(f64 x)
+  f64 log1p(f64 x)
+  f64 sinh(f64 x)
+  f64 cosh(f64 x)
+  f64 tanh(f64 x)
+  f64 asinh(f64 x)
+  f64 acosh(f64 x)
+  f64 atanh(f64 x)
+  f64 hypot(f64 x, f64 y)
+  f64 powi(f64 x, i32 n)
+```
+<!-- library:end -->
+
+Behaviour worth knowing (details: standard-library.md): the `text.parse…` functions read a
+prefix and return `length` = bytes read, 0 when there is no number or it does not fit
+(`parseInteger`: optional `+`/`-` then decimal digits, range of `i64`). `text.isValidUtf8` is 1
+only for well-formed UTF-8 (no overlong forms, no surrogates). `text.codePointCount` counts
+every byte that is not part of a well-formed sequence as one.
+
+Structs: `text.ParsedInteger { i64 value; u32 length; }`, `text.ParsedUnsigned { u64 value;
+u32 length; }`, `text.ParsedReal { f64 value; u32 length; }`, `text.ParsedReal32 { f32 value;
+u32 length; }`, `text.Token { u32 start; u32 length; u32 next; }`, `text.CodePoint { u32
+codePoint; u32 length; }`, `random.Generator { u64 state; u64 increment; }`.
+
+```bokki
+import text "text.bokki";
+import math "math.bokki";
+
+u8[32] scratch;
+
+export u8[] sineText(u8[] input) {                   // "1.5" -> "0.997495"
+    text.ParsedReal parsed = text.parseReal(input);
+    if (parsed.length == 0) {
+        return slice(scratch, 0);                    // not a number
+    }
+    f32 angle = cast(f32, parsed.value);
+    return text.formatReal32(math.sin(angle), slice(scratch, 32));
+}
+```
+
+## C / C++ → bokki
+
+| C / C++ | bokki |
+| --- | --- |
+| `int`, `long`(32), `unsigned`, `size_t`, `bool`, `char` value | `i32`, `i32`, `u32`, `u32`, `i32`, `u32` (or `i32`) |
+| `long long`, `int64_t`, `uint64_t`, `float`, `double` | `i64`, `i64`, `u64`, `f32`, `f64` |
+| `char`/`uint8_t`/`short` in arrays and structs | `u8`/`i8`/`i16`/`u16` fields and elements |
+| `for (init; cond; step) body` | `init; while (cond) { body step; }` — repeat `step` before every `continue`. Two loops in one block that both declare `i`: wrap each in `{ }` (`{ i32 i = 0; while (…) { … } }`) or declare once and assign `i = 0;` |
+| `do { body } while (c);` | `while (true) { body if (!(c)) { break; } }` (the condition must be `i32`). A C `continue` in the body must still reach the test: replace it by `if`/`else` around the rest of the body |
+| `switch` | `if (x == A) { … } else if (x == B) { … } else { … }`; fall-through of empty cases becomes `\|\|`; fall-through after statements: repeat the shared statements or move them into a function |
+| `i++`, `--i` | `i += 1;`, `i -= 1;` as own statements; `a[i++] = x` → `a[i] = x; i += 1;` |
+| `c ? a : b` | `T.min(a, b)`/`T.max(a, b)` for min/max; `T.select(a, b, c)` ONLY when evaluating both `a` and `b` is safe; otherwise `if`/`else` assigning a variable |
+| `(T)x` | `cast(T, x)`; to `uint8_t`: `x & 0xFF`; to `int8_t`: `(x << 24) >> 24` on `i32` |
+| mixed arithmetic `u32 + int`, `float * int` | cast one side: decide the C result type by the C rules, then cast every operand to it |
+| `if (x)`, `if (!p)`, `while (n)` | `if (x != 0)`, `if (p == null)`, `while (n != 0)` |
+| `x = a < b;` (bool result) | fine, the result is `i32` |
+| `1u`, `1.0f`, `0x1p3`, `1e9` | `1`, `1.0`, `8.0`, `1.0e9` (the context types it) |
+| `sizeof(T)`, `sizeof x` | `size(T)` (type only) |
+| `#define N 10`, `enum { A, B }` | `const u32 N = 10;`, `const i32 A = 0; const i32 B = 1;` |
+| function-like macro, `static inline` function | a small function (inlined automatically up to 64 bytes of code); write `inline i32 f(…) { … }` to force expansion at every call (not for recursive functions or ones with local arrays: B0232) |
+| `#include "x.h"` + `x.c` | `import x "x.bokki";` and `export` what others use |
+| `static` function/global | the default (not exported): delete the word. `static` local → a global. `static const T table[] = {…}` → global array with a list |
+| `typedef struct {…} T;` | `struct T { … }` ; `typedef int T;` → use `i32` |
+| `p->x`, `(*p).x` | `p.x` |
+| `NULL`, `nullptr` | `null` |
+| `int a[3][4]` | `i32[12] a;` and `a[row * 4 + column]` |
+| array parameter `int a[]`, `int* a, size_t n` | `i32* a, u32 n` or `i32[] a` |
+| `char* s` (zero-terminated) | `u8[] s` (address + length); `text.fromZeroTerminated(p)` to convert |
+| `strlen strcmp strstr memcmp memchr` | `s.length`, `text.compare`, `text.find`, `bytes.compare`, `bytes.find` |
+| `memcpy/memmove`, `memset` | `memory.copy(to, from, bytes)`, `memory.fill(to, value, bytes)` |
+| `malloc(n)`, `calloc(c, n)`, `realloc(p, n)`, `free(p)` | `allocator.allocate(n)`, `allocator.allocateArray(c, n)`, `allocator.resize(p, n)`, `allocator.release(p)` (results are `u8*`: `cast(T*, …)`); arena style: `heap.allocate(n, alignment)` + `heap.reset()` |
+| `printf`, files, time, DOM | host imports (`import env "env" { void log(u8[] s); }`) |
+| `sqrt fabs floor ceil trunc fmin fmax copysign` | `f64.sqrt f64.abs f64.floor f64.ceil f64.trunc f64.min f64.max f64.copysign` (`f32.` for float) |
+| `round(x)` | exact: `f64 w = f64.trunc(x); if (f64.abs(x - w) >= 0.5) { w += f64.copysign(1.0, x); }` (not `floor(abs(x) + 0.5)`: that is wrong for 0.49999999999999994 and above 2^52); `rint` → `f64.nearest(x)` |
+| `sin cos tan asin acos atan atan2 exp log pow fmod …` | `math64.sin(x)` … (`math.` for `f32`) |
+| `abs(int)`, `min`, `max` on integers | `i32.abs(x)` (`i64.abs`), `i32.min(a, b)`, `i32.max(a, b)` (`u32.` for unsigned) |
+| `union`, type punning | `T.reinterpret(x)`, or two pointer types to the same address |
+| bit-fields | masks and shifts on a `u32` field: read `(word >> SHIFT) & MASK`; write `word = (word & ~(MASK << SHIFT)) \| ((value & MASK) << SHIFT);` (a C bit-field store truncates the value the same way; a signed field needs `(x << (32 - width)) >> (32 - width)` on `i32`) |
+| `typedef int (*F)(int);`, `f = &g;`, `(*f)(x)`, `if (f)` | `function i32 F(i32 x);`, `f = g;`, `f(x)`, `if (f != null)` |
+| `qsort(base, n, size, compare)` | plain numbers ascending: `sort.sortI32` etc.; otherwise write the sort with a `function i32 Compare(u8* a, u8* b);` parameter and `memory.copy` for moves (generic over element size), or — simpler for one record type — `function i32 Compare(Record* a, Record* b);` with typed parameters |
+| handler table, vtable, virtual method | global `Handler[N] table = { f, g };`; function-type fields in a struct, called as `object.method(object, …)` |
+| struct by value | fine if it has no array field (`Name.make(…)`); else pass a pointer |
+| struct initialiser `{1, 2}` | `Name.make(1, 2)` for value structs; field assignments otherwise |
+| global struct/array-of-struct initialiser | assign in an `export void initialize()` the host calls first, or lazily behind an `i32` flag |
+| C++ class + methods | `struct` + functions taking `Name*` as first parameter (`nameMethod(self, …)`) |
+| constructor / destructor | `nameCreate(…)` returning a value or filling a pointer / explicit function |
+| reference `T&` | `T*` |
+| namespace | one file = one module (`import`) |
+| template, overload | one function per type with distinct names (`maxI32`, `maxF32`) |
+| exceptions | return a status `i32`; `unreachable()` for fatal errors |
+| `std::vector`, `std::string`, `new`/`delete` | pointer + count + capacity in a struct, memory from `allocator` |
+| SSE/NEON `__m128`, `float32x4_t` | `f32x4` and operators; `_mm_set1_ps` → `f32x4.splat`; `_mm_loadu_ps` → `f32x4.load` |
+| `goto`, `setjmp`, threads, `volatile`, varargs | not available: restructure (loops with flags, explicit parameters) |
+
+Conversion recipe for expressions: (1) give every variable its bokki type; (2) for each binary
+operator decide the type C would compute in (after integer promotion: anything smaller than
+`int` becomes `i32`; `int` with `unsigned` → `u32`; with `long long` → `i64`; with `float` →
+`f32`; with `double` → `f64`); (3) `cast` every non-literal operand that does not already have
+that type; (4) `cast` the result where it is assigned to a different type; (5) values read
+from `u8`/`u16` memory are `u32` (C would make them signed `int`): cast to `i32` before
+subtracting or comparing them as signed; (6) every condition gets `!= 0` / `!= null` unless it
+already is a comparison or an `i32`.
+
+## Most common errors
+
+| Code and message | Fix |
+| --- | --- |
+| B0203 `the operands of '+' have different types: u32 and i32` | `cast` one operand |
+| B0204 `the assigned value has type i32, expected u32` (also argument, returned value) | `cast(u32, …)`; for `u8* p = "abc"` use `.address` |
+| B0206 `a condition has type i32, not u32` | the help writes the fix: `count != 0`, `p != null`; for `!count`: `count == 0` |
+| B0108 `the body of 'if' is a block` | add `{ }` |
+| B0005 `the operator '++' does not exist` | `+= 1` |
+| B0007 `the operator '?:' does not exist` (also at `case x:` and labels) | `if`/`else` |
+| B0409 `'for' does not exist; write the loop with while` (also `do`) | rewrite as `while` |
+| B0110 `'const' is only for top-level constants; remove it` | drop `const` from parameters, locals and fields |
+| B0007 `bit-fields do not exist` | one `u32` field, masks and shifts |
+| B0107 `expected ';' after '…'` | often an unsupported C keyword before it (`static`, `unsigned`, `switch`, `typedef`, `enum`) or a comma |
+| B0117 `expected an operator after ')'` | C cast `(T)x` → `cast(T, x)` |
+| B0012 `number literals have no suffix` | drop `u`, `f`, `L`; write `1.0e3` for `1e3` |
+| B0201 `the type 'int' is not defined` | use `i32` etc. |
+| B0202 `a variable cannot have the type u8` | use `u32`/`i32` variables; `u8` only in memory |
+| B0207 `cast cannot convert i32 to u8` / `i32 to i32*` | mask `& 0xFF`; `cast(T*, cast(u32, x))` |
+| B0208 `a negative literal does not fit the unsigned type u32` | `0 - 1`, `~0`, or `0xFFFFFFFF` |
+| B0209 `a real literal cannot be the integer type i32` | cast the integer operand to a real first |
+| B0114 `one variable is declared in a statement` | split `i32 a = 0, b = 0;` |
+| B0113 `an assignment is not an expression` | separate statements |
+| B0103 `a value alone is not a statement` | remove it or assign it |
+| B0221 `the function 'f' can reach its end without a return` | add `return` on every path |
+| B0401 `'i' is declared twice in the function 'f'` | the earlier `i` is still visible: assign instead, rename, or put each use in its own `{ }` block |
+| B0410 `the variable 'Point' has the name of a type of the file` | rename (struct and function-type names cannot be hidden) |
+| B0233 `the function 'f' is i32(i32), but the function type 'T' is i32(i32, i32)` | make the function's signature exactly the type's |
+| B0228 `the function 'f' is not a value here: no function type is expected` | declare a function type and use `f` where it is expected |
+| B0208 `the literal 300 does not fit the type u8` | a constant stored in a small integer: −128…255; `& 0xFF` |
+| B0402 `'size' is a reserved name` | rename (`byteCount`, `count`) |
+| B0218 `there is no built-in function 'f32.sin'` / `'i32.abs'` | `import math "math.bokki";` `math.sin(x)`; the help names the replacement |
+| B0205 `the operator '-' is not defined for the type u32` / `'%' … f32` | `0 - x`; `math.fmod` |
+| B0211 `the name of an array already is the address of its first element` | remove `&` |
+| B0225 `a list initializes a global array only` | assign elements in code |
+| B0229 vector in an exported signature | pass a pointer |
+| B0234 `the function 'f' returns the address of its local variable 'x'` | let the caller pass the buffer, or use a global or the heap |
+| warning B0602 `'==' binds tighter than '&': this is x & (1 == 0)` | `(x & 1) == 0` |
+| warning B0603 `the variable 'x' is never used` / B0604 `the parameter 'x' of the function 'f' is never used` | remove it (not reported for exported functions and functions used as values) |
+| B0222 `the lane number is not a constant expression` | `f32x4.lane(v, index)` |
+| B0232 `the function 'f' is marked inline, but it calls itself` / `… needs stack memory` | remove `inline` |
+| B0120 `'inline' marks a function, but this declares a variable` | remove `inline` |
+| B0411 `the exported function 'table'` / `'stack_pointer' has the name under which the module exports …` | rename the function |
+| B0304 import outside the entry folder | move the file or pass `--library <folder>` |
+
+## Run-time behaviour
+
+Wraps: integer `+ - *`. Traps (`WebAssembly.RuntimeError`): integer `/ %` by zero,
+smallest-signed `/ -1`, access outside the whole memory, stack overflow, `unreachable()`,
+calling a `null` or wrongly cast function value.
+Unchecked: array/slice indexes (the address wraps in 32 bits: `a[-1]` is the element
+before), `null` dereference (reads zeros at address 0), pointer arithmetic, reading an
+`uninitialized` local array. Never traps: real arithmetic (gives inf/NaN), real → integer casts (saturate),
+shifts (count modulo width), `memory.grow` (returns −1).
+
+## Before you compile — checklist
+
+- Every `if`/`else`/`while` body has `{ }`; no `for`, `switch`, `++`, `?:`, `->`, C casts.
+- No variable, parameter or result of type `i8 u8 i16 u16`; no `int`/`char`/`bool`/`float`.
+- Every binary operator has operands of the same type; every mixed pair has a `cast`.
+- Every condition is a comparison or an `i32`.
+- No literal suffixes; real literals have digits on both sides of the point.
+- No local is declared twice in one block or again inside a nested block; no local is named
+  like a struct, a function type or a reserved name (`size`, `slice`, `cast`, `memory`, …).
+- Every `&`/`|`/`^` beside a comparison is parenthesized: `(x & 1) == 0`.
+- `T.select` only with operands that are safe to evaluate unconditionally.
+- One declaration per statement; no assignment inside an expression.
+- Functions with a result return on every path.
+- Strings are `u8[]` with a length, not zero-terminated.
+- Exported functions use only `i32 u32 i64 u64 f32 f64`, pointers, slices and value structs.
+- Memory for host data comes from `allocator`/`heap` or a global array, not from an unchecked
+  address.
+- Run `cupbokki file.bokki --check --diagnostics json` and fix every reported error using its
+  `help` text.
+
+## Complete example: C to bokki to JavaScript
+
+C:
+
+```c
+#include <stdint.h>
+#include <stddef.h>
+
+uint32_t crc32(const uint8_t* data, size_t length) {
+    uint32_t crc = 0xFFFFFFFFu;
+    for (size_t i = 0; i < length; i++) {
+        crc ^= data[i];
+        for (int bit = 0; bit < 8; bit++) {
+            crc = (crc & 1) ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
+        }
+    }
+    return ~crc;
+}
+```
+
+bokki (`crc32.bokki`):
+
+```bokki run
+import heap "heap.bokki";
+
+export u8* allocate(u32 byteCount) {
+    return heap.allocate(byteCount, 1);
+}
+
+export u32 crc32(u8[] data) {
+    u32 crc = 0xFFFFFFFF;
+    u32 index = 0;
+    while (index < data.length) {
+        crc ^= data[index];                  // a u8 element reads as u32
+        i32 bit = 0;
+        while (bit < 8) {
+            if ((crc & 1) != 0) {
+                crc = (crc >> 1) ^ 0xEDB88320;
+            } else {
+                crc = crc >> 1;
+            }
+            bit += 1;
+        }
+        index += 1;
+    }
+    return ~crc;
+}
+```
+
+JavaScript:
+
+```js check
+const input = new TextEncoder().encode('123456789');
+const address = exports.allocate(input.length) >>> 0;          // may grow the memory
+new Uint8Array(exports.memory.buffer, address, input.length).set(input);   // view created after allocating
+const crc = exports.crc32(address, input.length) >>> 0;        // u8[] = (address, length); u32 arrives signed
+assert.strictEqual(crc, 0xCBF43926);
+```
+
+```sh
+cupbokki crc32.bokki        # writes crc32.wasm
+```

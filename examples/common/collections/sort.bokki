@@ -1,0 +1,194 @@
+// sort.bokki: sorting of key arrays together with a u32 value for every key; ascending, no comparison callbacks.
+//
+// exports  radixSort(u32* keys, u32* values, u32* scratchKeys, u32* scratchValues, u32 count)        stable
+//          radixSortFloat(f32* keys, u32* values, u32* scratchKeys, u32* scratchValues, u32 count)   stable
+//          insertionSortUnsigned(u32* keys, u32* values, u32 count)                                   stable
+//          insertionSortFloat(f32* keys, u32* values, u32 count)                                      stable
+//          quickSortFloat(f32* keys, u32* values, u32 count)                                          not stable
+// storage  the scratch arrays hold count elements each; the sorted result is always in keys and values.
+//
+// radixSortFloat orders by the bits: negative NaN, -infinity … -0, +0 … +infinity, NaN.
+// insertionSortFloat and quickSortFloat compare with < and need keys without NaN.
+
+const u32 SMALL_RANGE = 16;
+
+// Four passes of eight bits, least significant first. Uses 4 KiB of stack for the histograms.
+export void radixSort(u32* keys, u32* values, u32* scratchKeys, u32* scratchValues, u32 count) {
+    u32[1024] histogram;
+    u32 index = 0;
+    while (index < count) {
+        u32 key = keys[index];
+        histogram[key & 255] += 1;
+        histogram[256 + ((key >> 8) & 255)] += 1;
+        histogram[512 + ((key >> 16) & 255)] += 1;
+        histogram[768 + (key >> 24)] += 1;
+        index += 1;
+    }
+    u32 total0 = 0;
+    u32 total1 = 0;
+    u32 total2 = 0;
+    u32 total3 = 0;
+    index = 0;
+    while (index < 256) {
+        u32 held = histogram[index];
+        histogram[index] = total0;
+        total0 += held;
+        held = histogram[256 + index];
+        histogram[256 + index] = total1;
+        total1 += held;
+        held = histogram[512 + index];
+        histogram[512 + index] = total2;
+        total2 += held;
+        held = histogram[768 + index];
+        histogram[768 + index] = total3;
+        total3 += held;
+        index += 1;
+    }
+    scatter(keys, values, scratchKeys, scratchValues, count, histogram, 0);
+    scatter(scratchKeys, scratchValues, keys, values, count, histogram + 256, 8);
+    scatter(keys, values, scratchKeys, scratchValues, count, histogram + 512, 16);
+    scatter(scratchKeys, scratchValues, keys, values, count, histogram + 768, 24);
+}
+
+void scatter(u32* fromKeys, u32* fromValues, u32* toKeys, u32* toValues, u32 count, u32* offsets, u32 shift) {
+    u32 index = 0;
+    while (index < count) {
+        u32 key = fromKeys[index];
+        u32* offset = offsets + ((key >> shift) & 255);
+        u32 place = *offset;
+        *offset = place + 1;
+        toKeys[place] = key;
+        toValues[place] = fromValues[index];
+        index += 1;
+    }
+}
+
+// Sorts f32 keys by turning their bits into u32 keys of the same order, sorting, and turning them back.
+export void radixSortFloat(f32* keys, u32* values, u32* scratchKeys, u32* scratchValues, u32 count) {
+    u32* bits = cast(u32*, keys);
+    u32 index = 0;
+    while (index < count) {
+        u32 pattern = bits[index];
+        bits[index] = pattern ^ (cast(u32, cast(i32, pattern) >> 31) | 0x80000000);
+        index += 1;
+    }
+    radixSort(bits, values, scratchKeys, scratchValues, count);
+    index = 0;
+    while (index < count) {
+        u32 ordered = bits[index];
+        bits[index] = ordered ^ (((ordered >> 31) - 1) | 0x80000000);
+        index += 1;
+    }
+}
+
+export void insertionSortUnsigned(u32* keys, u32* values, u32 count) {
+    u32 index = 1;
+    while (index < count) {
+        u32 key = keys[index];
+        u32 value = values[index];
+        u32 hole = index;
+        while (hole > 0) {
+            u32 before = keys[hole - 1];
+            if (before <= key) {
+                break;
+            }
+            keys[hole] = before;
+            values[hole] = values[hole - 1];
+            hole -= 1;
+        }
+        keys[hole] = key;
+        values[hole] = value;
+        index += 1;
+    }
+}
+
+export void insertionSortFloat(f32* keys, u32* values, u32 count) {
+    u32 index = 1;
+    while (index < count) {
+        f32 key = keys[index];
+        u32 value = values[index];
+        u32 hole = index;
+        while (hole > 0) {
+            f32 before = keys[hole - 1];
+            if (before <= key) {
+                break;
+            }
+            keys[hole] = before;
+            values[hole] = values[hole - 1];
+            hole -= 1;
+        }
+        keys[hole] = key;
+        values[hole] = value;
+        index += 1;
+    }
+}
+
+void exchange(f32* keys, u32* values, u32 left, u32 right) {
+    f32 key = keys[left];
+    keys[left] = keys[right];
+    keys[right] = key;
+    u32 value = values[left];
+    values[left] = values[right];
+    values[right] = value;
+}
+
+// Quicksort with the median of three as pivot; ranges below 16 elements are finished by insertion sort.
+// The larger part waits on a small stack of ranges, so the depth is at most 32.
+export void quickSortFloat(f32* keys, u32* values, u32 count) {
+    if (count < 2) {
+        return;
+    }
+    u32[64] pending = uninitialized;
+    u32 depth = 0;
+    u32 low = 0;
+    u32 high = count - 1;
+    while (true) {
+        if (high - low < SMALL_RANGE) {
+            insertionSortFloat(keys + low, values + low, high - low + 1);
+            if (depth == 0) {
+                break;
+            }
+            depth -= 2;
+            low = pending[depth];
+            high = pending[depth + 1];
+            continue;
+        }
+        u32 middle = low + ((high - low) >> 1);
+        if (keys[middle] < keys[low]) {
+            exchange(keys, values, middle, low);
+        }
+        if (keys[high] < keys[low]) {
+            exchange(keys, values, high, low);
+        }
+        if (keys[high] < keys[middle]) {
+            exchange(keys, values, high, middle);
+        }
+        f32 pivot = keys[middle];
+        u32 left = low;
+        u32 right = high;
+        while (true) {
+            while (keys[left] < pivot) {
+                left += 1;
+            }
+            while (keys[right] > pivot) {
+                right -= 1;
+            }
+            if (left >= right) {
+                break;
+            }
+            exchange(keys, values, left, right);
+            left += 1;
+            right -= 1;
+        }
+        if (right - low < high - right) {
+            pending[depth] = right + 1;
+            pending[depth + 1] = high;
+            high = right;
+        } else {
+            pending[depth] = low;
+            pending[depth + 1] = right;
+            low = right + 1;
+        }
+        depth += 2;
+    }
+}

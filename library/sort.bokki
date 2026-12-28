@@ -1,0 +1,870 @@
+// sort.bokki: sorting and searching arrays of numbers without a comparison callback: sortI32 sortU32 sortI64 sortU64 sortF32 sortF64, sortU32ByKey and sortByKeyF32 for keys with a payload, the stable radixSortU32 radixSortU32ByKey radixSortByKeyF32 that need scratch space, and the lower-bound binarySearch of each element type.
+
+// The sorts without scratch space are quicksorts that fall back to heapsort when the partitions
+// stay lopsided, so they take time in proportion to count times its logarithm for every input and
+// call themselves at most 32 deep; they are not stable. Real numbers are ordered as
+// TypedArray.prototype.sort orders them: -0 before +0 and every NaN last.
+
+const u32 SMALL_COUNT = 20;
+const u32 NINTHER_COUNT = 128;
+const u32 RADIX_DIGITS = 256;
+
+void insertionSortI32(i32* values, u32 count) {
+    u32 index = 1;
+    while (index < count) {
+        i32 value = values[index];
+        u32 position = index;
+        while (position > 0 && values[position - 1] > value) {
+            values[position] = values[position - 1];
+            position -= 1;
+        }
+        values[position] = value;
+        index += 1;
+    }
+}
+
+void siftDownI32(i32* values, u32 start, u32 count) {
+    i32 value = values[start];
+    u32 parent = start;
+    while (true) {
+        u32 child = parent * 2 + 1;
+        if (child >= count) {
+            break;
+        }
+        if (child + 1 < count && values[child] < values[child + 1]) {
+            child += 1;
+        }
+        if (value >= values[child]) {
+            break;
+        }
+        values[parent] = values[child];
+        parent = child;
+    }
+    values[parent] = value;
+}
+
+void heapSortI32(i32* values, u32 count) {
+    u32 start = count >> 1;
+    while (start > 0) {
+        start -= 1;
+        siftDownI32(values, start, count);
+    }
+    u32 end = count;
+    while (end > 1) {
+        end -= 1;
+        i32 top = values[0];
+        values[0] = values[end];
+        values[end] = top;
+        siftDownI32(values, 0, end);
+    }
+}
+
+i32* medianI32(i32* first, i32* second, i32* third) {
+    i32 firstValue = *first;
+    i32 secondValue = *second;
+    i32 thirdValue = *third;
+    if (firstValue < secondValue) {
+        if (secondValue < thirdValue) {
+            return second;
+        }
+        if (firstValue < thirdValue) {
+            return third;
+        }
+        return first;
+    }
+    if (firstValue < thirdValue) {
+        return first;
+    }
+    if (secondValue < thirdValue) {
+        return third;
+    }
+    return second;
+}
+
+// Sorts the elements from low up to, not including, high. The partition moves every element
+// once without a branch on the comparison; budget is the number of partitions that may follow
+// one another before heapsort takes over.
+void quickSortI32(i32* low, i32* high, u32 budget) {
+    while (true) {
+        u32 count = (cast(u32, high) - cast(u32, low)) >> 2;
+        if (count <= SMALL_COUNT) {
+            insertionSortI32(low, count);
+            return;
+        }
+        if (budget == 0) {
+            heapSortI32(low, count);
+            return;
+        }
+        budget -= 1;
+        i32* last = high - 1;
+        i32* middle = low + (count >> 1);
+        i32* chosen = null;
+        if (count > NINTHER_COUNT) {
+            u32 step = count >> 3;
+            chosen = medianI32(medianI32(low, low + step, low + step * 2), medianI32(middle - step, middle, middle + step), medianI32(last - step * 2, last - step, last));
+        } else {
+            chosen = medianI32(low, middle, last);
+        }
+        i32 pivot = *chosen;
+        *chosen = *last;
+        i32* store = low;
+        i32* scan = low;
+        while (scan < last) {
+            i32 value = *scan;
+            *scan = *store;
+            *store = value;
+            store += value < pivot;
+            scan += 1;
+        }
+        *last = *store;
+        *store = pivot;
+        i32* rest = store + 1;
+        u32 lowerCount = (cast(u32, store) - cast(u32, low)) >> 2;
+        if (lowerCount < (count >> 3)) {
+            // Few elements are below the pivot: those equal to it are gathered and left out.
+            scan = rest;
+            while (scan < high) {
+                i32 equalOrAbove = *scan;
+                *scan = *rest;
+                *rest = equalOrAbove;
+                rest += equalOrAbove <= pivot;
+                scan += 1;
+            }
+        }
+        u32 upperCount = (cast(u32, high) - cast(u32, rest)) >> 2;
+        if (lowerCount < upperCount) {
+            quickSortI32(low, store, budget);
+            low = rest;
+        } else {
+            quickSortI32(rest, high, budget);
+            high = store;
+        }
+    }
+}
+
+export void sortI32(i32* values, u32 count) {
+    u32 index = 1;
+    while (index < count && values[index - 1] <= values[index]) {
+        index += 1;
+    }
+    if (index >= count) {
+        return;
+    }
+    if (index == 1) {
+        while (index < count && values[index - 1] > values[index]) {
+            index += 1;
+        }
+        if (index == count) {
+            u32 front = 0;
+            u32 back = count - 1;
+            while (front < back) {
+                i32 held = values[front];
+                values[front] = values[back];
+                values[back] = held;
+                front += 1;
+                back -= 1;
+            }
+            return;
+        }
+    }
+    quickSortI32(values, values + count, 2 * (32 - u32.clz(count)));
+}
+
+export void sortU32(u32* values, u32 count) {
+    i32* keys = cast(i32*, values);
+    flipSignI32(keys, count);
+    sortI32(keys, count);
+    flipSignI32(keys, count);
+}
+
+void flipSignI32(i32* keys, u32 count) {
+    u32 index = 0;
+    while (index < count) {
+        keys[index] = keys[index] ^ -2147483648;
+        index += 1;
+    }
+}
+
+// A real number that is not NaN and the integer with the same bits change places in the same
+// order when the lower bits of the negative ones are turned over; doing it twice gives the bits back.
+void turnNegativeI32(i32* keys, u32 count) {
+    u32 index = 0;
+    while (index < count) {
+        i32 bits = keys[index];
+        keys[index] = bits ^ ((bits >> 31) & 0x7FFFFFFF);
+        index += 1;
+    }
+}
+
+export void sortF32(f32* values, u32 count) {
+    i32* keys = cast(i32*, values);
+    u32 kept = count;
+    u32 index = 0;
+    while (index < kept) {
+        i32 bits = keys[index];
+        if ((bits & 0x7FFFFFFF) > 0x7F800000) {
+            kept -= 1;
+            keys[index] = keys[kept];
+            keys[kept] = bits;
+        } else {
+            index += 1;
+        }
+    }
+    turnNegativeI32(keys, kept);
+    sortI32(keys, kept);
+    turnNegativeI32(keys, kept);
+}
+
+void insertionSortI64(i64* values, u32 count) {
+    u32 index = 1;
+    while (index < count) {
+        i64 value = values[index];
+        u32 position = index;
+        while (position > 0 && values[position - 1] > value) {
+            values[position] = values[position - 1];
+            position -= 1;
+        }
+        values[position] = value;
+        index += 1;
+    }
+}
+
+void siftDownI64(i64* values, u32 start, u32 count) {
+    i64 value = values[start];
+    u32 parent = start;
+    while (true) {
+        u32 child = parent * 2 + 1;
+        if (child >= count) {
+            break;
+        }
+        if (child + 1 < count && values[child] < values[child + 1]) {
+            child += 1;
+        }
+        if (value >= values[child]) {
+            break;
+        }
+        values[parent] = values[child];
+        parent = child;
+    }
+    values[parent] = value;
+}
+
+void heapSortI64(i64* values, u32 count) {
+    u32 start = count >> 1;
+    while (start > 0) {
+        start -= 1;
+        siftDownI64(values, start, count);
+    }
+    u32 end = count;
+    while (end > 1) {
+        end -= 1;
+        i64 top = values[0];
+        values[0] = values[end];
+        values[end] = top;
+        siftDownI64(values, 0, end);
+    }
+}
+
+i64* medianI64(i64* first, i64* second, i64* third) {
+    i64 firstValue = *first;
+    i64 secondValue = *second;
+    i64 thirdValue = *third;
+    if (firstValue < secondValue) {
+        if (secondValue < thirdValue) {
+            return second;
+        }
+        if (firstValue < thirdValue) {
+            return third;
+        }
+        return first;
+    }
+    if (firstValue < thirdValue) {
+        return first;
+    }
+    if (secondValue < thirdValue) {
+        return third;
+    }
+    return second;
+}
+
+// Sorts the elements from low up to, not including, high. The partition moves every element
+// once without a branch on the comparison; budget is the number of partitions that may follow
+// one another before heapsort takes over.
+void quickSortI64(i64* low, i64* high, u32 budget) {
+    while (true) {
+        u32 count = (cast(u32, high) - cast(u32, low)) >> 3;
+        if (count <= SMALL_COUNT) {
+            insertionSortI64(low, count);
+            return;
+        }
+        if (budget == 0) {
+            heapSortI64(low, count);
+            return;
+        }
+        budget -= 1;
+        i64* last = high - 1;
+        i64* middle = low + (count >> 1);
+        i64* chosen = null;
+        if (count > NINTHER_COUNT) {
+            u32 step = count >> 3;
+            chosen = medianI64(medianI64(low, low + step, low + step * 2), medianI64(middle - step, middle, middle + step), medianI64(last - step * 2, last - step, last));
+        } else {
+            chosen = medianI64(low, middle, last);
+        }
+        i64 pivot = *chosen;
+        *chosen = *last;
+        i64* store = low;
+        i64* scan = low;
+        while (scan < last) {
+            i64 value = *scan;
+            *scan = *store;
+            *store = value;
+            store += value < pivot;
+            scan += 1;
+        }
+        *last = *store;
+        *store = pivot;
+        i64* rest = store + 1;
+        u32 lowerCount = (cast(u32, store) - cast(u32, low)) >> 3;
+        if (lowerCount < (count >> 3)) {
+            // Few elements are below the pivot: those equal to it are gathered and left out.
+            scan = rest;
+            while (scan < high) {
+                i64 equalOrAbove = *scan;
+                *scan = *rest;
+                *rest = equalOrAbove;
+                rest += equalOrAbove <= pivot;
+                scan += 1;
+            }
+        }
+        u32 upperCount = (cast(u32, high) - cast(u32, rest)) >> 3;
+        if (lowerCount < upperCount) {
+            quickSortI64(low, store, budget);
+            low = rest;
+        } else {
+            quickSortI64(rest, high, budget);
+            high = store;
+        }
+    }
+}
+
+export void sortI64(i64* values, u32 count) {
+    u32 index = 1;
+    while (index < count && values[index - 1] <= values[index]) {
+        index += 1;
+    }
+    if (index >= count) {
+        return;
+    }
+    if (index == 1) {
+        while (index < count && values[index - 1] > values[index]) {
+            index += 1;
+        }
+        if (index == count) {
+            u32 front = 0;
+            u32 back = count - 1;
+            while (front < back) {
+                i64 held = values[front];
+                values[front] = values[back];
+                values[back] = held;
+                front += 1;
+                back -= 1;
+            }
+            return;
+        }
+    }
+    quickSortI64(values, values + count, 2 * (32 - u32.clz(count)));
+}
+
+export void sortU64(u64* values, u32 count) {
+    i64* keys = cast(i64*, values);
+    flipSignI64(keys, count);
+    sortI64(keys, count);
+    flipSignI64(keys, count);
+}
+
+void flipSignI64(i64* keys, u32 count) {
+    u32 index = 0;
+    while (index < count) {
+        keys[index] = keys[index] ^ -9223372036854775808;
+        index += 1;
+    }
+}
+
+// A real number that is not NaN and the integer with the same bits change places in the same
+// order when the lower bits of the negative ones are turned over; doing it twice gives the bits back.
+void turnNegativeI64(i64* keys, u32 count) {
+    u32 index = 0;
+    while (index < count) {
+        i64 bits = keys[index];
+        keys[index] = bits ^ ((bits >> 63) & 0x7FFFFFFFFFFFFFFF);
+        index += 1;
+    }
+}
+
+export void sortF64(f64* values, u32 count) {
+    i64* keys = cast(i64*, values);
+    u32 kept = count;
+    u32 index = 0;
+    while (index < kept) {
+        i64 bits = keys[index];
+        if ((bits & 0x7FFFFFFFFFFFFFFF) > 0x7FF0000000000000) {
+            kept -= 1;
+            keys[index] = keys[kept];
+            keys[kept] = bits;
+        } else {
+            index += 1;
+        }
+    }
+    turnNegativeI64(keys, kept);
+    sortI64(keys, kept);
+    turnNegativeI64(keys, kept);
+}
+
+void insertionSortByKey(u32* keys, u32* payload, u32 count) {
+    u32 index = 1;
+    while (index < count) {
+        u32 key = keys[index];
+        u32 carried = payload[index];
+        u32 position = index;
+        while (position > 0 && keys[position - 1] > key) {
+            keys[position] = keys[position - 1];
+            payload[position] = payload[position - 1];
+            position -= 1;
+        }
+        keys[position] = key;
+        payload[position] = carried;
+        index += 1;
+    }
+}
+
+void siftDownByKey(u32* keys, u32* payload, u32 start, u32 count) {
+    u32 key = keys[start];
+    u32 carried = payload[start];
+    u32 parent = start;
+    while (true) {
+        u32 child = parent * 2 + 1;
+        if (child >= count) {
+            break;
+        }
+        if (child + 1 < count && keys[child] < keys[child + 1]) {
+            child += 1;
+        }
+        if (key >= keys[child]) {
+            break;
+        }
+        keys[parent] = keys[child];
+        payload[parent] = payload[child];
+        parent = child;
+    }
+    keys[parent] = key;
+    payload[parent] = carried;
+}
+
+void exchangeByKey(u32* keys, u32* payload, u32 first, u32 second) {
+    u32 key = keys[first];
+    keys[first] = keys[second];
+    keys[second] = key;
+    u32 carried = payload[first];
+    payload[first] = payload[second];
+    payload[second] = carried;
+}
+
+void heapSortByKey(u32* keys, u32* payload, u32 count) {
+    u32 start = count >> 1;
+    while (start > 0) {
+        start -= 1;
+        siftDownByKey(keys, payload, start, count);
+    }
+    u32 end = count;
+    while (end > 1) {
+        end -= 1;
+        exchangeByKey(keys, payload, 0, end);
+        siftDownByKey(keys, payload, 0, end);
+    }
+}
+
+u32 medianByKey(u32* keys, u32 first, u32 second, u32 third) {
+    u32 firstKey = keys[first];
+    u32 secondKey = keys[second];
+    u32 thirdKey = keys[third];
+    if (firstKey < secondKey) {
+        if (secondKey < thirdKey) {
+            return second;
+        }
+        if (firstKey < thirdKey) {
+            return third;
+        }
+        return first;
+    }
+    if (firstKey < thirdKey) {
+        return first;
+    }
+    if (secondKey < thirdKey) {
+        return third;
+    }
+    return second;
+}
+
+// The same quicksort as above with a payload that moves with its key.
+void quickSortByKey(u32* keys, u32* payload, u32 count, u32 budget) {
+    while (true) {
+        if (count <= SMALL_COUNT) {
+            insertionSortByKey(keys, payload, count);
+            return;
+        }
+        if (budget == 0) {
+            heapSortByKey(keys, payload, count);
+            return;
+        }
+        budget -= 1;
+        u32 last = count - 1;
+        u32 middle = count >> 1;
+        u32 chosen = 0;
+        if (count > NINTHER_COUNT) {
+            u32 step = count >> 3;
+            chosen = medianByKey(keys, medianByKey(keys, 0, step, step * 2), medianByKey(keys, middle - step, middle, middle + step), medianByKey(keys, last - step * 2, last - step, last));
+        } else {
+            chosen = medianByKey(keys, 0, middle, last);
+        }
+        exchangeByKey(keys, payload, chosen, last);
+        u32 pivot = keys[last];
+        u32 store = 0;
+        u32 scan = 0;
+        while (scan < last) {
+            u32 key = keys[scan];
+            u32 carried = payload[scan];
+            keys[scan] = keys[store];
+            payload[scan] = payload[store];
+            keys[store] = key;
+            payload[store] = carried;
+            store += cast(u32, key < pivot);
+            scan += 1;
+        }
+        exchangeByKey(keys, payload, store, last);
+        u32 rest = store + 1;
+        if (store < (count >> 3)) {
+            scan = rest;
+            while (scan < count) {
+                u32 equalOrAbove = keys[scan];
+                u32 carriedAbove = payload[scan];
+                keys[scan] = keys[rest];
+                payload[scan] = payload[rest];
+                keys[rest] = equalOrAbove;
+                payload[rest] = carriedAbove;
+                rest += cast(u32, equalOrAbove <= pivot);
+                scan += 1;
+            }
+        }
+        u32 upperCount = count - rest;
+        if (store < upperCount) {
+            quickSortByKey(keys, payload, store, budget);
+            keys += rest;
+            payload += rest;
+            count = upperCount;
+        } else {
+            quickSortByKey(keys + rest, payload + rest, upperCount, budget);
+            count = store;
+        }
+    }
+}
+
+// Sorts keys upward and moves payload[index] together with keys[index]. Not stable: equal keys
+// may change their order; radixSortU32ByKey keeps it.
+export void sortU32ByKey(u32* keys, u32* payload, u32 count) {
+    u32 index = 1;
+    while (index < count && keys[index - 1] <= keys[index]) {
+        index += 1;
+    }
+    if (index >= count) {
+        return;
+    }
+    quickSortByKey(keys, payload, count, 2 * (32 - u32.clz(count)));
+}
+
+// A real number and the unsigned integer that takes its place while sorting: negative numbers
+// have every bit turned over, the others get the highest bit.
+u32 keyOfReal(u32 bits) {
+    return bits ^ (cast(u32, cast(i32, bits) >> 31) | 0x80000000);
+}
+
+u32 realOfKey(u32 key) {
+    return key ^ (cast(u32, cast(i32, ~key) >> 31) | 0x80000000);
+}
+
+// The same for keys that are real numbers; NaN keys go last. Not stable.
+export void sortByKeyF32(f32* keys, u32* payload, u32 count) {
+    u32* words = cast(u32*, keys);
+    u32 kept = count;
+    u32 index = 0;
+    while (index < kept) {
+        u32 bits = words[index];
+        if ((bits & 0x7FFFFFFF) > 0x7F800000) {
+            kept -= 1;
+            exchangeByKey(words, payload, index, kept);
+        } else {
+            words[index] = keyOfReal(bits);
+            index += 1;
+        }
+    }
+    sortU32ByKey(words, payload, kept);
+    index = 0;
+    while (index < kept) {
+        words[index] = realOfKey(words[index]);
+        index += 1;
+    }
+}
+
+// Counts how often every byte value occurs at each of the four byte positions of the keys.
+void countDigits(u32* keys, u32 count, u32* counts) {
+    u32 index = 0;
+    while (index < count) {
+        u32 key = keys[index];
+        counts[key & 0xFF] += 1;
+        counts[RADIX_DIGITS + ((key >> 8) & 0xFF)] += 1;
+        counts[RADIX_DIGITS * 2 + ((key >> 16) & 0xFF)] += 1;
+        counts[RADIX_DIGITS * 3 + (key >> 24)] += 1;
+        index += 1;
+    }
+}
+
+// Turns the counts of one byte position into the first place of every byte value. The result is
+// 0 when all keys have the same byte there, and the position need not be sorted.
+i32 startPlaces(u32* bucket, u32 firstDigit, u32 count) {
+    if (bucket[firstDigit] == count) {
+        return 0;
+    }
+    u32 total = 0;
+    u32 digit = 0;
+    while (digit < RADIX_DIGITS) {
+        u32 held = bucket[digit];
+        bucket[digit] = total;
+        total += held;
+        digit += 1;
+    }
+    return 1;
+}
+
+// Sorts values upward, one byte at a time from the lowest; scratch has room for count elements
+// and does not overlap values. Stable, and faster than sortU32 from a few hundred elements on.
+// It uses 4 KiB of the stack.
+export void radixSortU32(u32* values, u32* scratch, u32 count) {
+    if (count < 2) {
+        return;
+    }
+    u32[1024] counts;
+    countDigits(values, count, counts);
+    u32* source = values;
+    u32* target = scratch;
+    u32 shift = 0;
+    while (shift < 32) {
+        u32* bucket = counts + (shift << 5);
+        if (startPlaces(bucket, (source[0] >> shift) & 0xFF, count)) {
+            u32 index = 0;
+            while (index < count) {
+                u32 value = source[index];
+                u32* place = bucket + ((value >> shift) & 0xFF);
+                target[*place] = value;
+                *place += 1;
+                index += 1;
+            }
+            u32* swapped = source;
+            source = target;
+            target = swapped;
+        }
+        shift += 8;
+    }
+    if (source != values) {
+        memory.copy(values, source, count * 4);
+    }
+}
+
+// The same with a payload that moves with its key; equal keys keep their order. The two scratch
+// ranges have room for count elements each.
+export void radixSortU32ByKey(u32* keys, u32* payload, u32* scratchKeys, u32* scratchPayload, u32 count) {
+    if (count < 2) {
+        return;
+    }
+    u32[1024] counts;
+    countDigits(keys, count, counts);
+    u32* source = keys;
+    u32* sourcePayload = payload;
+    u32* target = scratchKeys;
+    u32* targetPayload = scratchPayload;
+    u32 shift = 0;
+    while (shift < 32) {
+        u32* bucket = counts + (shift << 5);
+        if (startPlaces(bucket, (source[0] >> shift) & 0xFF, count)) {
+            u32 index = 0;
+            while (index < count) {
+                u32 key = source[index];
+                u32* place = bucket + ((key >> shift) & 0xFF);
+                u32 position = *place;
+                target[position] = key;
+                targetPayload[position] = sourcePayload[index];
+                *place = position + 1;
+                index += 1;
+            }
+            u32* swapped = source;
+            source = target;
+            target = swapped;
+            swapped = sourcePayload;
+            sourcePayload = targetPayload;
+            targetPayload = swapped;
+        }
+        shift += 8;
+    }
+    if (source != keys) {
+        memory.copy(keys, source, count * 4);
+        memory.copy(payload, sourcePayload, count * 4);
+    }
+}
+
+// Moves the first headCount of count elements behind the others, keeping the order of both parts.
+void moveHeadToEnd(u32* values, u32* scratch, u32 headCount, u32 count) {
+    memory.copy(scratch, values, headCount * 4);
+    memory.copy(values, values + headCount, (count - headCount) * 4);
+    memory.copy(values + (count - headCount), scratch, headCount * 4);
+}
+
+// The same for keys that are real numbers: -0 before +0, NaN keys last (those with the sign bit
+// after the others), equal keys in the order they had.
+export void radixSortByKeyF32(f32* keys, u32* payload, f32* scratchKeys, u32* scratchPayload, u32 count) {
+    u32* words = cast(u32*, keys);
+    u32 index = 0;
+    while (index < count) {
+        words[index] = keyOfReal(words[index]);
+        index += 1;
+    }
+    radixSortU32ByKey(words, payload, cast(u32*, scratchKeys), scratchPayload, count);
+    // NaN with the sign bit became the smallest keys.
+    u32 headCount = 0;
+    while (headCount < count && words[headCount] < 0x007FFFFF) {
+        headCount += 1;
+    }
+    if (headCount != 0) {
+        moveHeadToEnd(words, cast(u32*, scratchKeys), headCount, count);
+        moveHeadToEnd(payload, scratchPayload, headCount, count);
+    }
+    index = 0;
+    while (index < count) {
+        words[index] = realOfKey(words[index]);
+        index += 1;
+    }
+}
+
+// The binary searches expect values sorted upward and give the position of the first element
+// that is not below target, count when every element is below it. For real numbers the values
+// are in the order of the sorts above; +0 and -0 count as equal and a NaN target finds the first NaN.
+
+export u32 binarySearchI32(i32* values, u32 count, i32 target) {
+    u32 first = 0;
+    u32 length = count;
+    while (length > 1) {
+        u32 half = length >> 1;
+        first += half * cast(u32, values[first + half - 1] < target);
+        length -= half;
+    }
+    if (length == 1 && values[first] < target) {
+        first += 1;
+    }
+    return first;
+}
+
+export u32 binarySearchU32(u32* values, u32 count, u32 target) {
+    u32 first = 0;
+    u32 length = count;
+    while (length > 1) {
+        u32 half = length >> 1;
+        first += half * cast(u32, values[first + half - 1] < target);
+        length -= half;
+    }
+    if (length == 1 && values[first] < target) {
+        first += 1;
+    }
+    return first;
+}
+
+export u32 binarySearchI64(i64* values, u32 count, i64 target) {
+    u32 first = 0;
+    u32 length = count;
+    while (length > 1) {
+        u32 half = length >> 1;
+        first += half * cast(u32, values[first + half - 1] < target);
+        length -= half;
+    }
+    if (length == 1 && values[first] < target) {
+        first += 1;
+    }
+    return first;
+}
+
+export u32 binarySearchU64(u64* values, u32 count, u64 target) {
+    u32 first = 0;
+    u32 length = count;
+    while (length > 1) {
+        u32 half = length >> 1;
+        first += half * cast(u32, values[first + half - 1] < target);
+        length -= half;
+    }
+    if (length == 1 && values[first] < target) {
+        first += 1;
+    }
+    return first;
+}
+
+export u32 binarySearchF32(f32* values, u32 count, f32 target) {
+    u32 first = 0;
+    u32 length = count;
+    if (target != target) {
+        // The first NaN: every element before it is equal to itself.
+        while (length > 0) {
+            u32 middle = length >> 1;
+            f32 value = values[first + middle];
+            if (value == value) {
+                first += middle + 1;
+                length -= middle + 1;
+            } else {
+                length = middle;
+            }
+        }
+        return first;
+    }
+    while (length > 1) {
+        u32 half = length >> 1;
+        first += half * cast(u32, values[first + half - 1] < target);
+        length -= half;
+    }
+    if (length == 1 && values[first] < target) {
+        first += 1;
+    }
+    return first;
+}
+
+export u32 binarySearchF64(f64* values, u32 count, f64 target) {
+    u32 first = 0;
+    u32 length = count;
+    if (target != target) {
+        // The first NaN: every element before it is equal to itself.
+        while (length > 0) {
+            u32 middle = length >> 1;
+            f64 value = values[first + middle];
+            if (value == value) {
+                first += middle + 1;
+                length -= middle + 1;
+            } else {
+                length = middle;
+            }
+        }
+        return first;
+    }
+    while (length > 1) {
+        u32 half = length >> 1;
+        first += half * cast(u32, values[first + half - 1] < target);
+        length -= half;
+    }
+    if (length == 1 && values[first] < target) {
+        first += 1;
+    }
+    return first;
+}

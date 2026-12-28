@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ray casting 3D · CPU ray tracer</title>
+<meta name="description" content="A real-time CPU ray tracer: a bounding volume hierarchy rebuilt every step over moving triangles, one primary and one shadow ray per pixel, SIMD box and triangle tests in WASM.">
+<meta name="computation" content="Every step: rebuild a bounding volume hierarchy, then one primary and one shadow ray per pixel.">
+<link rel="stylesheet" href="../engine/status/page.css">
+</head>
+<body>
+<div id="stage">
+  <canvas class="scene"></canvas>
+  <a class="page-back" href="../">examples</a>
+</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

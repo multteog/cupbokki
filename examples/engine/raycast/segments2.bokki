@@ -1,0 +1,167 @@
+// segments2.bokki: a set of wall segments as four arrays, rays against all of them four at a time, and the normals of hits.
+//
+// struct      SegmentSet { startX, startY, deltaX, deltaY, normalX, normalY, count } — delta is end − start, normal the
+//             unit normal (−deltaY, deltaX) / length; the arrays are padded with segments of length zero up to a
+//             multiple of 4, which no ray hits
+//             Hit { distance, identifier } — identifier is the segment index, -1 without a hit (distance is then limit)
+// allocate    reserves the arrays for capacity segments
+// seal        sets the count after the host filled start and delta, computes the normals and clears the padding
+// closestHit  the nearest segment before limit, by testing every segment
+// castRays    closestHit for count rays given as four arrays
+// hitNormals  for count hits the unit normal of the segment that was hit, turned against the ray; (0, 0) without a hit
+// counters    testedSegments since resetCounters
+//
+// A ray is origin + direction * t with t > 0; the direction need not have length one.
+
+import heap "heap.bokki";
+
+export struct SegmentSet {
+    f32* startX;
+    f32* startY;
+    f32* deltaX;
+    f32* deltaY;
+    f32* normalX;
+    f32* normalY;
+    u32 count;
+    u32 capacity;
+}
+
+export struct Hit {
+    f32 distance;
+    i32 identifier;
+}
+
+u32 testedSegments = 0;
+
+export u32 getTestedSegments() {
+    return testedSegments;
+}
+
+export void resetCounters() {
+    testedSegments = 0;
+}
+
+f32* allocateFloats(u32 count) {
+    u32 byteCount = count * size(f32);
+    u8* block = heap.allocate(byteCount, 16);
+    if (block == null) {
+        unreachable();
+    }
+    memory.fill(block, 0, byteCount);
+    return cast(f32*, block);
+}
+
+export void allocate(SegmentSet* set, u32 capacity) {
+    u32 padded = (capacity + 3 + 4) & ~3;
+    set.startX = allocateFloats(padded);
+    set.startY = allocateFloats(padded);
+    set.deltaX = allocateFloats(padded);
+    set.deltaY = allocateFloats(padded);
+    set.normalX = allocateFloats(padded);
+    set.normalY = allocateFloats(padded);
+    set.capacity = capacity;
+    set.count = 0;
+}
+
+export void seal(SegmentSet* set, u32 count) {
+    u32 padding = ((count + 3 + 4) & ~3) - count;
+    set.count = count;
+    memory.fill(set.startX + count, 0, padding * size(f32));
+    memory.fill(set.startY + count, 0, padding * size(f32));
+    memory.fill(set.deltaX + count, 0, padding * size(f32));
+    memory.fill(set.deltaY + count, 0, padding * size(f32));
+    memory.fill(set.normalX + count, 0, padding * size(f32));
+    memory.fill(set.normalY + count, 0, padding * size(f32));
+    u32 index = 0;
+    while (index < count) {
+        f32 acrossX = -set.deltaY[index];
+        f32 acrossY = set.deltaX[index];
+        f32 scale = 1.0 / f32.sqrt(acrossX * acrossX + acrossY * acrossY);
+        set.normalX[index] = acrossX * scale;
+        set.normalY[index] = acrossY * scale;
+        index += 1;
+    }
+}
+
+export Hit closestHit(SegmentSet* set, f32 originX, f32 originY, f32 directionX, f32 directionY, f32 limit) {
+    f32* startX = set.startX;
+    f32* startY = set.startY;
+    f32* deltaX = set.deltaX;
+    f32* deltaY = set.deltaY;
+    u32 count = set.count;
+    f32x4 fromX = f32x4.splat(originX);
+    f32x4 fromY = f32x4.splat(originY);
+    f32x4 alongX = f32x4.splat(directionX);
+    f32x4 alongY = f32x4.splat(directionY);
+    f32x4 zero = f32x4.splat(0.0);
+    f32x4 one = f32x4.splat(1.0);
+    f32x4 best = f32x4.splat(limit);
+    i32x4 bestIndex = i32x4.splat(-1);
+    i32x4 indices = i32x4.make(0, 1, 2, 3);
+    i32x4 four = i32x4.splat(4);
+    u32 index = 0;
+    while (index < count) {
+        f32x4 segmentX = f32x4.load(deltaX + index);
+        f32x4 segmentY = f32x4.load(deltaY + index);
+        f32x4 offsetX = f32x4.load(startX + index) - fromX;
+        f32x4 offsetY = f32x4.load(startY + index) - fromY;
+        f32x4 inverse = one / (alongX * segmentY - alongY * segmentX);
+        f32x4 distance = (offsetX * segmentY - offsetY * segmentX) * inverse;
+        f32x4 across = (offsetX * alongY - offsetY * alongX) * inverse;
+        i32x4 hit = (distance > zero) & (distance < best) & (across >= zero) & (across <= one);
+        best = v128.bitselect(distance, best, hit);
+        bestIndex = v128.bitselect(indices, bestIndex, hit);
+        indices += four;
+        index += 4;
+    }
+    testedSegments += count;
+    f32 nearest = best[0];
+    i32 nearestIndex = bestIndex[0];
+    if (best[1] < nearest || (best[1] == nearest && cast(u32, bestIndex[1]) < cast(u32, nearestIndex))) {
+        nearest = best[1];
+        nearestIndex = bestIndex[1];
+    }
+    if (best[2] < nearest || (best[2] == nearest && cast(u32, bestIndex[2]) < cast(u32, nearestIndex))) {
+        nearest = best[2];
+        nearestIndex = bestIndex[2];
+    }
+    if (best[3] < nearest || (best[3] == nearest && cast(u32, bestIndex[3]) < cast(u32, nearestIndex))) {
+        nearest = best[3];
+        nearestIndex = bestIndex[3];
+    }
+    return Hit.make(nearest, nearestIndex);
+}
+
+export void castRays(SegmentSet* set, u32 count, f32* originX, f32* originY, f32* directionX, f32* directionY,
+                     f32 limit, f32* distances, i32* identifiers) {
+    u32 index = 0;
+    while (index < count) {
+        Hit hit = closestHit(set, originX[index], originY[index], directionX[index], directionY[index], limit);
+        distances[index] = hit.distance;
+        identifiers[index] = hit.identifier;
+        index += 1;
+    }
+}
+
+export void hitNormals(SegmentSet* set, u32 count, f32* directionX, f32* directionY, i32* identifiers,
+                       f32* normalX, f32* normalY) {
+    f32* segmentNormalX = set.normalX;
+    f32* segmentNormalY = set.normalY;
+    u32 index = 0;
+    while (index < count) {
+        i32 identifier = identifiers[index];
+        f32 acrossX = 0.0;
+        f32 acrossY = 0.0;
+        if (identifier >= 0) {
+            acrossX = segmentNormalX[identifier];
+            acrossY = segmentNormalY[identifier];
+            if (acrossX * directionX[index] + acrossY * directionY[index] > 0.0) {
+                acrossX = -acrossX;
+                acrossY = -acrossY;
+            }
+        }
+        normalX[index] = acrossX;
+        normalY[index] = acrossY;
+        index += 1;
+    }
+}

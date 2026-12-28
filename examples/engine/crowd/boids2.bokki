@@ -1,0 +1,85 @@
+// boids2.bokki: the three flocking rules in the plane — separation, alignment, cohesion — summed over every neighbor within a radius, four neighbors at a time.
+//
+// Works on positions and velocities gathered into cell order (neighbors2.gatherPadded); see neighbors2.bokki for why a
+// read of four may run past a row of cells. The result is an acceleration per agent, indexed by agent number.
+
+import uniformGrid "collections/uniform_grid2.bokki";
+
+const f32 MINIMUM_DISTANCE_SQUARED = 0.000001;
+
+// separation: sum of (away / distance), alignment: mean neighbor velocity - own velocity, cohesion: mean offset to neighbors.
+// Returns the number of candidate pairs examined; neighborTotal[0] receives the number of neighbors found.
+export u32 accumulate(uniformGrid.UniformGrid2* cells, f32* sortedX, f32* sortedY, f32* sortedVelocityX, f32* sortedVelocityY,
+                      f32 radius, f32 separationWeight, f32 alignmentWeight, f32 cohesionWeight,
+                      f32* accelerationX, f32* accelerationY, u32* neighborTotal) {
+    u32 total = cells.itemCount;
+    u32 columns = cells.columns;
+    u32* cellStart = cells.cellStart;
+    u32* cellItems = cells.cellItems;
+    f32 originX = cells.originX;
+    f32 originY = cells.originY;
+    f32 inverseCellSize = cells.inverseCellSize;
+    f32 lastColumnLimit = cast(f32, columns - 1);
+    f32 lastRowLimit = cast(f32, cells.rows - 1);
+    f32x4 radiiSquared = f32x4.splat(radius * radius);
+    f32x4 minimumSquared = f32x4.splat(MINIMUM_DISTANCE_SQUARED);
+    f32x4 ones = f32x4.splat(1.0);
+    u32 examined = 0;
+    u32 found = 0;
+    u32 slot = 0;
+    while (slot < total) {
+        f32 x = sortedX[slot];
+        f32 y = sortedY[slot];
+        f32x4 centerX = f32x4.splat(x);
+        f32x4 centerY = f32x4.splat(y);
+        u32 firstColumn = cast(u32, f32.min(f32.max((x - radius - originX) * inverseCellSize, 0.0), lastColumnLimit));
+        u32 lastColumn = cast(u32, f32.min(f32.max((x + radius - originX) * inverseCellSize, 0.0), lastColumnLimit));
+        u32 row = cast(u32, f32.min(f32.max((y - radius - originY) * inverseCellSize, 0.0), lastRowLimit));
+        u32 lastRow = cast(u32, f32.min(f32.max((y + radius - originY) * inverseCellSize, 0.0), lastRowLimit));
+        f32x4 separationX = f32x4.splat(0.0);
+        f32x4 separationY = f32x4.splat(0.0);
+        f32x4 headingX = f32x4.splat(0.0);
+        f32x4 headingY = f32x4.splat(0.0);
+        f32x4 offsetX = f32x4.splat(0.0);
+        f32x4 offsetY = f32x4.splat(0.0);
+        f32x4 counts = f32x4.splat(0.0);
+        while (row <= lastRow) {
+            u32 cursor = cellStart[row * columns + firstColumn];
+            u32 end = cellStart[row * columns + lastColumn + 1];
+            examined += end - cursor;
+            while (cursor < end) {
+                f32x4 differenceX = f32x4.load(sortedX + cursor) - centerX;
+                f32x4 differenceY = f32x4.load(sortedY + cursor) - centerY;
+                f32x4 distanceSquared = differenceX * differenceX + differenceY * differenceY;
+                i32x4 near = (distanceSquared < radiiSquared) & (distanceSquared > minimumSquared);
+                f32x4 inverse = f32x4.reinterpret(i32x4.reinterpret(ones / f32x4.pmax(distanceSquared, minimumSquared)) & near);
+                separationX -= differenceX * inverse;
+                separationY -= differenceY * inverse;
+                headingX += f32x4.reinterpret(i32x4.reinterpret(f32x4.load(sortedVelocityX + cursor)) & near);
+                headingY += f32x4.reinterpret(i32x4.reinterpret(f32x4.load(sortedVelocityY + cursor)) & near);
+                offsetX += f32x4.reinterpret(i32x4.reinterpret(differenceX) & near);
+                offsetY += f32x4.reinterpret(i32x4.reinterpret(differenceY) & near);
+                counts += f32x4.reinterpret(i32x4.reinterpret(ones) & near);
+                cursor += 4;
+            }
+            row += 1;
+        }
+        u32 agent = cellItems[slot];
+        f32 neighbors = f32x4.reduce_add(counts);
+        f32 resultX = separationWeight * f32x4.reduce_add(separationX);
+        f32 resultY = separationWeight * f32x4.reduce_add(separationY);
+        if (neighbors > 0.0) {
+            f32 share = 1.0 / neighbors;
+            resultX += alignmentWeight * (f32x4.reduce_add(headingX) * share - sortedVelocityX[slot])
+                     + cohesionWeight * f32x4.reduce_add(offsetX) * share;
+            resultY += alignmentWeight * (f32x4.reduce_add(headingY) * share - sortedVelocityY[slot])
+                     + cohesionWeight * f32x4.reduce_add(offsetY) * share;
+            found += cast(u32, neighbors);
+        }
+        accelerationX[agent] = resultX;
+        accelerationY[agent] = resultY;
+        slot += 1;
+    }
+    neighborTotal[0] = found;
+    return examined;
+}

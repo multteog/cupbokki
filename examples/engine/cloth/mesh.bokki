@@ -1,0 +1,79 @@
+// mesh.bokki: the cloth as an indexed triangle mesh: vertices from the particles, one color per quad from its stretch.
+
+import clothModule "cloth.bokki";
+
+export const u32 PALETTE_SIZE = 16;
+
+f32[16] palette = {
+    12732986.0, 13128762.0, 13524283.0, 13920059.0, 14315580.0, 14711356.0, 14977088.0, 15177283.0,
+    15443271.0, 15643466.0, 15909198.0, 16108390.0, 16242047.0, 16441495.0, 16575152.0, 16774344.0
+};
+
+export u32 indexCount(clothModule.Cloth* cloth) {
+    return (cloth.columns - 1) * (cloth.rows - 1) * 6;
+}
+
+// Two triangles per quad, both ending on the quad's second corner, whose color the renderer gives to the whole quad.
+export void writeIndices(clothModule.Cloth* cloth, u32* indices) {
+    u32 columns = cloth.columns;
+    u32 rows = cloth.rows;
+    u32* cursor = indices;
+    u32 row = 0;
+    while (row + 1 < rows) {
+        u32 column = 0;
+        while (column + 1 < columns) {
+            u32 corner = row * columns + column;
+            cursor[0] = corner;
+            cursor[1] = corner + columns;
+            cursor[2] = corner + 1;
+            cursor[3] = corner + columns;
+            cursor[4] = corner + columns + 1;
+            cursor[5] = corner + 1;
+            cursor = cursor + 6;
+            column += 1;
+        }
+        row += 1;
+    }
+}
+
+// vertices: x y z per particle. colors: for the quad whose first corner is particle i, at element i + 1, from how far its two
+// edges at that corner are stretched; stretchScale is palette steps per unit of relative stretch.
+export void writeVertices(clothModule.Cloth* cloth, f32* vertices, f32* colors, f32 stretchScale) {
+    f32* positionX = cloth.positionX;
+    f32* positionY = cloth.positionY;
+    f32* positionZ = cloth.positionZ;
+    u32 columns = cloth.columns;
+    u32 rows = cloth.rows;
+    u32 count = cloth.count;
+    u32 index = 0;
+    while (index < count) {
+        f32* vertex = vertices + index * 3;
+        vertex[0] = positionX[index];
+        vertex[1] = positionY[index];
+        vertex[2] = positionZ[index];
+        index += 1;
+    }
+    f32 inverseSpacingSquared = 1.0 / (cloth.spacing * cloth.spacing);
+    f32 lastColor = cast(f32, PALETTE_SIZE - 1);
+    u32 row = 0;
+    while (row + 1 < rows) {
+        u32 rowEnd = row * columns + columns - 1;
+        index = row * columns;
+        while (index < rowEnd) {
+            f32 x = positionX[index];
+            f32 y = positionY[index];
+            f32 z = positionZ[index];
+            f32 alongX = positionX[index + 1] - x;
+            f32 alongY = positionY[index + 1] - y;
+            f32 alongZ = positionZ[index + 1] - z;
+            f32 acrossX = positionX[index + columns] - x;
+            f32 acrossY = positionY[index + columns] - y;
+            f32 acrossZ = positionZ[index + columns] - z;
+            f32 longest = f32.max(alongX * alongX + alongY * alongY + alongZ * alongZ, acrossX * acrossX + acrossY * acrossY + acrossZ * acrossZ);
+            f32 stretch = f32.max(f32.sqrt(longest * inverseSpacingSquared) - 1.0, 0.0);
+            colors[index + 1] = palette[cast(u32, f32.min(stretch * stretchScale, lastColor))];
+            index += 1;
+        }
+        row += 1;
+    }
+}

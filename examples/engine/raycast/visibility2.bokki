@@ -1,0 +1,47 @@
+// visibility2.bokki: what a point can see in 2D — a fan of rays around it and the polygon their hits enclose.
+//
+// fanRays     count rays from one point into four ray arrays, starting at element first: the point as origin, the fan
+//             as directions
+// fanPolygon  the visibility polygon as count + 1 points (x, y) written from points[firstFloat] on: the point itself,
+//             then the end of every ray, whose distances start at distances[first]. With indices (0, i, i + 1) and
+//             (0, count, 1) these are the triangles of the lit area.
+//
+// The fan is two arrays of directions shared by every point (for example cosine and sine of evenly spaced angles).
+// count must be a multiple of 4; the arrays need no alignment.
+
+export void fanRays(f32 pointX, f32 pointY, f32* fanX, f32* fanY, u32 count,
+                    f32* originX, f32* originY, f32* directionX, f32* directionY, u32 first) {
+    f32x4 fromX = f32x4.splat(pointX);
+    f32x4 fromY = f32x4.splat(pointY);
+    f32* targetX = originX + first;
+    f32* targetY = originY + first;
+    u32 index = 0;
+    while (index < count) {
+        f32x4.store(targetX + index, fromX);
+        f32x4.store(targetY + index, fromY);
+        index += 4;
+    }
+    memory.copy(directionX + first, fanX, count * size(f32));
+    memory.copy(directionY + first, fanY, count * size(f32));
+}
+
+export void fanPolygon(f32 pointX, f32 pointY, f32* fanX, f32* fanY, f32* distances, u32 first, u32 count,
+                       f32* points, u32 firstFloat) {
+    f32x4 fromX = f32x4.splat(pointX);
+    f32x4 fromY = f32x4.splat(pointY);
+    f32* reaches = distances + first;
+    f32* target = points + firstFloat;
+    target[0] = pointX;
+    target[1] = pointY;
+    target = target + 2;
+    u32 index = 0;
+    while (index < count) {
+        f32x4 reach = f32x4.load(reaches + index);
+        f32x4 endX = fromX + f32x4.load(fanX + index) * reach;
+        f32x4 endY = fromY + f32x4.load(fanY + index) * reach;
+        f32x4.store(target, f32x4.shuffle(endX, endY, 0, 4, 1, 5));
+        f32x4.store(target + 4, f32x4.shuffle(endX, endY, 2, 6, 3, 7));
+        target = target + 8;
+        index += 4;
+    }
+}

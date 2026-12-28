@@ -1,0 +1,118 @@
+// arena.bokki: the one allocator of an example — a bump arena above memory.heap() with marks, and a table of named buffers that JavaScript reads.
+//
+// allocate    allocate(byteCount, alignment)  allocateZeroed(byteCount, alignment)
+//             allocateFloats(count) -> f32*   allocateUnsigned(count) -> u32*   allocateBytes(count) -> u8*   (16-byte aligned, zeroed)
+// rewind      mark() -> u32   release(mark)   reset()   used() -> u32   capacity() -> u32
+// buffers     register(identifier, address, length)   bufferAddress(identifier)   bufferLength(identifier)   BUFFER_LIMIT
+//
+// Rules for an example:
+//   * Allocate every buffer once, in the exported initialize function; a step never allocates, so memory never grows while
+//     JavaScript holds views. After initialize returns, JavaScript makes its views from memory.buffer.
+//   * Do not use the standard heap module in the same program: both start at memory.heap().
+//   * The entry file exports thin wrappers of bufferAddress and bufferLength; JavaScript asks for a buffer by its number,
+//     which both sides take from the same list of constants, and builds new Float32Array(memory.buffer, address, length).
+//     length is the number of elements, not bytes.
+
+const u64 PAGE_BYTES = 65536;
+const u64 PAGE_SHIFT = 16;
+const u64 ADDRESS_LIMIT = 4294967296;
+const u32 BUFFER_ALIGNMENT = 16;
+export const u32 BUFFER_LIMIT = 64;
+
+u8* next = null;
+u32[64] bufferAddresses;
+u32[64] bufferLengths;
+
+// alignment is a power of two. Grows the memory when needed; traps when the memory cannot grow, because an example
+// cannot run without its buffers.
+export u8* allocate(u32 byteCount, u32 alignment) {
+    if (next == null) {
+        next = memory.heap();
+    }
+    u32 mask = alignment - 1;
+    u64 start = (cast(u64, cast(u32, next)) + cast(u64, mask)) & ~cast(u64, mask);
+    u64 end = start + cast(u64, byteCount);
+    if (end >= ADDRESS_LIMIT) {
+        unreachable();
+    }
+    u64 available = cast(u64, memory.size()) << PAGE_SHIFT;
+    if (end > available) {
+        u64 missingPages = (end - available + PAGE_BYTES - 1) >> PAGE_SHIFT;
+        if (memory.grow(cast(u32, missingPages)) < 0) {
+            unreachable();
+        }
+    }
+    next = cast(u8*, cast(u32, end));
+    return cast(u8*, cast(u32, start));
+}
+
+export u8* allocateZeroed(u32 byteCount, u32 alignment) {
+    u8* block = allocate(byteCount, alignment);
+    memory.fill(block, 0, byteCount);
+    return block;
+}
+
+export f32* allocateFloats(u32 count) {
+    return cast(f32*, allocateZeroed(count * size(f32), BUFFER_ALIGNMENT));
+}
+
+export u32* allocateUnsigned(u32 count) {
+    return cast(u32*, allocateZeroed(count * size(u32), BUFFER_ALIGNMENT));
+}
+
+export u8* allocateBytes(u32 count) {
+    return allocateZeroed(count, BUFFER_ALIGNMENT);
+}
+
+// The current top; give it to release to free everything allocated after this call.
+export u32 mark() {
+    if (next == null) {
+        next = memory.heap();
+    }
+    return cast(u32, next);
+}
+
+export void release(u32 position) {
+    next = cast(u8*, position);
+}
+
+// Frees everything. The table of buffers is emptied as well.
+export void reset() {
+    next = memory.heap();
+    memory.fill(bufferAddresses, 0, BUFFER_LIMIT * size(u32));
+    memory.fill(bufferLengths, 0, BUFFER_LIMIT * size(u32));
+}
+
+// Bytes in use, counted from the start of the heap.
+export u32 used() {
+    return mark() - cast(u32, memory.heap());
+}
+
+// Bytes the memory holds above the start of the heap without growing.
+export u32 capacity() {
+    return (memory.size() << 16) - cast(u32, memory.heap());
+}
+
+// Names a buffer with a number below BUFFER_LIMIT; length is its number of elements.
+export void register(u32 identifier, u8* address, u32 length) {
+    if (identifier >= BUFFER_LIMIT) {
+        unreachable();
+    }
+    bufferAddresses[identifier] = cast(u32, address);
+    bufferLengths[identifier] = length;
+}
+
+// 0 when nothing was registered under the number.
+export u32 bufferAddress(u32 identifier) {
+    if (identifier >= BUFFER_LIMIT) {
+        return 0;
+    }
+    return bufferAddresses[identifier];
+}
+
+export u32 bufferLength(u32 identifier) {
+    if (identifier >= BUFFER_LIMIT) {
+        return 0;
+    }
+    return bufferLengths[identifier];
+}

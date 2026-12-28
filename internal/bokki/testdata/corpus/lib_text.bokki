@@ -1,0 +1,20 @@
+import text "text.bokki";
+export i32 equal(u8[] left, u8[] right) { return text.equal(left, right); }
+export i32 compare(u8[] left, u8[] right) { return text.compare(left, right); }
+export i32 startsWith(u8[] a, u8[] b) { return text.startsWith(a, b); }
+export i32 endsWith(u8[] a, u8[] b) { return text.endsWith(a, b); }
+export i32 findByte(u8[] a, u32 v) { return text.findByte(a, v); }
+export i32 find(u8[] a, u8[] b) { return text.find(a, b); }
+export i32 findLast(u8[] a, u8[] b) { return text.findLast(a, b); }
+u64 lastValue = 0;
+f64 lastReal = 0.0;
+export u32 parseUnsigned(u8[] a) { text.ParsedUnsigned p = text.parseUnsigned(a); lastValue = p.value; return p.length; }
+export u32 parseInteger(u8[] a) { text.ParsedInteger p = text.parseInteger(a); lastValue = cast(u64, p.value); return p.length; }
+export u32 parseReal(u8[] a) { text.ParsedReal p = text.parseReal(a); lastReal = p.value; return p.length; }
+export u64 value() { return lastValue; }
+export f64 real() { return lastReal; }
+export u32 formatUnsigned(u64 v, u8[] b) { return text.formatUnsigned(v, b).length; }
+export u32 formatInteger(i64 v, u8[] b) { return text.formatInteger(v, b).length; }
+export u32 formatReal(f64 v, u8[] b) { return text.formatReal(v, b).length; }
+export u32 formatReal32(f32 v, u8[] b) { return text.formatReal32(v, b).length; }
+export u8* buffer() { return memory.heap(); }

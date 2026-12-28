@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloth 3D · position-based constraints</title>
+<meta name="description" content="A cloth of up to 512 × 512 particles: structural, shear and bend constraints solved four at a time with SIMD, wind, a circling sphere, the ground. Release the corners.">
+<meta name="computation" content="Every step: substeps × iterations over structural, shear and bend constraints, four per SIMD vector, plus collisions.">
+<link rel="stylesheet" href="../engine/status/page.css">
+</head>
+<body>
+<div id="stage">
+  <canvas class="scene"></canvas>
+  <a class="page-back" href="../">examples</a>
+</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

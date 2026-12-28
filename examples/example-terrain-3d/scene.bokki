@@ -1,0 +1,88 @@
+// scene.bokki: the WebAssembly backend of the 3D terrain example — a scalar field of fractal noise from engine/terrain,
+// regenerated and meshed every step while the noise scrolls and morphs.
+
+import heap "heap.bokki";
+import scalarField "terrain/scalar_field.bokki";
+import surfaceNets "terrain/surface_nets.bokki";
+
+scalarField.ScalarField field;
+scalarField.FractalParameters parameters;
+surfaceNets.SurfaceMesh surface;
+f32 flightSpeedX = 0.0;
+f32 flightSpeedZ = 0.0;
+f32 morphSpeed = 0.0;
+f32 colorScale = 1.0;
+u32 evaluationCount = 0;
+
+export void initialize(u32 sizeX, u32 sizeY, u32 sizeZ, f32 cellSize, u32 seed) {
+    heap.reset();
+    field.sizeX = sizeX;
+    field.sizeY = sizeY;
+    field.sizeZ = sizeZ;
+    field.cellSize = cellSize;
+    u32 sampleCount = sizeX * sizeY * sizeZ;
+    field.values = cast(f32*, heap.allocate(sampleCount * size(f32), 16));
+    if (field.values == null) {
+        unreachable();
+    }
+    surfaceNets.initialize(&surface, sampleCount);
+    parameters.lacunarity = 2.0;
+    parameters.gain = 0.5;
+    parameters.offsetX = 0.0;
+    parameters.offsetY = 0.0;
+    parameters.offsetZ = 0.0;
+    parameters.seed = seed;
+    colorScale = cast(f32, surfaceNets.PALETTE_SIZE) / (cast(f32, sizeY - 1) * cellSize);
+}
+
+export void setShape(f32 frequency, u32 octaves, f32 threshold, f32 verticalFalloff) {
+    parameters.frequency = frequency;
+    parameters.octaves = octaves;
+    parameters.threshold = threshold;
+    parameters.verticalFalloff = verticalFalloff;
+}
+
+export void setMotion(f32 speedX, f32 speedZ, f32 morph) {
+    flightSpeedX = speedX;
+    flightSpeedZ = speedZ;
+    morphSpeed = morph;
+}
+
+export f32 getOffsetX() { return parameters.offsetX; }
+export f32 getOffsetY() { return parameters.offsetY; }
+export f32 getOffsetZ() { return parameters.offsetZ; }
+
+export void setOffset(f32 offsetX, f32 offsetY, f32 offsetZ) {
+    parameters.offsetX = offsetX;
+    parameters.offsetY = offsetY;
+    parameters.offsetZ = offsetZ;
+}
+
+export u32 getSampleCount() { return field.sizeX * field.sizeY * field.sizeZ; }
+export f32* getField() { return field.values; }
+export f32* getVertices() { return surface.vertices; }
+export f32* getColors() { return surface.colors; }
+export u32* getIndices() { return surface.indices; }
+export u32 getVertexCount() { return surface.vertexCount; }
+export u32 getIndexCount() { return surface.indexCount; }
+export u32 getEvaluationCount() { return evaluationCount; }
+
+export void advance(f32 deltaSeconds) {
+    parameters.offsetX += flightSpeedX * deltaSeconds;
+    parameters.offsetZ += flightSpeedZ * deltaSeconds;
+    parameters.offsetY += morphSpeed * deltaSeconds;
+}
+
+export void evaluateField() {
+    evaluationCount = scalarField.fillFractal(&field, &parameters);
+}
+
+export void buildMesh() {
+    surfaceNets.build(&surface, &field, colorScale);
+}
+
+export void step(f32 deltaSeconds) {
+    advance(deltaSeconds);
+    evaluateField();
+    buildMesh();
+}

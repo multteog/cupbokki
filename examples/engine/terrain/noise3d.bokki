@@ -1,0 +1,142 @@
+// noise3d.bokki: 3D gradient noise (Perlin's improved noise) with an arithmetic lattice hash, so a row of samples needs no
+// table lookups and runs four samples per f32x4; noise3d.js is its mirror.
+//
+// sample(x, y, z, seed)  one value, about -1.3 … 1.3
+// addRow(target, count, startX, stepX, y, z, amplitude, seed)   target[i] += amplitude * sample(startX + i * stepX, y, z, seed)
+//
+// hash       mix(x * PRIME_X ^ y * PRIME_Y ^ z * PRIME_Z ^ seed) per lattice corner
+// gradient   one of the eight diagonals of a cube, by the low three bits of the hash: ±x ±y ±z. A dot product is then
+//            three sign flips, which a vector does with shifts and exclusive ors instead of selections
+// blend      fade(t) = t³ (t (6 t - 15) + 10) on every axis, then x, y, z
+
+const u32 PRIME_X = 0x9E3779B1;
+const u32 PRIME_Y = 0x85EBCA77;
+const u32 PRIME_Z = 0xC2B2AE3D;
+const u32 MIXER = 0x27D4EB2F;
+
+u32 mix(u32 value) {
+    u32 mixed = value ^ (value >> 15);
+    mixed = mixed * MIXER;
+    return mixed ^ (mixed >> 13);
+}
+
+f32 fade(f32 fraction) {
+    return fraction * fraction * fraction * (fraction * (fraction * 6.0 - 15.0) + 10.0);
+}
+
+f32 gradient(u32 hash, f32 x, f32 y, f32 z) {
+    f32 signedX = f32.reinterpret(u32.reinterpret(x) ^ (hash << 31));
+    f32 signedY = f32.reinterpret(u32.reinterpret(y) ^ ((hash >> 1) << 31));
+    f32 signedZ = f32.reinterpret(u32.reinterpret(z) ^ ((hash >> 2) << 31));
+    return signedX + (signedY + signedZ);
+}
+
+export f32 sample(f32 x, f32 y, f32 z, u32 seed) {
+    f32 floorX = f32.floor(x);
+    f32 floorY = f32.floor(y);
+    f32 floorZ = f32.floor(z);
+    f32 fractionX = x - floorX;
+    f32 fractionY = y - floorY;
+    f32 fractionZ = z - floorZ;
+    u32 hashX0 = cast(u32, cast(i32, floorX)) * PRIME_X;
+    u32 hashX1 = hashX0 + PRIME_X;
+    u32 hashY0 = cast(u32, cast(i32, floorY)) * PRIME_Y;
+    u32 hashY1 = hashY0 + PRIME_Y;
+    u32 hashZ0 = (cast(u32, cast(i32, floorZ)) * PRIME_Z) ^ seed;
+    u32 hashZ1 = (cast(u32, cast(i32, floorZ)) * PRIME_Z + PRIME_Z) ^ seed;
+    f32 fadeX = fade(fractionX);
+    f32 fadeY = fade(fractionY);
+    f32 fadeZ = fade(fractionZ);
+    f32 near00 = gradient(mix(hashX0 ^ hashY0 ^ hashZ0), fractionX, fractionY, fractionZ);
+    f32 far00 = gradient(mix(hashX1 ^ hashY0 ^ hashZ0), fractionX - 1.0, fractionY, fractionZ);
+    f32 near10 = gradient(mix(hashX0 ^ hashY1 ^ hashZ0), fractionX, fractionY - 1.0, fractionZ);
+    f32 far10 = gradient(mix(hashX1 ^ hashY1 ^ hashZ0), fractionX - 1.0, fractionY - 1.0, fractionZ);
+    f32 near01 = gradient(mix(hashX0 ^ hashY0 ^ hashZ1), fractionX, fractionY, fractionZ - 1.0);
+    f32 far01 = gradient(mix(hashX1 ^ hashY0 ^ hashZ1), fractionX - 1.0, fractionY, fractionZ - 1.0);
+    f32 near11 = gradient(mix(hashX0 ^ hashY1 ^ hashZ1), fractionX, fractionY - 1.0, fractionZ - 1.0);
+    f32 far11 = gradient(mix(hashX1 ^ hashY1 ^ hashZ1), fractionX - 1.0, fractionY - 1.0, fractionZ - 1.0);
+    f32 along00 = near00 + (far00 - near00) * fadeX;
+    f32 along10 = near10 + (far10 - near10) * fadeX;
+    f32 along01 = near01 + (far01 - near01) * fadeX;
+    f32 along11 = near11 + (far11 - near11) * fadeX;
+    f32 lower = along00 + (along10 - along00) * fadeY;
+    f32 upper = along01 + (along11 - along01) * fadeY;
+    return lower + (upper - lower) * fadeZ;
+}
+
+// The mixer comes as an argument, so the loop of addRow holds the constant in one local: that measured 1 % faster than
+// writing the constant here, once per expansion.
+inline u32x4 mixLanes(u32x4 value, u32x4 mixer) {
+    u32x4 mixed = (value ^ (value >> 15)) * mixer;
+    return mixed ^ (mixed >> 13);
+}
+
+// The gradient of four corners at once: x differs per lane, y and z are the same in all four.
+inline f32x4 gradientLanes(u32x4 hash, f32x4 x, f32x4 y, f32x4 z) {
+    u32x4 signedX = u32x4.reinterpret(x) ^ (hash << 31);
+    u32x4 signedY = u32x4.reinterpret(y) ^ ((hash >> 1) << 31);
+    u32x4 signedZ = u32x4.reinterpret(z) ^ ((hash >> 2) << 31);
+    return f32x4.reinterpret(signedX) + (f32x4.reinterpret(signedY) + f32x4.reinterpret(signedZ));
+}
+
+export void addRow(f32* target, u32 count, f32 startX, f32 stepX, f32 y, f32 z, f32 amplitude, u32 seed) {
+    f32 floorY = f32.floor(y);
+    f32 floorZ = f32.floor(z);
+    f32 fractionY = y - floorY;
+    f32 fractionZ = z - floorZ;
+    u32 hashY0 = cast(u32, cast(i32, floorY)) * PRIME_Y;
+    u32 hashY1 = hashY0 + PRIME_Y;
+    u32 hashZ0 = (cast(u32, cast(i32, floorZ)) * PRIME_Z) ^ seed;
+    u32 hashZ1 = (cast(u32, cast(i32, floorZ)) * PRIME_Z + PRIME_Z) ^ seed;
+    u32x4 corner00 = u32x4.splat(hashY0 ^ hashZ0);
+    u32x4 corner10 = u32x4.splat(hashY1 ^ hashZ0);
+    u32x4 corner01 = u32x4.splat(hashY0 ^ hashZ1);
+    u32x4 corner11 = u32x4.splat(hashY1 ^ hashZ1);
+    f32x4 y0 = f32x4.splat(fractionY);
+    f32x4 y1 = f32x4.splat(fractionY - 1.0);
+    f32x4 z0 = f32x4.splat(fractionZ);
+    f32x4 z1 = f32x4.splat(fractionZ - 1.0);
+    f32x4 fadeY = f32x4.splat(fade(fractionY));
+    f32x4 fadeZ = f32x4.splat(fade(fractionZ));
+    f32x4 amplitudes = f32x4.splat(amplitude);
+    f32x4 starts = f32x4.splat(startX);
+    f32x4 steps = f32x4.splat(stepX);
+    f32x4 laneNumbers = f32x4.make(0.0, 1.0, 2.0, 3.0);
+    f32x4 ones = f32x4.splat(1.0);
+    f32x4 six = f32x4.splat(6.0);
+    f32x4 fifteen = f32x4.splat(15.0);
+    f32x4 ten = f32x4.splat(10.0);
+    u32x4 primeX = u32x4.splat(PRIME_X);
+    u32x4 mixer = u32x4.splat(MIXER);
+    u32 vectorEnd = count & ~3;
+    u32 index = 0;
+    while (index < vectorEnd) {
+        f32x4 x = starts + (f32x4.splat(cast(f32, index)) + laneNumbers) * steps;
+        f32x4 floorX = f32x4.floor(x);
+        f32x4 x0 = x - floorX;
+        f32x4 x1 = x0 - ones;
+        f32x4 fadeX = x0 * x0 * x0 * (x0 * (x0 * six - fifteen) + ten);
+        u32x4 hashX0 = cast(u32x4, cast(i32x4, floorX)) * primeX;
+        u32x4 hashX1 = hashX0 + primeX;
+        f32x4 near00 = gradientLanes(mixLanes(hashX0 ^ corner00, mixer), x0, y0, z0);
+        f32x4 far00 = gradientLanes(mixLanes(hashX1 ^ corner00, mixer), x1, y0, z0);
+        f32x4 near10 = gradientLanes(mixLanes(hashX0 ^ corner10, mixer), x0, y1, z0);
+        f32x4 far10 = gradientLanes(mixLanes(hashX1 ^ corner10, mixer), x1, y1, z0);
+        f32x4 near01 = gradientLanes(mixLanes(hashX0 ^ corner01, mixer), x0, y0, z1);
+        f32x4 far01 = gradientLanes(mixLanes(hashX1 ^ corner01, mixer), x1, y0, z1);
+        f32x4 near11 = gradientLanes(mixLanes(hashX0 ^ corner11, mixer), x0, y1, z1);
+        f32x4 far11 = gradientLanes(mixLanes(hashX1 ^ corner11, mixer), x1, y1, z1);
+        f32x4 along00 = near00 + (far00 - near00) * fadeX;
+        f32x4 along10 = near10 + (far10 - near10) * fadeX;
+        f32x4 along01 = near01 + (far01 - near01) * fadeX;
+        f32x4 along11 = near11 + (far11 - near11) * fadeX;
+        f32x4 lower = along00 + (along10 - along00) * fadeY;
+        f32x4 upper = along01 + (along11 - along01) * fadeY;
+        f32x4.store(target + index, f32x4.load(target + index) + amplitudes * (lower + (upper - lower) * fadeZ));
+        index += 4;
+    }
+    while (index < count) {
+        target[index] += amplitude * sample(startX + cast(f32, index) * stepX, y, z, seed);
+        index += 1;
+    }
+}

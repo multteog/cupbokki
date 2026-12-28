@@ -1,0 +1,289 @@
+// boids3.bokki: flocking in space, four agents or four neighbors at a time — the three boids rules over a common 3D grid, steering around rounded boxes, staying inside a box, fleeing, and moving with a speed range.
+//
+// accumulate works on positions and velocities gathered into cell order with far-away padding (neighbors2.gatherPadded
+// does it for one array): the three cells of a row that can hold neighbors are one contiguous run, and a read of four
+// may run past its end because what lies there is farther away than the radius. The grid's cell size must be a little
+// larger than the radius and the grid at least four columns wide. The other functions work on whole arrays whose
+// length (capacity) is a multiple of four.
+
+import uniformGrid "collections/uniform_grid3.bokki";
+
+const f32 MINIMUM_DISTANCE_SQUARED = 0.000001;
+
+export const u32 OBSTACLE_FLOATS = 8;   // center xyz, half extents xyz, rounding radius, unused: a sphere has half extents 0
+
+f32x4 keep(f32x4 value, i32x4 mask) {
+    return f32x4.reinterpret(i32x4.reinterpret(value) & mask);
+}
+
+// separation: sum of (away / distance), alignment: mean neighbor velocity - own velocity, cohesion: mean offset to
+// neighbors. Writes one acceleration per agent, indexed by agent number. Returns the number of candidate pairs
+// examined; neighborTotal[0] receives the number of neighbors found.
+export u32 accumulate(uniformGrid.UniformGrid3* cells, f32* sortedX, f32* sortedY, f32* sortedZ,
+                      f32* sortedVelocityX, f32* sortedVelocityY, f32* sortedVelocityZ, f32 radius,
+                      f32 separationWeight, f32 alignmentWeight, f32 cohesionWeight,
+                      f32* accelerationX, f32* accelerationY, f32* accelerationZ, u32* neighborTotal) {
+    u32 total = cells.itemCount;
+    u32 columns = cells.columns;
+    u32 rows = cells.rows;
+    u32* cellStart = cells.cellStart;
+    u32* cellItems = cells.cellItems;
+    f32 originX = cells.originX;
+    f32 originY = cells.originY;
+    f32 originZ = cells.originZ;
+    f32 inverseCellSize = cells.inverseCellSize;
+    f32 lastColumnLimit = cast(f32, columns - 1);
+    f32 lastRowLimit = cast(f32, rows - 1);
+    f32 lastLayerLimit = cast(f32, cells.layers - 1);
+    f32x4 radiiSquared = f32x4.splat(radius * radius);
+    f32x4 minimumSquared = f32x4.splat(MINIMUM_DISTANCE_SQUARED);
+    f32x4 ones = f32x4.splat(1.0);
+    u32 examined = 0;
+    u32 found = 0;
+    u32 slot = 0;
+    while (slot < total) {
+        f32 x = sortedX[slot];
+        f32 y = sortedY[slot];
+        f32 z = sortedZ[slot];
+        f32x4 centerX = f32x4.splat(x);
+        f32x4 centerY = f32x4.splat(y);
+        f32x4 centerZ = f32x4.splat(z);
+        u32 firstColumn = cast(u32, f32.min(f32.max((x - radius - originX) * inverseCellSize, 0.0), lastColumnLimit));
+        u32 lastColumn = cast(u32, f32.min(f32.max((x + radius - originX) * inverseCellSize, 0.0), lastColumnLimit));
+        u32 firstRow = cast(u32, f32.min(f32.max((y - radius - originY) * inverseCellSize, 0.0), lastRowLimit));
+        u32 lastRow = cast(u32, f32.min(f32.max((y + radius - originY) * inverseCellSize, 0.0), lastRowLimit));
+        u32 layer = cast(u32, f32.min(f32.max((z - radius - originZ) * inverseCellSize, 0.0), lastLayerLimit));
+        u32 lastLayer = cast(u32, f32.min(f32.max((z + radius - originZ) * inverseCellSize, 0.0), lastLayerLimit));
+        f32x4 separationX = f32x4.splat(0.0);
+        f32x4 separationY = f32x4.splat(0.0);
+        f32x4 separationZ = f32x4.splat(0.0);
+        f32x4 headingX = f32x4.splat(0.0);
+        f32x4 headingY = f32x4.splat(0.0);
+        f32x4 headingZ = f32x4.splat(0.0);
+        f32x4 offsetX = f32x4.splat(0.0);
+        f32x4 offsetY = f32x4.splat(0.0);
+        f32x4 offsetZ = f32x4.splat(0.0);
+        f32x4 counts = f32x4.splat(0.0);
+        while (layer <= lastLayer) {
+            u32 row = firstRow;
+            while (row <= lastRow) {
+                u32 rowStart = (layer * rows + row) * columns;
+                u32 cursor = cellStart[rowStart + firstColumn];
+                u32 end = cellStart[rowStart + lastColumn + 1];
+                examined += end - cursor;
+                while (cursor < end) {
+                    f32x4 differenceX = f32x4.load(sortedX + cursor) - centerX;
+                    f32x4 differenceY = f32x4.load(sortedY + cursor) - centerY;
+                    f32x4 differenceZ = f32x4.load(sortedZ + cursor) - centerZ;
+                    f32x4 distanceSquared = differenceX * differenceX + differenceY * differenceY + differenceZ * differenceZ;
+                    i32x4 near = (distanceSquared < radiiSquared) & (distanceSquared > minimumSquared);
+                    f32x4 inverse = keep(ones / f32x4.pmax(distanceSquared, minimumSquared), near);
+                    separationX -= differenceX * inverse;
+                    separationY -= differenceY * inverse;
+                    separationZ -= differenceZ * inverse;
+                    headingX += keep(f32x4.load(sortedVelocityX + cursor), near);
+                    headingY += keep(f32x4.load(sortedVelocityY + cursor), near);
+                    headingZ += keep(f32x4.load(sortedVelocityZ + cursor), near);
+                    offsetX += keep(differenceX, near);
+                    offsetY += keep(differenceY, near);
+                    offsetZ += keep(differenceZ, near);
+                    counts += keep(ones, near);
+                    cursor += 4;
+                }
+                row += 1;
+            }
+            layer += 1;
+        }
+        u32 agent = cellItems[slot];
+        f32 neighbors = f32x4.reduce_add(counts);
+        f32 resultX = separationWeight * f32x4.reduce_add(separationX);
+        f32 resultY = separationWeight * f32x4.reduce_add(separationY);
+        f32 resultZ = separationWeight * f32x4.reduce_add(separationZ);
+        if (neighbors > 0.0) {
+            f32 share = 1.0 / neighbors;
+            resultX += alignmentWeight * (f32x4.reduce_add(headingX) * share - sortedVelocityX[slot]) + cohesionWeight * f32x4.reduce_add(offsetX) * share;
+            resultY += alignmentWeight * (f32x4.reduce_add(headingY) * share - sortedVelocityY[slot]) + cohesionWeight * f32x4.reduce_add(offsetY) * share;
+            resultZ += alignmentWeight * (f32x4.reduce_add(headingZ) * share - sortedVelocityZ[slot]) + cohesionWeight * f32x4.reduce_add(offsetZ) * share;
+            found += cast(u32, neighbors);
+        }
+        accelerationX[agent] = resultX;
+        accelerationY[agent] = resultY;
+        accelerationZ[agent] = resultZ;
+        slot += 1;
+    }
+    neighborTotal[0] = found;
+    return examined;
+}
+
+// Adds to every acceleration a push away from each rounded box that grows from zero at margin to weight at its surface
+// (and stays at weight inside). When urgency is not null it receives, per agent, the largest share of weight applied.
+export void avoidObstacles(f32* positionX, f32* positionY, f32* positionZ, f32* accelerationX, f32* accelerationY, f32* accelerationZ,
+                           f32* obstacles, u32 obstacleCount, f32 margin, f32 weight, f32* urgency, u32 capacity) {
+    f32x4 zeros = f32x4.splat(0.0);
+    f32x4 ones = f32x4.splat(1.0);
+    f32x4 smallest = f32x4.splat(MINIMUM_DISTANCE_SQUARED);
+    f32x4 inverseMargin = f32x4.splat(1.0 / margin);
+    f32x4 weights = f32x4.splat(weight);
+    u32 obstacle = 0;
+    while (obstacle < obstacleCount) {
+        f32* shape = obstacles + obstacle * OBSTACLE_FLOATS;
+        f32x4 centerX = f32x4.splat(shape[0]);
+        f32x4 centerY = f32x4.splat(shape[1]);
+        f32x4 centerZ = f32x4.splat(shape[2]);
+        f32x4 halfX = f32x4.splat(shape[3]);
+        f32x4 halfY = f32x4.splat(shape[4]);
+        f32x4 halfZ = f32x4.splat(shape[5]);
+        f32x4 reach = f32x4.splat(shape[6] + margin);
+        u32 index = 0;
+        while (index < capacity) {
+            f32x4 localX = f32x4.load(positionX + index) - centerX;
+            f32x4 localY = f32x4.load(positionY + index) - centerY;
+            f32x4 localZ = f32x4.load(positionZ + index) - centerZ;
+            f32x4 awayX = localX - f32x4.pmin(f32x4.pmax(localX, -halfX), halfX);
+            f32x4 awayY = localY - f32x4.pmin(f32x4.pmax(localY, -halfY), halfY);
+            f32x4 awayZ = localZ - f32x4.pmin(f32x4.pmax(localZ, -halfZ), halfZ);
+            f32x4 squared = f32x4.pmax(awayX * awayX + awayY * awayY + awayZ * awayZ, smallest);
+            f32x4 distance = f32x4.sqrt(squared);
+            f32x4 share = f32x4.pmin(f32x4.pmax((reach - distance) * inverseMargin, zeros), ones);
+            f32x4 push = share * weights / distance;
+            f32x4.store(accelerationX + index, f32x4.load(accelerationX + index) + awayX * push);
+            f32x4.store(accelerationY + index, f32x4.load(accelerationY + index) + awayY * push);
+            f32x4.store(accelerationZ + index, f32x4.load(accelerationZ + index) + awayZ * push);
+            if (urgency != null) {
+                f32x4.store(urgency + index, f32x4.pmax(f32x4.load(urgency + index), share));
+            }
+            index += 4;
+        }
+        obstacle += 1;
+    }
+}
+
+// Adds to one acceleration component a pull back between low and high that grows by weight per unit of distance
+// beyond the margin inside either end.
+export void contain(f32* position, f32* acceleration, f32 low, f32 high, f32 margin, f32 weight, u32 capacity) {
+    f32x4 zeros = f32x4.splat(0.0);
+    f32x4 lows = f32x4.splat(low + margin);
+    f32x4 highs = f32x4.splat(high - margin);
+    f32x4 weights = f32x4.splat(weight);
+    u32 index = 0;
+    while (index < capacity) {
+        f32x4 place = f32x4.load(position + index);
+        f32x4 pull = f32x4.pmax(lows - place, zeros) - f32x4.pmax(place - highs, zeros);
+        f32x4.store(acceleration + index, f32x4.load(acceleration + index) + pull * weights);
+        index += 4;
+    }
+}
+
+// velocity += acceleration * deltaSeconds, with the acceleration no larger than maximumAcceleration and the speed kept
+// between minimumSpeed and maximumSpeed; then position += velocity * deltaSeconds.
+export void integrate(f32* positionX, f32* positionY, f32* positionZ, f32* velocityX, f32* velocityY, f32* velocityZ,
+                      f32* accelerationX, f32* accelerationY, f32* accelerationZ,
+                      f32 maximumAcceleration, f32 minimumSpeed, f32 maximumSpeed, f32 deltaSeconds, u32 capacity) {
+    f32x4 delta = f32x4.splat(deltaSeconds);
+    f32x4 smallest = f32x4.splat(MINIMUM_DISTANCE_SQUARED);
+    f32x4 ones = f32x4.splat(1.0);
+    f32x4 strongest = f32x4.splat(maximumAcceleration);
+    f32x4 slowest = f32x4.splat(minimumSpeed);
+    f32x4 fastest = f32x4.splat(maximumSpeed);
+    u32 index = 0;
+    while (index < capacity) {
+        f32x4 pushX = f32x4.load(accelerationX + index);
+        f32x4 pushY = f32x4.load(accelerationY + index);
+        f32x4 pushZ = f32x4.load(accelerationZ + index);
+        f32x4 strength = f32x4.sqrt(f32x4.pmax(pushX * pushX + pushY * pushY + pushZ * pushZ, smallest));
+        f32x4 step = f32x4.pmin(strongest / strength, ones) * delta;
+        f32x4 newX = f32x4.load(velocityX + index) + pushX * step;
+        f32x4 newY = f32x4.load(velocityY + index) + pushY * step;
+        f32x4 newZ = f32x4.load(velocityZ + index) + pushZ * step;
+        f32x4 speed = f32x4.sqrt(f32x4.pmax(newX * newX + newY * newY + newZ * newZ, smallest));
+        f32x4 factor = f32x4.pmin(f32x4.pmax(speed, slowest), fastest) / speed;
+        newX = newX * factor;
+        newY = newY * factor;
+        newZ = newZ * factor;
+        f32x4.store(velocityX + index, newX);
+        f32x4.store(velocityY + index, newY);
+        f32x4.store(velocityZ + index, newZ);
+        f32x4.store(positionX + index, f32x4.load(positionX + index) + newX * delta);
+        f32x4.store(positionY + index, f32x4.load(positionY + index) + newY * delta);
+        f32x4.store(positionZ + index, f32x4.load(positionZ + index) + newZ * delta);
+        index += 4;
+    }
+}
+
+// The sum of the positions within radius of a point, in sum[0…2], and how many there are, in sum[3].
+export void sumNear(f32* positionX, f32* positionY, f32* positionZ, f32 x, f32 y, f32 z, f32 radius, f32* sum, u32 capacity) {
+    f32x4 centerX = f32x4.splat(x);
+    f32x4 centerY = f32x4.splat(y);
+    f32x4 centerZ = f32x4.splat(z);
+    f32x4 radiiSquared = f32x4.splat(radius * radius);
+    f32x4 ones = f32x4.splat(1.0);
+    f32x4 totalX = f32x4.splat(0.0);
+    f32x4 totalY = f32x4.splat(0.0);
+    f32x4 totalZ = f32x4.splat(0.0);
+    f32x4 counts = f32x4.splat(0.0);
+    u32 index = 0;
+    while (index < capacity) {
+        f32x4 placeX = f32x4.load(positionX + index);
+        f32x4 placeY = f32x4.load(positionY + index);
+        f32x4 placeZ = f32x4.load(positionZ + index);
+        f32x4 differenceX = placeX - centerX;
+        f32x4 differenceY = placeY - centerY;
+        f32x4 differenceZ = placeZ - centerZ;
+        i32x4 near = differenceX * differenceX + differenceY * differenceY + differenceZ * differenceZ < radiiSquared;
+        totalX += keep(placeX, near);
+        totalY += keep(placeY, near);
+        totalZ += keep(placeZ, near);
+        counts += keep(ones, near);
+        index += 4;
+    }
+    sum[0] = f32x4.reduce_add(totalX);
+    sum[1] = f32x4.reduce_add(totalY);
+    sum[2] = f32x4.reduce_add(totalZ);
+    sum[3] = f32x4.reduce_add(counts);
+}
+
+// Solid instances of the 3D renderer for boids: a box of the given half extents whose long (z) axis points along the
+// velocity. solids holds 12 floats per agent: position, color · half extents, 0 · quaternion.
+// The color is fearColor where urgency is above 0.1, else from colors (colorCount entries, slowest to fastest).
+export void writeSolids(f32* solids, f32* positionX, f32* positionY, f32* positionZ, f32* velocityX, f32* velocityY, f32* velocityZ,
+                        f32* urgency, f32* colors, u32 colorCount, f32 fearColor, f32 minimumSpeed, f32 maximumSpeed,
+                        f32 halfWidth, f32 halfHeight, f32 halfLength, u32 count) {
+    f32 colorScale = cast(f32, colorCount - 1) / f32.max(maximumSpeed - minimumSpeed, 0.0001);
+    f32x4 extents = f32x4.make(halfWidth, halfHeight, halfLength, 0.0);
+    u32 agent = 0;
+    while (agent < count) {
+        f32* solid = solids + agent * 12;
+        f32 directionX = velocityX[agent];
+        f32 directionY = velocityY[agent];
+        f32 directionZ = velocityZ[agent];
+        f32 speed = f32.sqrt(f32.max(directionX * directionX + directionY * directionY + directionZ * directionZ, MINIMUM_DISTANCE_SQUARED));
+        f32 inverseSpeed = 1.0 / speed;
+        directionX = directionX * inverseSpeed;
+        directionY = directionY * inverseSpeed;
+        directionZ = directionZ * inverseSpeed;
+        f32 color = fearColor;
+        if (urgency[agent] <= 0.1) {
+            color = colors[cast(u32, f32.min(f32.max((speed - minimumSpeed) * colorScale, 0.0), cast(f32, colorCount - 1)))];
+        }
+        solid[0] = positionX[agent];
+        solid[1] = positionY[agent];
+        solid[2] = positionZ[agent];
+        solid[3] = color;
+        f32x4.store(solid + 4, extents);
+        // The shortest rotation that turns the z axis into the direction: (z × direction, 1 + z · direction), normalized.
+        f32 real = 1.0 + directionZ;
+        if (real < 0.0001) {
+            solid[8] = 0.0;
+            solid[9] = 1.0;
+            solid[10] = 0.0;
+            solid[11] = 0.0;
+        } else {
+            f32 inverseLength = 1.0 / f32.sqrt(directionX * directionX + directionY * directionY + real * real);
+            solid[8] = -directionY * inverseLength;
+            solid[9] = directionX * inverseLength;
+            solid[10] = 0.0;
+            solid[11] = real * inverseLength;
+        }
+        agent += 1;
+    }
+}

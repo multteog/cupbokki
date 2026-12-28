@@ -1,0 +1,112 @@
+// quad_heap.bokki: a minimum heap of (f32 key, u32 item) pairs with four children per node; the smallest key leaves first.
+//
+// struct   QuadHeap { keys, items, count, capacity, lastKey }
+// layout   the children of slot n are the slots 4n + 1 … 4n + 4, so their four keys lie side by side and one f32x4
+//          comparison finds the smallest: the heap is half as deep as a binary one and sinking an entry has no
+//          branch that depends on the keys. quad_heap.js compares the four keys one by one.
+// ties     of equal keys among the children the one in the lowest slot rises, in both backends.
+// exports  initialize clear push pop
+//
+// There is no decrease-key: a search pushes an item again with its smaller key and skips the entries it has already
+// closed when they come out. capacity must cover every push of one search.
+
+import arena "memory/arena.bokki";
+
+export struct QuadHeap {
+    f32* keys;
+    u32* items;
+    u32 count;
+    u32 capacity;
+    f32 lastKey;
+}
+
+export void initialize(QuadHeap* heap, u32 capacity) {
+    heap.keys = arena.allocateFloats(capacity);
+    heap.items = arena.allocateUnsigned(capacity);
+    heap.count = 0;
+    heap.capacity = capacity;
+    heap.lastKey = 0.0;
+}
+
+export void clear(QuadHeap* heap) {
+    heap.count = 0;
+}
+
+// Adds a pair; the result is 0 when the heap is full and nothing was added.
+export inline i32 push(QuadHeap* heap, f32 key, u32 item) {
+    u32 index = heap.count;
+    if (index >= heap.capacity) {
+        return 0;
+    }
+    f32* keys = heap.keys;
+    u32* items = heap.items;
+    heap.count = index + 1;
+    while (index > 0) {
+        u32 parent = (index - 1) >> 2;
+        f32 parentKey = keys[parent];
+        if (parentKey <= key) {
+            break;
+        }
+        keys[index] = parentKey;
+        items[index] = items[parent];
+        index = parent;
+    }
+    keys[index] = key;
+    items[index] = item;
+    return 1;
+}
+
+// Removes the pair with the smallest key and returns its item; its key is then in lastKey. The heap must not be empty.
+export inline u32 pop(QuadHeap* heap) {
+    f32* keys = heap.keys;
+    u32* items = heap.items;
+    u32 top = items[0];
+    heap.lastKey = keys[0];
+    u32 remaining = heap.count - 1;
+    heap.count = remaining;
+    if (remaining == 0) {
+        return top;
+    }
+    f32 key = keys[remaining];
+    u32 item = items[remaining];
+    u32 index = 0;
+    while (true) {
+        u32 child = index * 4 + 1;
+        if (child + 4 <= remaining) {
+            f32x4 group = f32x4.load(keys + child);
+            f32x4 pairs = f32x4.pmin(group, f32x4.shuffle(group, group, 2, 3, 0, 1));
+            f32x4 lowest = f32x4.pmin(pairs, f32x4.shuffle(pairs, pairs, 1, 0, 3, 2));
+            f32 low = lowest[0];
+            if (low >= key) {
+                break;
+            }
+            child += u32.ctz(i32x4.bitmask(group == lowest));
+            keys[index] = low;
+            items[index] = items[child];
+            index = child;
+            continue;
+        }
+        if (child < remaining) {
+            u32 best = child;
+            f32 bestKey = keys[child];
+            u32 other = child + 1;
+            while (other < remaining) {
+                f32 otherKey = keys[other];
+                if (otherKey < bestKey) {
+                    best = other;
+                    bestKey = otherKey;
+                }
+                other += 1;
+            }
+            if (bestKey < key) {
+                keys[index] = bestKey;
+                items[index] = items[best];
+                index = best;
+            }
+        }
+        break;
+    }
+    keys[index] = key;
+    items[index] = item;
+    return top;
+}

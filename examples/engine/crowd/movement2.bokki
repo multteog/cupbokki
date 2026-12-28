@@ -1,0 +1,92 @@
+// movement2.bokki: moving agents in the plane — velocities approach their targets under an acceleration limit, positions advance, and circles are pushed out of the wall cells of a cost grid.
+//
+// approach and advance work on whole arrays four agents at a time; capacity is a multiple of four.
+
+import flowField "crowd/flow_field.bokki";
+
+const f32 SMALLEST_LENGTH_SQUARED = 0.000000000001;
+const f32 CLEARANCE_NEAR_WALL = 1.5;
+
+// Every velocity moves toward its target by at most maximumChange.
+export void approach(f32* velocityX, f32* velocityY, f32* targetX, f32* targetY, f32 maximumChange, u32 capacity) {
+    f32x4 limits = f32x4.splat(maximumChange);
+    f32x4 limitsSquared = f32x4.splat(maximumChange * maximumChange);
+    f32x4 ones = f32x4.splat(1.0);
+    u32 index = 0;
+    while (index < capacity) {
+        f32x4 currentX = f32x4.load(velocityX + index);
+        f32x4 currentY = f32x4.load(velocityY + index);
+        f32x4 changeX = f32x4.load(targetX + index) - currentX;
+        f32x4 changeY = f32x4.load(targetY + index) - currentY;
+        f32x4 squared = changeX * changeX + changeY * changeY;
+        f32x4 factor = v128.bitselect(limits / f32x4.sqrt(squared), ones, squared > limitsSquared);
+        f32x4.store(velocityX + index, currentX + changeX * factor);
+        f32x4.store(velocityY + index, currentY + changeY * factor);
+        index += 4;
+    }
+}
+
+// position += velocity * deltaSeconds
+export void advance(f32* positionX, f32* positionY, f32* velocityX, f32* velocityY, f32 deltaSeconds, u32 capacity) {
+    f32x4 delta = f32x4.splat(deltaSeconds);
+    u32 index = 0;
+    while (index < capacity) {
+        f32x4.store(positionX + index, f32x4.load(positionX + index) + f32x4.load(velocityX + index) * delta);
+        f32x4.store(positionY + index, f32x4.load(positionY + index) + f32x4.load(velocityY + index) * delta);
+        index += 4;
+    }
+}
+
+// Pushes every agent that overlaps a wall cell out of it and removes the part of its velocity that points into the wall.
+// clearance is the integration field with the walls as goals at unit cost: agents in cells above CLEARANCE_NEAR_WALL
+// are skipped. The border of the grid must be wall. Returns the number of agent–wall contacts.
+export u32 collideWalls(flowField.Layout layout, u8* baseCosts, f32* clearance, f32* positionX, f32* positionY,
+                        f32* velocityX, f32* velocityY, f32* radius, u32 count) {
+    u32 columns = layout.columns;
+    f32 cellSize = 1.0 / layout.inverseCellSize;
+    f32 lastInnerColumn = cast(f32, columns - 2);
+    f32 lastInnerRow = cast(f32, layout.rows - 2);
+    u32 contacts = 0;
+    u32 agent = 0;
+    while (agent < count) {
+        f32 x = positionX[agent];
+        f32 y = positionY[agent];
+        u32 column = cast(u32, f32.min(f32.max((x - layout.originX) * layout.inverseCellSize, 1.0), lastInnerColumn));
+        u32 row = cast(u32, f32.min(f32.max((y - layout.originY) * layout.inverseCellSize, 1.0), lastInnerRow));
+        if (clearance[row * columns + column] < CLEARANCE_NEAR_WALL) {
+            f32 ownRadius = radius[agent];
+            u32 neighborRow = row - 1;
+            while (neighborRow <= row + 1) {
+                u32 neighborColumn = column - 1;
+                while (neighborColumn <= column + 1) {
+                    if (baseCosts[neighborRow * columns + neighborColumn] == flowField.WALL) {
+                        f32 lowX = layout.originX + cast(f32, neighborColumn) * cellSize;
+                        f32 lowY = layout.originY + cast(f32, neighborRow) * cellSize;
+                        f32 awayX = x - f32.min(f32.max(x, lowX), lowX + cellSize);
+                        f32 awayY = y - f32.min(f32.max(y, lowY), lowY + cellSize);
+                        f32 squared = awayX * awayX + awayY * awayY;
+                        if (squared < ownRadius * ownRadius && squared > SMALLEST_LENGTH_SQUARED) {
+                            f32 distance = f32.sqrt(squared);
+                            f32 normalX = awayX / distance;
+                            f32 normalY = awayY / distance;
+                            x += normalX * (ownRadius - distance);
+                            y += normalY * (ownRadius - distance);
+                            f32 inward = velocityX[agent] * normalX + velocityY[agent] * normalY;
+                            if (inward < 0.0) {
+                                velocityX[agent] = velocityX[agent] - inward * normalX;
+                                velocityY[agent] = velocityY[agent] - inward * normalY;
+                            }
+                            contacts += 1;
+                        }
+                    }
+                    neighborColumn += 1;
+                }
+                neighborRow += 1;
+            }
+            positionX[agent] = x;
+            positionY[agent] = y;
+        }
+        agent += 1;
+    }
+    return contacts;
+}
