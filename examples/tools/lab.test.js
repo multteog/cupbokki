@@ -39,10 +39,43 @@ test('all image filters match JS and preserve the one-pixel border', async () =>
       p.a[2] = p.b[2] = 1.37;
       p.advance(1, 0.001);
       const end = 4 + 4 * p.n;
-      assert.deepEqual(p.a.slice(4, 4 + 4 * p.a[0]), p.a.slice(end, end + 4 * p.a[0]));
+      const row = p.a[0] * 4;
+      for (let i = 0; i < 4 * p.n; i++) {
+        if (i < row || i >= 4 * p.n - row || i % row < 4 || i % row >= row - 4) {
+          assert.equal(p.a[end + i], p.a[4 + i], 'border channel ' + i);
+        }
+      }
       assert.notDeepEqual(p.a.slice(4, end), p.a.slice(end));
     }
     assert.deepEqual(scalar.a, simd.a);
+  }
+});
+test('image window resets at odd row widths and skips images without an interior', async () => {
+  const scalar = await pair('image', 'scalar');
+  const simd = await pair('image', 'simd');
+  for (const [width, height] of [[1, 5], [5, 2], [3, 3], [7, 5]]) {
+    const count = width * height;
+    const end = 4 + count * 4;
+    for (const filter of [0, 1, 2, 3]) {
+      for (const p of [scalar, simd]) {
+        for (const backend of [p.wasm, p.js]) {
+          backend.initialize({ ...p.config, count });
+          const data = backend.buffers.data;
+          data.set([width, filter, 0.75]);
+          data.fill(-1, end);
+          backend.step();
+          for (let i = 0; i < count; i++) {
+            const border = i < width || i >= count - width || i % width === 0 || i % width === width - 1;
+            for (let channel = 0; channel < 4; channel++) {
+              assert.equal(data[end + 4 * i + channel] === -1, border);
+            }
+          }
+        }
+        const reference = p.js.buffers.data;
+        assert.ok(p.wasm.buffers.data.every((x, i) => Math.abs(x - reference[i]) < 0.001));
+      }
+      assert.deepEqual(scalar.wasm.buffers.data, simd.wasm.buffers.data);
+    }
   }
 });
 test('Mandelbrot origin stays bounded and Julia responds to its parameter', async () => {

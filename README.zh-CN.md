@@ -109,13 +109,15 @@ console.log(instance.exports.speed(3, 4));
 
 ### RGBA 测试图案的高斯模糊
 
-新增的 10 个示例采用默认预设进行测量。基准测试中的 /s 按单步耗时中位数计算每秒处理量，Wasm KiB 表示已分配的线性内存。包含两种实现的模块为 1,517 字节。下表列出耗时中位数。
+SIMD 滤镜保留 3×3 窗口中的两列，每个像素只需读取新的一列。包含两种实现的 Wasm 模块从 1,506 减至 1,369 字节。使用 gzip 级别 9 压缩后，大小从 795 增至 826 字节。下表对比 `0c4365f` 与更新后的每帧耗时（毫秒），最后一列按更新后的耗时计算。
 
-| 分辨率 | Wasm 标量 | Wasm SIMD | 标量 ÷ SIMD |
-| --- | ---: | ---: | ---: |
-| 1280 × 720 | 18.305 ms | 5.883 ms | 3.11× |
-| 1920 × 1080 | 39.847 ms | 5.893 ms | 6.76× |
-| 3840 × 2160 | 139.706 ms | 24.628 ms | 5.67× |
+| 分辨率 | JS | Wasm 标量 | Wasm SIMD | 标量 ÷ SIMD |
+| --- | ---: | ---: | ---: | ---: |
+| 1280 × 720 | 21.130 → 14.171 | 5.891 → 5.548 | 1.731 → 1.151 | 4.82× |
+| 1920 × 1080 | 48.322 → 46.164 | 13.271 → 12.544 | 4.266 → 3.279 | 3.83× |
+| 3840 × 2160 | 193.791 → 185.033 | 52.881 → 50.385 | 17.180 → 13.342 | 3.78× |
+
+在 Windows x64 和 Node.js 26.12.1 上使用默认构建，不计屏幕显示时间。每轮预热 12 帧并计时 25 帧，取 5 轮耗时中位数的中位数。单独测试的 Sobel 滤镜跳过了模糊计算，720p 下 SIMD 耗时从 3.179 降至 1.333 ms。
 
 在此设备上测量 · [Wasm 标量](https://multteog.github.io/cupbokki/example-image/?lang=zh-CN&bench=1&variant=scalar) · [Wasm SIMD](https://multteog.github.io/cupbokki/example-image/?lang=zh-CN&bench=1&variant=simd)
 
@@ -142,7 +144,7 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 ### 编译时间与 Wasm 大小
 
-编译器在合并局部变量指令时一并估算函数内联成本。[Go API 基准测试](tests/examples_benchmark_test.go)显示，与 `1270151` 相比，编译并验证全部 25 个示例的耗时从 47.605 降至 44.932 ms。默认构建结果共 169,346 字节，与修改前逐字节一致。在 Windows x64 上将源文件缓存到内存后，使用单个工作线程，每轮完整构建 10 次，取 11 轮平均耗时的中位数。
+从 `0c4365f` 开始，编译器在合并局部变量指令时一并估算函数内联成本。[Go API 基准测试](tests/examples_benchmark_test.go)显示，与 `1270151` 相比，编译并验证全部 25 个示例的耗时从 47.605 降至 44.932 ms。默认构建结果共 169,346 字节，与修改前逐字节一致。在 Windows x64 上将源文件缓存到内存后，使用单个工作线程，每轮完整构建 10 次，取 11 轮平均耗时的中位数。
 
 ```sh
 go test ./tests -run '^$' -bench BenchmarkCompileExamples -benchtime 10x -count 11

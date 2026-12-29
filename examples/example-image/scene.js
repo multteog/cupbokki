@@ -1,38 +1,32 @@
 import { lab } from '../engine/lab/scene.js';
 // Two interleaved RGBA planes. Process one channel or one pixel per iteration.
 function step(d, n) {
-  let row = d[0] * 4;
-  let end = n * 4 + 4;
-  let i = 4 + row + 4;
-  while (i < end - row - 4) {
-    const stop = i + row - 8;
-    while (i < stop) {
-      let c = d[i];
-      let a = d[i - row - 4];
-      let b = d[i - row];
-      let e = d[i - row + 4];
-      let l = d[i - 4];
-      let r = d[i + 4];
-      let f = d[i + row - 4];
-      let g = d[i + row];
-      let h = d[i + row + 4];
-      let blur = (a + e + f + h + (b + l + r + g) * 2.0 + c * 4.0) * 0.0625;
-      let result = blur;
-      if (d[1] == 1.0) {
-        let x = e + h - a - f + (r - l) * 2.0;
-        let y = f + h - a - e + (g - b) * 2.0;
+  const row = d[0] * 4;
+  if (row < 12 || n <= row / 2) return;
+  const filter = d[1], amount = d[2];
+  const edge = filter === 1, sharpen = filter === 2, bloom = filter === 3;
+  const output = n * 4;
+  // Start at the first interior pixel. Keep the one-pixel frame intact.
+  for (let start = row + 8; start < output - row; start += row) {
+    const stop = start + row - 8;
+    for (let i = start; i < stop; i++) {
+      const c = d[i];
+      const a = d[i - row - 4], b = d[i - row], e = d[i - row + 4];
+      const l = d[i - 4], r = d[i + 4];
+      const f = d[i + row - 4], g = d[i + row], h = d[i + row + 4];
+      let result;
+      if (edge) {
+        const x = e + h - a - f + (r - l) * 2;
+        const y = f + h - a - e + (g - b) * 2;
         result = Math.sqrt(x * x + y * y);
+      } else {
+        const blur = (a + e + f + h + (b + l + r + g) * 2 + c * 4) * 0.0625;
+        result = blur;
+        if (sharpen) result = c + (c - blur) * 3;
+        else if (bloom) result = c + Math.max(blur - 145, 0) * 0.7;
       }
-      if (d[1] == 2.0) {
-        result = c + (c - blur) * 3.0;
-      }
-      if (d[1] == 3.0) {
-        result = c + Math.max(blur - 145.0, 0.0) * 0.7;
-      }
-      d[n * 4 + i] = c + (result - c) * d[2];
-      i += 1;
+      d[output + i] = c + (result - c) * amount;
     }
-    i += 8;
   }
 }
 export const sceneDefinition = lab({

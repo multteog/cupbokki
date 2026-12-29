@@ -109,13 +109,15 @@ For Mandelbrot and voxel terrain, we alternated which engine ran first every 10 
 
 ### Gaussian blur on an RGBA test pattern
 
-The ten new rows use the default presets. On the benchmark page, /s is the number of input units per second at the median step time. Wasm KiB counts allocated linear memory. The module itself is 1,517 bytes and contains both paths. The table shows median times.
+The SIMD filter keeps two columns of the 3×3 window and loads one new column per pixel. Both Wasm paths fit in 1,369 bytes, down from 1,506. At gzip level 9 the size rose from 795 to 826 bytes. The table compares `0c4365f` with the updated code in milliseconds per frame. The last column uses the updated times.
 
-| Resolution | Wasm scalar | Wasm SIMD | Scalar ÷ SIMD |
-| --- | ---: | ---: | ---: |
-| 1280 × 720 | 18.305 ms | 5.883 ms | 3.11× |
-| 1920 × 1080 | 39.847 ms | 5.893 ms | 6.76× |
-| 3840 × 2160 | 139.706 ms | 24.628 ms | 5.67× |
+| Resolution | JS | Wasm scalar | Wasm SIMD | Scalar ÷ SIMD |
+| --- | ---: | ---: | ---: | ---: |
+| 1280 × 720 | 21.130 → 14.171 | 5.891 → 5.548 | 1.731 → 1.151 | 4.82× |
+| 1920 × 1080 | 48.322 → 46.164 | 13.271 → 12.544 | 4.266 → 3.279 | 3.83× |
+| 3840 × 2160 | 193.791 → 185.033 | 52.881 → 50.385 | 17.180 → 13.342 | 3.78× |
+
+Windows x64, Node.js 26.12.1, default build, no display work. Each value is the median of five trial medians with 12 warm-up and 25 measured frames per trial. The separate Sobel filter now skips the blur calculation. At 720p its SIMD time went from 3.179 to 1.333 ms.
 
 Measure on this device · [Wasm scalar](https://multteog.github.io/cupbokki/example-image/?lang=en&bench=1&variant=scalar) · [Wasm SIMD](https://multteog.github.io/cupbokki/example-image/?lang=en&bench=1&variant=simd)
 
@@ -142,7 +144,7 @@ Run `cupbokki kernel.bokki --optimize 2 --validate` to move invariant calculatio
 
 ### Compilation time and Wasm size
 
-The compiler now estimates inlining cost while combining local variable instructions. In the [Go API benchmark](tests/examples_benchmark_test.go), compiling and validating all 25 examples took 47.605 → 44.932 ms compared with `1270151`. The default output was byte-identical at 169,346 bytes. These are medians of 11 runs on Windows x64 with one worker and cached source files. Each run averaged ten builds of the full set.
+At `0c4365f`, the compiler began estimating inlining cost while combining local variable instructions. In the [Go API benchmark](tests/examples_benchmark_test.go), compiling and validating all 25 examples took 47.605 → 44.932 ms compared with `1270151`. The default output was byte-identical at 169,346 bytes. These are medians of 11 runs on Windows x64 with one worker and cached source files. Each run averaged ten builds of the full set.
 
 ```sh
 go test ./tests -run '^$' -bench BenchmarkCompileExamples -benchtime 10x -count 11

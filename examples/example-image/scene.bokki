@@ -7,75 +7,87 @@ export f32* allocate(u32 length) {
     return d;
 }
 
-// Each vector covers the four channels of one pixel.
-void vector(u32 row, u32 end, f32* output, f32 filter, f32 amount) {
-    u32 i = row + 8;
-    while (i < end) {
-        u32 stop = i + row - 8;
-        while (i < stop) {
-            f32x4 c = f32x4.load(d + (i));
-            f32x4 a = f32x4.load(d + (i-row-4));
-            f32x4 b = f32x4.load(d + (i-row));
-            f32x4 e = f32x4.load(d + (i-row+4));
-            f32x4 l = f32x4.load(d + (i-4));
-            f32x4 r = f32x4.load(d + (i+4));
-            f32x4 f = f32x4.load(d + (i+row-4));
-            f32x4 g = f32x4.load(d + (i+row));
-            f32x4 h = f32x4.load(d + (i+row+4));
-            f32x4 blur = ((a+e+f+h) + (b+l+r+g)*f32x4.splat(2.0) + c*f32x4.splat(4.0))*f32x4.splat(0.0625);
-            f32x4 result = blur;
-            if (filter != 0.0) {
-                if (filter == 1.0) {
-                    f32x4 x = e+h-a-f+(r-l)*f32x4.splat(2.0);
-                    f32x4 y = f+h-a-e+(g-b)*f32x4.splat(2.0);
-                    result = f32x4.sqrt(x*x+y*y);
-                }
-                if (filter == 2.0) { result = c+(c-blur)*f32x4.splat(3.0); }
-                if (filter == 3.0) { result = c+f32x4.max(blur-f32x4.splat(145.0), f32x4.splat(0.0))*f32x4.splat(0.7); }
-            }
-            f32x4.store(output + i, c+(result-c)*f32x4.splat(amount));
-            i += 4;
-        }
-        i += 8;
-    }
-}
-
-// The input and output planes share the same four-word header offset.
-// Load the controls once per frame and leave the outermost pixels untouched.
+// Two RGBA planes follow the four-word header. Skip a one-pixel border.
 export void step(u32 n, u32 mode) {
     u32 row = cast(u32, d[0]) * 4;
+    if (row < 12 || n <= row / 2) { return; }
     f32 filter = d[1];
     f32 amount = d[2];
-    f32* output = d + n*4;
+    f32* output = d + n * 4;
     u32 end = n * 4 - row;
-    if (mode == 1) { vector(row, end, output, filter, amount); return; }
-    u32 i = row + 8;
-    while (i < end) {
-        u32 stop = i + row - 8;
-        while (i < stop) {
-            f32 c = d[i];
-            f32 a = d[i-row-4];
-            f32 b = d[i-row];
-            f32 e = d[i-row+4];
-            f32 l = d[i-4];
-            f32 r = d[i+4];
-            f32 f = d[i+row-4];
-            f32 g = d[i+row];
-            f32 h = d[i+row+4];
-            f32 blur = ((a+e+f+h) + (b+l+r+g)*2.0 + c*4.0)*0.0625;
-            f32 result = blur;
-            if (filter != 0.0) {
-                if (filter == 1.0) {
-                    f32 x = e+h-a-f+(r-l)*2.0;
-                    f32 y = f+h-a-e+(g-b)*2.0;
-                    result = f32.sqrt(x*x+y*y);
+    f32x4 two = f32x4.splat(2.0);
+    i32 edge = filter == 1.0;
+    i32 sharpen = filter == 2.0;
+    i32 bloom = filter == 3.0;
+    i32 adjust = sharpen | bloom;
+    // The input pointers start one pixel to the left of the output.
+    // Neighborhood: a b e / l c r / f g h.
+    u32 start = row + 4;
+    while (start < end) {
+        f32* top = d + (start - row);
+        f32* mid = d + start;
+        f32* bottom = d + (start + row);
+        f32* dest = output + start + 4;
+        f32* stop = dest + (row - 8);
+        if (mode == 1) {
+            // Retain two columns and load only the incoming column for each pixel.
+            f32x4 a = f32x4.load(top);
+            f32x4 b = f32x4.load(top + 4);
+            f32x4 l = f32x4.load(mid);
+            f32x4 c = f32x4.load(mid + 4);
+            f32x4 f = f32x4.load(bottom);
+            f32x4 g = f32x4.load(bottom + 4);
+            while (dest < stop) {
+                f32x4 e = f32x4.load(top + 8);
+                f32x4 r = f32x4.load(mid + 8);
+                f32x4 h = f32x4.load(bottom + 8);
+                f32x4 result = c;
+                if (edge) {
+                    f32x4 x = e + h - a - f + (r - l) * two;
+                    f32x4 y = f + h - a - e + (g - b) * two;
+                    result = f32x4.sqrt(x * x + y * y);
+                } else {
+                    f32x4 blur = ((a + e + f + h) + (b + l + r + g) * two + c * (two + two)) * f32x4.splat(0.0625);
+                    result = blur;
+                    if (adjust) {
+                        if (sharpen) { result = c + (c - blur) * f32x4.splat(3.0); }
+                        else { result = c + f32x4.max(blur - f32x4.splat(145.0), f32x4.splat(0.0)) * f32x4.splat(0.7); }
+                    }
                 }
-                if (filter == 2.0) { result = c+(c-blur)*3.0; }
-                if (filter == 3.0) { result = c+f32.max(blur-145.0, 0.0)*0.7; }
+                f32x4.store(dest, c + (result - c) * f32x4.splat(amount));
+                a = b; b = e;
+                l = c; c = r;
+                f = g; g = h;
+                top += 4; mid += 4; bottom += 4; dest += 4;
             }
-            output[i] = c+(result-c)*amount;
-            i += 1;
+        } else {
+            while (dest < stop) {
+                f32 a = top[0];
+                f32 b = top[4];
+                f32 e = top[8];
+                f32 l = mid[0];
+                f32 c = mid[4];
+                f32 r = mid[8];
+                f32 f = bottom[0];
+                f32 g = bottom[4];
+                f32 h = bottom[8];
+                f32 result = c;
+                if (edge) {
+                    f32 x = e + h - a - f + (r - l) * 2.0;
+                    f32 y = f + h - a - e + (g - b) * 2.0;
+                    result = f32.sqrt(x * x + y * y);
+                } else {
+                    f32 blur = ((a + e + f + h) + (b + l + r + g) * 2.0 + c * 4.0) * 0.0625;
+                    result = blur;
+                    if (adjust) {
+                        if (sharpen) { result = c + (c - blur) * 3.0; }
+                        else { result = c + f32.max(blur - 145.0, 0.0) * 0.7; }
+                    }
+                }
+                dest[0] = c + (result - c) * amount;
+                top += 1; mid += 1; bottom += 1; dest += 1;
+            }
         }
-        i += 8;
+        start += row;
     }
 }
