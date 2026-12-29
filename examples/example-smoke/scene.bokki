@@ -1,0 +1,80 @@
+import heap "heap.bokki";
+
+f64* d = null;
+export f64* allocate(u32 length) {
+    heap.reset();
+    d = cast(f64*, heap.allocate(length * 8, 16));
+    return d;
+}
+
+// Two RGBA-like volumes [density, vx, vy, vz], divergence and pressure.
+// Backtrace through a one-cell halo. Trilinear advection keeps velocities bounded.
+export void step(u32 n) {
+    u32 w = cast(u32, d[0]);
+    u32 plane = w*w;
+    u32 div = 8+8*n;
+    u32 pressure = div+n;
+    u32 z = 1;
+    while (z < w-1) {
+        u32 y = 1;
+        while (y < w-1) {
+            u32 x = 1;
+            while (x < w-1) {
+                u32 p = 8+4*(x+w*y+plane*z);
+                f64 a = cast(f64, x);
+                f64 b = cast(f64, y);
+                f64 c = cast(f64, z);
+                f64 dx = a-d[1]*d[0];
+                f64 dy = b-d[2]*d[0];
+                f64 dz = c-d[3]*d[0];
+                f64 source = f64.max(0.0,1.0-(dx*dx+dy*dy+dz*dz)/(0.012*d[0]*d[0]));
+                a = f64.max(0.0,f64.min(d[0]-1.001,a-d[p+1]));
+                b = f64.max(0.0,f64.min(d[0]-1.001,b-d[p+2]));
+                c = f64.max(0.0,f64.min(d[0]-1.001,c-d[p+3]));
+                u32 q = 8+4*(cast(u32, a)+w*cast(u32, b)+plane*cast(u32, c));
+                a -= f64.floor(a); b -= f64.floor(b); c -= f64.floor(c);
+                u32 k = 0;
+                u32 t = p+4*n;
+                while (k < 4) {
+                    u32 l = q+k;
+                    u32 r = l+4*plane;
+                    f64 low = (d[l]*(1.0-a)+d[l+4]*a)*(1.0-b)+(d[l+4*w]*(1.0-a)+d[l+4*w+4]*a)*b;
+                    f64 high = (d[r]*(1.0-a)+d[r+4]*a)*(1.0-b)+(d[r+4*w]*(1.0-a)+d[r+4*w+4]*a)*b;
+                    d[t+k] = (low*(1.0-c)+high*c)*d[5];
+                    k += 1;
+                }
+                d[t] = f64.min(1.0,d[t]+source);
+                d[t+1] += source*dz*0.04;
+                d[t+2] -= d[4]*d[t]+0.09*source;
+                d[t+3] -= source*dx*0.04;
+                x += 1;
+            }
+            y += 1;
+        }
+        z += 1;
+    }
+    u32 pass = 0;
+    while (pass < 7) {
+        u32 i = plane+w+1;
+        while (i < n-plane-w-1) {
+            if (i%w > 0 && i%w < w-1 && i%plane >= w && i%plane < plane-w) {
+                u32 p = 8+4*i;
+                u32 t = p+4*n;
+                u32 j = pressure+i;
+                if (pass == 0) {
+                    d[div+i] = 0.5*(d[t+5]-d[t-3]+d[t+2+4*w]-d[t+2-4*w]+d[t+3+4*plane]-d[t+3-4*plane]);
+                    d[j] = 0.0;
+                } else if (pass < 6) {
+                    d[j] = (d[j-1]+d[j+1]+d[j-w]+d[j+w]+d[j-plane]+d[j+plane]-d[div+i])/6.0;
+                } else {
+                    d[p] = d[t];
+                    d[p+1] = d[t+1]-0.5*(d[j+1]-d[j-1]);
+                    d[p+2] = d[t+2]-0.5*(d[j+w]-d[j-w]);
+                    d[p+3] = d[t+3]-0.5*(d[j+plane]-d[j-plane]);
+                }
+            }
+            i += 1;
+        }
+        pass += 1;
+    }
+}

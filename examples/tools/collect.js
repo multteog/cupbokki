@@ -79,7 +79,8 @@ async function measureBusyShare(milliseconds) {
  */
 function summarizeResult(result, variantLabel, wasmBytes) {
   const summarize = (measurement) => (measurement
-    ? { median: measurement.median, mean: measurement.mean, p95: measurement.p95 } : null);
+    ? { median: measurement.median, mean: measurement.mean, p95: measurement.p95,
+        p99: measurement.p99, unitsPerSecond: measurement.unitsPerSecond, memoryBytes: measurement.memoryBytes } : null);
   return {
     example: result.example,
     title: result.title,
@@ -150,6 +151,15 @@ async function main() {
   if (options.merge && existsSync(options.outputPath)) {
     const measuredNow = new Set(names);
     kept = (JSON.parse(readFileSync(options.outputPath, 'utf8')).entries ?? []).filter((entry) => !measuredNow.has(entry.example));
+  }
+  // The two image variants use identical dimensions and input. Compare Wasm medians directly.
+  const scalar = entries.find(e => e.example === 'example-image' && e.variant === 'scalar');
+  const simd = entries.find(e => e.example === 'example-image' && e.variant === 'simd');
+  if (scalar && simd) {
+    for (const row of simd.counts) {
+      const base = scalar.counts.find(c => c.count === row.count)?.wasm?.median;
+      if (base && row.wasm?.median) { row.scalarOverSimd = base / row.wasm.median; }
+    }
   }
   const processors = cpus();
   const record = {

@@ -1,0 +1,79 @@
+import heap "heap.bokki";
+
+f64* d = null;
+export f64* allocate(u32 length) {
+    heap.reset();
+    d = cast(f64*, heap.allocate(length * 8, 16));
+    return d;
+}
+
+// Online backpropagation. Each hidden unit has 32 weights, a bias, an activation and a delta.
+export void step(u32 n) {
+    u32 w = cast(u32, d[0]);
+    u32 layers = cast(u32, d[2]);
+    u32 start = 32+3*n;
+    u32 i = 0;
+    d[3] = 0.0;
+    while (i < n) {
+        u32 layer = 0;
+        while (layer < layers) {
+            u32 j = 0;
+            while (j < w) {
+                u32 p = start+layer*1120+j*35;
+                f64 v = d[p+32];
+                if (layer == 0) { v += d[32+i*3]*d[p]+d[33+i*3]*d[p+1]; }
+                else {
+                    u32 k = 0;
+                    while (k < w) { v += d[start+35*k+33]*d[p+k]; k += 1; }
+                }
+                d[p+33] = v/f64.sqrt(1.0+v*v);
+                d[p+34] = 0.0;
+                j += 1;
+            }
+            layer += 1;
+        }
+        u32 last = start+(layers-1)*1120;
+        f64 outValue = d[4];
+        u32 j = 0;
+        while (j < w) {
+            outValue += d[last+j*35+33]*d[start+j*35+31];
+            j += 1;
+        }
+        f64 residual = d[34+i*3]-outValue;
+        d[3] += residual*residual;
+        f64 rate = d[1]/cast(f64, w);
+        d[4] += rate*residual;
+        j = 0;
+        while (j < w) {
+            u32 p = start+35*j+31;
+            d[last+35*j+34] = residual*d[p];
+            d[p] += rate*residual*d[last+35*j+33];
+            j += 1;
+        }
+        while (layer > 0) {
+            layer -= 1;
+            j = 0;
+            while (j < w) {
+                u32 p = start+layer*1120+j*35;
+                f64 grad = f64.max(0.0,1.0-d[p+33]*d[p+33]);
+                f64 delta = grad*f64.sqrt(grad)*d[p+34];
+                d[p+32] += rate*delta;
+                if (layer == 0) {
+                    d[p] += rate*delta*d[32+i*3];
+                    d[p+1] += rate*delta*d[33+i*3];
+                } else {
+                    u32 k = 0;
+                    while (k < w) {
+                        d[start+35*k+34] += delta*d[p+k];
+                        d[p+k] += rate*delta*d[start+35*k+33];
+                        k += 1;
+                    }
+                }
+                j += 1;
+            }
+        }
+        i += 1;
+    }
+    d[3] /= cast(f64, n);
+    d[5] += 1.0;
+}

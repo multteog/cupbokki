@@ -35,7 +35,7 @@ function quantile(sorted, fraction) {
  *
  * @param {Float64Array} samples milliseconds per step
  * @param {number} totalMilliseconds wall time around all steps
- * @returns {{ steps: number, mean: number, median: number, p95: number, minimum: number, maximum: number, total: number }}
+ * @returns {{ steps: number, mean: number, median: number, p95: number, p99: number, minimum: number, maximum: number, total: number }}
  */
 export function summarizeSamples(samples, totalMilliseconds) {
   const sorted = Float64Array.from(samples).sort();
@@ -44,6 +44,7 @@ export function summarizeSamples(samples, totalMilliseconds) {
     mean: samples.length > 0 ? totalMilliseconds / samples.length : 0,
     median: quantile(sorted, 0.5),
     p95: quantile(sorted, 0.95),
+    p99: quantile(sorted, 0.99),
     minimum: sorted.length > 0 ? sorted[0] : 0,
     maximum: sorted.length > 0 ? sorted[sorted.length - 1] : 0,
     total: totalMilliseconds,
@@ -56,7 +57,7 @@ export function summarizeSamples(samples, totalMilliseconds) {
  * @param {any} backend
  * @param {any} configuration
  * @param {{ warmup: number, steps: number, deltaSeconds: number }} options
- * @returns {{ steps: number, mean: number, median: number, p95: number, minimum: number, maximum: number, total: number }}
+ * @returns {{ steps: number, mean: number, median: number, p95: number, p99: number, minimum: number, maximum: number, total: number, unitsPerSecond: number|null, memoryBytes: number|null }}
  */
 export function measureBackend(backend, configuration, options) {
   backend.initialize(configuration);
@@ -72,7 +73,12 @@ export function measureBackend(backend, configuration, options) {
     samples[index] = after - before;
     before = after;
   }
-  return summarizeSamples(samples, before - start);
+  const result = summarizeSamples(samples, before - start);
+  return {
+    ...result,
+    unitsPerSecond: result.median > 0 ? Math.round(configuration.count * 1000 / result.median) : null,
+    memoryBytes: backend.module?.memoryBytes?.() ?? null,
+  };
 }
 
 /**
@@ -315,7 +321,8 @@ function describeEnvironment() {
 export function formatBenchmarkTable(result) {
   const header = [result.entityLabel];
   for (const name of result.backends) {
-    header.push(`${name} median ms`, `${name} mean ms`, `${name} p95 ms`);
+    header.push(`${name} median ms`, `${name} mean ms`, `${name} p95 ms`, `${name} p99 ms`, `${name} /s`);
+    if (name === BACKEND_WASM) { header.push('Wasm KiB'); }
   }
   if (result.backends.length === 2) {
     header.push('js / wasm');
@@ -323,7 +330,9 @@ export function formatBenchmarkTable(result) {
   const rows = result.measurements.map((row) => {
     const cells = [String(row.count)];
     for (const name of result.backends) {
-      cells.push(row[name].median.toFixed(3), row[name].mean.toFixed(3), row[name].p95.toFixed(3));
+      cells.push(row[name].median.toFixed(3), row[name].mean.toFixed(3), row[name].p95.toFixed(3),
+        row[name].p99.toFixed(3), String(row[name].unitsPerSecond ?? '—'));
+      if (name === BACKEND_WASM) { cells.push(row[name].memoryBytes ? String(row[name].memoryBytes / 1024) : '—'); }
     }
     if (result.backends.length === 2) {
       cells.push(`${row.speedup.toFixed(2)}×`);

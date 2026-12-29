@@ -56,8 +56,8 @@ var documentationFiles = []string{
 // Every translation must offer the same runnable pages and distinct source links.
 func TestReadmeExampleGallery(test *testing.T) {
 	pages, failure := filepath.Glob(filepath.Join(repositoryRoot, "examples", "example-*", "index.html"))
-	if failure != nil || len(pages) != 15 {
-		test.Fatalf("expected 15 example pages, found %d (%v)", len(pages), failure)
+	if failure != nil || len(pages) != 25 {
+		test.Fatalf("expected 25 example pages, found %d (%v)", len(pages), failure)
 	}
 	for document, language := range map[string]string{
 		"README.md": "en", "README.ko.md": "ko", "README.ja.md": "ja", "README.zh-CN.md": "zh-CN",

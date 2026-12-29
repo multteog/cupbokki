@@ -1,0 +1,29 @@
+import heap "heap.bokki";
+
+f64* d = null;
+export f64* allocate(u32 length) {
+    heap.reset();
+    d = cast(f64*, heap.allocate(length * 8, 16));
+    return d;
+}
+
+export void step(u32 n) {
+    u32 w = cast(u32, d[0]);
+    u32 i = 0;
+    while (i < n) {
+        f64 a = d[1] + (cast(f64, i % w) / d[0] - 0.5) * d[3];
+        f64 b = d[2] + (cast(f64, i / w) / d[0] - 0.28125) * d[3];
+        f64 x = 0.0;
+        f64 y = 0.0;
+        if (d[5] > 0.0) { x = a; y = b; a = d[6]; b = d[7]; }
+        f64 k = 0.0;
+        while (k < d[4] && x*x + y*y < 4.0) {
+            f64 next = x*x - y*y + a;
+            y = 2.0*x*y + b;
+            x = next;
+            k += 1.0;
+        }
+        d[i+8] = k;
+        i += 1;
+    }
+}

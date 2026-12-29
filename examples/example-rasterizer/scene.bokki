@@ -1,0 +1,117 @@
+import heap "heap.bokki";
+
+f64* d = null;
+export f64* allocate(u32 length) {
+    heap.reset();
+    d = cast(f64*, heap.allocate(length * 8, 16));
+    return d;
+}
+
+// Layout: 32 controls/temporary values, light depth, camera depth, RGB, xyz+normal triangles.
+// Pass zero rasterizes an orthographic light view. Pass one uses reciprocal depth.
+export void step(u32 n) {
+    u32 w = cast(u32, d[0]);
+    u32 end = 32+5*n+18*cast(u32, d[7]);
+    u32 i = 0;
+    while (i < n) {
+        d[32+i] = 99.0;
+        d[32+n+i] = 99.0;
+        d[32+2*n+i*3] = 225.0;
+        d[33+2*n+i*3] = 235.0;
+        d[34+2*n+i*3] = 248.0;
+        i += 1;
+    }
+    u32 pass = 0;
+    while (pass < 2) {
+        u32 base = 32+5*n;
+        while (base < end) {
+            f64 minX = d[0];
+            f64 minY = d[0];
+            f64 maxX = 0.0;
+            f64 maxY = 0.0;
+            u32 j = 0;
+            while (j < 3) {
+                u32 p = base+6*j;
+                f64 x = d[p];
+                f64 y = d[p+1];
+                f64 z = d[p+2];
+                f64 h = x*d[5]+z*d[6];
+                f64 u = (x*d[6]-z*d[5])*0.16;
+                f64 v = (h*0.8-y*0.6)*0.16;
+                f64 q = 1.0;
+                if (pass == 1) {
+                    h = x*d[1]+z*d[2];
+                    q = 1.0/(5.0-h*d[4]-y*d[3]);
+                    u = (x*d[2]-z*d[1])*q*1.68;
+                    v = (h*d[3]-y*d[4])*q*1.68;
+                }
+                u = (u+0.5)*d[0];
+                v = (v+0.5)*d[0];
+                minX = f64.min(minX,u);
+                maxX = f64.max(maxX,u);
+                minY = f64.min(minY,v);
+                maxY = f64.max(maxY,v);
+                d[8+j] = u;
+                d[11+j] = v;
+                d[14+j] = q;
+                j += 1;
+            }
+            f64 ax = d[8]-d[10];
+            f64 ay = d[11]-d[13];
+            f64 bx = d[9]-d[10];
+            f64 by = d[12]-d[13];
+            f64 det = ax*by-ay*bx;
+            if (f64.abs(det) < 0.000001) { base += 18; continue; }
+            f64 row = f64.max(0.0,f64.floor(minY));
+            while (row <= maxY && row < d[0]) {
+                f64 col = f64.max(0.0,f64.floor(minX));
+                while (col <= maxX && col < d[0]) {
+                    f64 dx = col+0.5-d[10];
+                    f64 dy = row+0.5-d[13];
+                    f64 a = (dx*by-dy*bx)/det;
+                    f64 b = (ax*dy-ay*dx)/det;
+                    f64 c = 1.0-a-b;
+                    col += 1.0;
+                    if (a < 0.0 || b < 0.0 || c < 0.0) { continue; }
+                    u32 id = 32+cast(u32, row)*w+cast(u32, col)-1;
+                    a *= d[14]; b *= d[15]; c *= d[16];
+                    f64 depth = 1.0/(a+b+c);
+                    if (pass == 1 && depth >= d[id+n]) { continue; }
+                    a *= depth; b *= depth; c *= depth;
+                    f64 x = a*d[base]+b*d[base+6]+c*d[base+12];
+                    f64 y = a*d[base+1]+b*d[base+7]+c*d[base+13];
+                    f64 z = a*d[base+2]+b*d[base+8]+c*d[base+14];
+                    f64 h = x*d[5]+z*d[6];
+                    f64 ld = -0.6*h-0.8*y;
+                    if (pass == 0) { d[id] = f64.min(ld,d[id]); continue; }
+                    d[id+n] = depth;
+                    f64 nx = a*d[base+3]+b*d[base+9]+c*d[base+15];
+                    f64 ny = a*d[base+4]+b*d[base+10]+c*d[base+16];
+                    f64 nz = a*d[base+5]+b*d[base+11]+c*d[base+17];
+                    f64 inv = 1.0/f64.sqrt(nx*nx+ny*ny+nz*nz);
+                    f64 light = (0.6*(nx*d[5]+nz*d[6])+0.8*ny)*inv;
+                    f64 spec = f64.max(0.0,2.0*light*(d[4]*(nx*d[1]+nz*d[2])+ny*d[3])*inv-0.8*d[3]-0.6*d[4]*(d[1]*d[5]+d[2]*d[6]));
+                    spec *= spec; spec *= spec; spec *= spec; spec *= spec;
+                    f64 sx = (0.5+0.16*(x*d[6]-z*d[5]))*d[0];
+                    f64 sy = (0.5+0.16*(h*0.8-y*0.6))*d[0];
+                    if (sx >= 0.0 && sy >= 0.0 && sx < d[0] && sy < d[0]) {
+                        if (ld > d[32+cast(u32, sy)*w+cast(u32, sx)]+0.035) { light = 0.0; spec = 0.0; }
+                    }
+                    f64 shade = 0.52+0.53*f64.max(light,0.0);
+                    f64 red = 245.0;
+                    f64 green = 163.0;
+                    f64 blue = 130.0;
+                    if (base < 68+5*n) { red = 209.0; green = 224.0; blue = 240.0; }
+                    else if (cast(u32, (y+1.0)*8.0) % 2 == 0) { red = 247.0; green = 226.0; blue = 191.0; }
+                    u32 pixel = 32+2*n+(id-32)*3;
+                    d[pixel] = red*shade+90.0*spec;
+                    d[pixel+1] = green*shade+90.0*spec;
+                    d[pixel+2] = blue*shade+90.0*spec;
+                }
+                row += 1.0;
+            }
+            base += 18;
+        }
+        pass += 1;
+    }
+}

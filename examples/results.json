@@ -1,15 +1,15 @@
 {
-  "timestamp": "2026-12-27T18:42:11.126Z",
+  "timestamp": "2026-12-29T02:31:35.756Z",
   "node": "v26.12.1",
   "v8": "14.6.202.34-node.40",
   "cpu": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S",
   "logicalProcessors": 32,
   "memoryGigabytes": 56,
   "system": "win32 10.0.26300",
-  "busyShareBefore": 0.065,
+  "busyShareBefore": 0.08,
   "steps": 200,
   "warmup": 50,
-  "seconds": 1229,
+  "seconds": 303,
   "entries": [
     {
       "example": "example-cloth-3d",
@@ -74,6 +74,174 @@
         "passed": true,
         "count": 4096,
         "steps": 10
+      }
+    },
+    {
+      "example": "example-compression",
+      "title": "Byte compression",
+      "variant": "rle",
+      "variantLabel": "RLE",
+      "entityLabel": "bytes",
+      "configuration": {
+        "seed": 1,
+        "algorithm": 0
+      },
+      "wasmBytes": 1088,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 16384,
+          "wasm": {
+            "median": 0.011599999999816646,
+            "mean": 0.01163850000000366,
+            "p95": 0.011700000000018917,
+            "p99": 0.013019999999924021,
+            "unitsPerSecond": 1412413793,
+            "memoryBytes": 655360
+          },
+          "js": {
+            "median": 0.01209999999991851,
+            "mean": 0.014661999999998444,
+            "p95": 0.02928000000079007,
+            "p99": 0.034808000000357414,
+            "unitsPerSecond": 1354049587,
+            "memoryBytes": null
+          },
+          "ratio": 1.0431034482853248,
+          "ratioOfMeans": 1.2597843364689465
+        },
+        {
+          "count": 65536,
+          "wasm": {
+            "median": 0.04539999999997235,
+            "mean": 0.045761499999998706,
+            "p95": 0.045899999999892284,
+            "p99": 0.04969300000027934,
+            "unitsPerSecond": 1443524229,
+            "memoryBytes": 1441792
+          },
+          "js": {
+            "median": 0.04839999999967404,
+            "mean": 0.048479999999999565,
+            "p95": 0.04860000000007858,
+            "p99": 0.05101100000038058,
+            "unitsPerSecond": 1354049587,
+            "memoryBytes": null
+          },
+          "ratio": 1.0660792951476545,
+          "ratioOfMeans": 1.0594058324137308
+        },
+        {
+          "count": 262144,
+          "wasm": {
+            "median": 0.18190000000049622,
+            "mean": 0.18226449999999658,
+            "p95": 0.18481000000001585,
+            "p99": 0.18590000000040163,
+            "unitsPerSecond": 1441143485,
+            "memoryBytes": 4587520
+          },
+          "js": {
+            "median": 0.19470000000001164,
+            "mean": 0.19495550000000095,
+            "p95": 0.1975099999993745,
+            "p99": 0.20435699999942694,
+            "unitsPerSecond": 1346399589,
+            "memoryBytes": null
+          },
+          "ratio": 1.0703683342467318,
+          "ratioOfMeans": 1.0696295767963844
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 16384,
+        "steps": 4
+      }
+    },
+    {
+      "example": "example-compression",
+      "title": "Byte compression",
+      "variant": "lz",
+      "variantLabel": "LZ",
+      "entityLabel": "bytes",
+      "configuration": {
+        "seed": 1,
+        "algorithm": 1
+      },
+      "wasmBytes": 1088,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 16384,
+          "wasm": {
+            "median": 0.03359999999975116,
+            "mean": 0.03367399999999634,
+            "p95": 0.033800000000155705,
+            "p99": 0.03660100000036436,
+            "unitsPerSecond": 487619048,
+            "memoryBytes": 655360
+          },
+          "js": {
+            "median": 0.04510000000027503,
+            "mean": 0.045309499999998476,
+            "p95": 0.045705000000543804,
+            "p99": 0.04820000000017899,
+            "unitsPerSecond": 363281596,
+            "memoryBytes": null
+          },
+          "ratio": 1.3422619047800308,
+          "ratioOfMeans": 1.345533646136586
+        },
+        {
+          "count": 65536,
+          "wasm": {
+            "median": 0.07960000000002765,
+            "mean": 0.07975450000000364,
+            "p95": 0.08110499999943385,
+            "p99": 0.08250899999952707,
+            "unitsPerSecond": 823316583,
+            "memoryBytes": 1441792
+          },
+          "js": {
+            "median": 0.11959999999999127,
+            "mean": 0.12110250000000178,
+            "p95": 0.1301999999996042,
+            "p99": 0.1316129999997156,
+            "unitsPerSecond": 547959866,
+            "memoryBytes": null
+          },
+          "ratio": 1.5025125628134388,
+          "ratioOfMeans": 1.5184409657134863
+        },
+        {
+          "count": 262144,
+          "wasm": {
+            "median": 0.2695000000003347,
+            "mean": 0.2696684999999979,
+            "p95": 0.27310500000030513,
+            "p99": 0.2757690000001457,
+            "unitsPerSecond": 972705009,
+            "memoryBytes": 4587520
+          },
+          "js": {
+            "median": 0.4193999999997686,
+            "mean": 0.42116149999999836,
+            "p95": 0.43214999999995596,
+            "p99": 0.4441040000006069,
+            "unitsPerSecond": 625045303,
+            "memoryBytes": null
+          },
+          "ratio": 1.5562152133552793,
+          "ratioOfMeans": 1.5617749199480162
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 16384,
+        "steps": 4
       }
     },
     {
@@ -541,6 +709,89 @@
       }
     },
     {
+      "example": "example-fft",
+      "title": "Audio spectrum · FFT",
+      "variant": "default",
+      "variantLabel": "default",
+      "entityLabel": "signal samples",
+      "configuration": {
+        "seed": 1
+      },
+      "wasmBytes": 815,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 2048,
+          "wasm": {
+            "median": 0.02299999999922875,
+            "mean": 0.023069500000001426,
+            "p95": 0.023200000000542786,
+            "p99": 0.026128000000035147,
+            "unitsPerSecond": 89043478,
+            "memoryBytes": 196608
+          },
+          "js": {
+            "median": 0.037100000000464206,
+            "mean": 0.039149999999999636,
+            "p95": 0.046199999999771535,
+            "p99": 0.049441999999880824,
+            "unitsPerSecond": 55202156,
+            "memoryBytes": null
+          },
+          "ratio": 1.6130434783351422,
+          "ratioOfMeans": 1.697045883092274
+        },
+        {
+          "count": 8192,
+          "wasm": {
+            "median": 0.1594000000000051,
+            "mean": 0.1598660000000018,
+            "p95": 0.16191000000007988,
+            "p99": 0.16378599999985438,
+            "unitsPerSecond": 51392723,
+            "memoryBytes": 458752
+          },
+          "js": {
+            "median": 0.218199999999797,
+            "mean": 0.21837099999999737,
+            "p95": 0.22140000000035798,
+            "p99": 0.22317500000015564,
+            "unitsPerSecond": 37543538,
+            "memoryBytes": null
+          },
+          "ratio": 1.3688833124202637,
+          "ratioOfMeans": 1.365962743797899
+        },
+        {
+          "count": 32768,
+          "wasm": {
+            "median": 0.8386999999997897,
+            "mean": 0.8459234999999989,
+            "p95": 0.8626799999994089,
+            "p99": 1.2199050000000526,
+            "unitsPerSecond": 39069989,
+            "memoryBytes": 1441792
+          },
+          "js": {
+            "median": 1.0880000000001928,
+            "mean": 1.121909999999998,
+            "p95": 1.3302750000001187,
+            "p99": 1.6243960000005964,
+            "unitsPerSecond": 30117647,
+            "memoryBytes": null
+          },
+          "ratio": 1.297245737451372,
+          "ratioOfMeans": 1.3262546790578573
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 2048,
+        "steps": 4
+      }
+    },
+    {
       "example": "example-fluid-2d",
       "title": "Fluid 2D · position-based particles",
       "variant": "default",
@@ -603,6 +854,345 @@
         "passed": true,
         "count": 4000,
         "steps": 8
+      }
+    },
+    {
+      "example": "example-fractal",
+      "title": "Mandelbrot & Julia",
+      "variant": "default",
+      "variantLabel": "default",
+      "entityLabel": "pixels",
+      "configuration": {
+        "seed": 1
+      },
+      "wasmBytes": 635,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 14400,
+          "wasm": {
+            "median": 0.7150999999994383,
+            "mean": 0.7495074999999997,
+            "p95": 0.8994550000000344,
+            "p99": 0.9522609999997257,
+            "unitsPerSecond": 20137044,
+            "memoryBytes": 196608
+          },
+          "js": {
+            "median": 1.018000000000029,
+            "mean": 1.0081590000000005,
+            "p95": 1.0596500000004654,
+            "p99": 1.0688630000000103,
+            "unitsPerSecond": 14145383,
+            "memoryBytes": null
+          },
+          "ratio": 1.4235771220819868,
+          "ratioOfMeans": 1.3450952792333646
+        },
+        {
+          "count": 57600,
+          "wasm": {
+            "median": 4.236750000000029,
+            "mean": 4.386491500000002,
+            "p95": 5.793809999999893,
+            "p99": 6.232438000000262,
+            "unitsPerSecond": 13595327,
+            "memoryBytes": 589824
+          },
+          "js": {
+            "median": 4.719099999999344,
+            "mean": 4.6701999999999995,
+            "p95": 5.108040000001074,
+            "p99": 5.694748000000708,
+            "unitsPerSecond": 12205717,
+            "memoryBytes": null
+          },
+          "ratio": 1.113849058830309,
+          "ratioOfMeans": 1.0646777726572587
+        },
+        {
+          "count": 129600,
+          "wasm": {
+            "median": 9.883749999999964,
+            "mean": 10.171131999999998,
+            "p95": 11.954704999999466,
+            "p99": 12.335957000000343,
+            "unitsPerSecond": 13112432,
+            "memoryBytes": 1114112
+          },
+          "js": {
+            "median": 6.575300000000425,
+            "mean": 7.404063999999998,
+            "p95": 9.35195999999978,
+            "p99": 10.680201999999042,
+            "unitsPerSecond": 19710127,
+            "memoryBytes": null
+          },
+          "ratio": 0.665263690400956,
+          "ratioOfMeans": 0.7279488654753472
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 14400,
+        "steps": 4
+      }
+    },
+    {
+      "example": "example-image",
+      "title": "Image filters",
+      "variant": "scalar",
+      "variantLabel": "Scalar",
+      "entityLabel": "pixels",
+      "configuration": {
+        "seed": 1,
+        "vector": false
+      },
+      "wasmBytes": 1517,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 921600,
+          "wasm": {
+            "median": 18.30475000000024,
+            "mean": 15.993859000000011,
+            "p95": 23.221260000000985,
+            "p99": 23.98834000000048,
+            "unitsPerSecond": 50347587,
+            "memoryBytes": 29622272
+          },
+          "js": {
+            "median": 40.25699999999961,
+            "mean": 36.225909999999985,
+            "p95": 50.95512499999931,
+            "p99": 56.55623500000306,
+            "unitsPerSecond": 22892913,
+            "memoryBytes": null
+          },
+          "ratio": 2.1992652180444465,
+          "ratioOfMeans": 2.2649887059777107
+        },
+        {
+          "count": 2073600,
+          "wasm": {
+            "median": 39.847499999999854,
+            "mean": 34.460109999999986,
+            "p95": 50.643824999997925,
+            "p99": 53.29798899999717,
+            "unitsPerSecond": 52038396,
+            "memoryBytes": 66453504
+          },
+          "js": {
+            "median": 84.23679999999877,
+            "mean": 80.49338499999998,
+            "p95": 109.55758000000131,
+            "p99": 125.33655299999509,
+            "unitsPerSecond": 24616320,
+            "memoryBytes": null
+          },
+          "ratio": 2.113979547023002,
+          "ratioOfMeans": 2.335842369626795
+        },
+        {
+          "count": 8294400,
+          "wasm": {
+            "median": 139.70649999999296,
+            "mean": 136.4274465,
+            "p95": 198.60041999999447,
+            "p99": 216.15592199999648,
+            "unitsPerSecond": 59370180,
+            "memoryBytes": 265551872
+          },
+          "js": {
+            "median": 345.8297999999995,
+            "mean": 320.54847,
+            "p95": 448.76488000000234,
+            "p99": 469.4070169999987,
+            "unitsPerSecond": 23984052,
+            "memoryBytes": null
+          },
+          "ratio": 2.4754023613791554,
+          "ratioOfMeans": 2.3495893108283017
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 57600,
+        "steps": 4
+      }
+    },
+    {
+      "example": "example-image",
+      "title": "Image filters",
+      "variant": "simd",
+      "variantLabel": "SIMD ×4",
+      "entityLabel": "pixels",
+      "configuration": {
+        "seed": 1,
+        "vector": true
+      },
+      "wasmBytes": 1517,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 921600,
+          "wasm": {
+            "median": 5.88310000000638,
+            "mean": 5.768463000000047,
+            "p95": 6.813069999977596,
+            "p99": 8.071288999987576,
+            "unitsPerSecond": 156652105,
+            "memoryBytes": 29622272
+          },
+          "js": {
+            "median": 40.48110000000452,
+            "mean": 36.80323749999996,
+            "p95": 52.71317500000005,
+            "p99": 54.93497099998521,
+            "unitsPerSecond": 22766180,
+            "memoryBytes": null
+          },
+          "ratio": 6.880913124026554,
+          "ratioOfMeans": 6.380076893966324,
+          "scalarOverSimd": 3.111412350628137
+        },
+        {
+          "count": 2073600,
+          "wasm": {
+            "median": 5.892749999999069,
+            "mean": 7.594550000000018,
+            "p95": 12.161299999993934,
+            "p99": 13.116625999989628,
+            "unitsPerSecond": 351890034,
+            "memoryBytes": 66453504
+          },
+          "js": {
+            "median": 91.55890000000363,
+            "mean": 83.3544945,
+            "p95": 114.83585500001645,
+            "p99": 120.25643299997577,
+            "unitsPerSecond": 22647716,
+            "memoryBytes": null
+          },
+          "ratio": 15.537550379706946,
+          "ratioOfMeans": 10.975567281800739,
+          "scalarOverSimd": 6.762122947691002
+        },
+        {
+          "count": 8294400,
+          "wasm": {
+            "median": 24.627550000019255,
+            "mean": 31.27662949999998,
+            "p95": 49.663815000011525,
+            "p99": 52.18988100000684,
+            "unitsPerSecond": 336793550,
+            "memoryBytes": 265551872
+          },
+          "js": {
+            "median": 349.9026999999769,
+            "mean": 328.5772395,
+            "p95": 456.4353000000221,
+            "p99": 471.4294509999704,
+            "unitsPerSecond": 23704876,
+            "memoryBytes": null
+          },
+          "ratio": 14.207775438470467,
+          "ratioOfMeans": 10.505519448634969,
+          "scalarOverSimd": 5.672772971728155
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 57600,
+        "steps": 4
+      }
+    },
+    {
+      "example": "example-neural",
+      "title": "Neural classifier",
+      "variant": "default",
+      "variantLabel": "default",
+      "entityLabel": "training points",
+      "configuration": {
+        "seed": 1,
+        "width": 12,
+        "layers": 1
+      },
+      "wasmBytes": 1381,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 128,
+          "wasm": {
+            "median": 0.017700000025797635,
+            "mean": 0.01782950000022538,
+            "p95": 0.019399999993038364,
+            "p99": 0.027742999977199322,
+            "unitsPerSecond": 7231638,
+            "memoryBytes": 131072
+          },
+          "js": {
+            "median": 0.021000000007916242,
+            "mean": 0.028651499999978115,
+            "p95": 0.05040500000759494,
+            "p99": 0.06869800000917066,
+            "unitsPerSecond": 6095238,
+            "memoryBytes": null
+          },
+          "ratio": 1.1864406766841173,
+          "ratioOfMeans": 1.6069715920029128
+        },
+        {
+          "count": 512,
+          "wasm": {
+            "median": 0.05674999998882413,
+            "mean": 0.058007000000216066,
+            "p95": 0.06341500004054978,
+            "p99": 0.06594299998716448,
+            "unitsPerSecond": 9022026,
+            "memoryBytes": 131072
+          },
+          "js": {
+            "median": 0.10334999999031425,
+            "mean": 0.09885999999998603,
+            "p95": 0.11153999999805818,
+            "p99": 0.11845299997774414,
+            "unitsPerSecond": 4954040,
+            "memoryBytes": null
+          },
+          "ratio": 1.8211453746373063,
+          "ratioOfMeans": 1.704277070002203
+        },
+        {
+          "count": 2048,
+          "wasm": {
+            "median": 0.301500000001397,
+            "mean": 0.2928045000002021,
+            "p95": 0.33186000004061494,
+            "p99": 0.40305799999157893,
+            "unitsPerSecond": 6792703,
+            "memoryBytes": 196608
+          },
+          "js": {
+            "median": 0.4473500000021886,
+            "mean": 0.43185700000001814,
+            "p95": 0.4794100000086473,
+            "p99": 0.4892060000105994,
+            "unitsPerSecond": 4578071,
+            "memoryBytes": null
+          },
+          "ratio": 1.4837479270318934,
+          "ratioOfMeans": 1.474898780584725
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 128,
+        "steps": 4
       }
     },
     {
@@ -933,6 +1523,73 @@
       }
     },
     {
+      "example": "example-pathtracing",
+      "title": "Path tracing",
+      "variant": "default",
+      "variantLabel": "default",
+      "entityLabel": "pixels",
+      "configuration": {
+        "seed": 1
+      },
+      "wasmBytes": 3298,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 9216,
+          "wasm": {
+            "median": 1.4764499999999998,
+            "mean": 1.4813045,
+            "p95": 1.5138500000001727
+          },
+          "js": {
+            "median": 3.305150000000026,
+            "mean": 3.325737,
+            "p95": 3.4511049999998136
+          },
+          "ratio": 2.238579024010313,
+          "ratioOfMeans": 2.2451406851190963
+        },
+        {
+          "count": 20736,
+          "wasm": {
+            "median": 3.272649999999885,
+            "mean": 3.2789104999999994,
+            "p95": 3.3326499999997394
+          },
+          "js": {
+            "median": 7.443050000000085,
+            "mean": 7.476283499999999,
+            "p95": 7.725540000000045
+          },
+          "ratio": 2.274318976975951,
+          "ratioOfMeans": 2.280112098210671
+        },
+        {
+          "count": 36864,
+          "wasm": {
+            "median": 5.877500000000509,
+            "mean": 5.986338500000001,
+            "p95": 6.501479999999992
+          },
+          "js": {
+            "median": 13.244699999999739,
+            "mean": 14.099151999999995,
+            "p95": 19.935969999999948
+          },
+          "ratio": 2.2534581029346814,
+          "ratioOfMeans": 2.3552213093195435
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 9216,
+        "steps": 8
+      },
+      "timestamp": "2026-12-28T23:43:42.393Z",
+      "busyShareBefore": 0.006
+    },
+    {
       "example": "example-physics-2d",
       "title": "Physics 2D · circles and boxes",
       "variant": "default",
@@ -1066,6 +1723,89 @@
         "passed": true,
         "count": 2000,
         "steps": 50
+      }
+    },
+    {
+      "example": "example-rasterizer",
+      "title": "Software rasterizer",
+      "variant": "default",
+      "variantLabel": "default",
+      "entityLabel": "pixels",
+      "configuration": {
+        "seed": 1
+      },
+      "wasmBytes": 2644,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 16384,
+          "wasm": {
+            "median": 1.9904999999853317,
+            "mean": 1.998030499999877,
+            "p95": 2.2832700000028128,
+            "p99": 2.3609650000004323,
+            "unitsPerSecond": 8231098,
+            "memoryBytes": 1114112
+          },
+          "js": {
+            "median": 2.2415499999769963,
+            "mean": 2.2214864999998825,
+            "p95": 2.47888499997498,
+            "p99": 2.674587000031021,
+            "unitsPerSecond": 7309228,
+            "memoryBytes": null
+          },
+          "ratio": 1.1261240894215094,
+          "ratioOfMeans": 1.1118381326010884
+        },
+        {
+          "count": 65536,
+          "wasm": {
+            "median": 6.490900000004331,
+            "mean": 6.391249499999976,
+            "p95": 7.380424999989918,
+            "p99": 7.745221999993079,
+            "unitsPerSecond": 10096597,
+            "memoryBytes": 3080192
+          },
+          "js": {
+            "median": 6.567649999982677,
+            "mean": 6.56536700000026,
+            "p95": 7.439985000013257,
+            "p99": 8.376631999994279,
+            "unitsPerSecond": 9978607,
+            "memoryBytes": null
+          },
+          "ratio": 1.0118242462491018,
+          "ratioOfMeans": 1.0272431079400492
+        },
+        {
+          "count": 147456,
+          "wasm": {
+            "median": 6.713350000005448,
+            "mean": 7.038997499999823,
+            "p95": 10.23144500000344,
+            "p99": 10.935405999958162,
+            "unitsPerSecond": 21964593,
+            "memoryBytes": 6356992
+          },
+          "js": {
+            "median": 7.765399999974761,
+            "mean": 7.799651000000012,
+            "p95": 8.480679999999118,
+            "p99": 8.687019000024302,
+            "unitsPerSecond": 18988848,
+            "memoryBytes": null
+          },
+          "ratio": 1.156710137259112,
+          "ratioOfMeans": 1.1080627603575948
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 16384,
+        "steps": 4
       }
     },
     {
@@ -1747,6 +2487,407 @@
       }
     },
     {
+      "example": "example-raytracing",
+      "title": "Ray tracing",
+      "variant": "default",
+      "variantLabel": "default",
+      "entityLabel": "pixels",
+      "configuration": {
+        "seed": 1
+      },
+      "wasmBytes": 3298,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 9216,
+          "wasm": {
+            "median": 0.565349999999853,
+            "mean": 0.5688119999999981,
+            "p95": 0.594419999999991
+          },
+          "js": {
+            "median": 2.3332000000000335,
+            "mean": 2.341797000000006,
+            "p95": 2.4410250000006273
+          },
+          "ratio": 4.12700097284981,
+          "ratioOfMeans": 4.116996476867601
+        },
+        {
+          "count": 20736,
+          "wasm": {
+            "median": 1.2628500000009808,
+            "mean": 1.271215000000002,
+            "p95": 1.310959999998613
+          },
+          "js": {
+            "median": 5.241350000000239,
+            "mean": 5.302305999999999,
+            "p95": 5.440380000000824
+          },
+          "ratio": 4.150413746681053,
+          "ratioOfMeans": 4.17105367699405
+        },
+        {
+          "count": 36864,
+          "wasm": {
+            "median": 2.250899999999092,
+            "mean": 2.252464,
+            "p95": 2.3040200000007642
+          },
+          "js": {
+            "median": 9.26615000000129,
+            "mean": 9.4260495,
+            "p95": 10.176245000000469
+          },
+          "ratio": 4.116642231998324,
+          "ratioOfMeans": 4.184772542424652
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 9216,
+        "steps": 8
+      },
+      "timestamp": "2026-12-28T23:43:42.393Z",
+      "busyShareBefore": 0.006
+    },
+    {
+      "example": "example-reaction",
+      "title": "Reaction diffusion",
+      "variant": "default",
+      "variantLabel": "default",
+      "entityLabel": "cells",
+      "configuration": {
+        "seed": 1
+      },
+      "wasmBytes": 797,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 16384,
+          "wasm": {
+            "median": 0.0951000000059139,
+            "mean": 0.09711450000002514,
+            "p95": 0.10793000000121536,
+            "p99": 0.11741599998844321,
+            "unitsPerSecond": 172281809,
+            "memoryBytes": 655360
+          },
+          "js": {
+            "median": 0.1256500000017695,
+            "mean": 0.12989199999981793,
+            "p95": 0.15902500004158354,
+            "p99": 0.1993100000359118,
+            "unitsPerSecond": 130393951,
+            "memoryBytes": null
+          },
+          "ratio": 1.3212407990952242,
+          "ratioOfMeans": 1.3375139654715238
+        },
+        {
+          "count": 65536,
+          "wasm": {
+            "median": 0.3827500000188593,
+            "mean": 0.3935745000001043,
+            "p95": 0.4643250000081022,
+            "p99": 0.6106009999563685,
+            "unitsPerSecond": 171224037,
+            "memoryBytes": 2228224
+          },
+          "js": {
+            "median": 0.48589999999967404,
+            "mean": 0.503431500000006,
+            "p95": 0.619780000016908,
+            "p99": 0.7753979999705913,
+            "unitsPerSecond": 134875489,
+            "memoryBytes": null
+          },
+          "ratio": 1.2694970606812077,
+          "ratioOfMeans": 1.2791263153478505
+        },
+        {
+          "count": 147456,
+          "wasm": {
+            "median": 0.9125500000081956,
+            "mean": 0.9326070000001345,
+            "p95": 1.1203250000195109,
+            "p99": 1.2491860000154702,
+            "unitsPerSecond": 161586762,
+            "memoryBytes": 4849664
+          },
+          "js": {
+            "median": 1.1929000000236556,
+            "mean": 1.1988120000000344,
+            "p95": 1.314354999992065,
+            "p99": 1.496808000008459,
+            "unitsPerSecond": 123611367,
+            "memoryBytes": null
+          },
+          "ratio": 1.3072160429707327,
+          "ratioOfMeans": 1.2854417777261606
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 16384,
+        "steps": 4
+      }
+    },
+    {
+      "example": "example-smoke",
+      "title": "3D fluid · smoke",
+      "variant": "default",
+      "variantLabel": "default",
+      "entityLabel": "cells",
+      "configuration": {
+        "seed": 1
+      },
+      "wasmBytes": 1941,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 4096,
+          "wasm": {
+            "median": 0.1319000000366941,
+            "mean": 0.13450800000020535,
+            "p95": 0.1437999999645399,
+            "p99": 0.14613399995490906,
+            "unitsPerSecond": 31053829,
+            "memoryBytes": 458752
+          },
+          "js": {
+            "median": 0.17869999998947605,
+            "mean": 0.18104800000000978,
+            "p95": 0.19351500004413533,
+            "p99": 0.20330999999365304,
+            "unitsPerSecond": 22921097,
+            "memoryBytes": null
+          },
+          "ratio": 1.354814252765446,
+          "ratioOfMeans": 1.3460017248024905
+        },
+        {
+          "count": 13824,
+          "wasm": {
+            "median": 0.5434499999973923,
+            "mean": 0.5478800000000047,
+            "p95": 0.5641599999624304,
+            "p99": 0.6157590000052001,
+            "unitsPerSecond": 25437483,
+            "memoryBytes": 1179648
+          },
+          "js": {
+            "median": 0.7026999999652617,
+            "mean": 0.7211299999998301,
+            "p95": 0.7598599999997532,
+            "p99": 0.9699729999888204,
+            "unitsPerSecond": 19672691,
+            "memoryBytes": null
+          },
+          "ratio": 1.29303523777465,
+          "ratioOfMeans": 1.316218880046404
+        },
+        {
+          "count": 32768,
+          "wasm": {
+            "median": 1.4284500000067055,
+            "mean": 1.461554499999911,
+            "p95": 1.6950899999850657,
+            "p99": 1.8907659999799213,
+            "unitsPerSecond": 22939550,
+            "memoryBytes": 2752512
+          },
+          "js": {
+            "median": 1.935650000028545,
+            "mean": 2.05206749999983,
+            "p95": 2.679595000002882,
+            "p99": 2.9233010000048667,
+            "unitsPerSecond": 16928680,
+            "memoryBytes": null
+          },
+          "ratio": 1.3550701809790042,
+          "ratioOfMeans": 1.4040307768201288
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 4096,
+        "steps": 4
+      }
+    },
+    {
+      "example": "example-sorting",
+      "title": "Integer sorting",
+      "variant": "radix",
+      "variantLabel": "Radix sort",
+      "entityLabel": "integers",
+      "configuration": {
+        "seed": 1,
+        "algorithm": 0
+      },
+      "wasmBytes": 948,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 4096,
+          "wasm": {
+            "median": 0.04670000000623986,
+            "mean": 0.046811000000161584,
+            "p95": 0.04750499998626765,
+            "p99": 0.05300500001467298,
+            "unitsPerSecond": 87708779,
+            "memoryBytes": 131072
+          },
+          "js": {
+            "median": 0.07050000000162981,
+            "mean": 0.07798949999996693,
+            "p95": 0.1389099999621976,
+            "p99": 0.1404440000321483,
+            "unitsPerSecond": 58099291,
+            "memoryBytes": null
+          },
+          "ratio": 1.509635974137257,
+          "ratioOfMeans": 1.6660507145691765
+        },
+        {
+          "count": 16384,
+          "wasm": {
+            "median": 0.18349999998463318,
+            "mean": 0.18378300000011222,
+            "p95": 0.20640500002191403,
+            "p99": 0.21783499998447947,
+            "unitsPerSecond": 89286104,
+            "memoryBytes": 327680
+          },
+          "js": {
+            "median": 0.3014499999990221,
+            "mean": 0.28038750000006984,
+            "p95": 0.3378449999785516,
+            "p99": 0.3463439999753609,
+            "unitsPerSecond": 54350639,
+            "memoryBytes": null
+          },
+          "ratio": 1.6427792916853756,
+          "ratioOfMeans": 1.5256443740710437
+        },
+        {
+          "count": 65536,
+          "wasm": {
+            "median": 0.7710999999835622,
+            "mean": 0.7711204999999609,
+            "p95": 0.8750750000355764,
+            "p99": 0.927074000025168,
+            "unitsPerSecond": 84990274,
+            "memoryBytes": 917504
+          },
+          "js": {
+            "median": 1.3158500000135973,
+            "mean": 1.3968674999999349,
+            "p95": 1.9783599999995203,
+            "p99": 2.0758619999914663,
+            "unitsPerSecond": 49805069,
+            "memoryBytes": null
+          },
+          "ratio": 1.706458306369664,
+          "ratioOfMeans": 1.8114775835942705
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 4096,
+        "steps": 4
+      }
+    },
+    {
+      "example": "example-sorting",
+      "title": "Integer sorting",
+      "variant": "merge",
+      "variantLabel": "Merge sort",
+      "entityLabel": "integers",
+      "configuration": {
+        "seed": 1,
+        "algorithm": 1
+      },
+      "wasmBytes": 948,
+      "steps": 200,
+      "warmup": 50,
+      "counts": [
+        {
+          "count": 4096,
+          "wasm": {
+            "median": 0.2619000000122469,
+            "mean": 0.2685584999999264,
+            "p95": 0.4191050000168613,
+            "p99": 0.5035010000492912,
+            "unitsPerSecond": 15639557,
+            "memoryBytes": 131072
+          },
+          "js": {
+            "median": 0.29934999998658895,
+            "mean": 0.3171730000001844,
+            "p95": 0.4015450000209965,
+            "p99": 0.5650589999929068,
+            "unitsPerSecond": 13682980,
+            "memoryBytes": null
+          },
+          "ratio": 1.1429935088682353,
+          "ratioOfMeans": 1.1810201501731328
+        },
+        {
+          "count": 16384,
+          "wasm": {
+            "median": 1.6674500000081025,
+            "mean": 1.7263105000002543,
+            "p95": 2.1650000000314322,
+            "p99": 2.8078630000114186,
+            "unitsPerSecond": 9825782,
+            "memoryBytes": 327680
+          },
+          "js": {
+            "median": 1.6960000000253785,
+            "mean": 1.7772395000001415,
+            "p95": 2.1865550000045912,
+            "p99": 2.287577000025194,
+            "unitsPerSecond": 9660377,
+            "memoryBytes": null
+          },
+          "ratio": 1.0171219526925168,
+          "ratioOfMeans": 1.0295016452717398
+        },
+        {
+          "count": 65536,
+          "wasm": {
+            "median": 7.651049999985844,
+            "mean": 7.653855000000039,
+            "p95": 8.509219999975176,
+            "p99": 9.086169999972917,
+            "unitsPerSecond": 8565622,
+            "memoryBytes": 917504
+          },
+          "js": {
+            "median": 8.300550000014482,
+            "mean": 8.283213000000105,
+            "p95": 9.395654999976978,
+            "p99": 9.964990999968721,
+            "unitsPerSecond": 7895380,
+            "memoryBytes": null
+          },
+          "ratio": 1.084890309177151,
+          "ratioOfMeans": 1.0822275833550625
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 4096,
+        "steps": 4
+      }
+    },
+    {
       "example": "example-template",
       "title": "Template · N-body gravity 2D",
       "variant": "default",
@@ -1942,138 +3083,87 @@
       }
     },
     {
-      "example": "example-pathtracing",
-      "title": "Path tracing",
+      "example": "example-voxels",
+      "title": "Voxel landscape",
       "variant": "default",
       "variantLabel": "default",
-      "entityLabel": "pixels",
+      "entityLabel": "voxels",
       "configuration": {
         "seed": 1
       },
-      "wasmBytes": 3298,
+      "wasmBytes": 987,
       "steps": 200,
       "warmup": 50,
       "counts": [
         {
-          "count": 9216,
+          "count": 8192,
           "wasm": {
-            "median": 1.4764499999999998,
-            "mean": 1.4813045,
-            "p95": 1.5138500000001727
+            "median": 0.0632999999797903,
+            "mean": 0.060108500000205824,
+            "p95": 0.07192000003706198,
+            "p99": 0.08370300001755822,
+            "unitsPerSecond": 129415482,
+            "memoryBytes": 589824
           },
           "js": {
-            "median": 3.305150000000026,
-            "mean": 3.325737,
-            "p95": 3.4511049999998136
+            "median": 0.046200000011594966,
+            "mean": 0.05396649999980582,
+            "p95": 0.07120500000601168,
+            "p99": 0.09500399998330886,
+            "unitsPerSecond": 177316017,
+            "memoryBytes": null
           },
-          "ratio": 2.238579024010313,
-          "ratioOfMeans": 2.2451406851190963
+          "ratio": 0.7298578203214088,
+          "ratioOfMeans": 0.8978181122407152
         },
         {
-          "count": 20736,
+          "count": 32768,
           "wasm": {
-            "median": 3.272649999999885,
-            "mean": 3.2789104999999994,
-            "p95": 3.3326499999997394
+            "median": 0.22714999999152496,
+            "mean": 0.22185450000019047,
+            "p95": 0.26750000001629815,
+            "p99": 0.27240300001576545,
+            "unitsPerSecond": 144257099,
+            "memoryBytes": 1966080
           },
           "js": {
-            "median": 7.443050000000085,
-            "mean": 7.476283499999999,
-            "p95": 7.725540000000045
+            "median": 0.28114999999525025,
+            "mean": 0.2707800000000862,
+            "p95": 0.33801999998977406,
+            "p99": 0.37007400002970775,
+            "unitsPerSecond": 116549884,
+            "memoryBytes": null
           },
-          "ratio": 2.274318976975951,
-          "ratioOfMeans": 2.280112098210671
+          "ratio": 1.2377283733468636,
+          "ratioOfMeans": 1.220529671473212
         },
         {
-          "count": 36864,
+          "count": 110592,
           "wasm": {
-            "median": 5.877500000000509,
-            "mean": 5.986338500000001,
-            "p95": 6.501479999999992
+            "median": 0.9340000000083819,
+            "mean": 0.9095295000000624,
+            "p95": 1.0346999999630497,
+            "p99": 1.0451749999885214,
+            "unitsPerSecond": 118406852,
+            "memoryBytes": 6356992
           },
           "js": {
-            "median": 13.244699999999739,
-            "mean": 14.099151999999995,
-            "p95": 19.935969999999948
+            "median": 0.4694000000017695,
+            "mean": 0.4948704999999609,
+            "p95": 0.6874349999940023,
+            "p99": 0.7781159999914233,
+            "unitsPerSecond": 235602897,
+            "memoryBytes": null
           },
-          "ratio": 2.2534581029346814,
-          "ratioOfMeans": 2.3552213093195435
+          "ratio": 0.502569593145136,
+          "ratioOfMeans": 0.5440950513423995
         }
       ],
       "agreement": {
         "passed": true,
-        "count": 9216,
-        "steps": 8
-      },
-      "timestamp": "2026-12-28T23:43:42.393Z",
-      "busyShareBefore": 0.006
-    },
-    {
-      "example": "example-raytracing",
-      "title": "Ray tracing",
-      "variant": "default",
-      "variantLabel": "default",
-      "entityLabel": "pixels",
-      "configuration": {
-        "seed": 1
-      },
-      "wasmBytes": 3298,
-      "steps": 200,
-      "warmup": 50,
-      "counts": [
-        {
-          "count": 9216,
-          "wasm": {
-            "median": 0.565349999999853,
-            "mean": 0.5688119999999981,
-            "p95": 0.594419999999991
-          },
-          "js": {
-            "median": 2.3332000000000335,
-            "mean": 2.341797000000006,
-            "p95": 2.4410250000006273
-          },
-          "ratio": 4.12700097284981,
-          "ratioOfMeans": 4.116996476867601
-        },
-        {
-          "count": 20736,
-          "wasm": {
-            "median": 1.2628500000009808,
-            "mean": 1.271215000000002,
-            "p95": 1.310959999998613
-          },
-          "js": {
-            "median": 5.241350000000239,
-            "mean": 5.302305999999999,
-            "p95": 5.440380000000824
-          },
-          "ratio": 4.150413746681053,
-          "ratioOfMeans": 4.17105367699405
-        },
-        {
-          "count": 36864,
-          "wasm": {
-            "median": 2.250899999999092,
-            "mean": 2.252464,
-            "p95": 2.3040200000007642
-          },
-          "js": {
-            "median": 9.26615000000129,
-            "mean": 9.4260495,
-            "p95": 10.176245000000469
-          },
-          "ratio": 4.116642231998324,
-          "ratioOfMeans": 4.184772542424652
-        }
-      ],
-      "agreement": {
-        "passed": true,
-        "count": 9216,
-        "steps": 8
-      },
-      "timestamp": "2026-12-28T23:43:42.393Z",
-      "busyShareBefore": 0.006
+        "count": 8192,
+        "steps": 4
+      }
     }
   ]
 }

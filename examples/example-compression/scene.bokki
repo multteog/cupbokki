@@ -1,0 +1,66 @@
+import heap "heap.bokki";
+
+u32* d = null;
+export u32* allocate(u32 length) {
+    heap.reset();
+    d = cast(u32*, heap.allocate(length * 4, 16));
+    return d;
+}
+
+// Byte values in word slots. RLE pairs or LZ tokens (0,literal) / (length,offsetLo,offsetHi).
+export void step(u32 n) {
+    u32 outPos = 4+n;
+    u32 table = 4+4*n;
+    u32 i = 0;
+    if (d[0] != 0) {
+        while (i < 65536) { d[table+i] = 0; i += 1; }
+    }
+    i = 4;
+    while (i < n+4) {
+        u32 run = 1;
+        if (d[0] == 0) {
+            while (run < 255 && i+run < n+4 && d[i+run] == d[i]) { run += 1; }
+            d[outPos] = run;
+            d[outPos+1] = d[i];
+            outPos += 2;
+        } else {
+            u32 key = d[i]*256;
+            if (i+1 < n+4) { key += d[i+1]; }
+            u32 prev = d[table+key];
+            d[table+key] = i;
+            u32 offset = i-prev;
+            if (prev != 0 && offset < 65536) {
+                while (run < 255 && i+run < n+4 && d[i+run] == d[prev+run]) { run += 1; }
+            }
+            if (run < 3) {
+                run = 1;
+                d[outPos] = 0;
+                d[outPos+1] = d[i];
+                outPos += 2;
+            } else {
+                d[outPos] = run;
+                d[outPos+1] = offset & 255;
+                d[outPos+2] = offset >> 8;
+                outPos += 3;
+            }
+        }
+        i += run;
+    }
+    d[1] = outPos-4-n;
+    i = 4+n;
+    u32 dest = 4+3*n;
+    while (i < outPos) {
+        u32 run = d[i];
+        u32 v = d[i+1];
+        i += 2;
+        if (d[0] != 0 && run != 0) {
+            u32 offset = v+256*d[i];
+            i += 1;
+            while (run > 0) { d[dest] = d[dest-offset]; dest += 1; run -= 1; }
+        } else {
+            if (run == 0) { run = 1; }
+            while (run > 0) { d[dest] = v; dest += 1; run -= 1; }
+        }
+    }
+    d[2] = dest-4-3*n;
+}

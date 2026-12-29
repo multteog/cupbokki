@@ -11,7 +11,26 @@ Every example runs one algorithm twice — bokki script compiled to WebAssembly,
 JavaScript — and switches between the two while it runs. The status panel shows the
 time one simulation step takes, so the difference is visible on the same screen.
 
-No external libraries, no build step for JavaScript: WebGL2 and native ES modules.
+The examples use native ES modules with Canvas 2D or WebGL2. JavaScript runs directly in the browser.
+
+## Compute examples
+
+Press B to switch engines without changing the data. Use the gallery's benchmark link to run a fixed workload in a worker. Interaction and drawing are excluded from the timing. Images stay on the device.
+
+| Example | Interaction | Timed step |
+| --- | --- | --- |
+| [Image filters](example-image/) | Open or drop a picture, choose a filter and drag the divider | One RGBA pass on a deterministic test pattern, scalar or four SIMD lanes. The default filter is a 3×3 Gaussian blur. |
+| [Fractals](example-fractal/) | Drag, zoom with the wheel, adjust the Julia constant | Iterate a complex orbit for each pixel |
+| [Reaction diffusion](example-reaction/) | Paint reagent on the grid | Two Euler steps with zero-flux edges |
+| [CPU rasterizer](example-rasterizer/) | Orbit by dragging and move the light with the slider | Rasterize 1,282 triangles into a shadow map and a shaded color buffer |
+| [Classifier](example-neural/) | Choose a class and paint training points | Train one epoch on a fixed XOR data set. Decision map drawing is separate. |
+| [Spectrum](example-fft/) | Drag to change a synthetic 48 kHz signal | One radix-2 forward FFT with precomputed twiddles |
+| [Compression](example-compression/) | Adjust run length or noise | Encode and decode byte values using RLE or a simple LZ token stream. Each byte occupies a 32-bit workspace slot. |
+| [Sorting](example-sorting/) | Change the order slider or paint the input | Copy and sort unsigned 32-bit keys by radix or merge sort |
+| [Voxels](example-voxels/) | Raise and lower the landscape | Fill one chunk and emit exposed faces |
+| [Smoke](example-smoke/) | Drag the orange source and rotate the view | Advect a 3D density and velocity field, then apply five pressure iterations |
+
+For a short comparison run `node examples/tools/bench.js image --all-variants --counts 921600 --steps 10 --warmup 3`. The full image workload includes 4K and can take several minutes. The scalar and SIMD paths share a module, so the module size includes both.
 
 ```
 node examples/tools/build.js [word…]     compile every example-*/*.bokki to .wasm, write examples.json
@@ -20,6 +39,8 @@ node examples/tools/bench.js [word…] [--counts 1000,4000] [--steps 300] [--war
 ```
 
 `CUPBOKKI=<path>` selects the compiler (default `../cupbokki.exe` on Windows, `cupbokki` elsewhere).
+
+Throughput is the displayed count divided by the median step time in seconds. Wasm KiB measures the allocated linear memory after the run. It includes scratch space and pages retained from earlier counts. The module file size is reported separately. Older records may lack these additional fields.
 
 ## Folders
 
@@ -205,7 +226,7 @@ a `values` getter may read from WASM memory without costing step time.
 Step time is `performance.now()` around `backend.step()` only. Browsers coarsen that
 clock (Chrome 100 µs, Firefox 1 ms) unless the page is cross-origin isolated;
 `tools/serve.js` sends the isolation headers, which gives 5 µs in Chrome. The benchmark
-takes the mean from one timer pair around all timed steps; median and p95 come from
+takes the mean from one timer pair around all timed steps; median, p95 and p99 come from
 per-step samples and are only as fine as the clock.
 
 ## Tools
@@ -220,7 +241,7 @@ per-step samples and are only as fine as the clock.
 | `node examples/tools/serve.js` | static server with the isolation headers (`PORT=8410` to choose the port) |
 
 `collect.js` warns when the machine is busy before it starts and writes the measured load into the file; per example,
-variant and count it records median, mean and p95 of both backends, their ratio, the agreement result and the size of
+variant and count it records median, mean, p95 and p99 of both backends, their ratio, the agreement result and the size of
 `scene.wasm`, with the time, the Node version and the processor. `index.html` shows the ratio of the default variant
 when `results.json` exists. `tools/benchmark_runner.js` is the shared core of `bench.js` and `collect.js`.
 

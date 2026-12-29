@@ -88,8 +88,8 @@
   document.getElementById('readme').href = 'https://github.com/multteog/cupbokki/blob/main/' + readme;
   document.title = t('CUPBOKKI examples');
   document.querySelector('h1').textContent = document.title;
-  document.getElementById('intro').textContent = t('One Go binary compiles bokki script and WAT. These examples read the Wasm memory directly and draw with WebGL2.');
-  document.getElementById('controls').textContent = t('Run 15 examples in your browser. Press B to switch between WebAssembly and JavaScript, Space to pause, and H to hide the panel.');
+  document.getElementById('intro').textContent = t('One Go binary compiles bokki script and WAT. These examples read the Wasm memory directly and draw with Canvas 2D or WebGL2.');
+  document.getElementById('controls').textContent = t('Run 25 examples in your browser. Press B to switch between WebAssembly and JavaScript, Space to pause, and H to hide the panel.');
   document.getElementById('timing').textContent = t('Ratios show median JS step time divided by Wasm step time across tested sizes in Node.js. Benchmarks exclude rendering.');
   document.getElementById('list').textContent = t('loading examples…');
 

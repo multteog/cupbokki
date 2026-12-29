@@ -36,20 +36,21 @@ export async function runBenchmarkPage(definition, backends, errors, options, co
   page.appendChild(createElement('h1', `${sceneText(definition)} — ${t('benchmark')}${options.variant ? ` · ${variantText(definition, options.variant)}` : ''}`));
   const progress = createElement('p', t('starting…'));
   page.appendChild(progress);
-  for (const [name, message] of Object.entries(errors)) {
-    page.appendChild(createElement('p', `${name} ${t('unavailable')}: ${message}`, 'is-failed'));
-  }
 
   window.benchmarkResult = null;
   window.benchmarkStatus = 'running';
-  const result = await runBenchmark(definition, backends, options, async (_message, sample) => {
+  const measure = definition.measure ?? runBenchmark;
+  const result = await measure(definition, backends, options, async (_message, sample) => {
     progress.textContent = sample
       ? [t('Measuring'), sample.name, sample.count, t(definition.entityLabel)].join(' ')
       : t('Checking results');
     // Let the page repaint between measurements.
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    if (!definition.measure) { await new Promise((resolve) => setTimeout(resolve, 20)); }
   });
-  result.errors = errors;
+  result.errors ??= errors;
+  for (const [name, message] of Object.entries(result.errors)) {
+    page.appendChild(createElement('p', `${name} ${t('unavailable')}: ${message}`, 'is-failed'));
+  }
 
   progress.textContent = [
     variantText(definition, result.variant),
@@ -72,6 +73,7 @@ export async function runBenchmarkPage(definition, backends, errors, options, co
     table.appendChild(tableRow);
   }
   page.appendChild(table);
+  if (result.wasmBytes) { page.appendChild(createElement('p', 'Wasm · ' + result.wasmBytes + ' B')); }
 
   if (result.agreement) {
     const { agreement } = result;
@@ -81,7 +83,7 @@ export async function runBenchmarkPage(definition, backends, errors, options, co
       agreement.passed ? 'is-passed' : 'is-failed',
     ));
     const lines = Object.entries(agreement.final.buffers).map(([name, buffer]) =>
-      `${name.padEnd(18)} ${t('max abs')} ${buffer.maximumAbsolute.toExponential(2)}   ${t('max rel above abs tolerance')} ${buffer.maximumRelative.toExponential(2)}   ${t('mismatches')} ${buffer.mismatches} / ${buffer.compared}`);
+      `${t(name).padEnd(18)} ${t('max abs')} ${buffer.maximumAbsolute.toExponential(2)}   ${t('max rel above abs tolerance')} ${buffer.maximumRelative.toExponential(2)}   ${t('mismatches')} ${buffer.mismatches} / ${buffer.compared}`);
     if (agreement.invariants) {
       lines.push(`${t('invariants')} ${JSON.stringify(agreement.invariants)}`);
     }

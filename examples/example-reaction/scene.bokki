@@ -1,0 +1,36 @@
+import heap "heap.bokki";
+
+f64* d = null;
+export f64* allocate(u32 length) {
+    heap.reset();
+    d = cast(f64*, heap.allocate(length * 8, 16));
+    return d;
+}
+
+// Two explicit Euler passes, alternating the source and destination planes.
+export void step(u32 n) {
+    u32 w = cast(u32, d[0]);
+    u32 pass = 0;
+    while (pass < 2) {
+        u32 i = 0;
+        while (i < n) {
+            u32 j = 4 + 2*(i+pass*n);
+            u32 k = 4 + 2*(i+(1-pass)*n);
+            u32 l = j;
+            u32 r = j;
+            u32 t = j;
+            u32 b = j;
+            if (i%w > 0) { l -= 2; }
+            if (i%w < w-1) { r += 2; }
+            if (i >= w) { t -= 2*w; }
+            if (i < n-w) { b += 2*w; }
+            f64 a = d[j];
+            f64 v = d[j+1];
+            f64 reaction = a*v*v;
+            d[k] = a + 0.2*(d[l]+d[r]+d[t]+d[b]-4.0*a) - reaction + d[1]*(1.0-a);
+            d[k+1] = v + 0.1*(d[l+1]+d[r+1]+d[t+1]+d[b+1]-4.0*v) + reaction - (d[1]+d[2])*v;
+            i += 1;
+        }
+        pass += 1;
+    }
+}

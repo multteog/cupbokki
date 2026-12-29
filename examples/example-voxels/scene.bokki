@@ -1,0 +1,38 @@
+import heap "heap.bokki";
+
+f64* d = null;
+export f64* allocate(u32 length) {
+    heap.reset();
+    d = cast(f64*, heap.allocate(length * 8, 16));
+    return d;
+}
+
+// Height field -> dense chunk -> packed face records (cell index * 8 + side).
+export void step(u32 n) {
+    u32 w = cast(u32, d[0]);
+    u32 plane = w*w;
+    u32 base = 8+plane;
+    u32 outPos = base+n;
+    u32 i = 0;
+    while (i < n) {
+        f64 h = cast(f64, i / plane);
+        d[base+i] = 0.0;
+        if (h < d[8+i%plane]*d[2]) { d[base+i] = 1.0; }
+        i += 1;
+    }
+    i = 0;
+    while (i < n) {
+        u32 p = base+i;
+        if (d[p] != 0.0) {
+            f64 face = cast(f64, i)*8.0;
+            if (i%w == w-1 || d[p+1] == 0.0) { d[outPos] = face; outPos += 1; }
+            if (i%plane >= plane-w || d[p+w] == 0.0) { d[outPos] = face+1.0; outPos += 1; }
+            if (i+plane >= n || d[p+plane] == 0.0) { d[outPos] = face+2.0; outPos += 1; }
+            if (i%w == 0 || d[p-1] == 0.0) { d[outPos] = face+3.0; outPos += 1; }
+            if (i%plane < w || d[p-w] == 0.0) { d[outPos] = face+4.0; outPos += 1; }
+            if (i < plane || d[p-plane] == 0.0) { d[outPos] = face+5.0; outPos += 1; }
+        }
+        i += 1;
+    }
+    d[3] = cast(f64, outPos-base-n);
+}

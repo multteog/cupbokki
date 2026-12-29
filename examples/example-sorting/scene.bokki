@@ -1,0 +1,62 @@
+import heap "heap.bokki";
+
+u32* d = null;
+export u32* allocate(u32 length) {
+    heap.reset();
+    d = cast(u32*, heap.allocate(length * 4, 16));
+    return d;
+}
+
+// Preserve the input, alternate two work buffers, and record the final offset.
+export void step(u32 n) {
+    u32 src = 4+n;
+    u32 dst = src+n;
+    u32 hist = dst+n;
+    u32 i = 0;
+    while (i < n) { d[src+i] = d[4+i]; i += 1; }
+    u32 pass = 0;
+    u32 runWidth = 1;
+    while (runWidth < n) {
+        i = 0;
+        if (d[0] == 0) {
+            while (i < 256) { d[hist+i] = 0; i += 1; }
+            i = 0;
+            while (i < n) { d[hist+((d[src+i] >> pass) & 255)] += 1; i += 1; }
+            i = 0;
+            u32 prefix = 0;
+            while (i < 256) {
+                u32 freq = d[hist+i];
+                d[hist+i] = prefix;
+                prefix += freq;
+                i += 1;
+            }
+            i = 0;
+            while (i < n) {
+                u32 key = hist+((d[src+i] >> pass) & 255);
+                d[dst+d[key]] = d[src+i];
+                d[key] += 1;
+                i += 1;
+            }
+            pass += 8;
+            if (pass == 32) { runWidth = n; }
+        } else {
+            while (i < n) {
+                u32 a = i;
+                u32 b = i+runWidth;
+                u32 mid = b;
+                u32 end = b+runWidth;
+                while (i < end) {
+                    if (b == end || (a < mid && d[src+a] <= d[src+b])) {
+                        d[dst+i] = d[src+a]; a += 1;
+                    } else { d[dst+i] = d[src+b]; b += 1; }
+                    i += 1;
+                }
+            }
+            runWidth *= 2;
+        }
+        u32 tmp = src;
+        src = dst;
+        dst = tmp;
+    }
+    d[1] = src;
+}

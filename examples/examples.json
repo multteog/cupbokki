@@ -12,6 +12,27 @@
     "variants": []
   },
   {
+    "name": "example-compression",
+    "title": "Byte compression",
+    "description": "Compare run lengths and LZ references on editable byte patterns.",
+    "computation": "Encode and decode the full buffer.",
+    "hasPage": true,
+    "entityLabel": "bytes",
+    "defaultCount": 65536,
+    "variantLabel": "variant",
+    "defaultVariant": "rle",
+    "variants": [
+      {
+        "name": "rle",
+        "label": "RLE"
+      },
+      {
+        "name": "lz",
+        "label": "LZ"
+      }
+    ]
+  },
+  {
     "name": "example-crowd-2d",
     "title": "Crowd 2D · flow fields and ORCA",
     "description": "Tens of thousands of agents: SIMD neighbor search, flow fields by Dijkstra, reciprocal collision avoidance (ORCA) with a linear program per agent, flocking.",
@@ -66,6 +87,18 @@
     ]
   },
   {
+    "name": "example-fft",
+    "title": "Audio spectrum · FFT",
+    "description": "Move the signal frequency and inspect radix-2 FFT peaks.",
+    "computation": "Transform one frame of 48 kHz data.",
+    "hasPage": true,
+    "entityLabel": "signal samples",
+    "defaultCount": 8192,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
+  },
+  {
     "name": "example-fluid-2d",
     "title": "Fluid 2D · position-based particles",
     "description": "A dam break of tens of thousands of particles: grid neighbor search and density constraints, four neighbors per SIMD lane group. Tilt the box, push the fluid.",
@@ -73,6 +106,51 @@
     "hasPage": true,
     "entityLabel": "particles",
     "defaultCount": 16000,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
+  },
+  {
+    "name": "example-fractal",
+    "title": "Mandelbrot & Julia",
+    "description": "Drag to pan and zoom into escape-time fractals.",
+    "computation": "Iterate complex orbits per pixel.",
+    "hasPage": true,
+    "entityLabel": "pixels",
+    "defaultCount": 230400,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
+  },
+  {
+    "name": "example-image",
+    "title": "Image filters",
+    "description": "Drop a photo and drag to compare a 3×3 filter.",
+    "computation": "3×3 RGBA convolution on scalar or SIMD lanes.",
+    "hasPage": true,
+    "entityLabel": "pixels",
+    "defaultCount": 230400,
+    "variantLabel": "variant",
+    "defaultVariant": "scalar",
+    "variants": [
+      {
+        "name": "scalar",
+        "label": "Scalar"
+      },
+      {
+        "name": "simd",
+        "label": "SIMD ×4"
+      }
+    ]
+  },
+  {
+    "name": "example-neural",
+    "title": "Neural classifier",
+    "description": "Add labeled points and watch a network learn a decision boundary.",
+    "computation": "Train one epoch by backpropagation.",
+    "hasPage": true,
+    "entityLabel": "training points",
+    "defaultCount": 512,
     "variantLabel": "variant",
     "defaultVariant": null,
     "variants": []
@@ -146,6 +224,18 @@
     "hasPage": true,
     "entityLabel": "bodies",
     "defaultCount": 4000,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
+  },
+  {
+    "name": "example-rasterizer",
+    "title": "Software rasterizer",
+    "description": "Drag to orbit a textured mesh with a CPU shadow map.",
+    "computation": "Rasterize depth and color in two passes.",
+    "hasPage": true,
+    "entityLabel": "pixels",
+    "defaultCount": 262144,
     "variantLabel": "variant",
     "defaultVariant": null,
     "variants": []
@@ -229,6 +319,51 @@
     "variants": []
   },
   {
+    "name": "example-reaction",
+    "title": "Reaction diffusion",
+    "description": "Paint Gray–Scott patterns and adjust feed and decay.",
+    "computation": "Two Euler passes over two concentrations.",
+    "hasPage": true,
+    "entityLabel": "cells",
+    "defaultCount": 65536,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
+  },
+  {
+    "name": "example-smoke",
+    "title": "3D fluid · smoke",
+    "description": "Drag the smoke source through a projected 3D velocity field.",
+    "computation": "Advect density and velocity, then project pressure.",
+    "hasPage": true,
+    "entityLabel": "cells",
+    "defaultCount": 32768,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
+  },
+  {
+    "name": "example-sorting",
+    "title": "Integer sorting",
+    "description": "Compare radix and merge sort on adjustable input distributions.",
+    "computation": "Sort unsigned 32-bit keys.",
+    "hasPage": true,
+    "entityLabel": "integers",
+    "defaultCount": 16384,
+    "variantLabel": "variant",
+    "defaultVariant": "radix",
+    "variants": [
+      {
+        "name": "radix",
+        "label": "Radix sort"
+      },
+      {
+        "name": "merge",
+        "label": "Merge sort"
+      }
+    ]
+  },
+  {
     "name": "example-template",
     "title": "Template · N-body gravity 2D",
     "description": "The pattern every example follows: gravity between every pair of particles, O(n²), SIMD in WASM against scalar JavaScript.",
@@ -260,6 +395,18 @@
     "hasPage": true,
     "entityLabel": "field samples",
     "defaultCount": 442368,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
+  },
+  {
+    "name": "example-voxels",
+    "title": "Voxel landscape",
+    "description": "Raise terrain and extract exposed cube faces.",
+    "computation": "Build a chunk and find exposed faces.",
+    "hasPage": true,
+    "entityLabel": "voxels",
+    "defaultCount": 32768,
     "variantLabel": "variant",
     "defaultVariant": null,
     "variants": []

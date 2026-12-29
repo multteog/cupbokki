@@ -1,0 +1,46 @@
+import heap "heap.bokki";
+
+f64* d = null;
+export f64* allocate(u32 length) {
+    heap.reset();
+    d = cast(f64*, heap.allocate(length * 8, 16));
+    return d;
+}
+
+// Real input, twiddle real/imaginary, complex output (split planes).
+export void step(u32 n) {
+    u32 r = 4+3*n;
+    u32 h = r+n;
+    u32 j = 0;
+    u32 i = 0;
+    while (i < n) {
+        d[r+j] = d[4+i];
+        d[h+j] = 0.0;
+        u32 bit = n >> 1;
+        while ((bit & j) != 0) { j ^= bit; bit >>= 1; }
+        j ^= bit;
+        i += 1;
+    }
+    u32 span = 2;
+    while (span <= n) {
+        u32 half = span >> 1;
+        i = 0;
+        while (i < n) {
+            j = 0;
+            while (j < half) {
+                u32 k = 4+n+j*(n/span);
+                u32 p = i+j;
+                u32 q = p+half;
+                f64 x = d[r+q]*d[k]-d[h+q]*d[k+n];
+                f64 y = d[r+q]*d[k+n]+d[h+q]*d[k];
+                d[r+q] = d[r+p]-x;
+                d[h+q] = d[h+p]-y;
+                d[r+p] += x;
+                d[h+p] += y;
+                j += 1;
+            }
+            i += span;
+        }
+        span *= 2;
+    }
+}

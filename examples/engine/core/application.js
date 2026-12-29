@@ -113,7 +113,9 @@ export async function runExample(description) {
     // Fails with a message that lists the variants when ?variant= names none of them.
     const definition = resolveVariant(description.definition, parameters.variant);
     const wasmUrl = new URL(definition.wasmFile ?? 'scene.wasm', description.baseUrl);
-    const { backends, errors } = await createSceneBackends(definition, () => loadWasmModule(wasmUrl));
+    const { backends, errors } = parameters.bench && definition.measure
+      ? { backends: {}, errors: {} }
+      : await createSceneBackends(definition, () => loadWasmModule(wasmUrl));
 
     if (parameters.bench) {
       return await runBenchmarkPage(description.definition, backends, errors, {
