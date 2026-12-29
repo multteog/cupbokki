@@ -18,11 +18,11 @@ The executable includes the standard modules. Compiling to Wasm requires no Go i
 
 | Platform | Executable |
 | --- | --- |
-| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/cupbokki.exe) |
-| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/cupbokki) |
-| macOS Intel | [cupbokki-macos-amd64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/cupbokki-macos-amd64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/cupbokki-macos-amd64.sha256) |
+| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki.exe) |
+| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki) |
+| macOS Intel | [cupbokki-macos-amd64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki-macos-amd64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki-macos-amd64.sha256) |
 
-[v0.1.0-rc.1](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.1) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/SHA256SUMS)
+[v0.1.0-rc.2](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.2) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/SHA256SUMS)
 
 ## First Wasm module
 
@@ -132,7 +132,7 @@ These ten examples use synthetic inputs. The FFT analyzes two tones at a 48 kHz 
 
 ### Deployment checks
 
-The following options require a current source build (`0.1.0-dev`). The downloadable rc.1 predates them.
+The v0.1.0-rc.2 downloads include `--safe`, `--opt-report` and experimental `--optimize 2`. Run `cupbokki --version` to check which executable is on your PATH.
 
 `--safe` checks array and slice bounds, null memory operands and indexed address overflow at runtime. A failed check traps. Raw pointers carry no length. Use slices for externally supplied buffers and verify their lengths in the host.
 
@@ -145,7 +145,7 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 ### Experimental loop optimizations
 
-Build from the current source to try `cupbokki kernel.bokki --optimize 2 --validate`. This moves invariant calculations out of loops and automatically vectorizes eligible array operations. Generated SIMD requires a compatible runtime. The default remains level 1. The rc.1 downloads predate level 2.
+Run `cupbokki kernel.bokki --optimize 2 --validate` to move invariant calculations out of loops and vectorize eligible array operations. Generated SIMD requires a compatible runtime. The default remains level 1.
 
 Across 25 examples and 43 variants, the median **previous Wasm time ÷ level 2 time** was **1.00×** (0.974–1.133×). Each variant used its first benchmark size in three Node.js runs. Wasm size grew by 0.49% overall. [Before and after, by example](docs/loop-benchmarks.md)
 
@@ -197,7 +197,7 @@ Median draw times were **15.65 ms** for cloth and **90.29 ms** for physics at 88
 
 Build from the repository root with **Go 1.27+**.
 
-[CI](.github/workflows/verify.yml) tests Linux and Windows with `CGO_ENABLED=0`. [macOS](.github/workflows/macos.yml) runs separately. Only builds tested on their target architecture are added to the [release](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.1).
+[CI](.github/workflows/verify.yml) tests Linux and Windows with `CGO_ENABLED=0`. [macOS](.github/workflows/macos.yml) runs separately. Only builds tested on their target architecture are added to the [release](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.2).
 
 ```sh
 go build ./command/cupbokki
@@ -206,7 +206,7 @@ go build ./command/cupbokki
 To install the CLI on your PATH, run the following command.
 
 ```sh
-go install github.com/multteog/cupbokki/command/cupbokki@latest
+go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
 ```
 
 </details>
@@ -223,4 +223,4 @@ go test -count=1 ./...
 
 [Standard library](docs/standard-library.md) · [JavaScript host](docs/javascript-host.md) · [Porting from C](docs/porting-from-c.md) · [Diagnostics](docs/diagnostics.md)
 
-**0.1.0 · Pre-release** · [MIT](LICENSE) © 2026 multteog · [Third-party notices](THIRD_PARTY_NOTICES.md)
+**0.1.0-rc.2 · Pre-release** · [MIT](LICENSE) © 2026 multteog · [Third-party notices](THIRD_PARTY_NOTICES.md)

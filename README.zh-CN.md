@@ -18,11 +18,11 @@
 
 | 系统 | 可执行文件 |
 | --- | --- |
-| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/cupbokki.exe) |
-| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/cupbokki) |
-| macOS Intel | [cupbokki-macos-amd64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/cupbokki-macos-amd64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/cupbokki-macos-amd64.sha256) |
+| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki.exe) |
+| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki) |
+| macOS Intel | [cupbokki-macos-amd64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki-macos-amd64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki-macos-amd64.sha256) |
 
-[v0.1.0-rc.1](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.1) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/SHA256SUMS)
+[v0.1.0-rc.2](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.2) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/SHA256SUMS)
 
 ## 第一个 Wasm 模块
 
@@ -132,7 +132,7 @@ console.log(instance.exports.speed(3, 4));
 
 ### 部署前检查
 
-以下选项适用于从当前源码构建的 `0.1.0-dev`，下载版 rc.1 尚未包含这些选项。
+下载版 `v0.1.0-rc.2` 支持 `--safe`、`--opt-report` 和实验性的 `--optimize 2`。运行 `cupbokki --version` 可查看当前版本。
 
 `--safe` 在运行时检查数组和切片越界、空指针访问以及索引计算中的地址溢出。检查失败时会触发陷阱。原始指针不含长度信息。请在宿主端验证外部缓冲区的长度，并以切片传递。
 
@@ -145,7 +145,7 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 ### 实验性循环优化
 
-使用当前源码构建的可执行文件运行 `cupbokki kernel.bokki --optimize 2 --validate`，可将循环不变量移到循环外，并自动向量化符合条件的数组运算。生成 SIMD 指令后，运行环境也需要支持 SIMD。默认级别仍为 1，当前提供下载的 rc.1 不支持级别 2。
+运行 `cupbokki kernel.bokki --optimize 2 --validate` 可将循环不变量移到循环外，并自动向量化符合条件的数组运算。生成 SIMD 指令后，运行环境也需要支持 SIMD。默认级别仍为 1。
 
 在 25 个示例的 43 种配置中，**原 Wasm 耗时 ÷ 级别 2 耗时**的中位数为 **1.00 倍**（0.974～1.133 倍）。每种配置选取第一个输入规模，在 Node.js 下测量三次。Wasm 总大小增加了 0.49%。[各示例优化前后的测量结果](docs/loop-benchmarks.md)
 
@@ -197,7 +197,7 @@ node examples/tools/serve.js
 
 在仓库根目录使用 **Go 1.27 或更高版本**构建。
 
-[CI](.github/workflows/verify.yml) 在 Linux 和 Windows 上使用 `CGO_ENABLED=0` 进行测试。[macOS 测试](.github/workflows/macos.yml)单独运行，只有在目标架构上通过验证的文件才会加入[发布页](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.1)。
+[CI](.github/workflows/verify.yml) 在 Linux 和 Windows 上使用 `CGO_ENABLED=0` 进行测试。[macOS 测试](.github/workflows/macos.yml)单独运行，只有在目标架构上通过验证的文件才会加入[发布页](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.2)。
 
 ```sh
 go build ./command/cupbokki
@@ -206,7 +206,7 @@ go build ./command/cupbokki
 可用以下命令安装 CLI。
 
 ```sh
-go install github.com/multteog/cupbokki/command/cupbokki@latest
+go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
 ```
 
 </details>
@@ -223,4 +223,4 @@ go test -count=1 ./...
 
 [标准库](docs/standard-library.md) · [JavaScript 集成](docs/javascript-host.md) · [从 C 移植](docs/porting-from-c.md) · [诊断代码](docs/diagnostics.md)
 
-**0.1.0 · 预发布版** · [MIT](LICENSE) © 2026 multteog · [第三方声明](THIRD_PARTY_NOTICES.md)
+**0.1.0-rc.2 · 预发布版** · [MIT](LICENSE) © 2026 multteog · [第三方声明](THIRD_PARTY_NOTICES.md)

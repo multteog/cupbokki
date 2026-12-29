@@ -18,11 +18,11 @@
 
 | 운영체제 | 실행 파일 |
 | --- | --- |
-| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/cupbokki.exe) |
-| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/cupbokki) |
-| macOS Intel | [cupbokki-macos-amd64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/cupbokki-macos-amd64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/cupbokki-macos-amd64.sha256) |
+| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki.exe) |
+| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki) |
+| macOS Intel | [cupbokki-macos-amd64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki-macos-amd64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki-macos-amd64.sha256) |
 
-[v0.1.0-rc.1](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.1) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/SHA256SUMS)
+[v0.1.0-rc.2](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.2) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/SHA256SUMS)
 
 ## 첫 Wasm 모듈
 
@@ -132,7 +132,7 @@ console.log(instance.exports.speed(3, 4));
 
 ### 배포 전 확인
 
-아래 옵션은 현재 소스에서 빌드한 `0.1.0-dev`에서 사용할 수 있습니다. 다운로드용 rc.1에는 포함되지 않습니다.
+다운로드한 `v0.1.0-rc.2` 실행 파일에서 `--safe`, `--opt-report`, 실험적 `--optimize 2`를 사용할 수 있습니다. `cupbokki --version`으로 실행 중인 버전을 확인하세요.
 
 `--safe`는 실행 중 배열·슬라이스 범위, null 접근, 인덱스 계산의 주소 넘침을 검사합니다. 검사에 실패하면 해당 호출이 중단됩니다. 원시 포인터에는 길이 정보가 없습니다. 외부 버퍼는 호스트에서 길이를 확인하고 슬라이스로 전달하세요.
 
@@ -145,7 +145,7 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 ### 실험적 반복문 최적화
 
-현재 소스에서 빌드한 실행 파일로 `cupbokki kernel.bokki --optimize 2 --validate`를 실행하면 반복마다 값이 같은 계산을 루프 밖으로 옮기고, 조건에 맞는 배열 연산을 자동으로 벡터화합니다. SIMD 명령이 생성되면 실행 환경도 SIMD를 지원해야 합니다. 기본값은 1이며, rc.1 다운로드 버전은 2를 지원하지 않습니다.
+`cupbokki kernel.bokki --optimize 2 --validate`를 실행하면 반복마다 값이 같은 계산을 루프 밖으로 옮기고, 조건에 맞는 배열 연산을 자동으로 벡터화합니다. SIMD 명령이 생성되면 실행 환경도 SIMD를 지원해야 합니다. 기본값은 1입니다.
 
 25개 예제의 43개 조건에서 **이전 Wasm 시간 ÷ 최적화 후 시간**의 중앙값은 **1.00배**였습니다(0.974~1.133배). 조건마다 첫 번째 입력 크기로 Node.js에서 세 차례 측정했습니다. Wasm 파일의 총크기는 0.49% 늘었습니다. [예제별 최적화 전후 측정표](docs/loop-benchmarks.md)
 
@@ -197,7 +197,7 @@ Chrome 헤드리스의 SwiftShader에서 880 × 504로 측정한 렌더링 시�
 
 저장소 루트에서 **Go 1.27 이상**으로 빌드합니다.
 
-[기본 CI](.github/workflows/verify.yml)는 Linux와 Windows에서 `CGO_ENABLED=0`으로 시험합니다. [macOS 시험](.github/workflows/macos.yml)은 별도로 실행하며, 해당 아키텍처에서 검증한 파일만 [릴리스](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.1)에 추가합니다.
+[기본 CI](.github/workflows/verify.yml)는 Linux와 Windows에서 `CGO_ENABLED=0`으로 시험합니다. [macOS 시험](.github/workflows/macos.yml)은 별도로 실행하며, 해당 아키텍처에서 검증한 파일만 [릴리스](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.2)에 추가합니다.
 
 ```sh
 go build ./command/cupbokki
@@ -206,7 +206,7 @@ go build ./command/cupbokki
 CLI를 설치하려면 다음 명령을 실행하세요.
 
 ```sh
-go install github.com/multteog/cupbokki/command/cupbokki@latest
+go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
 ```
 
 </details>
@@ -223,4 +223,4 @@ go test -count=1 ./...
 
 [표준 라이브러리](docs/standard-library.md) · [JavaScript 연동](docs/javascript-host.md) · [C 코드 이식](docs/porting-from-c.md) · [진단 코드](docs/diagnostics.md)
 
-**0.1.0 · 정식 출시 전** · [MIT](LICENSE) © 2026 multteog · [외부 코드 고지](THIRD_PARTY_NOTICES.md)
+**0.1.0-rc.2 · 정식 출시 전** · [MIT](LICENSE) © 2026 multteog · [외부 코드 고지](THIRD_PARTY_NOTICES.md)

@@ -1,6 +1,6 @@
 # Loop optimizations in bokki script
 
-`--optimize 2` adds two experimental passes to the default size optimizations. It requires a build from this source tree. The v0.1.0-rc.1 downloads predate this flag. The Go equivalent is `options.OptimizeLoops = true`. The WAT assembler does not run either pass.
+`--optimize 2` adds two experimental passes to the default size optimizations. This option is included in the v0.1.0-rc.2 downloads. The Go equivalent is `options.OptimizeLoops = true`. The WAT assembler does not run either pass.
 
 ```bokki
 export void mix(f32* dst, f32* x, f32* y, u32 n, f32 a, f32 b) {

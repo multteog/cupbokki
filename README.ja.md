@@ -18,11 +18,11 @@ Web アプリの計算部分だけを WebAssembly に切り出すために作っ
 
 | OS | 実行ファイル |
 | --- | --- |
-| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/cupbokki.exe) |
-| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/cupbokki) |
-| macOS Intel | [cupbokki-macos-amd64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/cupbokki-macos-amd64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/cupbokki-macos-amd64.sha256) |
+| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki.exe) |
+| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki) |
+| macOS Intel | [cupbokki-macos-amd64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki-macos-amd64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki-macos-amd64.sha256) |
 
-[v0.1.0-rc.1](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.1) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.1/SHA256SUMS)
+[v0.1.0-rc.2](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.2) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/SHA256SUMS)
 
 ## 最初の Wasm モジュール
 
@@ -132,7 +132,7 @@ console.log(instance.exports.speed(3, 4));
 
 ### 配布前の確認
 
-以下のオプションは現行ソースからビルドした `0.1.0-dev` で利用できます。配布中の rc.1 には含まれません。
+配布版 `v0.1.0-rc.2` では `--safe`、`--opt-report`、実験的な `--optimize 2` が使えます。`cupbokki --version` で実行中のバージョンを確認できます。
 
 `--safe` は配列とスライスの範囲、null アクセス、添字計算時のアドレスのオーバーフローを検査します。違反すると実行時にトラップします。生ポインターは長さを持ちません。外部バッファはホスト側で長さを確認してスライスで渡してください。
 
@@ -145,7 +145,7 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 ### 実験的なループ最適化
 
-現行ソースからビルドした実行ファイルで `cupbokki kernel.bokki --optimize 2 --validate` を実行すると、ループ不変式の移動と配列演算の自動ベクトル化が有効になります。SIMD 命令を生成した場合は対応する実行環境が必要です。既定値は 1 です。配布中の rc.1 はレベル 2 に対応していません。
+`cupbokki kernel.bokki --optimize 2 --validate` を実行すると、ループ不変式の移動と配列演算の自動ベクトル化が有効になります。SIMD 命令を生成した場合は対応する実行環境が必要です。既定値は 1 です。
 
 25 サンプルの 43 条件で、**変更前の Wasm 実行時間 ÷ レベル 2 の実行時間**の中央値は **1.00 倍**（0.974～1.133 倍）でした。各条件の最初の入力サイズで Node.js 上で 3 回測定しました。Wasm の合計サイズは 0.49% 増えました。[サンプル別の測定結果](docs/loop-benchmarks.md)
 
@@ -197,7 +197,7 @@ node examples/tools/serve.js
 
 リポジトリのルートで **Go 1.27 以降**を使ってビルドします。
 
-[CI](.github/workflows/verify.yml) は Linux と Windows で `CGO_ENABLED=0` に設定してテストします。[macOS のテスト](.github/workflows/macos.yml)は別に実行し、対象のアーキテクチャで検証したファイルだけを[リリース](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.1)に追加します。
+[CI](.github/workflows/verify.yml) は Linux と Windows で `CGO_ENABLED=0` に設定してテストします。[macOS のテスト](.github/workflows/macos.yml)は別に実行し、対象のアーキテクチャで検証したファイルだけを[リリース](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.2)に追加します。
 
 ```sh
 go build ./command/cupbokki
@@ -206,7 +206,7 @@ go build ./command/cupbokki
 CLI をインストールするには次のコマンドを実行します。
 
 ```sh
-go install github.com/multteog/cupbokki/command/cupbokki@latest
+go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
 ```
 
 </details>
@@ -223,4 +223,4 @@ go test -count=1 ./...
 
 [標準ライブラリ](docs/standard-library.md) · [JavaScript 連携](docs/javascript-host.md) · [C からの移植](docs/porting-from-c.md) · [診断コード](docs/diagnostics.md)
 
-**0.1.0 · 正式リリース前** · [MIT](LICENSE) © 2026 multteog · [第三者の著作権表示](THIRD_PARTY_NOTICES.md)
+**0.1.0-rc.2 · 正式リリース前** · [MIT](LICENSE) © 2026 multteog · [第三者の著作権表示](THIRD_PARTY_NOTICES.md)

@@ -1,6 +1,6 @@
 # Deploying a compiled module
 
-The new flags below require the current source build. The v0.1.0-rc.1 binaries do not implement them.
+The [v0.1.0-rc.2 executables](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.2) include these flags. Run `cupbokki --version` to check the installed version.
 
 ## Checked access
 
