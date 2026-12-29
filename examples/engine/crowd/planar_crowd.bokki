@@ -120,7 +120,7 @@ f32* sortedVelocityX = null;
 f32* sortedVelocityY = null;
 u32* neighborCount = null;
 u32* neighborIndex = null;
-f32* neighborDistance = null;
+f32* distanceScratch = null;
 f32* costs = null;
 f32* density = null;
 u8* wallGoals = null;
@@ -205,7 +205,7 @@ export void allocate(u32 count, f32 originX, f32 originY, f32 cellSize, u32 colu
     sortedVelocityY = allocateFloats(capacity);
     neighborCount = allocateUnsigned(capacity);
     neighborIndex = allocateUnsigned(capacity * neighborsPerAgent);
-    neighborDistance = allocateFloats(capacity * neighborsPerAgent);
+    distanceScratch = allocateFloats(neighborsPerAgent);
     avoidance.setScratch(allocateFloats(neighborsPerAgent * avoidance.SCRATCH_FLOATS_PER_NEIGHBOR), neighborsPerAgent);
 
     baseCosts = allocateBytes(cellCount);
@@ -444,7 +444,7 @@ export void step(f32 deltaSeconds) {
     i32 avoiding = parameters[AVOIDANCE] != 0.0;
     if (avoiding) {
         examined += neighbors.buildNearest(&cells, sortedX, sortedY, parameters[NEIGHBOR_DISTANCE], neighborLimit,
-                                           neighborCount, neighborIndex, neighborDistance);
+                                           neighborCount, neighborIndex, distanceScratch);
     }
 
     choosePreferredVelocities(deltaSeconds, flocking);

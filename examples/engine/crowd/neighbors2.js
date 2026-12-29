@@ -10,7 +10,8 @@ export function gatherPadded(cells, source, target) {
   target.fill(FAR_AWAY, cells.itemCount, cells.itemCount + PADDING);
 }
 
-export function buildNearest(cells, sortedX, sortedY, radius, limit, neighborCount, neighborIndex, neighborDistance) {
+// Keep the indices for all agents, but reuse limit distances for each insertion sort.
+export function buildNearest(cells, sortedX, sortedY, radius, limit, neighborCount, neighborIndex, listDistance) {
   const total = cells.itemCount;
   const columns = cells.columns;
   const cellStart = cells.cellStart;
@@ -31,7 +32,6 @@ export function buildNearest(cells, sortedX, sortedY, radius, limit, neighborCou
     const firstRow = Math.min(Math.max((y - radius - originY) * inverseCellSize, 0), lastRowLimit) | 0;
     const lastRow = Math.min(Math.max((y + radius - originY) * inverseCellSize, 0), lastRowLimit) | 0;
     const base = agent * limit;
-    const lastPlace = base + limit - 1;
     let held = 0;
     for (let row = firstRow; row <= lastRow; row += 1) {
       const begin = cellStart[row * columns + firstColumn];
@@ -41,22 +41,22 @@ export function buildNearest(cells, sortedX, sortedY, radius, limit, neighborCou
         const offsetX = sortedX[cursor] - x;
         const offsetY = sortedY[cursor] - y;
         const distanceSquared = offsetX * offsetX + offsetY * offsetY;
-        if (distanceSquared < radiusSquared && cursor !== slot) {
-          let place = base + held;
+        if (distanceSquared < radiusSquared && cursor !== slot && limit !== 0) {
+          let place = held;
           if (held < limit) {
             held += 1;
-          } else if (distanceSquared < neighborDistance[lastPlace]) {
-            place = lastPlace;
+          } else if (distanceSquared < listDistance[limit - 1]) {
+            place = limit - 1;
           } else {
             continue;
           }
-          while (place > base && neighborDistance[place - 1] > distanceSquared) {
-            neighborDistance[place] = neighborDistance[place - 1];
-            neighborIndex[place] = neighborIndex[place - 1];
+          while (place > 0 && listDistance[place - 1] > distanceSquared) {
+            listDistance[place] = listDistance[place - 1];
+            neighborIndex[base + place] = neighborIndex[base + place - 1];
             place -= 1;
           }
-          neighborDistance[place] = distanceSquared;
-          neighborIndex[place] = cellItems[cursor];
+          listDistance[place] = distanceSquared;
+          neighborIndex[base + place] = cellItems[cursor];
         }
       }
     }

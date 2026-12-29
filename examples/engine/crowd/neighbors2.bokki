@@ -17,10 +17,12 @@ export void gatherPadded(uniformGrid.UniformGrid2* cells, f32* source, f32* targ
 }
 
 // For every agent: the indices of at most limit agents closer than radius, nearest first, in neighborIndex[agent * limit …],
-// their squared distances beside them and how many in neighborCount. Returns the number of candidate pairs examined.
+// the count in neighborCount. Reuse listDistance (limit floats) for each insertion sort.
+// Only entries below held belong to the current agent. Returns the number of pairs examined.
 export u32 buildNearest(uniformGrid.UniformGrid2* cells, f32* sortedX, f32* sortedY, f32 radius, u32 limit,
-                        u32* neighborCount, u32* neighborIndex, f32* neighborDistance) {
+                        u32* neighborCount, u32* neighborIndex, f32* listDistance) {
     u32 total = cells.itemCount;
+
     u32 columns = cells.columns;
     u32* cellStart = cells.cellStart;
     u32* cellItems = cells.cellItems;
@@ -30,6 +32,8 @@ export u32 buildNearest(uniformGrid.UniformGrid2* cells, f32* sortedX, f32* sort
     f32 lastColumnLimit = cast(f32, columns - 1);
     f32 lastRowLimit = cast(f32, cells.rows - 1);
     f32 radiusSquared = radius * radius;
+    // With no output slots, reject even coincident points before insertion.
+    if (limit == 0) { radiusSquared = 0.0; }
     f32x4 radiiSquared = f32x4.splat(radiusSquared);
     u32 examined = 0;
     u32 slot = 0;
@@ -44,7 +48,6 @@ export u32 buildNearest(uniformGrid.UniformGrid2* cells, f32* sortedX, f32* sort
         u32 row = cast(u32, f32.min(f32.max((y - radius - originY) * inverseCellSize, 0.0), lastRowLimit));
         u32 lastRow = cast(u32, f32.min(f32.max((y + radius - originY) * inverseCellSize, 0.0), lastRowLimit));
         u32* listIndex = neighborIndex + agent * limit;
-        f32* listDistance = neighborDistance + agent * limit;
         u32 held = 0;
         while (row <= lastRow) {
             u32 cursor = cellStart[row * columns + firstColumn];
@@ -62,23 +65,21 @@ export u32 buildNearest(uniformGrid.UniformGrid2* cells, f32* sortedX, f32* sort
                     if (candidateSlot != slot) {
                         f32 distanceSquared = f32x4.lane(distancesSquared, lane);
                         u32 place = held;
-                        i32 accepted = true;
                         if (held < limit) {
                             held += 1;
-                        } else if (distanceSquared < listDistance[limit - 1]) {
-                            place = limit - 1;
                         } else {
-                            accepted = false;
+                            place -= 1;
+                            if (distanceSquared >= listDistance[place]) { continue; }
                         }
-                        if (accepted) {
-                            while (place > 0 && listDistance[place - 1] > distanceSquared) {
-                                listDistance[place] = listDistance[place - 1];
-                                listIndex[place] = listIndex[place - 1];
-                                place -= 1;
-                            }
-                            listDistance[place] = distanceSquared;
-                            listIndex[place] = cellItems[candidateSlot];
+                        while (place > 0) {
+                            f32 previous = listDistance[place - 1];
+                            if (previous <= distanceSquared) { break; }
+                            listDistance[place] = previous;
+                            listIndex[place] = listIndex[place - 1];
+                            place -= 1;
                         }
+                        listDistance[place] = distanceSquared;
+                        listIndex[place] = cellItems[candidateSlot];
                     }
                 }
                 cursor += 4;

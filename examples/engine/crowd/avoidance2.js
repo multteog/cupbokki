@@ -90,11 +90,8 @@ function solvePlanes(pointX, pointY, directionX, directionY, lineCount, radius, 
   }
   for (let line = 0; line < lineCount; line += 1) {
     if (directionX[line] * (pointY[line] - solutionY) - directionY[line] * (pointX[line] - solutionX) > 0) {
-      const keptX = solutionX;
-      const keptY = solutionY;
+      // solveOnLine only writes the solution on success.
       if (!solveOnLine(pointX, pointY, directionX, directionY, line, radius, optimalX, optimalY, optimizeDirection)) {
-        solutionX = keptX;
-        solutionY = keptY;
         return line;
       }
     }

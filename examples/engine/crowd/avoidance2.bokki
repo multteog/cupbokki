@@ -105,11 +105,8 @@ u32 solvePlanes(f32* pointX, f32* pointY, f32* directionX, f32* directionY, u32 
     u32 line = 0;
     while (line < lineCount) {
         if (directionX[line] * (pointY[line] - solutionY) - directionY[line] * (pointX[line] - solutionX) > 0.0) {
-            f32 keptX = solutionX;
-            f32 keptY = solutionY;
+            // solveOnLine only writes the solution on success.
             if (!solveOnLine(pointX, pointY, directionX, directionY, line, radius, optimalX, optimalY, optimizeDirection)) {
-                solutionX = keptX;
-                solutionY = keptY;
                 return line;
             }
         }

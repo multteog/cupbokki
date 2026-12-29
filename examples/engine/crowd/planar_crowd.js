@@ -115,7 +115,7 @@ export function createPlanarCrowd() {
   let sortedVelocityY = new Float32Array(0);
   let neighborCount = new Uint32Array(0);
   let neighborIndex = new Uint32Array(0);
-  let neighborDistance = new Float32Array(0);
+  let distanceScratch = new Float32Array(0);
   let costs = new Float32Array(0);
   let density = new Float32Array(0);
   let wallGoals = new Uint8Array(0);
@@ -161,7 +161,7 @@ export function createPlanarCrowd() {
     sortedVelocityY = new Float32Array(capacity);
     neighborCount = new Uint32Array(capacity);
     neighborIndex = new Uint32Array(capacity * neighborsPerAgent);
-    neighborDistance = new Float32Array(capacity * neighborsPerAgent);
+    distanceScratch = new Float32Array(neighborsPerAgent);
     orcaScratch = new Float64Array(neighborsPerAgent * avoidance.SCRATCH_FLOATS_PER_NEIGHBOR);
 
     crowd.baseCosts = new Uint8Array(cellCount);
@@ -424,7 +424,7 @@ export function createPlanarCrowd() {
     const avoiding = parameters[AVOIDANCE] !== 0;
     if (avoiding) {
       examined += neighbors.buildNearest(cells, sortedX, sortedY, parameters[NEIGHBOR_DISTANCE], crowd.neighborLimit,
-        neighborCount, neighborIndex, neighborDistance);
+                                          neighborCount, neighborIndex, distanceScratch);
     }
 
     choosePreferredVelocities(deltaSeconds, flocking);
