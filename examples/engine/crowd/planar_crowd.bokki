@@ -290,6 +290,8 @@ void choosePreferredVelocities(f32 deltaSeconds, i32 flocking) {
     i32 followGroup = cast(i32, parameters[FOLLOW_GROUP]);
     f32 followOffset = parameters[FOLLOW_OFFSET];
     f32 cellSize = 1.0 / layout.inverseCellSize;
+    u32 noiseX = steering.sequenceSeed(stepIndex * 2);
+    u32 noiseY = noiseX + steering.NOISE_STRIDE;
     u32 agent = 0;
     while (agent < agentCount) {
         f32 x = positionX[agent];
@@ -323,8 +325,9 @@ void choosePreferredVelocities(f32 deltaSeconds, i32 flocking) {
                 wish = steering.arrive(position, goal, topSpeed, arrivalDistance * SLOWING_DISTANCES);
             }
         } else {
+            u32 seed = steering.agentSeed(agent);
             vector2.Vector2 wanderPoint = steering.wanderStep(vector2.Vector2.make(wanderX[agent], wanderY[agent]),
-                steering.noise(agent, stepIndex * 2) * wanderJitter, steering.noise(agent, stepIndex * 2 + 1) * wanderJitter, WANDER_RADIUS);
+                steering.seededNoise(seed, noiseX) * wanderJitter, steering.seededNoise(seed, noiseY) * wanderJitter, WANDER_RADIUS);
             wanderX[agent] = wanderPoint.x;
             wanderY[agent] = wanderPoint.y;
             vector2.Vector2 roaming = steering.wander(velocity, wanderPoint, WANDER_DISTANCE, topSpeed);

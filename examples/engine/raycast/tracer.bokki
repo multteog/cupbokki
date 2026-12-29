@@ -81,6 +81,13 @@ u32 skyColor(Tracer* tracer, u32 row) {
     return OPAQUE | (blue << 16) | (green << 8) | red;
 }
 
+// Each record is the nine contiguous floats in hierarchy.vertices.
+struct Triangle {
+    f32 ax; f32 ay; f32 az;
+    f32 bx; f32 by; f32 bz;
+    f32 cx; f32 cy; f32 cz;
+}
+
 void shadeRow(Tracer* tracer, hierarchy3.Hierarchy3* hierarchy, u32* triangleColor, u32 row) {
     u32 width = tracer.width;
     u32 stride = tracer.rowStride;
@@ -92,13 +99,16 @@ void shadeRow(Tracer* tracer, hierarchy3.Hierarchy3* hierarchy, u32* triangleCol
     i32* triangles = cast(i32*, rays + stride * 7);
     u32* pixelRow = tracer.pixels + row * width;
     i32* triangleRow = tracer.pixelTriangle + row * width;
-    f32* vertices = hierarchy.vertices;
+    Triangle* vertices = cast(Triangle*, hierarchy.vertices);
     f32 eyeX = tracer.camera[0];
     f32 eyeY = tracer.camera[1];
     f32 eyeZ = tracer.camera[2];
     f32 lightX = tracer.lightX;
     f32 lightY = tracer.lightY;
     f32 lightZ = tracer.lightZ;
+    f32 reciprocalX = 1.0 / lightX;
+    f32 reciprocalY = 1.0 / lightY;
+    f32 reciprocalZ = 1.0 / lightZ;
     f32 ambient = tracer.ambient;
     f32 direct = 1.0 - ambient;
     f32 surfaceOffset = tracer.surfaceOffset;
@@ -111,13 +121,13 @@ void shadeRow(Tracer* tracer, hierarchy3.Hierarchy3* hierarchy, u32* triangleCol
         if (triangle < 0) {
             pixelRow[column] = sky;
         } else {
-            f32* vertex = vertices + cast(u32, triangle) * hierarchy3.TRIANGLE_FLOATS;
-            f32 secondX = vertex[3] - vertex[0];
-            f32 secondY = vertex[4] - vertex[1];
-            f32 secondZ = vertex[5] - vertex[2];
-            f32 thirdX = vertex[6] - vertex[0];
-            f32 thirdY = vertex[7] - vertex[1];
-            f32 thirdZ = vertex[8] - vertex[2];
+            Triangle* vertex = vertices + cast(u32, triangle);
+            f32 secondX = vertex.bx - vertex.ax;
+            f32 secondY = vertex.by - vertex.ay;
+            f32 secondZ = vertex.bz - vertex.az;
+            f32 thirdX = vertex.cx - vertex.ax;
+            f32 thirdY = vertex.cy - vertex.ay;
+            f32 thirdZ = vertex.cz - vertex.az;
             f32 normalX = secondY * thirdZ - secondZ * thirdY;
             f32 normalY = secondZ * thirdX - secondX * thirdZ;
             f32 normalZ = secondX * thirdY - secondY * thirdX;
@@ -136,11 +146,12 @@ void shadeRow(Tracer* tracer, hierarchy3.Hierarchy3* hierarchy, u32* triangleCol
             if (facing > 0.0) {
                 f32 distance = distances[column];
                 shadowRays += 1;
-                if (traversal3.anyHit(hierarchy,
-                                      eyeX + alongX * distance + normalX * surfaceOffset,
-                                      eyeY + alongY * distance + normalY * surfaceOffset,
-                                      eyeZ + alongZ * distance + normalZ * surfaceOffset,
-                                      lightX, lightY, lightZ, INFINITE) == 0) {
+                if (traversal3.anyHitWithReciprocals(
+                        hierarchy,
+                        eyeX + alongX * distance + normalX * surfaceOffset,
+                        eyeY + alongY * distance + normalY * surfaceOffset,
+                        eyeZ + alongZ * distance + normalZ * surfaceOffset,
+                        lightX, lightY, lightZ, reciprocalX, reciprocalY, reciprocalZ, INFINITE) == 0) {
                     shade += direct * facing;
                 }
             }

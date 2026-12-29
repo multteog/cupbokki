@@ -13,13 +13,22 @@
 
 import heap "heap.bokki";
 
-const u32 SOLID_FLOATS = 12;
-const u32 MOTION_FLOATS = 8;
 const f32 GRAVITY = 9.8;
 const f32 RESTITUTION = 0.55;
 const f32 FRICTION = 0.8;
 const f32 RANDOM_SCALE = 5.9604644775390625e-8;
 const u32 PALETTE_SIZE = 6;
+
+struct Solid {
+    f32 x; f32 y; f32 z; f32 color;
+    f32 halfX; f32 halfY; f32 halfZ; f32 radius;
+    f32 qx; f32 qy; f32 qz; f32 qw;
+}
+
+struct Motion {
+    f32 x; f32 y; f32 z; f32 padding;
+    f32 angularX; f32 angularY; f32 angularZ; f32 life;
+}
 
 f32[6] palette = { 14263361.0, 4886745.0, 15844367.0, 5025616.0, 10181046.0, 14540253.0 };
 
@@ -53,19 +62,19 @@ f32 centered(f32 range) {
 }
 
 void launch(u32 index, f32 height) {
-    f32* solid = solids + index * SOLID_FLOATS;
-    f32* motion = motions + index * MOTION_FLOATS;
-    solid[0] = centered(arenaHalfSize);
-    solid[1] = height;
-    solid[2] = centered(arenaHalfSize);
-    motion[0] = centered(9.0);
-    motion[1] = 7.0 + nextRandom() * 9.0;
-    motion[2] = centered(9.0);
-    motion[3] = 0.0;
-    motion[4] = centered(8.0);
-    motion[5] = centered(8.0);
-    motion[6] = centered(8.0);
-    motion[7] = 3.0 + nextRandom() * 5.0;
+    Solid* solid = cast(Solid*, solids) + index;
+    Motion* motion = cast(Motion*, motions) + index;
+    solid.x = centered(arenaHalfSize);
+    solid.y = height;
+    solid.z = centered(arenaHalfSize);
+    motion.x = centered(9.0);
+    motion.y = 7.0 + nextRandom() * 9.0;
+    motion.z = centered(9.0);
+    motion.padding = 0.0;
+    motion.angularX = centered(8.0);
+    motion.angularY = centered(8.0);
+    motion.angularZ = centered(8.0);
+    motion.life = 3.0 + nextRandom() * 5.0;
     launchCount += 1;
 }
 
@@ -76,8 +85,8 @@ export void initialize(u32 count, u32 seed, f32 arena) {
     arenaHalfSize = arena;
     randomState = seed;
     launchCount = 0;
-    u32 solidBytes = count * SOLID_FLOATS * size(f32);
-    u32 motionBytes = count * MOTION_FLOATS * size(f32);
+    u32 solidBytes = count * size(Solid);
+    u32 motionBytes = count * size(Motion);
     solids = cast(f32*, heap.allocate(solidBytes, 16));
     motions = cast(f32*, heap.allocate(motionBytes, 16));
     if (solids == null || motions == null) {
@@ -88,57 +97,63 @@ export void initialize(u32 count, u32 seed, f32 arena) {
 
     u32 index = 0;
     while (index < count) {
-        f32* solid = solids + index * SOLID_FLOATS;
+        Solid* solid = cast(Solid*, solids) + index;
         u32 colorIndex = cast(u32, nextRandom() * cast(f32, PALETTE_SIZE));
-        solid[3] = palette[colorIndex];
+        solid.color = palette[colorIndex];
         if (index < boxCount) {
-            solid[4] = 0.22 + nextRandom() * 0.38;
-            solid[5] = 0.22 + nextRandom() * 0.38;
-            solid[6] = 0.22 + nextRandom() * 0.38;
-            solid[7] = f32.max(solid[4], f32.max(solid[5], solid[6]));
+            solid.halfX = 0.22 + nextRandom() * 0.38;
+            solid.halfY = 0.22 + nextRandom() * 0.38;
+            solid.halfZ = 0.22 + nextRandom() * 0.38;
+            solid.radius = f32.max(solid.halfX, f32.max(solid.halfY, solid.halfZ));
         } else {
             f32 radius = 0.25 + nextRandom() * 0.3;
-            solid[4] = radius;
-            solid[5] = radius;
-            solid[6] = radius;
-            solid[7] = radius;
+            solid.halfX = radius;
+            solid.halfY = radius;
+            solid.halfZ = radius;
+            solid.radius = radius;
         }
-        solid[11] = 1.0;
+        solid.qw = 1.0;
         launch(index, 0.6 + nextRandom() * 9.0);
         index += 1;
     }
 }
 
 // How far the lowest point of a rotated box is below its center.
-f32 boxSupport(f32* solid) {
-    f32 x = solid[8];
-    f32 y = solid[9];
-    f32 z = solid[10];
-    f32 w = solid[11];
+inline f32 boxSupport(Solid* solid, f32 x, f32 y, f32 z, f32 w) {
     f32 rowX = 2.0 * (x * y + w * z);
     f32 rowY = 1.0 - 2.0 * (x * x + z * z);
     f32 rowZ = 2.0 * (y * z - w * x);
-    return f32.abs(rowX) * solid[4] + f32.abs(rowY) * solid[5] + f32.abs(rowZ) * solid[6];
+    return f32.abs(rowX) * solid.halfX + f32.abs(rowY) * solid.halfY + f32.abs(rowZ) * solid.halfZ;
 }
 
-void spin(f32* solid, f32* motion, f32 deltaSeconds) {
+// Reuse the normalized quaternion for the contact test before the next body.
+inline f32 spinAndSupport(Solid* solid, Motion* motion, f32 deltaSeconds, i32 box) {
     f32 half = 0.5 * deltaSeconds;
-    f32 x = solid[8];
-    f32 y = solid[9];
-    f32 z = solid[10];
-    f32 w = solid[11];
-    f32 angularX = motion[4];
-    f32 angularY = motion[5];
-    f32 angularZ = motion[6];
+    f32 x = solid.qx;
+    f32 y = solid.qy;
+    f32 z = solid.qz;
+    f32 w = solid.qw;
+    f32 angularX = motion.angularX;
+    f32 angularY = motion.angularY;
+    f32 angularZ = motion.angularZ;
     f32 newX = x + half * (angularX * w + angularY * z - angularZ * y);
     f32 newY = y + half * (angularY * w + angularZ * x - angularX * z);
     f32 newZ = z + half * (angularZ * w + angularX * y - angularY * x);
     f32 newW = w - half * (angularX * x + angularY * y + angularZ * z);
     f32 inverseLength = 1.0 / f32.sqrt(newX * newX + newY * newY + newZ * newZ + newW * newW);
-    solid[8] = newX * inverseLength;
-    solid[9] = newY * inverseLength;
-    solid[10] = newZ * inverseLength;
-    solid[11] = newW * inverseLength;
+    x = newX * inverseLength;
+    y = newY * inverseLength;
+    z = newZ * inverseLength;
+    w = newW * inverseLength;
+    solid.qx = x;
+    solid.qy = y;
+    solid.qz = z;
+    solid.qw = w;
+    f32 support = solid.radius;
+    if (box) {
+        support = boxSupport(solid, x, y, z, w);
+    }
+    return support;
 }
 
 export void step(f32 deltaSeconds) {
@@ -146,50 +161,45 @@ export void step(f32 deltaSeconds) {
     u32 count = boxCount + sphereCount;
     u32 index = 0;
     while (index < count) {
-        f32* solid = solids + index * SOLID_FLOATS;
-        f32* motion = motions + index * MOTION_FLOATS;
+        Solid* solid = cast(Solid*, solids) + index;
+        Motion* motion = cast(Motion*, motions) + index;
 
         // Lane 3 of the velocity is 0, so the color in lane 3 of the position stays.
-        f32x4 velocity = f32x4.load(motion);
+        f32x4 velocity = f32x4.load(&motion.x);
         velocity[1] = velocity[1] - GRAVITY * deltaSeconds;
-        f32x4.store(solid, f32x4.load(solid) + velocity * delta);
-        f32x4.store(motion, velocity);
+        f32x4.store(&solid.x, f32x4.load(&solid.x) + velocity * delta);
+        f32x4.store(&motion.x, velocity);
 
-        spin(solid, motion, deltaSeconds);
-
-        f32 support = solid[7];
-        if (index < boxCount) {
-            support = boxSupport(solid);
-        }
-        if (solid[1] < support) {
-            solid[1] = support;
-            if (motion[1] < 0.0) {
-                motion[1] = -motion[1] * RESTITUTION;
-                motion[0] = motion[0] * FRICTION;
-                motion[2] = motion[2] * FRICTION;
-                motion[4] = motion[4] * FRICTION;
-                motion[5] = motion[5] * FRICTION;
-                motion[6] = motion[6] * FRICTION;
+        f32 support = spinAndSupport(solid, motion, deltaSeconds, index < boxCount);
+        if (solid.y < support) {
+            solid.y = support;
+            if (motion.y < 0.0) {
+                motion.y = -motion.y * RESTITUTION;
+                motion.x = motion.x * FRICTION;
+                motion.z = motion.z * FRICTION;
+                motion.angularX = motion.angularX * FRICTION;
+                motion.angularY = motion.angularY * FRICTION;
+                motion.angularZ = motion.angularZ * FRICTION;
             }
         }
-        f32 limit = arenaHalfSize - solid[7];
-        if (solid[0] > limit) {
-            solid[0] = limit;
-            motion[0] = -f32.abs(motion[0]) * RESTITUTION;
-        } else if (solid[0] < -limit) {
-            solid[0] = -limit;
-            motion[0] = f32.abs(motion[0]) * RESTITUTION;
+        f32 limit = arenaHalfSize - solid.radius;
+        if (solid.x > limit) {
+            solid.x = limit;
+            motion.x = -f32.abs(motion.x) * RESTITUTION;
+        } else if (solid.x < -limit) {
+            solid.x = -limit;
+            motion.x = f32.abs(motion.x) * RESTITUTION;
         }
-        if (solid[2] > limit) {
-            solid[2] = limit;
-            motion[2] = -f32.abs(motion[2]) * RESTITUTION;
-        } else if (solid[2] < -limit) {
-            solid[2] = -limit;
-            motion[2] = f32.abs(motion[2]) * RESTITUTION;
+        if (solid.z > limit) {
+            solid.z = limit;
+            motion.z = -f32.abs(motion.z) * RESTITUTION;
+        } else if (solid.z < -limit) {
+            solid.z = -limit;
+            motion.z = f32.abs(motion.z) * RESTITUTION;
         }
 
-        motion[7] = motion[7] - deltaSeconds;
-        if (motion[7] <= 0.0) {
+        motion.life = motion.life - deltaSeconds;
+        if (motion.life <= 0.0) {
             launch(index, 0.6);
         }
         index += 1;

@@ -97,6 +97,23 @@ test('FFT separates a known two-tone signal at bins 32 and 93', async () => {
     assert.ok(Math.abs(amplitude - (i === 32 ? 0.7 : i === 93 ? 0.3 : 0)) < 1e-10);
   }
 });
+test('FFT reuses the output planes across different inputs and stage counts', async () => {
+  for (const count of [2048, 8192, 32768]) {
+    const { a, b, n, advance } = await pair('fft', undefined, { count });
+    assert.equal(n, count);
+    for (const position of [count - 1, 0, count >> 1]) {
+      a.fill(0, 4, 4 + count);
+      b.fill(0, 4, 4 + count);
+      a[4 + position] = b[4 + position] = 1;
+      advance();
+      for (let i = 0; i < count; i++) {
+        const angle = -2 * Math.PI * ((i * position) % count) / count;
+        assert.ok(Math.abs(a[4 + 3 * count + i] - Math.cos(angle)) < 1e-10);
+        assert.ok(Math.abs(a[4 + 4 * count + i] - Math.sin(angle)) < 1e-10);
+      }
+    }
+  }
+});
 test('both codecs restore constant, periodic and random inputs exactly', async () => {
   for (const codec of ['rle', 'lz']) {
     const { a, b, n, advance } = await pair('compression', codec);

@@ -7,30 +7,51 @@ export f64* allocate(u32 length) {
     return d;
 }
 
-// Two explicit Euler passes, alternating the source and destination planes.
+// Keep the two concentrations of each cell together in both planes.
+struct Cell {
+    f64 a;
+    f64 v;
+}
+
 export void step(u32 n) {
     u32 w = cast(u32, d[0]);
+    if (n == 0) { return; }
+    if (w == 0) { unreachable(); }
+    f64 feed = d[1];
+    f64 loss = feed + d[2];
+    Cell* src = cast(Cell*, d + 4);
+    Cell* dst = src + n;
     u32 pass = 0;
     while (pass < 2) {
         u32 i = 0;
+        // Advancing the column avoids division in the inner loop.
+        u32 column = 0;
         while (i < n) {
-            u32 j = 4 + 2*(i+pass*n);
-            u32 k = 4 + 2*(i+(1-pass)*n);
-            u32 l = j;
-            u32 r = j;
-            u32 t = j;
-            u32 b = j;
-            if (i%w > 0) { l -= 2; }
-            if (i%w < w-1) { r += 2; }
-            if (i >= w) { t -= 2*w; }
-            if (i < n-w) { b += 2*w; }
-            f64 a = d[j];
-            f64 v = d[j+1];
-            f64 reaction = a*v*v;
-            d[k] = a + 0.2*(d[l]+d[r]+d[t]+d[b]-4.0*a) - reaction + d[1]*(1.0-a);
-            d[k+1] = v + 0.1*(d[l+1]+d[r+1]+d[t+1]+d[b+1]-4.0*v) + reaction - (d[1]+d[2])*v;
+            // At a boundary, the missing neighbor contributes the cell itself.
+            Cell* cell = src + i;
+            Cell* left = cell;
+            Cell* right = cell;
+            Cell* top = cell;
+            Cell* bottom = cell;
+            if (column > 0) { left = cell - 1; }
+            if (column < w - 1) { right = cell + 1; }
+            if (i >= w) { top = cell - w; }
+            if (i < n - w) { bottom = cell + w; }
+            f64 a = cell.a;
+            f64 v = cell.v;
+            f64 reaction = a * v * v;
+            dst[i].a = a + 0.2 * (left.a + right.a + top.a + bottom.a - 4.0 * a)
+                     - reaction + feed * (1.0 - a);
+            dst[i].v = v + 0.1 * (left.v + right.v + top.v + bottom.v - 4.0 * v)
+                     + reaction - loss * v;
             i += 1;
+            column += 1;
+            if (column == w) { column = 0; }
         }
+        // Alternate the source and destination planes after each Euler pass.
+        Cell* swap = src;
+        src = dst;
+        dst = swap;
         pass += 1;
     }
 }

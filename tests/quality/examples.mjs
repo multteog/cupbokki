@@ -1,5 +1,6 @@
-// Run from the repository root with two standalone compilers. Both see
-// exactly the same scenes and library files, including the per-scene flags.
+// Run from the current checkout. The optional third argument selects a
+// previous checkout so changes to kernels are included in the comparison.
+// Use the same JS harness, input and export checks for both builds.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -11,11 +12,13 @@ import { loadWasmModule } from '../../examples/engine/core/wasm_loader.js';
 import { measureGroup } from '../../examples/engine/status/benchmark.js';
 import { listBenchmarkNames, loadSceneDefinition, variantNamesOf } from '../../examples/tools/benchmark_runner.js';
 
-const [before, after, mode] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const smoke = args.includes('--smoke');
+const [before, after, reference = '.'] = args.filter(arg => arg !== '--smoke');
 if (!after) throw Error('Expected reference and current compiler paths');
-const smoke = mode === '--smoke';
 const profiles = {
-  before: [before], after: [after], shrink: [after, '--shrink'],
+  before: [before], after: [after],
+  shrinkBefore: [before, '--shrink'], shrink: [after, '--shrink'],
   loopsBefore: [before, '--optimize', '2'], loops: [after, '--optimize', '2'],
   safeBefore: [before, '--safe', '--optimize', '2'], safe: [after, '--safe', '--optimize', '2'],
 };
@@ -25,14 +28,15 @@ const dir = mkdtempSync(join(tmpdir(), 'cupbokki-examples-'));
 const modules = [], timings = [];
 try {
   for (const name of listBenchmarkNames()) {
-    const root = join('examples', name);
-    const file = join(root, 'build.json');
-    const flags = existsSync(file) ? JSON.parse(readFileSync(file)).flags : [];
     const programs = {}, sizes = {};
     for (const [key, [cli, ...args]] of Object.entries(profiles)) {
+      const examples = join(key === 'before' || key.endsWith('Before') ? reference : '.', 'examples');
+      const root = join(examples, name);
+      const file = join(root, 'build.json');
+      const flags = existsSync(file) ? JSON.parse(readFileSync(file)).flags : [];
       const output = join(dir, key + '.wasm');
       const report = execFileSync(resolve(cli), [join(root, 'scene.bokki'), '--validate',
-        '--library', 'examples/common', '--library', 'examples/engine', ...flags, ...args,
+        '--library', join(examples, 'common'), '--library', join(examples, 'engine'), ...flags, ...args,
         '--opt-report', '--output', output], {encoding: 'utf8'});
       const loops = report.trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
       const bytes = readFileSync(output);
@@ -40,6 +44,9 @@ try {
       programs[key] = bytes;
       sizes[key] = {bytes: bytes.length, gzip: gzipSync(bytes, {level: 9}).length,
         vectorized: loops.filter(x => x.vectorized).length};
+      if (key !== 'before' && !key.endsWith('Before')) {
+        sizes[key].unchanged = bytes.equals(programs[key === 'after' ? 'before' : key + 'Before']);
+      }
     }
     modules.push({name, sizes});
     const scene = await loadSceneDefinition(name);
@@ -50,14 +57,27 @@ try {
         const config = createConfiguration(def, {count, seed: 1});
         const samples = Object.fromEntries(keys.map(key => [key, []]));
         for (let trial = 0; trial < options.trials; trial++) {
-          const order = keys.slice(trial*2).concat(keys.slice(0, trial*2));
+          const start = (trial * 3) % keys.length;
+          const order = keys.slice(start).concat(keys.slice(0, start));
+          if (trial % 2) order.reverse();
           const engines = await Promise.all(order.map(async key =>
             scene.createWasmBackend(await loadWasmModule(programs[key]))));
           try {
             const times = measureGroup(engines, config, {...options, deltaSeconds: def.fixedDeltaSeconds ?? 1/60});
-            const reference = engines[order.indexOf('before')].exportState();
+            const original = engines[order.indexOf('before')];
+            const state = original.exportState();
             for (const [i, key] of order.entries()) {
-              assert.deepStrictEqual(engines[i].exportState(), reference, [name, variant, count, key].join('/'));
+              const label = [name, variant, count, key].join('/');
+              assert.deepStrictEqual(engines[i].exportState(), state, label);
+              // The ray caster only exports camera and time for backend
+              // switching. Also compare the actual image and hit decisions.
+              if (name === 'example-raycasting-3d') {
+                for (const buffer of ['pixels', 'pixelTriangle', 'vertices']) {
+                  const expected = original.buffers[buffer];
+                  assert.ok(ArrayBuffer.isView(expected), buffer);
+                  assert.deepStrictEqual(engines[i].buffers[buffer], expected, label + '/' + buffer);
+                }
+              }
               samples[key].push(times[i].median);
             }
           } finally {

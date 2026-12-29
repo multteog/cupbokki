@@ -13,6 +13,23 @@
 
 import hierarchy3 "raycast/hierarchy3.bokki";
 
+// Read the packed 16-word record written by hierarchy3.writeChildBounds
+// directly, keeping all three SIMD loads relative to the node base.
+struct Node {
+    f32x4 x;
+    f32x4 y;
+    f32x4 z;
+    i32 left;
+    i32 right;
+    i32 reserved0;
+    i32 reserved1;
+}
+
+struct Pending {
+    i32 reference;
+    f32 distance;
+}
+
 export struct Hit {
     f32 distance;
     i32 slot;
@@ -30,7 +47,7 @@ export void resetCounters() {
 
 export Hit closestHit(hierarchy3.Hierarchy3* hierarchy, f32 originX, f32 originY, f32 originZ,
                       f32 directionX, f32 directionY, f32 directionZ, f32 limit) {
-    f32* nodes = hierarchy.nodes;
+    Node* nodes = cast(Node*, hierarchy.nodes);
     f32* packed = hierarchy.packed;
     u32 stride = hierarchy.packedStride;
     f32x4 startX = f32x4.splat(originX);
@@ -44,8 +61,7 @@ export Hit closestHit(hierarchy3.Hierarchy3* hierarchy, f32 originX, f32 originY
     f32x4 inverseZ = f32x4.splat(1.0 / directionZ);
     f32x4 zero = f32x4.splat(0.0);
     f32x4 one = f32x4.splat(1.0);
-    i32[128] pendingReference = uninitialized;
-    f32[128] pendingDistance = uninitialized;
+    Pending[128] pending = uninitialized;
     f32 best = limit;
     i32 bestSlot = -1;
     u32 depth = 0;
@@ -53,11 +69,11 @@ export Hit closestHit(hierarchy3.Hierarchy3* hierarchy, f32 originX, f32 originY
     i32 current = 0;
     while (true) {
         if (current >= 0) {
-            f32* node = nodes + cast(u32, current) * hierarchy3.NODE_WORDS;
+            Node* node = nodes + cast(u32, current);
             visited += 1;
-            f32x4 slabX = (f32x4.load(node) - startX) * inverseX;
-            f32x4 slabY = (f32x4.load(node + 4) - startY) * inverseY;
-            f32x4 slabZ = (f32x4.load(node + 8) - startZ) * inverseZ;
+            f32x4 slabX = (node.x - startX) * inverseX;
+            f32x4 slabY = (node.y - startY) * inverseY;
+            f32x4 slabZ = (node.z - startZ) * inverseZ;
             f32x4 otherX = f32x4.shuffle(slabX, slabX, 2, 3, 0, 1);
             f32x4 otherY = f32x4.shuffle(slabY, slabY, 2, 3, 0, 1);
             f32x4 otherZ = f32x4.shuffle(slabZ, slabZ, 2, 3, 0, 1);
@@ -66,24 +82,23 @@ export Hit closestHit(hierarchy3.Hierarchy3* hierarchy, f32 originX, f32 originY
             f32x4 leave = f32x4.pmin(f32x4.pmin(f32x4.pmax(slabX, otherX), f32x4.pmax(slabY, otherY)),
                                     f32x4.pmin(f32x4.pmax(slabZ, otherZ), f32x4.splat(best)));
             u32 reached = i32x4.bitmask(entry <= leave) & 3;
-            i32* children = cast(i32*, node + 12);
             if (reached == 3) {
                 f32 entryLeft = entry[0];
                 f32 entryRight = entry[1];
                 if (entryLeft <= entryRight) {
-                    pendingReference[depth] = children[1];
-                    pendingDistance[depth] = entryRight;
-                    current = children[0];
+                    pending[depth].reference = node.right;
+                    pending[depth].distance = entryRight;
+                    current = node.left;
                 } else {
-                    pendingReference[depth] = children[0];
-                    pendingDistance[depth] = entryLeft;
-                    current = children[1];
+                    pending[depth].reference = node.left;
+                    pending[depth].distance = entryLeft;
+                    current = node.right;
                 }
                 depth += 1;
                 continue;
             }
             if (reached != 0) {
-                current = children[reached - 1];
+                current = i32.select(node.left, node.right, reached == 1);
                 continue;
             }
         } else {
@@ -121,8 +136,8 @@ export Hit closestHit(hierarchy3.Hierarchy3* hierarchy, f32 originX, f32 originY
         i32 found = 0;
         while (depth > 0) {
             depth -= 1;
-            if (pendingDistance[depth] < best) {
-                current = pendingReference[depth];
+            if (pending[depth].distance < best) {
+                current = pending[depth].reference;
                 found = 1;
                 break;
             }
@@ -137,7 +152,16 @@ export Hit closestHit(hierarchy3.Hierarchy3* hierarchy, f32 originX, f32 originY
 
 export i32 anyHit(hierarchy3.Hierarchy3* hierarchy, f32 originX, f32 originY, f32 originZ,
                   f32 directionX, f32 directionY, f32 directionZ, f32 limit) {
-    f32* nodes = hierarchy.nodes;
+    return anyHitWithReciprocals(hierarchy, originX, originY, originZ, directionX, directionY, directionZ,
+                                 1.0 / directionX, 1.0 / directionY, 1.0 / directionZ, limit);
+}
+
+// Directional lights share one direction across the row. Pass the exact
+// single-precision reciprocals so a shadow ray does not repeat the divisions.
+export i32 anyHitWithReciprocals(hierarchy3.Hierarchy3* hierarchy, f32 originX, f32 originY, f32 originZ,
+                                 f32 directionX, f32 directionY, f32 directionZ,
+                                 f32 reciprocalX, f32 reciprocalY, f32 reciprocalZ, f32 limit) {
+    Node* nodes = cast(Node*, hierarchy.nodes);
     f32* packed = hierarchy.packed;
     u32 stride = hierarchy.packedStride;
     f32x4 startX = f32x4.splat(originX);
@@ -146,9 +170,9 @@ export i32 anyHit(hierarchy3.Hierarchy3* hierarchy, f32 originX, f32 originY, f3
     f32x4 alongX = f32x4.splat(directionX);
     f32x4 alongY = f32x4.splat(directionY);
     f32x4 alongZ = f32x4.splat(directionZ);
-    f32x4 inverseX = f32x4.splat(1.0 / directionX);
-    f32x4 inverseY = f32x4.splat(1.0 / directionY);
-    f32x4 inverseZ = f32x4.splat(1.0 / directionZ);
+    f32x4 inverseX = f32x4.splat(reciprocalX);
+    f32x4 inverseY = f32x4.splat(reciprocalY);
+    f32x4 inverseZ = f32x4.splat(reciprocalZ);
     f32x4 zero = f32x4.splat(0.0);
     f32x4 one = f32x4.splat(1.0);
     i32[128] pendingReference = uninitialized;
@@ -159,11 +183,11 @@ export i32 anyHit(hierarchy3.Hierarchy3* hierarchy, f32 originX, f32 originY, f3
     i32 blocked = 0;
     while (true) {
         if (current >= 0) {
-            f32* node = nodes + cast(u32, current) * hierarchy3.NODE_WORDS;
+            Node* node = nodes + cast(u32, current);
             visited += 1;
-            f32x4 slabX = (f32x4.load(node) - startX) * inverseX;
-            f32x4 slabY = (f32x4.load(node + 4) - startY) * inverseY;
-            f32x4 slabZ = (f32x4.load(node + 8) - startZ) * inverseZ;
+            f32x4 slabX = (node.x - startX) * inverseX;
+            f32x4 slabY = (node.y - startY) * inverseY;
+            f32x4 slabZ = (node.z - startZ) * inverseZ;
             f32x4 otherX = f32x4.shuffle(slabX, slabX, 2, 3, 0, 1);
             f32x4 otherY = f32x4.shuffle(slabY, slabY, 2, 3, 0, 1);
             f32x4 otherZ = f32x4.shuffle(slabZ, slabZ, 2, 3, 0, 1);
@@ -172,15 +196,14 @@ export i32 anyHit(hierarchy3.Hierarchy3* hierarchy, f32 originX, f32 originY, f3
             f32x4 leave = f32x4.pmin(f32x4.pmin(f32x4.pmax(slabX, otherX), f32x4.pmax(slabY, otherY)),
                                     f32x4.pmin(f32x4.pmax(slabZ, otherZ), farthest));
             u32 reached = i32x4.bitmask(entry <= leave) & 3;
-            i32* children = cast(i32*, node + 12);
             if (reached == 3) {
-                pendingReference[depth] = children[1];
+                pendingReference[depth] = node.right;
                 depth += 1;
-                current = children[0];
+                current = node.left;
                 continue;
             }
             if (reached != 0) {
-                current = children[reached - 1];
+                current = i32.select(node.left, node.right, reached == 1);
                 continue;
             }
         } else {

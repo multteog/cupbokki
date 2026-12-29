@@ -2446,7 +2446,9 @@ assert.throws(() => exports.stop(), WebAssembly.RuntimeError);
   compiler favors small functions and calls in a `while` even if inlining adds bytes.
   At levels 1 and 2, `--shrink` also applies the estimated size test to these calls.
   This estimate includes repeated calls, the full size of SIMD immediates and whether
-  the function still needs a separate body.
+  the function still needs a separate body. For a private multi-value helper
+  called only once, the estimate also credits the parameter and result type
+  bytes that may disappear when the helper is removed.
 - **`inline` functions.** A function marked `inline` is expanded at every call, whatever its
   size and whether or not the module gets larger, as long as one expansion stays within 16,384
   bytes of WebAssembly. It may contain `while`, early `return` and assignments to its

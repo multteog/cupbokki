@@ -359,6 +359,11 @@ func (compilation *compilation) chooseSmallerOutput(generated []generatedFunctio
 		removed := bodySize + functionOverheadSize
 		if staysEmitted {
 			removed = 0
+		} else if calls == 1 && len(information.resultTypes) > 1 {
+			// A single use of an aggregate helper does not duplicate the
+			// body. Its multi-value signature often disappears too. Credit
+			// one type byte per parameter and result in the size estimate.
+			removed += len(information.parameterTypes) + len(information.resultTypes)
 		}
 		// Use the encoded size (including wide SIMD immediates) for the
 		// duplication decision. Compare by division to avoid a product overflow.
