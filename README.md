@@ -172,18 +172,18 @@ The builder reuses triangle bins during partitioning. Moving frames skip refitti
 
 Each compiler built the scene from its own revision. We used Windows x64, Node.js 26.12.1 and 32,400 pixels. The first build uses 11 fresh instances at 256k. At 4k, first-build times varied widely across 101 instances. Frame times are medians of five trials. Hit IDs and colors matched across 20,217,600 frame pixels per build mode. [Six presets, spread and reproduction steps](docs/raycast-refit.md)
 
-### Wasm optimization results · `0a51952` → `815b798`
+### Wasm optimization results · `0a51952` → `2284061`
 
 Sizes sum 25 modules. Time ratios divide the previous time by the current time for each of 43 workloads, then take the median. These measurements include both compiler and example changes.
 
 | Build | Previous bytes | Current bytes | Time ratio |
 | --- | ---: | ---: | ---: |
-| Default | 172,188 | 168,812 | 1.004× |
-| `--shrink` | 164,041 | 156,835 | 1.007× |
-| `--optimize 2` | 172,988 | 169,617 | 1.007× |
-| `--safe --optimize 2` | 312,517 | 306,139 | 1.004× |
+| Default | 172,188 | 168,730 | 1.004× |
+| `--shrink` | 164,041 | 156,753 | 1.007× |
+| `--optimize 2` | 172,988 | 169,535 | 1.003× |
+| `--safe --optimize 2` | 312,517 | 305,999 | 1.004× |
 
-In the default build, the ratios ranged from 0.992× for `crossing-2` in 2D crowds to 1.446× for SIMD image filtering. Small differences can reflect timing variation. We checked exported state at two input sizes per workload. [Full measurements and reproduction steps](docs/loop-benchmarks.md)
+In the default build, ratios ranged from 0.989× for 2D ray casting (`tile-map`) to 1.456× for SIMD image filtering. Across all four settings, 3D crowd terrain had the lowest ratio at 0.970× with `--safe --optimize 2`. Small differences can reflect timing variation. [Full measurements and reproduction steps](docs/loop-benchmarks.md)
 
 In a separate default-build comparison with `0d426ad`, the 2D crowd reused one distance list for all agents. With 80,000 agents and eight neighbors per agent in `crossing-2`, distance storage fell from 2,560,128 to 32 bytes. The module went from 17,358 to 17,317 bytes. Step time changed little (22.036 → 21.946 ms, five trials with 24 warm-up and 80 timed steps each).
 
