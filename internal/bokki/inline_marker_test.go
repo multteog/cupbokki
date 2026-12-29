@@ -337,8 +337,39 @@ func TestInlineCostCountsWideImmediatesAsShortInstructions(test *testing.T) {
 	body.OpBytes16(wasm.OpI8x16Shuffle, [16]byte{})
 	code := body.Bytes()
 	wanted := len(code) - 2*(18-wideImmediateCost)
-	if found := inlineCostOf(code); found != wanted {
+	if _, found := finishBody(code, false); found != wanted {
 		test.Errorf("the cost is %d, wanted %d for %d bytes", found, wanted, len(code))
+	}
+}
+
+func TestFinishBodyUsesFinalSizeAndInstructionBoundaries(t *testing.T) {
+	// Local opcodes in the immediate must never be interpreted as instructions.
+	data := [16]byte{byte(wasm.OpLocalSet), 1, byte(wasm.OpLocalGet), 1}
+	body := func(fused bool) []byte {
+		var b wasm.Body
+		for _, id := range []uint32{0, 127, 128, 16384} {
+			b.OpBytes16(wasm.OpV128Const, data)
+			if fused {
+				b.OpIndex(wasm.OpLocalTee, id)
+			} else {
+				b.OpIndex(wasm.OpLocalSet, id)
+				b.OpIndex(wasm.OpLocalGet, id)
+			}
+			b.OpIndex(wasm.OpLocalSet, id)
+			b.OpIndex(wasm.OpLocalGet, id+1)
+			b.OpIndex(wasm.OpLocalSet, id)
+			b.Op(wasm.OpNop)
+			b.OpIndex(wasm.OpLocalGet, id)
+			b.Op(wasm.OpDrop)
+		}
+		return b.Bytes()
+	}
+	for _, optimize := range []bool{false, true} {
+		want := body(optimize)
+		got, cost := finishBody(body(false), optimize)
+		if !bytes.Equal(got, want) || cost != len(want)-4*(18-wideImmediateCost) {
+			t.Fatalf("optimize=%t: cost=%d, body=%x, want %x", optimize, cost, got, want)
+		}
 	}
 }
 

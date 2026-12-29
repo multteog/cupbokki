@@ -335,12 +335,11 @@ func (compilation *compilation) generateFunction(index int) generatedFunction {
 	if generator.containsWhile && len(generator.found) == 0 && (compilation.options.ReportLoop != nil || (compilation.options.OptimizeLoops && !compilation.options.Unoptimized)) {
 		code = generator.optimizeLoops(code)
 	}
-	if !compilation.options.Unoptimized {
-		if compilation.options.Safe && len(generator.found) == 0 {
-			code = generator.simplifyCheckedAccesses(code)
-		}
-		code = fuseSetAndGet(code)
+	optimize := !compilation.options.Unoptimized
+	if optimize && compilation.options.Safe && len(generator.found) == 0 {
+		code = generator.simplifyCheckedAccesses(code)
 	}
+	code, inlineCost := finishBody(code, optimize)
 	if information.isInline && compilation.inlinePlans == nil {
 		generator.checkInlineMarker(file)
 	}
@@ -355,7 +354,7 @@ func (compilation *compilation) generateFunction(index int) generatedFunction {
 		localNames:         generator.localNames,
 		found:              generator.found,
 		bodySize:           len(code),
-		inlineCost:         inlineCostOf(code),
+		inlineCost:         inlineCost,
 		containsWhile:      generator.containsWhile,
 		returnsEarly:       generator.returnsEarly,
 		usesStackPointer:   generator.hasFrame,

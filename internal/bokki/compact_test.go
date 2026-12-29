@@ -9,6 +9,21 @@ import (
 	"github.com/multteog/cupbokki/internal/wasm"
 )
 
+func TestLocalScanMatchesDecoder(t *testing.T) {
+	// Check every one-byte opcode with missing, short and continued
+	// immediates. Start after a prefix so relative offsets are observable.
+	for opcode := 0; opcode < 256; opcode++ {
+		for _, tail := range [][]byte{nil, {0}, {63}, {64}, {127}, {128}, {128, 1}, {255, 255, 255, 255, 15}, {255, 255, 255, 255, 16}} {
+			code := append([]byte{0, byte(opcode)}, tail...)
+			want, end, valid := wasm.Decode(code, 1)
+			got, next, ok := scanLocal(code, 1)
+			if next != end || ok != valid || got.Opcode != want.Opcode || got.Index != want.Index {
+				t.Fatalf("%x: scan (%v, %d, %t), decoder (%v, %d, %t)", code, got, next, ok, want, end, valid)
+			}
+		}
+	}
+}
+
 func TestCompactLocalOrder(t *testing.T) {
 	for _, params := range []int{0, 126, 127} {
 		f := generatedFunction{locals: []wasm.ValueType{wasm.I32, wasm.F64}, localNames: make([]string, params)}

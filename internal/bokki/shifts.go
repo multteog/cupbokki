@@ -28,7 +28,7 @@ func shareShifts(code []byte, f *generatedFunction, params int) []byte {
 		start = at + 5
 	}
 	for at := 0; at < len(code); {
-		op, next, ok := wasm.Decode(code, at)
+		op, next, ok := scanLocal(code, at)
 		if !ok {
 			return code
 		}

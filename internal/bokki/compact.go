@@ -6,6 +6,32 @@ import (
 	"github.com/multteog/cupbokki/internal/wasm"
 )
 
+// The local passes only need instruction boundaries, opcodes and local
+// indices. Avoid constructing a full Decoded for the common scalar cases.
+// Callers start on an instruction boundary with at < len(code).
+type localInstruction struct {
+	Opcode wasm.Opcode
+	Index  uint32
+}
+
+func scanLocal(code []byte, at int) (localInstruction, int, bool) {
+	op := wasm.Opcode(code[at])
+	switch {
+	case op >= wasm.OpLocalGet && op <= wasm.OpLocalTee:
+		if at+1 < len(code) && code[at+1] < 128 {
+			return localInstruction{op, uint32(code[at+1])}, at + 2, true
+		}
+	case op >= wasm.OpI32Eqz && op <= wasm.OpI64Extend32S:
+		return localInstruction{Opcode: op}, at + 1, true
+	case op == wasm.OpI32Const || op == wasm.OpI64Const:
+		if at+1 < len(code) && code[at+1] < 128 {
+			return localInstruction{Opcode: op}, at + 2, true
+		}
+	}
+	d, next, ok := wasm.Decode(code, at)
+	return localInstruction{d.Opcode, d.Index}, next, ok
+}
+
 // A temporary confined to one straight-line region, written before its
 // first read, does not carry a value across a branch or loop back edge.
 type localRange struct {
@@ -24,7 +50,7 @@ func compactLocals(code []byte, f *generatedFunction, params int) []byte {
 	ranges := make([]localRange, len(f.locals))
 	region := 1
 	for at := 0; at < len(code); {
-		op, next, ok := wasm.Decode(code, at)
+		op, next, ok := scanLocal(code, at)
 		if !ok {
 			return code
 		}
@@ -96,7 +122,7 @@ func compactLocals(code []byte, f *generatedFunction, params int) []byte {
 	var out wasm.Body
 	out.Grow(len(code))
 	for at := 0; at < len(code); {
-		op, next, _ := wasm.Decode(code, at)
+		op, next, _ := scanLocal(code, at)
 		i := int(op.Index) - params
 		if (op.Opcode == wasm.OpLocalGet || op.Opcode == wasm.OpLocalSet || op.Opcode == wasm.OpLocalTee) && i >= 0 {
 			if r := ranges[i]; r.read {
@@ -122,7 +148,7 @@ func assignTemporarySlots(code []byte, locals []wasm.ValueType, params int, rang
 	free := make(map[wasm.ValueType][]int)
 	shared := false
 	for at := 0; at < len(code); {
-		op, next, _ := wasm.Decode(code, at)
+		op, next, _ := scanLocal(code, at)
 		switch op.Opcode {
 		case wasm.OpLocalGet, wasm.OpLocalSet, wasm.OpLocalTee:
 			i := int(op.Index) - params

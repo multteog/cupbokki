@@ -10,7 +10,7 @@ import "github.com/multteog/cupbokki/internal/wasm"
 //   - it contains no while,
 //   - it needs no stack frame,
 //   - its body, as stage ③ generated it without any inlining, costs at most Options.InlineLimit
-//     bytes (inlineCostOf: an instruction that carries sixteen bytes of data counts as a short one),
+//     bytes (finishBody counts an instruction carrying sixteen bytes of data as a short one),
 //   - it meets the duplication budget or is estimated to save space (chooseSmallerOutput),
 //   - its body with everything inlined into it is estimated at no more than
 //     inlineGrowthFactor times the limit,
@@ -54,23 +54,6 @@ const markedInlineBudget = 16384
 // wideImmediateCost is what an instruction with sixteen bytes of data, v128.const and
 // i8x16.shuffle, counts for the inline limit: it is one instruction, and as fast as any other.
 const wideImmediateCost = 2
-
-// inlineCostOf gives the size of a body as the inline limit counts it.
-func inlineCostOf(code []byte) int {
-	cost := len(code)
-	for offset := 0; offset < len(code); {
-		decoded, next, isWellFormed := wasm.Decode(code, offset)
-		if !isWellFormed {
-			return len(code)
-		}
-		isWide := decoded.Opcode == wasm.OpV128Const || decoded.Opcode == wasm.OpI8x16Shuffle
-		if isWide && next-offset > wideImmediateCost {
-			cost -= next - offset - wideImmediateCost
-		}
-		offset = next
-	}
-	return cost
-}
 
 // checkInlineMarker reports a function marked "inline" whose body can never stand in place of
 // a call.

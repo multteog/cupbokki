@@ -1,6 +1,7 @@
 package bokki
 
 import (
+	"bytes"
 	"math"
 
 	"github.com/multteog/cupbokki/internal/wasm"
@@ -96,30 +97,44 @@ func (generator *generator) storesOnlyZero(start int, first uint32, count int) b
 	return len(isZeroOnStack) == 0 && stored == count
 }
 
-// fuseSetAndGet replaces every "local.set n; local.get n" by "local.tee n". The two always run
-// one after the other, because a branch can only lead to the end of a block or the start of a
-// loop, so the pair and the tee do the same. The code is rewritten in place.
-func fuseSetAndGet(code []byte) []byte {
-	written := 0
-	for offset := 0; offset < len(code); {
-		decoded, next, isWellFormed := wasm.Decode(code, offset)
-		if !isWellFormed {
-			return code
-		}
-		if decoded.Opcode == wasm.OpLocalSet && next < len(code) {
-			following, afterFollowing, followingIsWellFormed := wasm.Decode(code, next)
-			isPair := followingIsWellFormed && following.Opcode == wasm.OpLocalGet && following.Index == decoded.Index
-			if isPair {
-				code[written] = byte(wasm.OpLocalTee)
-				written += copy(code[written+1:], code[offset+1:next]) + 1
-				offset = afterFollowing
-				continue
-			}
-		}
-		written += copy(code[written:], code[offset:next])
-		offset = next
+// finishBody measures the cost for inlining while folding adjacent
+// local.set n / local.get n into local.tee n. A branch cannot enter
+// the middle of the pair.
+// Copy whole runs between matches so an unchanged body needs no writes.
+func finishBody(code []byte, optimize bool) ([]byte, int) {
+	const simdPrefix = 0xfd
+	if (!optimize || bytes.IndexByte(code, byte(wasm.OpLocalSet)) < 0) && bytes.IndexByte(code, simdPrefix) < 0 {
+		return code, len(code)
 	}
-	return code[:written]
+	var setIndex uint32
+	setAt := -1
+	start, written, discount := 0, 0, 0
+	for at := 0; at < len(code); {
+		op, next, ok := scanLocal(code, at)
+		if !ok {
+			return code, len(code)
+		}
+		if op.Opcode == wasm.OpLocalGet && setAt >= 0 && setIndex == op.Index {
+			code[setAt] = byte(wasm.OpLocalTee)
+			written += copy(code[written:], code[start:at])
+			start = next
+		}
+		setAt = -1
+		switch op.Opcode {
+		case wasm.OpLocalSet:
+			if optimize {
+				setAt, setIndex = at, op.Index
+			}
+		case wasm.OpV128Const, wasm.OpI8x16Shuffle:
+			discount += next - at - wideImmediateCost
+		}
+		at = next
+	}
+	if start != 0 {
+		written += copy(code[written:], code[start:])
+		code = code[:written]
+	}
+	return code, len(code) - discount
 }
 
 // largestUnconditionalOperand is the most code, in bytes, that is evaluated although a

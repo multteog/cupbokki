@@ -142,7 +142,11 @@ Run `cupbokki kernel.bokki --optimize 2 --validate` to move invariant calculatio
 
 ### Compilation time and Wasm size
 
-The compiler skips extra passes when local variables already have their final indices. In the [CLI benchmark](tests/quality/compare.mjs), compiling and validating 1,200 small functions took 17.793 → 16.199 ms by default and 21.277 → 19.117 ms at level 2, compared with `994afd8`. These are medians of 11 runs on Windows x64 with `--jobs 1`, including process startup. All 25 default example modules remained byte-identical.
+The compiler now estimates inlining cost while combining local variable instructions. In the [Go API benchmark](tests/examples_benchmark_test.go), compiling and validating all 25 examples took 47.605 → 44.932 ms compared with `1270151`. The default output was byte-identical at 169,346 bytes. These are medians of 11 runs on Windows x64 with one worker and cached source files. Each run averaged ten builds of the full set.
+
+```sh
+go test ./tests -run '^$' -bench BenchmarkCompileExamples -benchtime 10x -count 11
+```
 
 In source builds, `--shrink` can encode `f64` constants inside loops with shorter instructions when the bits match exactly. Compared with `aa324bf`, 11 of 25 modules shrank and the rest were byte-identical. The total fell from 159,831 to 158,761 bytes. Across 13 affected workloads, the median time ratio was 1.000× (range 0.982–1.007×, before ÷ after, 50 warm-up steps, 200 timed steps, five trials). Default builds were byte-identical.
 
