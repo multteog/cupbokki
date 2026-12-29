@@ -18,7 +18,7 @@ import traversal3 "raycast/traversal3.bokki";
 import camera_rays "raycast/camera_rays.bokki";
 
 const f32 INFINITE = 1.0 / 0.0;
-const u32 ROW_ARRAYS = 8;
+const u32 ROW_ARRAYS = 4;
 const u32 OPAQUE = 0xFF000000;
 
 export struct Tracer {
@@ -81,25 +81,19 @@ u32 skyColor(Tracer* tracer, u32 row) {
     return OPAQUE | (blue << 16) | (green << 8) | red;
 }
 
-// Each record is the nine contiguous floats in hierarchy.vertices.
-struct Triangle {
-    f32 ax; f32 ay; f32 az;
-    f32 bx; f32 by; f32 bz;
-    f32 cx; f32 cy; f32 cz;
-}
-
-void shadeRow(Tracer* tracer, hierarchy3.Hierarchy3* hierarchy, u32* triangleColor, u32 row) {
+void traceRow(Tracer* tracer, hierarchy3.Hierarchy3* hierarchy, u32* triangleColor, u32 row) {
     u32 width = tracer.width;
     u32 stride = tracer.rowStride;
     f32* rays = tracer.rowRays;
-    f32* directionX = rays + stride * 3;
-    f32* directionY = rays + stride * 4;
-    f32* directionZ = rays + stride * 5;
-    f32* distances = rays + stride * 6;
-    i32* triangles = cast(i32*, rays + stride * 7);
+    f32* directionX = rays;
+    f32* directionY = rays + stride;
+    f32* directionZ = rays + stride * 2;
+    f32* distances = rays + stride * 3;
+    u32* order = hierarchy.order;
     u32* pixelRow = tracer.pixels + row * width;
     i32* triangleRow = tracer.pixelTriangle + row * width;
-    Triangle* vertices = cast(Triangle*, hierarchy.vertices);
+    f32* packed = hierarchy.packed;
+    u32 pitch = hierarchy.packedStride;
     f32 eyeX = tracer.camera[0];
     f32 eyeY = tracer.camera[1];
     f32 eyeZ = tracer.camera[2];
@@ -114,20 +108,34 @@ void shadeRow(Tracer* tracer, hierarchy3.Hierarchy3* hierarchy, u32* triangleCol
     f32 surfaceOffset = tracer.surfaceOffset;
     u32 sky = skyColor(tracer, row);
     u32 shadowRays = 0;
+    // All primary rays share the eye. Keep their hits in pixel order so
+    // shadow rays don't interrupt the primary traversal.
     u32 column = 0;
     while (column < width) {
-        i32 triangle = triangles[column];
-        triangleRow[column] = triangle;
-        if (triangle < 0) {
+        traversal3.Hit hit = traversal3.closestHit(hierarchy, eyeX, eyeY, eyeZ,
+            directionX[column], directionY[column], directionZ[column], INFINITE);
+        distances[column] = hit.distance;
+        triangleRow[column] = hit.slot;
+        column += 1;
+    }
+    // The output row holds leaf slots until this pass replaces them with
+    // original triangle IDs. A miss already has the final value (-1).
+    column = 0;
+    while (column < width) {
+        i32 slot = triangleRow[column];
+        if (slot < 0) {
             pixelRow[column] = sky;
         } else {
-            Triangle* vertex = vertices + cast(u32, triangle);
-            f32 secondX = vertex.bx - vertex.ax;
-            f32 secondY = vertex.by - vertex.ay;
-            f32 secondZ = vertex.bz - vertex.az;
-            f32 thirdX = vertex.cx - vertex.ax;
-            f32 thirdY = vertex.cy - vertex.ay;
-            f32 thirdZ = vertex.cz - vertex.az;
+            u32 triangle = order[slot];
+            triangleRow[column] = cast(i32, triangle);
+            // Packing already computed both edges with the same f32 subtraction.
+            f32* edge = packed + cast(u32, slot);
+            f32 secondX = edge[pitch * 3];
+            f32 secondY = edge[pitch * 4];
+            f32 secondZ = edge[pitch * 5];
+            f32 thirdX = edge[pitch * 6];
+            f32 thirdY = edge[pitch * 7];
+            f32 thirdZ = edge[pitch * 8];
             f32 normalX = secondY * thirdZ - secondZ * thirdY;
             f32 normalY = secondZ * thirdX - secondX * thirdZ;
             f32 normalZ = secondX * thirdY - secondY * thirdX;
@@ -169,14 +177,10 @@ export void render(Tracer* tracer, hierarchy3.Hierarchy3* hierarchy, u32* triang
     u32 stride = tracer.rowStride;
     f32* rays = tracer.rowRays;
     tracer.shadowRays = 0;
-    camera_rays.fillOrigins(tracer.camera, width, rays, rays + stride, rays + stride * 2);
     u32 row = 0;
     while (row < tracer.height) {
-        camera_rays.generateRow(tracer.camera, row, width, rays + stride * 3, rays + stride * 4, rays + stride * 5);
-        traversal3.castRays(hierarchy, width, rays, rays + stride, rays + stride * 2,
-                            rays + stride * 3, rays + stride * 4, rays + stride * 5,
-                            INFINITE, rays + stride * 6, cast(i32*, rays + stride * 7));
-        shadeRow(tracer, hierarchy, triangleColor, row);
+        camera_rays.generateRow(tracer.camera, row, width, rays, rays + stride, rays + stride * 2);
+        traceRow(tracer, hierarchy, triangleColor, row);
         row += 1;
     }
 }

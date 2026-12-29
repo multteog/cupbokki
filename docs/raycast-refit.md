@@ -1,5 +1,31 @@
 # 3D ray casting with moving geometry
 
+## Reusing triangle edges for shading
+
+Compared with [f0c5b0e](https://github.com/multteog/cupbokki/tree/f0c5b0e), the renderer reads the two edge vectors that traversal already used for the hit. Their packed values use the same single-precision subtractions as the original shader. The JavaScript reference keeps its double-precision subtractions.
+
+Primary rays share the camera origin. The output row temporarily holds leaf slots, then shading replaces each hit with the original triangle ID. Keeping primary and shadow traversal in separate passes was faster on small scenes than interleaving them pixel by pixel. Four temporary arrays remain per row, down from eight. Each array uses four bytes per column with the width rounded up to a multiple of four.
+
+| Preset | First build ms | Update ms | Trace ms | Full step ms |
+| --- | ---: | ---: | ---: | ---: |
+| moving-256k | 31.273 → 31.134 | 1.440 → 1.400 | 5.795 → 5.420 | 7.222 → 6.870 |
+| moving-64k | 6.909 → 6.894 | 0.270 → 0.270 | 3.840 → 3.830 | 4.120 → 4.114 |
+| moving (16k) | 1.563 → 1.575 | 0.070 → 0.070 | 3.190 → 3.180 | 3.255 → 3.245 |
+| moving-4k | 0.387 → 0.424 | 0.020 → 0.020 | 2.510 → 2.490 | 2.530 → 2.506 |
+| still-256k | 31.386 → 30.994 | — | 5.255 → 4.985 | 5.258 → 4.985 |
+| still (16k) | 1.542 → 1.529 | — | 3.145 → 3.100 | 3.145 → 3.097 |
+
+Windows x64, Ryzen AI Max+ 395, Node.js 26.12.1, `--shrink`, seed 1, 32,400 pixels. Each frame column shows the median of five trial medians with 24 warm-up and 80 timed steps per trial. All 20,217,600 checked colors and hit IDs matched.
+
+The BVH builder and refit code are unchanged. First builds use fresh instances after two warm-ups, 101 per version for moving-4k and 11 for each other preset. The middle half of moving-4k samples spanned 0.315–0.537 ms before and 0.310–0.532 ms after. Given this overlap and the small changes in trace time at 4k, the clearest benefit was on the 256k scenes.
+
+| Build | Wasm bytes | gzip level 9 bytes |
+| --- | ---: | ---: |
+| Default | 10,858 → 10,564 | 5,530 → 5,421 |
+| `--shrink` | 10,635 → 10,351 | 5,541 → 5,429 |
+| `--optimize 2` | 10,934 → 10,632 | 5,601 → 5,488 |
+| `--safe --optimize 2` | 18,122 → 17,578 | 6,388 → 6,223 |
+
 ## Reusing bin assignments and static bounds
 
 Compared with [9dd5bac](https://github.com/multteog/cupbokki/tree/9dd5bac), the builder avoids a second lookup and rescaling of each triangle center during partitioning. It saves all three bin IDs by slot while filling the bins. When a swap brings a triangle in from the end, the next test reads that slot's saved bin. The centers and bin IDs fit in eight of the nine floats per triangle reserved for ray traversal. Packing overwrites them once splitting is complete. This removes a separate allocation of 16 bytes per triangle of capacity plus 16 bytes of padding.
@@ -86,11 +112,11 @@ The first trial compared all 104 frames per preset including warm-up. State and 
 
 ## Reproduce
 
-The commands below compare bin and bounds reuse with `9dd5bac`. For the previous traversal comparison, run from `da05bc4` with `0a51952` as the reference. To repeat the earlier full rebuild comparison, run from `0a51952` and use `906f18e` as the reference. On Windows use the corresponding executable path.
+The commands below compare shading with `f0c5b0e`. For bin and bounds reuse, run from `06a2dd4` with `9dd5bac` as the reference. For the previous traversal comparison, run from `da05bc4` with `0a51952` as the reference. To repeat the earlier full rebuild comparison, run from `0a51952` and use `906f18e` as the reference. On Windows use the corresponding executable path.
 
 ```sh
 export CGO_ENABLED=0
-git worktree add --detach ../cupbokki-reference 9dd5bac
+git worktree add --detach ../cupbokki-reference f0c5b0e
 go build -trimpath -buildvcs=false ./command/cupbokki
 old=../cupbokki-reference/examples
 ./cupbokki "$old/example-raycasting-3d/scene.bokki" --library "$old/common" --library "$old/engine" --validate --shrink --output before.wasm

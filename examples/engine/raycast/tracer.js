@@ -1,9 +1,9 @@
-// tracer.js: the mirror of tracer.bokki; a tracer is an object of typed arrays with the same layouts.
+// tracer.js: the mirror of tracer.bokki; a tracer is an object of typed arrays with the same row layout.
 import { TRIANGLE_FLOATS } from './hierarchy3.js';
-import { anyHit, castRays } from './traversal3.js';
-import { CAMERA_FLOATS, fillOrigins, generateRow } from './camera_rays.js';
+import { anyHit, closestHit, hitDistance } from './traversal3.js';
+import { CAMERA_FLOATS, generateRow } from './camera_rays.js';
 
-const ROW_ARRAYS = 8;
+const ROW_ARRAYS = 4;
 const OPAQUE = 0xFF000000;
 
 export function createTracer(width, height) {
@@ -17,14 +17,10 @@ export function createTracer(width, height) {
         pixelTriangle: new Int32Array(width * height),
         camera: new Float32Array(CAMERA_FLOATS),
         rowStride,
-        originX: row(0),
-        originY: row(1),
-        originZ: row(2),
-        directionX: row(3),
-        directionY: row(4),
-        directionZ: row(5),
-        distances: row(6),
-        triangles: new Int32Array(rowRays.buffer, 7 * rowStride * 4, rowStride),
+        directionX: row(0),
+        directionY: row(1),
+        directionZ: row(2),
+        distances: row(3),
         lightX: 0,
         lightY: 1,
         lightZ: 0,
@@ -56,8 +52,8 @@ function skyColor(tracer, row) {
     return (OPAQUE | (blue << 16) | (green << 8) | red) >>> 0;
 }
 
-function shadeRow(tracer, hierarchy, triangleColor, row) {
-    const { width, directionX, directionY, directionZ, distances, triangles, pixels, pixelTriangle } = tracer;
+function traceRow(tracer, hierarchy, triangleColor, row) {
+    const { width, directionX, directionY, directionZ, distances, pixels, pixelTriangle } = tracer;
     const vertices = hierarchy.vertices;
     const eyeX = tracer.camera[0];
     const eyeY = tracer.camera[1];
@@ -72,12 +68,19 @@ function shadeRow(tracer, hierarchy, triangleColor, row) {
     const rowStart = row * width;
     let shadowRays = 0;
     for (let column = 0; column < width; column += 1) {
-        const triangle = triangles[column];
-        pixelTriangle[rowStart + column] = triangle;
-        if (triangle < 0) {
+        pixelTriangle[rowStart + column] = closestHit(hierarchy, eyeX, eyeY, eyeZ,
+            directionX[column], directionY[column], directionZ[column], Infinity);
+        distances[column] = hitDistance();
+    }
+    for (let column = 0; column < width; column += 1) {
+        const slot = pixelTriangle[rowStart + column];
+        if (slot < 0) {
             pixels[rowStart + column] = sky;
             continue;
         }
+        const triangle = hierarchy.order[slot];
+        pixelTriangle[rowStart + column] = triangle;
+        // Keep the reference edge differences in JavaScript's double precision.
         const vertex = triangle * TRIANGLE_FLOATS;
         const secondX = vertices[vertex + 3] - vertices[vertex];
         const secondY = vertices[vertex + 4] - vertices[vertex + 1];
@@ -121,11 +124,8 @@ function shadeRow(tracer, hierarchy, triangleColor, row) {
 export function render(tracer, hierarchy, triangleColor) {
     const { width, height } = tracer;
     tracer.shadowRays = 0;
-    fillOrigins(tracer.camera, width, tracer.originX, tracer.originY, tracer.originZ);
     for (let row = 0; row < height; row += 1) {
         generateRow(tracer.camera, row, width, tracer.directionX, tracer.directionY, tracer.directionZ);
-        castRays(hierarchy, width, tracer.originX, tracer.originY, tracer.originZ,
-                 tracer.directionX, tracer.directionY, tracer.directionZ, Infinity, tracer.distances, tracer.triangles);
-        shadeRow(tracer, hierarchy, triangleColor, row);
+        traceRow(tracer, hierarchy, triangleColor, row);
     }
 }

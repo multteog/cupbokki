@@ -53,9 +53,9 @@ function compare(first, second, differences) {
 
 // Measure the first build on freshly placed vertices. Module loading, allocation,
 // object placement and the first render are outside the timed interval.
-async function firstBuilds(config) {
+async function firstBuilds(config, count) {
   const times = [[], []];
-  for (let trial = -2; trial < 11; trial++) {
+  for (let trial = -2; trial < count; trial++) {
     for (let j = 0; j < 2; j++) {
       const i = (trial + 2 + j) % 2;
       const module = await loadWasmModule(programs[i]);
@@ -71,14 +71,17 @@ async function firstBuilds(config) {
       engine.dispose?.();
     }
   }
-  for (const samples of times) assert.equal(samples.length, 11);
-  return times.map(median);
+  for (const samples of times) assert.equal(samples.length, count);
+  return times;
 }
 
 async function run(variant) {
   const def = resolveVariant(scene, variant);
   const config = createConfiguration(def, { count: 32400, seed: 1 });
-  const initial = await firstBuilds(config);
+  // Sub-millisecond builds can vary substantially across fresh instances.
+  // Retain the paired samples so the spread is visible alongside the median.
+  const initialSamples = await firstBuilds(config, variant === 'moving-4k' ? 101 : 11);
+  const initial = initialSamples.map(median);
   const results = [[], []];
   const differences = { edgeHits: 0, colors: 0 };
   for (let trial = 0; trial < trials; trial++) {
@@ -108,7 +111,7 @@ async function run(variant) {
       engine.dispose?.();
     }
   }
-  return { variant, initial, differences, medians: results.map(summarize), results };
+  return { variant, initial, initialSamples, differences, medians: results.map(summarize), results };
 }
 
 const measurements = [];

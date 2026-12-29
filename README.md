@@ -179,6 +179,8 @@ Trace time changed little. The default module grew by 36 bytes, while `--shrink`
 
 Compared with `9dd5bac` on Windows x64, Node.js 26.12.1, `--shrink`, 32,400 pixels. First build is the median of 11 fresh instances. Frame times use five trials. Hit IDs and colors matched for all 20,217,600 pixels checked. [All six presets and reproduction steps](docs/raycast-refit.md)
 
+The renderer now reuses triangle edges from the BVH and needs half the scratch space per row. In a separate `--shrink` comparison with `f0c5b0e`, trace time went from 5.795 to 5.420 ms on `moving-256k` and from 2.510 to 2.490 ms on `moving-4k`. The module shrank from 10,635 to 10,351 bytes. The initial 4k build varied considerably (median 0.387 → 0.424 ms across 101 instances).
+
 ### Wasm optimization results · `f47c3e7` → `a4c9528`
 
 `--shrink` limits estimated growth from inlining. Level 2 can also vectorize compound assignments such as `d[i] *= a`. With `--safe`, it checks the range first and falls back to checking each element in the original order when needed.

@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { createConfiguration, resolveVariant } from '../engine/core/backend.js';
 import { loadWasmModule } from '../engine/core/wasm_loader.js';
 import { build, createHierarchy, refit, NODE_WORDS } from '../engine/raycast/hierarchy3.js';
+import { setLookAt } from '../engine/raycast/camera_rays.js';
+import { createTracer, render } from '../engine/raycast/tracer.js';
 import { sceneDefinition as scene } from '../example-raycasting-3d/scene.js';
 
 test('refit preserves slots, updates packed edges and encloses every leaf exactly', () => {
@@ -47,6 +49,25 @@ test('refit preserves slots, updates packed edges and encloses every leaf exactl
       if (count > 4) assert.deepEqual(check(0), Array.from(order.slice(0, count)));
     }
   }
+});
+
+test('an unaligned row returns original triangle IDs and clears misses after refit', () => {
+  const h = createHierarchy(5);
+  const tracer = createTracer(7, 1);
+  const colors = new Uint32Array(5).fill(0xffffff);
+  setLookAt(tracer.camera, 0, 0, 1, 0, 0, 0, 0.5, 7, 1);
+  for (let i = 0; i < 5; i++) {
+    const x = 2 - i;
+    h.vertices.set([x - 0.4, -1, 0, x + 0.4, -1, 0, x, 1, 0], i * 9);
+  }
+  build(h, 5);
+  assert.ok(h.order.subarray(0, 5).some((id, i) => id !== i));
+  render(tracer, h, colors);
+  assert.deepEqual([...tracer.pixelTriangle], [-1, 4, 3, 2, 1, 0, -1]);
+  for (let i = 0; i < 9; i += 3) h.vertices[i] += 1;
+  refit(h, 0);
+  render(tracer, h, colors);
+  assert.deepEqual([...tracer.pixelTriangle], [-1, 4, 3, 2, 1, -1, 0]);
 });
 
 test('moving ray caster keeps topology through time jumps and restores the exact frame', async () => {
