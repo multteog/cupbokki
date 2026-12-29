@@ -43,7 +43,7 @@ jobs:
           persist-credentials: false
       - name: Compare compile and execution times
         run: |
-          node --test tests/quality/macos-readmes.test.mjs
+          node --test tests/quality/*.test.mjs
           (cd baseline && go build -trimpath -buildvcs=false -o "$RUNNER_TEMP/reference" ./command/cupbokki)
           go build -trimpath -buildvcs=false ./command/cupbokki
           node tests/quality/compare.mjs "$RUNNER_TEMP/reference" ./cupbokki > performance.json
@@ -52,7 +52,7 @@ jobs:
           ref: f47c3e7abdbb073fd1d79b1642545b4f3394541d
           path: previous
           persist-credentials: false
-      - name: Compare scene state at the smallest and largest benchmark inputs
+      - name: Compare scene state, counts and output buffers at both benchmark sizes
         run: |
           (cd previous && go build -trimpath -buildvcs=false -o "$RUNNER_TEMP/previous" ./command/cupbokki)
           node tests/quality/examples.mjs "$RUNNER_TEMP/previous" ./cupbokki previous --smoke > scenes.json

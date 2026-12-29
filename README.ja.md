@@ -261,9 +261,11 @@ go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
 
 ## テストと参考資料
 
-[関数 2,000 個の WAT ベンチマーク](internal/wat/benchmark_test.go)では、アセンブルが **5.04 ms**、テキスト出力が **3.30 ms** でした。Go 1.27.5、GOMAXPROCS=32 で各 4 回測定した中央値です。
+[関数 2,000 個の WAT ベンチマーク](internal/wat/benchmark_test.go)では、アセンブルが **4.91 ms**、テキスト出力が **3.29 ms** でした。Go 1.27.5、GOMAXPROCS=32 で各 100 回の平均時間を 9 回分集計した中央値です。
 
-[サイズ回帰テスト](tests/size_corpus/)の 13 プログラムの出力は合計 **30,781 バイト**です。[WebAssembly 公式テストスイート](tests/specification/README.md)から選んだ 155 ファイルの **54,099 コマンド**がすべて合格しました。再現には Node.js と指定のテストスイートが必要です。
+[サイズ回帰テスト](tests/size_corpus/)の 13 プログラムの出力は合計 **30,688 バイト**です。[WebAssembly 公式テストスイート](tests/specification/README.md)から選んだ 155 ファイルの **54,099 コマンド**がすべて合格しました。再現には Node.js と指定のテストスイートが必要です。
+
+[サンプルの検証](tests/quality/examples.mjs)では 43 ケースをそれぞれ 2 種類の入力サイズで実行し、出力された状態、描画要素数、出力バッファを比較します。保存状態に含まれない地形メッシュや光線が当たった三角形の ID も確認します。
 
 ```sh
 go test -count=1 ./...

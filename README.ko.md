@@ -261,9 +261,11 @@ go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
 
 ## 검증과 참고 자료
 
-[함수 2,000개 WAT 벤치](internal/wat/benchmark_test.go)에서 조립 **5.04 ms**, 텍스트 출력 **3.30 ms**를 기록했습니다. Go 1.27.5, GOMAXPROCS=32에서 각각 네 번 측정한 중앙값입니다.
+[함수 2,000개 WAT 벤치](internal/wat/benchmark_test.go)에서 조립 **4.91 ms**, 텍스트 출력 **3.29 ms**를 기록했습니다. Go 1.27.5, GOMAXPROCS=32에서 각각 100회씩 9번 측정한 평균 시간의 중앙값입니다.
 
-[크기 회귀 시험](tests/size_corpus/)의 프로그램 13개를 컴파일한 결과는 총 **30,781바이트**입니다. [WebAssembly 공식 시험 묶음](tests/specification/README.md)에서 선정한 155개 파일의 명령 **54,099건**이 모두 통과했습니다. 이 검사를 재현하려면 Node.js와 안내된 버전의 시험 묶음을 준비합니다.
+[크기 회귀 시험](tests/size_corpus/)의 프로그램 13개를 컴파일한 결과는 총 **30,688바이트**입니다. [WebAssembly 공식 시험 묶음](tests/specification/README.md)에서 선정한 155개 파일의 명령 **54,099건**이 모두 통과했습니다. 이 검사를 재현하려면 Node.js와 안내된 버전의 시험 묶음을 준비합니다.
+
+[예제 검증](tests/quality/examples.mjs)에서는 43개 작업을 각각 두 가지 입력 크기로 실행해 내보낸 상태, 그릴 요소 수, 출력 버퍼를 비교합니다. 저장한 상태에 없는 지형 메시와 광선이 맞힌 삼각형 ID도 확인합니다.
 
 ```sh
 go test -count=1 ./...

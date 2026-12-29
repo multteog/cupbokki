@@ -11,6 +11,7 @@ import { createConfiguration, resolveVariant } from '../../examples/engine/core/
 import { loadWasmModule } from '../../examples/engine/core/wasm_loader.js';
 import { measureGroup } from '../../examples/engine/status/benchmark.js';
 import { listBenchmarkNames, loadSceneDefinition, variantNamesOf } from '../../examples/tools/benchmark_runner.js';
+import { checkSceneOutputs } from './scene-outputs.mjs';
 
 const args = process.argv.slice(2);
 const smoke = args.includes('--smoke');
@@ -65,19 +66,9 @@ try {
           try {
             const times = measureGroup(engines, config, {...options, deltaSeconds: def.fixedDeltaSeconds ?? 1/60});
             const original = engines[order.indexOf('before')];
-            const state = original.exportState();
             for (const [i, key] of order.entries()) {
               const label = [name, variant, count, key].join('/');
-              assert.deepStrictEqual(engines[i].exportState(), state, label);
-              // The ray caster only exports camera and time for backend
-              // switching. Also compare the actual image and hit decisions.
-              if (name === 'example-raycasting-3d') {
-                for (const buffer of ['pixels', 'pixelTriangle', 'vertices']) {
-                  const expected = original.buffers[buffer];
-                  assert.ok(ArrayBuffer.isView(expected), buffer);
-                  assert.deepStrictEqual(engines[i].buffers[buffer], expected, label + '/' + buffer);
-                }
-              }
+              if (engines[i] !== original) checkSceneOutputs(name, original, engines[i], label);
               samples[key].push(times[i].median);
             }
           } finally {

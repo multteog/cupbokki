@@ -261,9 +261,11 @@ go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
 
 ## Checks and references
 
-The [2,000-function WAT benchmark](internal/wat/benchmark_test.go) took **5.04 ms** to assemble and **3.30 ms** to print (median of four runs, Go 1.27.5, GOMAXPROCS=32).
+The [2,000-function WAT benchmark](internal/wat/benchmark_test.go) took **4.91 ms** to assemble and **3.29 ms** to print (median of nine runs of 100 iterations each, Go 1.27.5, GOMAXPROCS=32).
 
-The [size corpus](tests/size_corpus/) produced **30,781 bytes** across 13 programs. The [pinned WebAssembly test suite](tests/specification/README.md) passed all **54,099 commands** in 155 scripts. Install Node.js and fetch the pinned suite to include those checks.
+The [size corpus](tests/size_corpus/) produced **30,688 bytes** across 13 programs. The [pinned WebAssembly test suite](tests/specification/README.md) passed all **54,099 commands** in 155 scripts. Install Node.js and fetch the pinned suite to include those checks.
+
+The [scene checks](tests/quality/examples.mjs) compare exported state, draw counts and output buffers for 43 workloads at two input sizes each. They include terrain meshes and ray hit IDs that are absent from the saved state.
 
 ```sh
 go test -count=1 ./...

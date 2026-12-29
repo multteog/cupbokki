@@ -261,9 +261,11 @@ go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
 
 ## 测试与参考资料
 
-[含 2,000 个函数的 WAT 基准测试](internal/wat/benchmark_test.go)中，汇编耗时 **5.04 ms**，输出文本耗时 **3.30 ms**。数据为 Go 1.27.5、GOMAXPROCS=32 环境下各测量 4 次的中位数。
+[含 2,000 个函数的 WAT 基准测试](internal/wat/benchmark_test.go)中，汇编耗时 **4.91 ms**，输出文本耗时 **3.29 ms**。数据为 Go 1.27.5、GOMAXPROCS=32 环境下每轮运行 100 次，取 9 轮平均耗时的中位数。
 
-[体积回归测试](tests/size_corpus/)中 13 个程序的编译产物共 **30,781 字节**。[WebAssembly 官方测试套件](tests/specification/README.md)中选取的 155 个文件共 **54,099 条命令**，全部通过。复现测试需要安装 Node.js 并获取指定版本的测试套件。
+[体积回归测试](tests/size_corpus/)中 13 个程序的编译产物共 **30,688 字节**。[WebAssembly 官方测试套件](tests/specification/README.md)中选取的 155 个文件共 **54,099 条命令**，全部通过。复现测试需要安装 Node.js 并获取指定版本的测试套件。
+
+[示例验证](tests/quality/examples.mjs)使用两种输入规模分别运行 43 项工作负载，比较导出的状态、绘制元素数量和输出缓冲区。检查范围包括未保存在状态中的地形网格和射线命中的三角形 ID。
 
 ```sh
 go test -count=1 ./...
