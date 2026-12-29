@@ -35,8 +35,10 @@ Each JSON line identifies the input, emitted function and byte offset in its pre
 | `short-loop`, `comparison`, `condition` | The loop header does not match the supported counter and less-than test. |
 | `store`, `back-edge`, `stride` | The loop lacks the expected contiguous store and unit increment followed by a branch to the header. |
 | `expression` | The body has unsupported operations, address forms, dependencies or runtime guards. |
+| `cost` | A constant bound gives too little work to justify a SIMD batch and its guards. |
+| `checked-limit`, `checked-range`, `checked-address` | The compiler could not establish a stable bound or recognize a checked address that follows the loop counter. |
 
-Checked accesses can prevent vectorization. Keep checks enabled when evaluating whether a deployment meets its latency target.
+In the current source build, `--safe --optimize 2` can vectorize unit-stride operations on pointers, fixed arrays and slices. Before entering the vector loop, the module checks nonzero bases and any declared lengths, along with memory bounds and overlap. If a guard fails, the original scalar loop retains the order of writes and traps. A zero-trip loop does not dereference its arguments. The scalar loop also processes remaining elements. Keep checks enabled when evaluating deployment latency.
 
 ## Compatibility and releases
 
@@ -55,7 +57,9 @@ After upload the workflow downloads each available macOS executable and checksum
 
 [CI](../.github/workflows/verify.yml) compares the current compiler with revision `1ba8651` built on the same runner. It alternates order, warms up three pairs and retains eleven pairs of timings in the performance artifact. It fails when both the median and at least eight paired measurements exceed the reference by over 30% for CLI compilation or 20% for Wasm execution. These thresholds flag large changes on shared runners. They are not application performance guarantees. The CLI samples include startup and validation, the Wasm samples each cover 1,000 calls over 65,536 elements. Inspect the samples before updating the baseline.
 
-The browser check runs all scene agreement tests and dedicated SIMD and checked-memory probes in headless Chromium, Firefox and WebKit. These are engine tests. They do not cover device-specific rendering or the full Safari application.
+CI also builds the previous compiler at `cf61139` and compares exported scene state with the current compiler at the first and last configured inputs. This check covers default, size-oriented, loop and checked loop builds. The [scene measurements](loop-benchmarks.md) use longer runs for timing.
+
+The browser check runs all scene agreement tests and dedicated SIMD, wrapping address and checked-memory probes in headless Chromium, Firefox and WebKit. These are engine tests. They do not cover device-specific rendering or the full Safari application.
 
 ```sh
 node tests/quality/compare.mjs /path/to/reference /path/to/current

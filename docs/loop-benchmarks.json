@@ -1,958 +1,2819 @@
 {
-  "baseline": "466cd4d",
-  "platform": "win32 x64",
-  "cpu": "AMD Ryzen AI Max+ 395",
-  "node": "26.12.1",
-  "warmup": 50,
-  "steps": 200,
-  "seed": 1,
-  "units": "Each pair is [before, level 2] in ms per step, median of 200 steps.",
-  "rows": [
+  "cpu": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S",
+  "node": "v26.12.1",
+  "platform": "win32",
+  "arch": "x64",
+  "warmup": 30,
+  "steps": 80,
+  "trials": 3,
+  "modules": [
     {
-      "name": "cloth-3d",
-      "variant": "default",
-      "count": 4096,
-      "beforeBytes": 9268,
-      "afterBytes": 9312,
-      "identical": false,
-      "values": [
-        [
-          0.2496,
-          0.251
-        ],
-        [
-          0.2489,
-          0.2501
-        ],
-        [
-          0.2485,
-          0.2483
-        ]
-      ]
+      "name": "example-cloth-3d",
+      "sizes": {
+        "before": {
+          "bytes": 9268,
+          "gzip": 4191,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 9124,
+          "gzip": 4201,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 9114,
+          "gzip": 4190,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 9312,
+          "gzip": 4235,
+          "vectorized": 0
+        },
+        "loops": {
+          "bytes": 9166,
+          "gzip": 4236,
+          "vectorized": 0
+        },
+        "safeBefore": {
+          "bytes": 14399,
+          "gzip": 4759,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 14027,
+          "gzip": 4748,
+          "vectorized": 0
+        }
+      }
     },
     {
-      "name": "compression",
+      "name": "example-compression",
+      "sizes": {
+        "before": {
+          "bytes": 1088,
+          "gzip": 569,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 1091,
+          "gzip": 571,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 1089,
+          "gzip": 576,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 1092,
+          "gzip": 580,
+          "vectorized": 0
+        },
+        "loops": {
+          "bytes": 1095,
+          "gzip": 581,
+          "vectorized": 0
+        },
+        "safeBefore": {
+          "bytes": 2008,
+          "gzip": 639,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 2003,
+          "gzip": 634,
+          "vectorized": 0
+        }
+      }
+    },
+    {
+      "name": "example-crowd-2d",
+      "sizes": {
+        "before": {
+          "bytes": 18865,
+          "gzip": 7481,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 17405,
+          "gzip": 7262,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 14426,
+          "gzip": 6887,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 19007,
+          "gzip": 7568,
+          "vectorized": 1
+        },
+        "loops": {
+          "bytes": 17533,
+          "gzip": 7343,
+          "vectorized": 1
+        },
+        "safeBefore": {
+          "bytes": 31041,
+          "gzip": 8514,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 29121,
+          "gzip": 8327,
+          "vectorized": 1
+        }
+      }
+    },
+    {
+      "name": "example-crowd-3d",
+      "sizes": {
+        "before": {
+          "bytes": 27349,
+          "gzip": 10604,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 25211,
+          "gzip": 10359,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 22650,
+          "gzip": 10098,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 27485,
+          "gzip": 10682,
+          "vectorized": 1
+        },
+        "loops": {
+          "bytes": 25335,
+          "gzip": 10445,
+          "vectorized": 1
+        },
+        "safeBefore": {
+          "bytes": 42193,
+          "gzip": 11999,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 39235,
+          "gzip": 11861,
+          "vectorized": 1
+        }
+      }
+    },
+    {
+      "name": "example-fft",
+      "sizes": {
+        "before": {
+          "bytes": 815,
+          "gzip": 483,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 811,
+          "gzip": 481,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 809,
+          "gzip": 485,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 815,
+          "gzip": 483,
+          "vectorized": 0
+        },
+        "loops": {
+          "bytes": 811,
+          "gzip": 481,
+          "vectorized": 0
+        },
+        "safeBefore": {
+          "bytes": 1310,
+          "gzip": 526,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 1306,
+          "gzip": 525,
+          "vectorized": 0
+        }
+      }
+    },
+    {
+      "name": "example-fluid-2d",
+      "sizes": {
+        "before": {
+          "bytes": 6981,
+          "gzip": 3326,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 6679,
+          "gzip": 3294,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 6633,
+          "gzip": 3272,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 6981,
+          "gzip": 3326,
+          "vectorized": 0
+        },
+        "loops": {
+          "bytes": 6679,
+          "gzip": 3294,
+          "vectorized": 0
+        },
+        "safeBefore": {
+          "bytes": 10995,
+          "gzip": 3742,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 10528,
+          "gzip": 3800,
+          "vectorized": 0
+        }
+      }
+    },
+    {
+      "name": "example-fractal",
+      "sizes": {
+        "before": {
+          "bytes": 1161,
+          "gzip": 744,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 1161,
+          "gzip": 746,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 1159,
+          "gzip": 749,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 1161,
+          "gzip": 744,
+          "vectorized": 0
+        },
+        "loops": {
+          "bytes": 1161,
+          "gzip": 746,
+          "vectorized": 0
+        },
+        "safeBefore": {
+          "bytes": 1588,
+          "gzip": 800,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 1562,
+          "gzip": 783,
+          "vectorized": 0
+        }
+      }
+    },
+    {
+      "name": "example-image",
+      "sizes": {
+        "before": {
+          "bytes": 1517,
+          "gzip": 767,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 1539,
+          "gzip": 771,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 1537,
+          "gzip": 776,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 1529,
+          "gzip": 777,
+          "vectorized": 0
+        },
+        "loops": {
+          "bytes": 1547,
+          "gzip": 779,
+          "vectorized": 0
+        },
+        "safeBefore": {
+          "bytes": 2357,
+          "gzip": 876,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 2347,
+          "gzip": 874,
+          "vectorized": 0
+        }
+      }
+    },
+    {
+      "name": "example-neural",
+      "sizes": {
+        "before": {
+          "bytes": 1381,
+          "gzip": 715,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 1385,
+          "gzip": 704,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 1383,
+          "gzip": 708,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 1391,
+          "gzip": 727,
+          "vectorized": 0
+        },
+        "loops": {
+          "bytes": 1393,
+          "gzip": 715,
+          "vectorized": 0
+        },
+        "safeBefore": {
+          "bytes": 2599,
+          "gzip": 812,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 2550,
+          "gzip": 802,
+          "vectorized": 0
+        }
+      }
+    },
+    {
+      "name": "example-pathfinding-2d",
+      "sizes": {
+        "before": {
+          "bytes": 19300,
+          "gzip": 8090,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 17958,
+          "gzip": 7688,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 17568,
+          "gzip": 7582,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 19342,
+          "gzip": 8129,
+          "vectorized": 0
+        },
+        "loops": {
+          "bytes": 17998,
+          "gzip": 7731,
+          "vectorized": 0
+        },
+        "safeBefore": {
+          "bytes": 37696,
+          "gzip": 10058,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 36461,
+          "gzip": 9736,
+          "vectorized": 0
+        }
+      }
+    },
+    {
+      "name": "example-pathfinding-3d",
+      "sizes": {
+        "before": {
+          "bytes": 10414,
+          "gzip": 4905,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 9114,
+          "gzip": 4529,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 8820,
+          "gzip": 4431,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 10444,
+          "gzip": 4936,
+          "vectorized": 0
+        },
+        "loops": {
+          "bytes": 9142,
+          "gzip": 4564,
+          "vectorized": 0
+        },
+        "safeBefore": {
+          "bytes": 19899,
+          "gzip": 5819,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 18883,
+          "gzip": 5620,
+          "vectorized": 0
+        }
+      }
+    },
+    {
+      "name": "example-pathtracing",
+      "sizes": {
+        "before": {
+          "bytes": 3298,
+          "gzip": 1637,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 3290,
+          "gzip": 1637,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 3100,
+          "gzip": 1649,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 3302,
+          "gzip": 1640,
+          "vectorized": 0
+        },
+        "loops": {
+          "bytes": 3294,
+          "gzip": 1642,
+          "vectorized": 0
+        },
+        "safeBefore": {
+          "bytes": 5238,
+          "gzip": 1757,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 5232,
+          "gzip": 1762,
+          "vectorized": 0
+        }
+      }
+    },
+    {
+      "name": "example-physics-2d",
+      "sizes": {
+        "before": {
+          "bytes": 16122,
+          "gzip": 7376,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 15271,
+          "gzip": 7225,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 15073,
+          "gzip": 7221,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 16148,
+          "gzip": 7401,
+          "vectorized": 0
+        },
+        "loops": {
+          "bytes": 15295,
+          "gzip": 7259,
+          "vectorized": 0
+        },
+        "safeBefore": {
+          "bytes": 32892,
+          "gzip": 8800,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 31351,
+          "gzip": 8609,
+          "vectorized": 0
+        }
+      }
+    },
+    {
+      "name": "example-physics-3d",
+      "sizes": {
+        "before": {
+          "bytes": 21755,
+          "gzip": 8869,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 21004,
+          "gzip": 8785,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 20868,
+          "gzip": 8769,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 21865,
+          "gzip": 8964,
+          "vectorized": 0
+        },
+        "loops": {
+          "bytes": 21108,
+          "gzip": 8888,
+          "vectorized": 0
+        },
+        "safeBefore": {
+          "bytes": 53620,
+          "gzip": 10829,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 51480,
+          "gzip": 10709,
+          "vectorized": 0
+        }
+      }
+    },
+    {
+      "name": "example-rasterizer",
+      "sizes": {
+        "before": {
+          "bytes": 2644,
+          "gzip": 1311,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 2770,
+          "gzip": 1315,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 2768,
+          "gzip": 1320,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 2656,
+          "gzip": 1323,
+          "vectorized": 0
+        },
+        "loops": {
+          "bytes": 2782,
+          "gzip": 1329,
+          "vectorized": 0
+        },
+        "safeBefore": {
+          "bytes": 6064,
+          "gzip": 1455,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 5983,
+          "gzip": 1449,
+          "vectorized": 0
+        }
+      }
+    },
+    {
+      "name": "example-raycasting-2d",
+      "sizes": {
+        "before": {
+          "bytes": 9902,
+          "gzip": 4583,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 9515,
+          "gzip": 4556,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 9186,
+          "gzip": 4454,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 9944,
+          "gzip": 4633,
+          "vectorized": 0
+        },
+        "loops": {
+          "bytes": 9555,
+          "gzip": 4597,
+          "vectorized": 0
+        },
+        "safeBefore": {
+          "bytes": 17464,
+          "gzip": 5392,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 16531,
+          "gzip": 5303,
+          "vectorized": 0
+        }
+      }
+    },
+    {
+      "name": "example-raycasting-3d",
+      "sizes": {
+        "before": {
+          "bytes": 10826,
+          "gzip": 5295,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 10854,
+          "gzip": 5341,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 10803,
+          "gzip": 5354,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 10904,
+          "gzip": 5366,
+          "vectorized": 0
+        },
+        "loops": {
+          "bytes": 10930,
+          "gzip": 5417,
+          "vectorized": 0
+        },
+        "safeBefore": {
+          "bytes": 19052,
+          "gzip": 6077,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 18698,
+          "gzip": 6122,
+          "vectorized": 0
+        }
+      }
+    },
+    {
+      "name": "example-raytracing",
+      "sizes": {
+        "before": {
+          "bytes": 3298,
+          "gzip": 1637,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 3290,
+          "gzip": 1637,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 3100,
+          "gzip": 1649,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 3302,
+          "gzip": 1640,
+          "vectorized": 0
+        },
+        "loops": {
+          "bytes": 3294,
+          "gzip": 1642,
+          "vectorized": 0
+        },
+        "safeBefore": {
+          "bytes": 5238,
+          "gzip": 1757,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 5232,
+          "gzip": 1762,
+          "vectorized": 0
+        }
+      }
+    },
+    {
+      "name": "example-reaction",
+      "sizes": {
+        "before": {
+          "bytes": 797,
+          "gzip": 509,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 804,
+          "gzip": 514,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 802,
+          "gzip": 517,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 819,
+          "gzip": 530,
+          "vectorized": 0
+        },
+        "loops": {
+          "bytes": 824,
+          "gzip": 531,
+          "vectorized": 0
+        },
+        "safeBefore": {
+          "bytes": 1325,
+          "gzip": 568,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 1321,
+          "gzip": 569,
+          "vectorized": 0
+        }
+      }
+    },
+    {
+      "name": "example-smoke",
+      "sizes": {
+        "before": {
+          "bytes": 1941,
+          "gzip": 921,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 1948,
+          "gzip": 924,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 1946,
+          "gzip": 929,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 2037,
+          "gzip": 1005,
+          "vectorized": 0
+        },
+        "loops": {
+          "bytes": 2024,
+          "gzip": 993,
+          "vectorized": 0
+        },
+        "safeBefore": {
+          "bytes": 4019,
+          "gzip": 1087,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 3924,
+          "gzip": 1071,
+          "vectorized": 0
+        }
+      }
+    },
+    {
+      "name": "example-sorting",
+      "sizes": {
+        "before": {
+          "bytes": 948,
+          "gzip": 519,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 949,
+          "gzip": 520,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 947,
+          "gzip": 523,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 948,
+          "gzip": 519,
+          "vectorized": 0
+        },
+        "loops": {
+          "bytes": 949,
+          "gzip": 520,
+          "vectorized": 0
+        },
+        "safeBefore": {
+          "bytes": 1562,
+          "gzip": 572,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 1558,
+          "gzip": 569,
+          "vectorized": 0
+        }
+      }
+    },
+    {
+      "name": "example-template",
+      "sizes": {
+        "before": {
+          "bytes": 1600,
+          "gzip": 786,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 1414,
+          "gzip": 770,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 1408,
+          "gzip": 772,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 1600,
+          "gzip": 786,
+          "vectorized": 0
+        },
+        "loops": {
+          "bytes": 1414,
+          "gzip": 770,
+          "vectorized": 0
+        },
+        "safeBefore": {
+          "bytes": 2064,
+          "gzip": 861,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 1804,
+          "gzip": 839,
+          "vectorized": 0
+        }
+      }
+    },
+    {
+      "name": "example-template-3d",
+      "sizes": {
+        "before": {
+          "bytes": 2448,
+          "gzip": 1226,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 2433,
+          "gzip": 1261,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 2206,
+          "gzip": 1254,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 2452,
+          "gzip": 1228,
+          "vectorized": 0
+        },
+        "loops": {
+          "bytes": 2437,
+          "gzip": 1263,
+          "vectorized": 0
+        },
+        "safeBefore": {
+          "bytes": 5995,
+          "gzip": 1448,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 5317,
+          "gzip": 1440,
+          "vectorized": 0
+        }
+      }
+    },
+    {
+      "name": "example-terrain-3d",
+      "sizes": {
+        "before": {
+          "bytes": 6020,
+          "gzip": 2817,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 5933,
+          "gzip": 2777,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 5477,
+          "gzip": 2741,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 6086,
+          "gzip": 2847,
+          "vectorized": 1
+        },
+        "loops": {
+          "bytes": 5999,
+          "gzip": 2810,
+          "vectorized": 1
+        },
+        "safeBefore": {
+          "bytes": 7461,
+          "gzip": 2993,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 7346,
+          "gzip": 3010,
+          "vectorized": 1
+        }
+      }
+    },
+    {
+      "name": "example-voxels",
+      "sizes": {
+        "before": {
+          "bytes": 1191,
+          "gzip": 619,
+          "vectorized": 0
+        },
+        "after": {
+          "bytes": 1189,
+          "gzip": 623,
+          "vectorized": 0
+        },
+        "shrink": {
+          "bytes": 1187,
+          "gzip": 625,
+          "vectorized": 0
+        },
+        "loopsBefore": {
+          "bytes": 1191,
+          "gzip": 619,
+          "vectorized": 0
+        },
+        "loops": {
+          "bytes": 1189,
+          "gzip": 623,
+          "vectorized": 0
+        },
+        "safeBefore": {
+          "bytes": 1780,
+          "gzip": 682,
+          "vectorized": 0
+        },
+        "safe": {
+          "bytes": 1770,
+          "gzip": 678,
+          "vectorized": 0
+        }
+      }
+    }
+  ],
+  "timings": [
+    {
+      "name": "example-cloth-3d",
+      "variant": "default",
+      "count": 4096,
+      "samples": {
+        "before": [
+          0.26874999999998295,
+          0.2682500000000232,
+          0.2654499999999871
+        ],
+        "after": [
+          0.27110000000004675,
+          0.27139999999997144,
+          0.26820000000003574
+        ],
+        "shrink": [
+          0.2727000000000146,
+          0.27129999999999654,
+          0.2700000000000955
+        ],
+        "loopsBefore": [
+          0.2683499999999981,
+          0.268100000000004,
+          0.2658999999999878
+        ],
+        "loops": [
+          0.2731499999999869,
+          0.2703999999999951,
+          0.26814999999999145
+        ],
+        "safeBefore": [
+          0.29155000000000086,
+          0.29029999999994516,
+          0.2876499999999851
+        ],
+        "safe": [
+          0.2908499999999776,
+          0.2917499999999791,
+          0.28674999999998363
+        ]
+      }
+    },
+    {
+      "name": "example-compression",
       "variant": "rle",
       "count": 16384,
-      "beforeBytes": 1088,
-      "afterBytes": 1092,
-      "identical": false,
-      "values": [
-        [
-          0.0113,
-          0.0113
+      "samples": {
+        "before": [
+          0.011700000000018917,
+          0.011799999999993815,
+          0.011899999999968713
         ],
-        [
-          0.0114,
-          0.0113
+        "after": [
+          0.011700000000018917,
+          0.011799999999993815,
+          0.011799999999993815
         ],
-        [
-          0.0113,
-          0.0113
+        "shrink": [
+          0.011700000000018917,
+          0.011799999999993815,
+          0.011799999999993815
+        ],
+        "loopsBefore": [
+          0.01160000000004402,
+          0.011700000000018917,
+          0.011700000000018917
+        ],
+        "loops": [
+          0.01160000000004402,
+          0.011700000000018917,
+          0.011700000000018917
+        ],
+        "safeBefore": [
+          0.013599999999996726,
+          0.013599999999996726,
+          0.013699999999971624
+        ],
+        "safe": [
+          0.013599999999996726,
+          0.013599999999996726,
+          0.013699999999971624
         ]
-      ]
+      }
     },
     {
-      "name": "compression",
+      "name": "example-compression",
       "variant": "lz",
       "count": 16384,
-      "beforeBytes": 1088,
-      "afterBytes": 1092,
-      "identical": false,
-      "values": [
-        [
-          0.0333,
-          0.0333
+      "samples": {
+        "before": [
+          0.03440000000000509,
+          0.034300000000030195,
+          0.034300000000030195
         ],
-        [
-          0.0334,
-          0.0333
+        "after": [
+          0.03440000000000509,
+          0.034300000000030195,
+          0.034300000000030195
         ],
-        [
-          0.0331,
-          0.0331
+        "shrink": [
+          0.03440000000000509,
+          0.034300000000030195,
+          0.034300000000030195
+        ],
+        "loopsBefore": [
+          0.03429999999980282,
+          0.0341000000000804,
+          0.0341000000000804
+        ],
+        "loops": [
+          0.0342000000000553,
+          0.0341000000000804,
+          0.034300000000030195
+        ],
+        "safeBefore": [
+          0.04009999999993852,
+          0.03989999999998872,
+          0.03999999999996362
+        ],
+        "safe": [
+          0.04010000000016589,
+          0.03999999999996362,
+          0.040000000000190994
         ]
-      ]
+      }
     },
     {
-      "name": "crowd-2d",
+      "name": "example-crowd-2d",
       "variant": "crossing-4",
       "count": 5000,
-      "beforeBytes": 18865,
-      "afterBytes": 19007,
-      "identical": false,
-      "values": [
-        [
-          1.22625,
-          1.22355
+      "samples": {
+        "before": [
+          1.340599999999995,
+          1.563649999999825,
+          1.4987499999997453
         ],
-        [
-          1.22365,
-          1.22615
+        "after": [
+          1.2920500000000175,
+          1.5092000000001917,
+          1.3990999999996347
         ],
-        [
-          1.22265,
-          1.2224
+        "shrink": [
+          1.3612000000000535,
+          1.354399999999714,
+          1.5516499999998814
+        ],
+        "loopsBefore": [
+          1.3191500000002634,
+          1.3548499999997148,
+          1.528849999999693
+        ],
+        "loops": [
+          1.3507999999999356,
+          1.4975000000001728,
+          1.666150000000016
+        ],
+        "safeBefore": [
+          1.5779499999998734,
+          1.4787500000002183,
+          1.8569999999995161
+        ],
+        "safe": [
+          1.5204000000001088,
+          1.581250000000182,
+          1.651550000000043
         ]
-      ]
+      }
     },
     {
-      "name": "crowd-2d",
+      "name": "example-crowd-2d",
       "variant": "crossing-2",
       "count": 5000,
-      "beforeBytes": 18865,
-      "afterBytes": 19007,
-      "identical": false,
-      "values": [
-        [
-          1.30185,
-          1.3045
+      "samples": {
+        "before": [
+          1.6280500000002576,
+          1.3767000000002554,
+          1.378099999999904
         ],
-        [
-          1.31765,
-          1.31125
+        "after": [
+          1.567149999999856,
+          1.359150000000227,
+          1.410200000000259
         ],
-        [
-          1.29065,
-          1.29365
+        "shrink": [
+          1.620350000000144,
+          1.4084000000002561,
+          1.4668999999985317
+        ],
+        "loopsBefore": [
+          1.6259000000000015,
+          1.371400000000449,
+          1.3623499999994237
+        ],
+        "loops": [
+          1.5961499999998523,
+          1.4069500000000517,
+          1.401150000000598
+        ],
+        "safeBefore": [
+          1.8180999999999585,
+          1.5891999999998916,
+          1.5848500000001877
+        ],
+        "safe": [
+          1.7937999999999192,
+          1.5595000000002983,
+          1.5940499999996973
         ]
-      ]
+      }
     },
     {
-      "name": "crowd-2d",
+      "name": "example-crowd-2d",
       "variant": "circle-swap",
       "count": 5000,
-      "beforeBytes": 18865,
-      "afterBytes": 19007,
-      "identical": false,
-      "values": [
-        [
-          1.2865,
-          1.2848
+      "samples": {
+        "before": [
+          1.3028499999991254,
+          1.2930999999998676,
+          1.3173999999999069
         ],
-        [
-          1.2903,
-          1.29195
+        "after": [
+          1.3117000000002008,
+          1.303649999999834,
+          1.3086000000002969
         ],
-        [
-          1.28695,
-          1.28575
+        "shrink": [
+          1.3536499999991065,
+          1.367750000000342,
+          1.3614000000006854
+        ],
+        "loopsBefore": [
+          1.3022500000006403,
+          1.312900000000809,
+          1.3101999999998952
+        ],
+        "loops": [
+          1.3295000000007349,
+          1.3372500000004948,
+          1.349699999999757
+        ],
+        "safeBefore": [
+          1.50840000000062,
+          1.5254000000004453,
+          1.5300999999999476
+        ],
+        "safe": [
+          1.487199999999575,
+          1.4822999999996682,
+          1.4961499999999432
         ]
-      ]
+      }
     },
     {
-      "name": "crowd-2d",
+      "name": "example-crowd-2d",
       "variant": "evacuation",
       "count": 5000,
-      "beforeBytes": 18865,
-      "afterBytes": 19007,
-      "identical": false,
-      "values": [
-        [
-          1.14695,
-          1.1502
+      "samples": {
+        "before": [
+          1.029250000000502,
+          1.0443000000004758,
+          1.0123499999999694
         ],
-        [
-          1.14905,
-          1.14905
+        "after": [
+          1.0212500000006912,
+          1.021349999999984,
+          1.01404999999977
         ],
-        [
-          1.16615,
-          1.1655
+        "shrink": [
+          1.034099999999853,
+          1.0494499999995242,
+          1.0242499999994834
+        ],
+        "loopsBefore": [
+          1.0308500000001004,
+          1.0502500000002328,
+          1.0085999999992055
+        ],
+        "loops": [
+          1.0679000000000087,
+          1.0923499999998967,
+          1.0265500000004977
+        ],
+        "safeBefore": [
+          1.205149999999776,
+          1.2183999999997468,
+          1.1803000000008979
+        ],
+        "safe": [
+          1.1754999999993743,
+          1.1718000000000757,
+          1.173649999999725
         ]
-      ]
+      }
     },
     {
-      "name": "crowd-2d",
+      "name": "example-crowd-2d",
       "variant": "flocking",
       "count": 5000,
-      "beforeBytes": 18865,
-      "afterBytes": 19007,
-      "identical": false,
-      "values": [
-        [
-          0.3212,
-          0.32135
+      "samples": {
+        "before": [
+          0.33664999999928114,
+          0.33765000000039436,
+          0.34090000000105647
         ],
-        [
-          0.323,
-          0.3226
+        "after": [
+          0.33845000000019354,
+          0.3382000000001426,
+          0.3423499999998967
         ],
-        [
-          0.3221,
-          0.32185
+        "shrink": [
+          0.3860999999997148,
+          0.3827000000001135,
+          0.38329999999950815
+        ],
+        "loopsBefore": [
+          0.33910000000014406,
+          0.33690000000024156,
+          0.3393999999998414
+        ],
+        "loops": [
+          0.33805000000029395,
+          0.33730000000105065,
+          0.3414999999995416
+        ],
+        "safeBefore": [
+          0.35865000000012515,
+          0.35894999999982247,
+          0.36710000000039145
+        ],
+        "safe": [
+          0.35905000000093423,
+          0.3577500000010332,
+          0.3621499999999287
         ]
-      ]
+      }
     },
     {
-      "name": "crowd-3d",
+      "name": "example-crowd-3d",
       "variant": "flock",
       "count": 4000,
-      "beforeBytes": 27349,
-      "afterBytes": 27485,
-      "identical": false,
-      "values": [
-        [
-          0.4085,
-          0.40765
+      "samples": {
+        "before": [
+          0.428700000002209,
+          0.433549999997922,
+          0.45469999999841093
         ],
-        [
-          0.4081,
-          0.4076
+        "after": [
+          0.4330499999987296,
+          0.43655000000035216,
+          0.46344999999928405
         ],
-        [
-          0.4068,
-          0.4063
+        "shrink": [
+          0.43209999999999127,
+          0.4344999999993888,
+          0.44865000000027067
+        ],
+        "loopsBefore": [
+          0.4301999999988766,
+          0.43254999999953725,
+          0.4474000000009255
+        ],
+        "loops": [
+          0.43405000000166183,
+          0.43540000000029977,
+          0.4650500000025204
+        ],
+        "safeBefore": [
+          0.44765000000006694,
+          0.44464999999945576,
+          0.48990000000048894
+        ],
+        "safe": [
+          0.4470499999988533,
+          0.4543499999999767,
+          0.47885000000133005
         ]
-      ]
+      }
     },
     {
-      "name": "crowd-3d",
+      "name": "example-crowd-3d",
       "variant": "terrain",
       "count": 4000,
-      "beforeBytes": 27349,
-      "afterBytes": 27485,
-      "identical": false,
-      "values": [
-        [
-          1.61875,
-          1.62075
+      "samples": {
+        "before": [
+          1.612649999999121,
+          1.5895999999993364,
+          1.9578000000001339
         ],
-        [
-          1.6064,
-          1.6046
+        "after": [
+          1.6156000000009954,
+          1.582300000000032,
+          1.942349999999351
         ],
-        [
-          1.61785,
-          1.60945
+        "shrink": [
+          1.6155500000004395,
+          1.582350000000588,
+          2.004400000001624
+        ],
+        "loopsBefore": [
+          1.621900000001915,
+          1.5994000000009692,
+          1.9452999999994063
+        ],
+        "loops": [
+          1.6185999999997875,
+          1.602999999999156,
+          2.0010999999994965
+        ],
+        "safeBefore": [
+          1.836700000001656,
+          1.808050000001458,
+          2.331900000001042
+        ],
+        "safe": [
+          1.7947000000021944,
+          1.7652999999991152,
+          2.2656499999975495
         ]
-      ]
+      }
     },
     {
-      "name": "fft",
+      "name": "example-fft",
       "variant": "default",
       "count": 2048,
-      "beforeBytes": 815,
-      "afterBytes": 815,
-      "identical": true,
-      "values": [
-        [
-          0.0229,
-          0.0229
+      "samples": {
+        "before": [
+          0.03794999999990978,
+          0.027099999999336433,
+          0.027300000001559965
         ],
-        [
-          0.0228,
-          0.0228
+        "after": [
+          0.04260000000067521,
+          0.026099999999132706,
+          0.026400000000649015
         ],
-        [
-          0.0229,
-          0.023
+        "shrink": [
+          0.0342000000000553,
+          0.026949999999487773,
+          0.02779999999984284
+        ],
+        "loopsBefore": [
+          0.02930000000014843,
+          0.027099999999336433,
+          0.02690000000075088
+        ],
+        "loops": [
+          0.027699999998731073,
+          0.041800000002695015,
+          0.026499999999941792
+        ],
+        "safeBefore": [
+          0.028900000001158332,
+          0.05320000000028813,
+          0.028599999997823033
+        ],
+        "safe": [
+          0.03065000000060536,
+          0.05400000000008731,
+          0.028800000000046566
         ]
-      ]
+      }
     },
     {
-      "name": "fluid-2d",
+      "name": "example-fluid-2d",
       "variant": "default",
       "count": 4000,
-      "beforeBytes": 6981,
-      "afterBytes": 6981,
-      "identical": true,
-      "values": [
-        [
-          1.11345,
-          1.11485
+      "samples": {
+        "before": [
+          1.4043500000025233,
+          1.0806499999998778,
+          1.0679999999993015
         ],
-        [
-          1.22205,
-          1.21135
+        "after": [
+          1.5254000000004453,
+          1.0787000000000262,
+          1.0723500000003696
         ],
-        [
-          0.99565,
-          0.9963
+        "shrink": [
+          1.5627499999991414,
+          1.0737000000008265,
+          1.0688999999983935
+        ],
+        "loopsBefore": [
+          1.5692999999992026,
+          1.0688000000009197,
+          1.0671999999995023
+        ],
+        "loops": [
+          1.4585500000011962,
+          1.0703499999999622,
+          1.0619999999998981
+        ],
+        "safeBefore": [
+          1.5693499999997584,
+          1.111399999999776,
+          1.1059500000010303
+        ],
+        "safe": [
+          1.6177500000012515,
+          1.1119999999991705,
+          1.1224999999994907
         ]
-      ]
+      }
     },
     {
-      "name": "fractal",
+      "name": "example-fractal",
       "variant": "default",
       "count": 14400,
-      "beforeBytes": 1161,
-      "afterBytes": 1161,
-      "identical": true,
-      "values": [
-        [
-          0.1334,
-          0.1367
+      "samples": {
+        "before": [
+          0.13324999999895226,
+          0.13290000000051805,
+          0.13139999999839347
         ],
-        [
-          0.14365,
-          0.1428
+        "after": [
+          0.13300000000162981,
+          0.1334999999999127,
+          0.13194999999905122
         ],
-        [
-          0.1239,
-          0.1239
+        "shrink": [
+          0.13314999999965949,
+          0.1345499999988533,
+          0.13104999999995925
+        ],
+        "loopsBefore": [
+          0.13330000000132713,
+          0.13544999999794527,
+          0.13065000000096916
+        ],
+        "loops": [
+          0.1334999999999127,
+          0.13389999999890279,
+          0.13115000000107102
+        ],
+        "safeBefore": [
+          0.13500000000203727,
+          0.13479999999981374,
+          0.1334999999980937
+        ],
+        "safe": [
+          0.13540000000102737,
+          0.13439999999900465,
+          0.1323499999998603
         ]
-      ]
+      }
     },
     {
-      "name": "image",
+      "name": "example-image",
       "variant": "scalar",
       "count": 921600,
-      "beforeBytes": 1517,
-      "afterBytes": 1529,
-      "identical": false,
-      "values": [
-        [
-          9.3829,
-          9.38075
+      "samples": {
+        "before": [
+          8.434199999999691,
+          14.542499999999563,
+          8.936099999998987
         ],
-        [
-          9.8007,
-          9.7612
+        "after": [
+          8.541900000001988,
+          15.655249999999796,
+          8.953150000001187
         ],
-        [
-          7.9929,
-          7.9919
+        "shrink": [
+          8.596750000000611,
+          13.239949999999226,
+          9.043649999999616
+        ],
+        "loopsBefore": [
+          8.507499999999709,
+          16.232800000005227,
+          8.830549999998766
+        ],
+        "loops": [
+          8.587799999999334,
+          17.752300000000105,
+          9.622599999998783
+        ],
+        "safeBefore": [
+          10.423800000000483,
+          21.34334999999919,
+          10.7654999999977
+        ],
+        "safe": [
+          10.483650000000125,
+          18.018550000000687,
+          10.901450000001205
         ]
-      ]
+      }
     },
     {
-      "name": "image",
+      "name": "example-image",
       "variant": "simd",
       "count": 921600,
-      "beforeBytes": 1517,
-      "afterBytes": 1529,
-      "identical": false,
-      "values": [
-        [
-          2.74925,
-          2.73955
+      "samples": {
+        "before": [
+          2.404950000000099,
+          2.4170999999987544,
+          2.3999500000027183
         ],
-        [
-          2.42105,
-          2.43085
+        "after": [
+          2.3968500000009954,
+          2.379799999998795,
+          2.4200499999969907
         ],
-        [
-          2.19945,
-          2.19265
+        "shrink": [
+          2.3973000000005413,
+          2.3755500000042957,
+          2.4491000000016356
+        ],
+        "loopsBefore": [
+          2.398300000000745,
+          2.4033500000005006,
+          2.4404499999982363
+        ],
+        "loops": [
+          2.4033500000041386,
+          2.41055000000415,
+          2.387249999999767
+        ],
+        "safeBefore": [
+          2.9602500000000873,
+          2.9909999999981665,
+          2.9314500000036787
+        ],
+        "safe": [
+          2.9332499999982247,
+          2.9351499999975204,
+          2.928649999998015
         ]
-      ]
+      }
     },
     {
-      "name": "neural",
+      "name": "example-neural",
       "variant": "default",
       "count": 128,
-      "beforeBytes": 1381,
-      "afterBytes": 1391,
-      "identical": false,
-      "values": [
-        [
-          0.0125,
-          0.00955
+      "samples": {
+        "before": [
+          0.00939999999536667,
+          0.009299999997892883,
+          0.008999999998195563
         ],
-        [
-          0.0084,
-          0.0084
+        "after": [
+          0.009400000002642628,
+          0.00930000000516884,
+          0.009050000000570435
         ],
-        [
-          0.0083,
-          0.0083
+        "shrink": [
+          0.00939999999536667,
+          0.00930000000516884,
+          0.00900000000547152
+        ],
+        "loopsBefore": [
+          0.00930000000516884,
+          0.00930000000516884,
+          0.00900000000547152
+        ],
+        "loops": [
+          0.00939999999536667,
+          0.00939999999536667,
+          0.00900000000547152
+        ],
+        "safeBefore": [
+          0.0102000000042608,
+          0.010199999996984843,
+          0.009799999999813735
+        ],
+        "safe": [
+          0.010300000001734588,
+          0.010300000001734588,
+          0.00999999999476131
         ]
-      ]
+      }
     },
     {
-      "name": "pathfinding-2d",
+      "name": "example-pathfinding-2d",
       "variant": "grid",
       "count": 16,
-      "beforeBytes": 19300,
-      "afterBytes": 19342,
-      "identical": false,
-      "values": [
-        [
-          6.48105,
-          6.22565
+      "samples": {
+        "before": [
+          5.704499999999825,
+          5.575199999999313,
+          5.559849999997823
         ],
-        [
-          5.5969,
-          5.6332
+        "after": [
+          5.881999999997788,
+          5.618750000001455,
+          5.717550000001211
         ],
-        [
-          5.3506,
-          5.39115
+        "shrink": [
+          5.835549999999785,
+          5.605500000005122,
+          5.683949999998731
+        ],
+        "loopsBefore": [
+          5.879349999999249,
+          5.520999999993364,
+          5.549749999998312
+        ],
+        "loops": [
+          6.074199999999109,
+          5.619650000000547,
+          5.700899999996182
+        ],
+        "safeBefore": [
+          6.293700000001991,
+          5.862400000005437,
+          5.922900000005029
+        ],
+        "safe": [
+          6.0723999999972875,
+          5.855799999997544,
+          5.939699999995355
         ]
-      ]
+      }
     },
     {
-      "name": "pathfinding-2d",
+      "name": "example-pathfinding-2d",
       "variant": "jump",
       "count": 64,
-      "beforeBytes": 19300,
-      "afterBytes": 19342,
-      "identical": false,
-      "values": [
-        [
-          10.5823,
-          10.3747
+      "samples": {
+        "before": [
+          10.796549999999115,
+          9.66250000000582,
+          9.180099999997765
         ],
-        [
-          8.44285,
-          8.4485
+        "after": [
+          10.881799999995565,
+          9.549650000000838,
+          9.30520000000979
         ],
-        [
-          8.2762,
-          8.2255
+        "shrink": [
+          11.090250000001106,
+          9.921350000004168,
+          9.590499999998428
+        ],
+        "loopsBefore": [
+          10.798999999999069,
+          9.529049999997369,
+          9.232850000000326
+        ],
+        "loops": [
+          10.93865000000369,
+          9.976799999996729,
+          9.418050000000221
+        ],
+        "safeBefore": [
+          11.34889999999723,
+          10.99544999999489,
+          10.153299999998126
+        ],
+        "safe": [
+          11.580150000001595,
+          10.55554999999731,
+          10.269749999999476
         ]
-      ]
+      }
     },
     {
-      "name": "pathfinding-2d",
+      "name": "example-pathfinding-2d",
       "variant": "mesh",
       "count": 256,
-      "beforeBytes": 19300,
-      "afterBytes": 19342,
-      "identical": false,
-      "values": [
-        [
-          5.21315,
-          5.2356
+      "samples": {
+        "before": [
+          5.329100000002654,
+          5.338550000000396,
+          5.410250000000815
         ],
-        [
-          5.13885,
-          5.12805
+        "after": [
+          5.5,
+          5.47215000000142,
+          5.476149999994959
         ],
-        [
-          5.02035,
-          5.01585
+        "shrink": [
+          5.383750000008149,
+          5.375299999999697,
+          5.389849999999569
+        ],
+        "loopsBefore": [
+          5.320799999994051,
+          5.404300000001967,
+          5.334649999997055
+        ],
+        "loops": [
+          5.498349999994389,
+          5.524700000001758,
+          5.458499999993364
+        ],
+        "safeBefore": [
+          5.705199999996694,
+          5.705499999996391,
+          5.683100000002014
+        ],
+        "safe": [
+          5.6256500000017695,
+          5.572000000000116,
+          5.634200000000419
         ]
-      ]
+      }
     },
     {
-      "name": "pathfinding-3d",
+      "name": "example-pathfinding-3d",
       "variant": "default",
       "count": 256,
-      "beforeBytes": 10414,
-      "afterBytes": 10444,
-      "identical": false,
-      "values": [
-        [
-          1.8127,
-          1.8054
+      "samples": {
+        "before": [
+          1.9274499999955879,
+          1.9310499999992317,
+          1.9350500000000466
         ],
-        [
-          1.79695,
-          1.78245
+        "after": [
+          1.947600000006787,
+          1.9516999999977998,
+          1.9418000000005122
         ],
-        [
-          1.76,
-          1.7527
+        "shrink": [
+          1.9056500000006054,
+          1.9021999999968102,
+          1.8931999999986147
+        ],
+        "loopsBefore": [
+          1.9371500000052038,
+          1.9210000000020955,
+          1.9207000000023982
+        ],
+        "loops": [
+          1.9560500000079628,
+          1.9411499999987427,
+          1.9338999999963562
+        ],
+        "safeBefore": [
+          2.0301999999937834,
+          2.0129499999966356,
+          2.0182500000009895
+        ],
+        "safe": [
+          1.996950000000652,
+          1.9734499999976833,
+          1.977950000000419
         ]
-      ]
+      }
     },
     {
-      "name": "pathtracing",
+      "name": "example-pathtracing",
       "variant": "default",
       "count": 9216,
-      "beforeBytes": 3298,
-      "afterBytes": 3302,
-      "identical": false,
-      "values": [
-        [
-          0.8887,
-          0.887
+      "samples": {
+        "before": [
+          0.8781500000040978,
+          0.8769499999980326,
+          0.8785500000012689
         ],
-        [
-          0.90155,
-          0.90555
+        "after": [
+          0.8779500000018743,
+          0.8761999999987893,
+          0.8787000000011176
         ],
-        [
-          0.86945,
-          0.8715
+        "shrink": [
+          0.8782500000015716,
+          0.8752499999973224,
+          0.8779999999896972
+        ],
+        "loopsBefore": [
+          0.8775999999998021,
+          0.8769000000029337,
+          0.8767999999981839
+        ],
+        "loops": [
+          0.8775499999974272,
+          0.8761500000036904,
+          0.8755500000042957
+        ],
+        "safeBefore": [
+          0.873250000004191,
+          0.8719500000006519,
+          0.8721500000028755
+        ],
+        "safe": [
+          0.8729999999923166,
+          0.8719500000006519,
+          0.8760499999989406
         ]
-      ]
+      }
     },
     {
-      "name": "physics-2d",
+      "name": "example-physics-2d",
       "variant": "default",
       "count": 2500,
-      "beforeBytes": 16122,
-      "afterBytes": 16148,
-      "identical": false,
-      "values": [
-        [
-          0.55935,
-          0.56385
+      "samples": {
+        "before": [
+          0.3393999999971129,
+          0.33219999999710126,
+          0.32740000000194414
         ],
-        [
-          0.58475,
-          0.5816
+        "after": [
+          0.3517000000065309,
+          0.34360000000015134,
+          0.33365000000048894
         ],
-        [
-          0.55245,
-          0.5492
+        "shrink": [
+          0.34764999999606516,
+          0.34589999999298016,
+          0.33980000000155997
+        ],
+        "loopsBefore": [
+          0.34139999999752035,
+          0.33524999999644933,
+          0.3290500000002794
+        ],
+        "loops": [
+          0.3614000000015949,
+          0.34490000000369037,
+          0.33639999999286374
+        ],
+        "safeBefore": [
+          0.38044999999692664,
+          0.3643999999985681,
+          0.3588499999968917
+        ],
+        "safe": [
+          0.39680000000225846,
+          0.3551499999957741,
+          0.3572500000082073
         ]
-      ]
+      }
     },
     {
-      "name": "physics-3d",
+      "name": "example-physics-3d",
       "variant": "default",
       "count": 2000,
-      "beforeBytes": 21755,
-      "afterBytes": 21865,
-      "identical": false,
-      "values": [
-        [
-          1.11165,
-          1.1275
+      "samples": {
+        "before": [
+          0.25749999999970896,
+          0.24855000000388827,
+          0.2485000000015134
         ],
-        [
-          1.1142,
-          1.141
+        "after": [
+          0.2603000000017346,
+          0.24994999999762513,
+          0.24825000000419095
         ],
-        [
-          1.11265,
-          1.13895
+        "shrink": [
+          0.26630000000295695,
+          0.2492500000007567,
+          0.2505500000042957
+        ],
+        "loopsBefore": [
+          0.2689999999929569,
+          0.25225000000500586,
+          0.24790000000939472
+        ],
+        "loops": [
+          0.2591499999980442,
+          0.2587500000008731,
+          0.2489999999961583
+        ],
+        "safeBefore": [
+          0.2966000000014901,
+          0.28254999999626307,
+          0.279949999996461
+        ],
+        "safe": [
+          0.29069999999774154,
+          0.28229999999166466,
+          0.28115000000980217
         ]
-      ]
+      }
     },
     {
-      "name": "rasterizer",
+      "name": "example-rasterizer",
       "variant": "default",
       "count": 16384,
-      "beforeBytes": 2644,
-      "afterBytes": 2656,
-      "identical": false,
-      "values": [
-        [
-          1.00285,
-          0.99395
+      "samples": {
+        "before": [
+          0.9951999999975669,
+          0.9987999999939348,
+          0.9958999999944353
         ],
-        [
-          0.97595,
-          0.97965
+        "after": [
+          1.001300000003539,
+          1.0014500000033877,
+          0.9990499999985332
         ],
-        [
-          0.9805,
-          0.9742
+        "shrink": [
+          1.002249999990454,
+          1.0023000000001048,
+          0.9994500000029802
+        ],
+        "loopsBefore": [
+          0.9994000000006054,
+          0.9945500000030734,
+          0.9937500000014552
+        ],
+        "loops": [
+          0.9997000000003027,
+          0.9997999999977765,
+          0.9920500000007451
+        ],
+        "safeBefore": [
+          1.0239999999976135,
+          1.022899999996298,
+          1.0240499999927124
+        ],
+        "safe": [
+          1.0209000000031665,
+          1.0248500000016065,
+          1.0199999999967986
         ]
-      ]
+      }
     },
     {
-      "name": "raycasting-2d",
+      "name": "example-raycasting-2d",
       "variant": "brute-force",
       "count": 8192,
-      "beforeBytes": 9902,
-      "afterBytes": 9944,
-      "identical": false,
-      "values": [
-        [
-          14.1114,
-          14.1114
+      "samples": {
+        "before": [
+          13.94955000000482,
+          13.951249999998254,
+          13.925399999992806
         ],
-        [
-          14.04675,
-          14.0519
+        "after": [
+          13.94890000000305,
+          14.035399999993388,
+          13.907800000000861
         ],
-        [
-          14.3444,
-          14.22015
+        "shrink": [
+          13.95060000000376,
+          13.996850000010454,
+          13.921300000001793
+        ],
+        "loopsBefore": [
+          13.94999999999709,
+          13.968000000008033,
+          13.913899999999558
+        ],
+        "loops": [
+          13.949549999990268,
+          13.984349999998813,
+          13.898099999991246
+        ],
+        "safeBefore": [
+          13.960350000001199,
+          13.962150000006659,
+          13.929349999991246
+        ],
+        "safe": [
+          13.96360000000277,
+          13.971399999994901,
+          13.965649999998277
         ]
-      ]
+      }
     },
     {
-      "name": "raycasting-2d",
+      "name": "example-raycasting-2d",
       "variant": "grid",
       "count": 32768,
-      "beforeBytes": 9902,
-      "afterBytes": 9944,
-      "identical": false,
-      "values": [
-        [
-          0.8951,
-          0.89275
+      "samples": {
+        "before": [
+          0.8796500000025844,
+          0.884200000014971,
+          0.9005500000057509
         ],
-        [
-          0.90615,
-          0.91015
+        "after": [
+          0.8883000000059837,
+          0.8833499999891501,
+          0.8871499999804655
         ],
-        [
-          1.49055,
-          1.48615
+        "shrink": [
+          0.8825999999971827,
+          0.8852999999944586,
+          0.8863999999884982
+        ],
+        "loopsBefore": [
+          0.8935500000079628,
+          0.8886000000056811,
+          0.8877999999967869
+        ],
+        "loops": [
+          0.888649999993504,
+          0.8915999999881024,
+          0.8921499999851221
+        ],
+        "safeBefore": [
+          0.9512500000128057,
+          0.9544499999901745,
+          0.9607499999983702
+        ],
+        "safe": [
+          0.9554999999963911,
+          0.9532499999913853,
+          0.9703999999910593
         ]
-      ]
+      }
     },
     {
-      "name": "raycasting-2d",
+      "name": "example-raycasting-2d",
       "variant": "hierarchy",
       "count": 32768,
-      "beforeBytes": 9902,
-      "afterBytes": 9944,
-      "identical": false,
-      "values": [
-        [
-          2.1786,
-          2.19385
+      "samples": {
+        "before": [
+          2.1106500000023516,
+          2.0960999999952037,
+          2.1134000000020023
         ],
-        [
-          2.10365,
-          2.10145
+        "after": [
+          2.1207500000018626,
+          2.1083999999973457,
+          2.1332499999989523
         ],
-        [
-          3.65375,
-          3.6242
+        "shrink": [
+          2.1159000000043306,
+          2.1071499999961816,
+          2.1365000000078
+        ],
+        "loopsBefore": [
+          2.1022500000108266,
+          2.0952499999839347,
+          2.1256000000139466
+        ],
+        "loops": [
+          2.119649999993271,
+          2.104699999996228,
+          2.150150000001304
+        ],
+        "safeBefore": [
+          2.2010000000009313,
+          2.1957499999989523,
+          2.220000000015716
+        ],
+        "safe": [
+          2.2061000000103377,
+          2.197699999989709,
+          2.211600000009639
         ]
-      ]
+      }
     },
     {
-      "name": "raycasting-2d",
+      "name": "example-raycasting-2d",
       "variant": "tile-map",
       "count": 32768,
-      "beforeBytes": 9902,
-      "afterBytes": 9944,
-      "identical": false,
-      "values": [
-        [
-          0.94915,
-          0.9746
+      "samples": {
+        "before": [
+          0.9051499999914085,
+          0.9063999999925727,
+          0.9110000000073342
         ],
-        [
-          0.9102,
-          0.9141
+        "after": [
+          0.9209499999997206,
+          0.922050000008312,
+          0.9278500000218628
         ],
-        [
-          1.908,
-          1.9111
+        "shrink": [
+          0.9190999999991618,
+          0.9164000000018859,
+          0.9162499999802094
+        ],
+        "loopsBefore": [
+          0.904500000004191,
+          0.9070500000088941,
+          0.9081500000029337
+        ],
+        "loops": [
+          0.9158000000024913,
+          0.9201500000053784,
+          0.9260999999969499
+        ],
+        "safeBefore": [
+          0.97575000001234,
+          0.9657500000030268,
+          0.9614499999879627
+        ],
+        "safe": [
+          0.9732999999978347,
+          0.9882999999972526,
+          0.9637999999977183
         ]
-      ]
+      }
     },
     {
-      "name": "raycasting-3d",
+      "name": "example-raycasting-3d",
       "variant": "moving",
       "count": 32400,
-      "beforeBytes": 10826,
-      "afterBytes": 10904,
-      "identical": false,
-      "values": [
-        [
-          5.4639,
-          5.4971
+      "samples": {
+        "before": [
+          5.392550000004121,
+          5.342549999986659,
+          5.350500000000466
         ],
-        [
-          5.422,
-          5.4138
+        "after": [
+          5.380199999999604,
+          5.347200000003795,
+          5.363450000018929
         ],
-        [
-          9.44735,
-          9.21905
+        "shrink": [
+          5.373149999999441,
+          5.354649999993853,
+          5.346799999999348
+        ],
+        "loopsBefore": [
+          5.39529999998922,
+          5.39419999999518,
+          5.361999999993714
+        ],
+        "loops": [
+          5.3804500000114786,
+          5.404049999997369,
+          5.367499999993015
+        ],
+        "safeBefore": [
+          5.575700000001234,
+          5.543400000009569,
+          5.572500000009313
+        ],
+        "safe": [
+          5.5741999999881955,
+          5.540000000008149,
+          5.569149999981164
         ]
-      ]
+      }
     },
     {
-      "name": "raycasting-3d",
+      "name": "example-raycasting-3d",
       "variant": "still",
       "count": 32400,
-      "beforeBytes": 10826,
-      "afterBytes": 10904,
-      "identical": false,
-      "values": [
-        [
-          3.98425,
-          3.90295
+      "samples": {
+        "before": [
+          3.531749999994645,
+          3.531200000012177,
+          3.5344499999919208
         ],
-        [
-          3.55295,
-          3.57975
+        "after": [
+          3.531349999990198,
+          3.5283500000077765,
+          3.535250000000815
         ],
-        [
-          5.98925,
-          6.18225
+        "shrink": [
+          3.5473500000080094,
+          3.5450500000006286,
+          3.552449999988312
+        ],
+        "loopsBefore": [
+          3.568200000008801,
+          3.5733999999938533,
+          3.5768000000098255
+        ],
+        "loops": [
+          3.5846999999921536,
+          3.5839500000001863,
+          3.5935000000026776
+        ],
+        "safeBefore": [
+          3.6292499999981374,
+          3.638999999995576,
+          3.6396499999973457
+        ],
+        "safe": [
+          3.630650000006426,
+          3.6336000000010245,
+          3.643899999995483
         ]
-      ]
+      }
     },
     {
-      "name": "raycasting-3d",
+      "name": "example-raycasting-3d",
       "variant": "moving-4k",
       "count": 32400,
-      "beforeBytes": 10826,
-      "afterBytes": 10904,
-      "identical": false,
-      "values": [
-        [
-          3.4225,
-          3.4685
+      "samples": {
+        "before": [
+          3.172050000008312,
+          5.432100000005448,
+          4.280299999998533
         ],
-        [
-          3.1919,
-          3.2206
+        "after": [
+          3.1699999999982538,
+          4.94539999999688,
+          4.251449999996112
         ],
-        [
-          5.3749,
-          5.8969
+        "shrink": [
+          3.172500000000582,
+          5.031800000011572,
+          4.35185000000638
+        ],
+        "loopsBefore": [
+          3.168900000018766,
+          4.880500000013853,
+          4.332399999984773
+        ],
+        "loops": [
+          3.167300000000978,
+          5.483299999992596,
+          4.374499999990803
+        ],
+        "safeBefore": [
+          3.2415500000061,
+          5.804599999988568,
+          4.545499999992899
+        ],
+        "safe": [
+          3.245999999999185,
+          5.657100000011269,
+          4.497700000007171
         ]
-      ]
+      }
     },
     {
-      "name": "raycasting-3d",
+      "name": "example-raycasting-3d",
       "variant": "moving-64k",
       "count": 32400,
-      "beforeBytes": 10826,
-      "afterBytes": 10904,
-      "identical": false,
-      "values": [
-        [
-          16.1289,
-          15.7974
+      "samples": {
+        "before": [
+          13.757049999985611,
+          13.01535000000149,
+          12.84389999997802
         ],
-        [
-          12.59695,
-          12.6633
+        "after": [
+          13.626149999996414,
+          13.16050000001269,
+          12.920199999993201
         ],
-        [
-          21.2532,
-          21.20625
+        "shrink": [
+          13.785349999991013,
+          12.912350000013248,
+          12.782749999998487
+        ],
+        "loopsBefore": [
+          13.663199999980861,
+          12.991249999991851,
+          12.856299999999464
+        ],
+        "loops": [
+          14.305000000007567,
+          13.100500000000466,
+          12.887099999992643
+        ],
+        "safeBefore": [
+          14.113400000002002,
+          13.58060000000114,
+          13.56315000000177
+        ],
+        "safe": [
+          14.256099999998696,
+          13.637799999996787,
+          13.474000000001979
         ]
-      ]
+      }
     },
     {
-      "name": "raycasting-3d",
+      "name": "example-raycasting-3d",
       "variant": "moving-256k",
       "count": 32400,
-      "beforeBytes": 10826,
-      "afterBytes": 10904,
-      "identical": false,
-      "values": [
-        [
-          53.76485,
-          54.79535
+      "samples": {
+        "before": [
+          44.58259999999427,
+          44.428650000016205,
+          45.20914999998058
         ],
-        [
-          44.57235,
-          44.49975
+        "after": [
+          45.387549999999464,
+          45.1706000000122,
+          45.80800000001909
         ],
-        [
-          44.4618,
-          44.23285
+        "shrink": [
+          45.48554999998305,
+          45.15954999998212,
+          45.50220000001718
+        ],
+        "loopsBefore": [
+          44.74725000000035,
+          44.6792500000156,
+          44.913549999997485
+        ],
+        "loops": [
+          46.03244999999879,
+          45.62105000001611,
+          45.92699999996694
+        ],
+        "safeBefore": [
+          48.47200000000885,
+          47.924949999985984,
+          48.77060000001802
+        ],
+        "safe": [
+          48.26390000000538,
+          47.91185000000405,
+          48.4347500000149
         ]
-      ]
+      }
     },
     {
-      "name": "raycasting-3d",
+      "name": "example-raycasting-3d",
       "variant": "still-256k",
       "count": 32400,
-      "beforeBytes": 10826,
-      "afterBytes": 10904,
-      "identical": false,
-      "values": [
-        [
-          6.7694,
-          6.93265
+      "samples": {
+        "before": [
+          10.145350000006147,
+          6.338700000022072,
+          5.782600000005914
         ],
-        [
-          5.2064,
-          5.19955
+        "after": [
+          9.212949999957345,
+          6.71085000000312,
+          5.649650000006659
         ],
-        [
-          5.4755,
-          5.3565
+        "shrink": [
+          10.211750000016764,
+          6.859500000020489,
+          5.773300000000745
+        ],
+        "loopsBefore": [
+          9.693100000004051,
+          7.6357500000158325,
+          5.632099999987986
+        ],
+        "loops": [
+          11.456800000014482,
+          9.104599999991478,
+          5.57805000001099
+        ],
+        "safeBefore": [
+          11.116449999972247,
+          8.744450000027427,
+          5.701700000005076
+        ],
+        "safe": [
+          11.754449999978533,
+          8.52270000000135,
+          5.790450000000419
         ]
-      ]
+      }
     },
     {
-      "name": "raytracing",
+      "name": "example-raytracing",
       "variant": "default",
       "count": 9216,
-      "beforeBytes": 3298,
-      "afterBytes": 3302,
-      "identical": false,
-      "values": [
-        [
-          0.33825,
-          0.3389
+      "samples": {
+        "before": [
+          0.3341999999829568,
+          0.3352000000013504,
+          0.3354000000108499
         ],
-        [
-          0.3338,
-          0.3342
+        "after": [
+          0.33429999998770654,
+          0.33535000000847504,
+          0.33535000000847504
         ],
-        [
-          0.33275,
-          0.33315
+        "shrink": [
+          0.337599999998929,
+          0.338450000010198,
+          0.33844999998109415
+        ],
+        "loopsBefore": [
+          0.3348999999871012,
+          0.335300000035204,
+          0.3356999999959953
+        ],
+        "loops": [
+          0.3351000000257045,
+          0.3354999999864958,
+          0.3354000000108499
+        ],
+        "safeBefore": [
+          0.3421000000089407,
+          0.3427499999816064,
+          0.3428000000130851
+        ],
+        "safe": [
+          0.3416999999899417,
+          0.34279999998398125,
+          0.34540000002016313
         ]
-      ]
+      }
     },
     {
-      "name": "reaction",
+      "name": "example-reaction",
       "variant": "default",
       "count": 16384,
-      "beforeBytes": 797,
-      "afterBytes": 819,
-      "identical": false,
-      "values": [
-        [
-          0.0953,
-          0.0848
+      "samples": {
+        "before": [
+          0.0913000000291504,
+          0.0913000000291504,
+          0.0913000000291504
         ],
-        [
-          0.0954,
-          0.0842
+        "after": [
+          0.09619999999995343,
+          0.09635000000707805,
+          0.09600000001955777
         ],
-        [
-          0.0956,
-          0.0842
+        "shrink": [
+          0.09565000000293367,
+          0.09610000002430752,
+          0.09599999996135011
+        ],
+        "loopsBefore": [
+          0.0834000000031665,
+          0.08389999996870756,
+          0.08370000001741573
+        ],
+        "loops": [
+          0.08850000001257285,
+          0.08879999996861443,
+          0.08879999996861443
+        ],
+        "safeBefore": [
+          0.11579999997047707,
+          0.11610000001383014,
+          0.11609999998472631
+        ],
+        "safe": [
+          0.11580000002868474,
+          0.11609999998472631,
+          0.11599999997997656
         ]
-      ]
+      }
     },
     {
-      "name": "smoke",
+      "name": "example-smoke",
       "variant": "default",
       "count": 4096,
-      "beforeBytes": 1941,
-      "afterBytes": 2037,
-      "identical": false,
-      "values": [
-        [
-          0.1295,
-          0.1257
+      "samples": {
+        "before": [
+          0.12989999999990687,
+          0.12919999996665865,
+          0.12979999999515712
         ],
-        [
-          0.1285,
-          0.1247
+        "after": [
+          0.12919999996665865,
+          0.1284999999916181,
+          0.12850000002072193
         ],
-        [
-          0.1291,
-          0.1252
+        "shrink": [
+          0.13019999998505227,
+          0.1294999999809079,
+          0.12939999997615814
+        ],
+        "loopsBefore": [
+          0.12609999999403954,
+          0.12540000001899898,
+          0.12540000001899898
+        ],
+        "loops": [
+          0.12569999997504056,
+          0.12510000000474975,
+          0.12510000000474975
+        ],
+        "safeBefore": [
+          0.13599999999860302,
+          0.13539999997010455,
+          0.1354000000283122
+        ],
+        "safe": [
+          0.13589999999385327,
+          0.1352999999653548,
+          0.1352999999653548
         ]
-      ]
+      }
     },
     {
-      "name": "sorting",
+      "name": "example-sorting",
       "variant": "radix",
       "count": 4096,
-      "beforeBytes": 948,
-      "afterBytes": 948,
-      "identical": true,
-      "values": [
-        [
-          0.0213,
-          0.0213
+      "samples": {
+        "before": [
+          0.02139999996870756,
+          0.021300000022165477,
+          0.021299999993061647
         ],
-        [
-          0.0211,
-          0.0211
+        "after": [
+          0.021300000022165477,
+          0.021300000022165477,
+          0.021300000022165477
         ],
-        [
-          0.0212,
-          0.0211
+        "shrink": [
+          0.021300000022165477,
+          0.021300000022165477,
+          0.021300000022165477
+        ],
+        "loopsBefore": [
+          0.021899999992456287,
+          0.021300000022165477,
+          0.021300000022165477
+        ],
+        "loops": [
+          0.021300000022165477,
+          0.021300000022165477,
+          0.021200000017415732
+        ],
+        "safeBefore": [
+          0.02750000002561137,
+          0.02749999996740371,
+          0.02750000002561137
+        ],
+        "safe": [
+          0.027600000030361116,
+          0.02750000002561137,
+          0.02749999999650754
         ]
-      ]
+      }
     },
     {
-      "name": "sorting",
+      "name": "example-sorting",
       "variant": "merge",
       "count": 4096,
-      "beforeBytes": 948,
-      "afterBytes": 948,
-      "identical": true,
-      "values": [
-        [
-          0.16875,
-          0.1738
+      "samples": {
+        "before": [
+          0.1614500000141561,
+          0.16545000002952293,
+          0.17370000001392327
         ],
-        [
-          0.13135,
-          0.13145
+        "after": [
+          0.1661000000021886,
+          0.17089999999734573,
+          0.17574999999487773
         ],
-        [
-          0.1304,
-          0.1305
+        "shrink": [
+          0.1576999999815598,
+          0.1599500000011176,
+          0.16885000001639128
+        ],
+        "loopsBefore": [
+          0.15944999997736886,
+          0.1621500000183005,
+          0.16800000000512227
+        ],
+        "loops": [
+          0.165549999976065,
+          0.1681500000122469,
+          0.17175000000861473
+        ],
+        "safeBefore": [
+          0.16790000000037253,
+          0.16969999999855645,
+          0.17639999999664724
+        ],
+        "safe": [
+          0.16975000000093132,
+          0.17040000000270084,
+          0.1801500000001397
         ]
-      ]
+      }
     },
     {
-      "name": "template",
+      "name": "example-template",
       "variant": "default",
       "count": 1000,
-      "beforeBytes": 1600,
-      "afterBytes": 1600,
-      "identical": true,
-      "values": [
-        [
-          0.4305,
-          0.42785
+      "samples": {
+        "before": [
+          0.40555000002495944,
+          0.4037499999976717,
+          0.40344999998342246
         ],
-        [
-          0.4032,
-          0.4034
+        "after": [
+          0.4054500000202097,
+          0.40350000001490116,
+          0.40329999997629784
         ],
-        [
-          0.4021,
-          0.4022
+        "shrink": [
+          0.405849999981001,
+          0.4038999999756925,
+          0.4036000000196509
+        ],
+        "loopsBefore": [
+          0.40529999998398125,
+          0.40344999998342246,
+          0.40314999999827705
+        ],
+        "loops": [
+          0.40549999999348074,
+          0.4036000000196509,
+          0.4032000000006519
+        ],
+        "safeBefore": [
+          0.40520000003743917,
+          0.4035999999905471,
+          0.40330000000540167
+        ],
+        "safe": [
+          0.405399999988731,
+          0.4032000000006519,
+          0.40314999999827705
         ]
-      ]
+      }
     },
     {
-      "name": "template-3d",
+      "name": "example-template-3d",
       "variant": "default",
       "count": 4000,
-      "beforeBytes": 2448,
-      "afterBytes": 2452,
-      "identical": false,
-      "values": [
-        [
-          0.0261,
-          0.0258
+      "samples": {
+        "before": [
+          0.02510000002803281,
+          0.025199999974574894,
+          0.025200000032782555
         ],
-        [
-          0.0258,
-          0.0257
+        "after": [
+          0.026799999992363155,
+          0.0268999999971129,
+          0.0268999999971129
         ],
-        [
-          0.0258,
-          0.0257
+        "shrink": [
+          0.026799999992363155,
+          0.0268999999971129,
+          0.0268999999971129
+        ],
+        "loopsBefore": [
+          0.02490000001853332,
+          0.025000000023283064,
+          0.025000000023283064
+        ],
+        "loops": [
+          0.02669999998761341,
+          0.026799999992363155,
+          0.026799999992363155
+        ],
+        "safeBefore": [
+          0.03230000002076849,
+          0.03230000002076849,
+          0.03239999996731058
+        ],
+        "safe": [
+          0.032900000049266964,
+          0.03299999999580905,
+          0.03300000002491288
         ]
-      ]
+      }
     },
     {
-      "name": "terrain-3d",
+      "name": "example-terrain-3d",
       "variant": "default",
       "count": 131072,
-      "beforeBytes": 6020,
-      "afterBytes": 6086,
-      "identical": false,
-      "values": [
-        [
-          2.7426,
-          2.7963
+      "samples": {
+        "before": [
+          2.621049999987008,
+          2.6120999999693595,
+          2.6141999999817926
         ],
-        [
-          2.6178,
-          2.61685
+        "after": [
+          2.625949999986915,
+          2.615349999978207,
+          2.613999999972293
         ],
-        [
-          2.60265,
-          2.6047
+        "shrink": [
+          2.6292499999690335,
+          2.61485000004177,
+          2.613600000011502
+        ],
+        "loopsBefore": [
+          2.6238000000012107,
+          2.611250000016298,
+          2.6123500000394415
+        ],
+        "loops": [
+          2.6294500000367407,
+          2.615349999978207,
+          2.614549999969313
+        ],
+        "safeBefore": [
+          2.7220000000088476,
+          2.7093999999924563,
+          2.709149999980582
+        ],
+        "safe": [
+          2.727249999967171,
+          2.716149999992922,
+          2.7159499999834225
         ]
-      ]
+      }
     },
     {
-      "name": "voxels",
+      "name": "example-voxels",
       "variant": "default",
       "count": 8192,
-      "beforeBytes": 1191,
-      "afterBytes": 1191,
-      "identical": true,
-      "values": [
-        [
-          0.0181,
-          0.0181
+      "samples": {
+        "before": [
+          0.018699999956879765,
+          0.01840000000083819,
+          0.01840000000083819
         ],
-        [
-          0.018,
-          0.018
+        "after": [
+          0.01959999999962747,
+          0.01860000001033768,
+          0.01860000001033768
         ],
-        [
-          0.0182,
-          0.0181
+        "shrink": [
+          0.018699999985983595,
+          0.01840000000083819,
+          0.01840000000083819
+        ],
+        "loopsBefore": [
+          0.01879999996162951,
+          0.01859999995213002,
+          0.018500000005587935
+        ],
+        "loops": [
+          0.01940000004833564,
+          0.018500000005587935,
+          0.01860000001033768
+        ],
+        "safeBefore": [
+          0.021099999983562157,
+          0.021599999978207052,
+          0.021000000007916242
+        ],
+        "safe": [
+          0.021099999954458326,
+          0.021000000007916242,
+          0.02094999997643754
         ]
-      ]
+      }
     }
   ]
 }

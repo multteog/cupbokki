@@ -43,6 +43,11 @@ jobs:
         run: |
           set -euo pipefail
           test "$(go env CGO_ENABLED)" = 0
+          if [[ "$RUNNER_OS" == Linux && "$RUNNER_ARCH" == ARM64 ]]; then
+            test "$(uname -m)" = aarch64
+            test "$(go env GOARCH)" = arm64
+            test "$(node -p process.arch)" = arm64
+          fi
           if [[ "$RUNNER_OS" == macOS ]]; then
             case "$RUNNER_ARCH" in
               ARM64) test "$(uname -m)" = arm64; test "$(go env GOARCH)" = arm64 ;;
@@ -74,7 +79,7 @@ jobs:
           go test -count=1 -timeout=20m -json ./... | node tests/verify_release.mjs
       # Keep both builds independent of the hosted macOS runner queue.
       - name: Cross-compile macOS CLI and tests for Intel and Apple Silicon
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && runner.arch == 'X64'
         env:
           GOOS: darwin
         run: |

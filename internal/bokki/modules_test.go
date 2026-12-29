@@ -340,7 +340,7 @@ export f32 scale(Vec2 vector, f32 factor, u8[] label) {
 export u32 used() { return counter + title.length; }
 `, Options{})
 	function := module.Functions[0]
-	wanted := []string{"vector.x", "vector.y", "factor", "label.address", "label.length", "frame", "result", "other.x", "other.y", "copied.address", "copied.length"}
+	wanted := []string{"vector.x", "vector.y", "factor", "label.address", "label.length", "result", "other.y", "frame", "copied.length"}
 	if !sameNames(function.LocalNames, wanted...) {
 		test.Fatalf("local names: %q", function.LocalNames)
 	}

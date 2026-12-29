@@ -100,13 +100,66 @@ func (v *vectorLoop) address(p []loopInstruction) int {
 	return i + 2
 }
 
-func (v *vectorLoop) expression(p []loopInstruction) bool {
+// Compound stores evaluate their destination once, then tee the resulting
+// address for the load. The generator releases this scratch local immediately
+// after the store. Never treat a live source variable as scratch, or allow
+// another access to this temporary in the same loop.
+func (g *generator) compoundAddress(loop []loopInstruction, temp uint32) bool {
+	if temp < g.parameterValueCount || int(temp) >= len(g.localNames) || g.localNames[temp] != "" {
+		return false
+	}
+	uses := 0
+	for _, d := range loop {
+		if d.Index == temp && (d.Opcode == wasm.OpLocalGet || d.Opcode == wasm.OpLocalSet || d.Opcode == wasm.OpLocalTee) {
+			uses++
+		}
+	}
+	return uses == 2
+}
+
+// SIMD shifts take one i32 amount even for 64-bit lanes. Only full-width
+// lanes share the scalar shift mask, so reject narrow stores.
+func (v *vectorLoop) shiftOp(op wasm.Opcode) wasm.Opcode {
+	switch v.load {
+	case wasm.OpI32Load:
+		switch op {
+		case wasm.OpI32Shl:
+			return wasm.OpI32x4Shl
+		case wasm.OpI32ShrS:
+			return wasm.OpI32x4ShrS
+		case wasm.OpI32ShrU:
+			return wasm.OpI32x4ShrU
+		}
+	case wasm.OpI64Load:
+		switch op {
+		case wasm.OpI64Shl:
+			return wasm.OpI64x2Shl
+		case wasm.OpI64ShrS:
+			return wasm.OpI64x2ShrS
+		case wasm.OpI64ShrU:
+			return wasm.OpI64x2ShrU
+		}
+	}
+	return 0
+}
+
+func (v *vectorLoop) expression(g *generator, loop, p []loopInstruction) bool {
 	n := v.address(p)
 	if n == 0 {
 		return false
 	}
 	p = p[n:]
 	depth := 0
+	if len(p) >= 3 && p[0].Opcode == wasm.OpLocalTee && p[1].Opcode == wasm.OpLocalGet && p[0].Index == p[1].Index {
+		if !g.compoundAddress(loop, p[0].Index) || p[2].Offset != 0 || (p[2].Opcode != v.load && p[2].Opcode != v.signedLoad) {
+			return false
+		}
+		v.body.Raw(p[0].raw)
+		v.body.Raw(p[1].raw)
+		v.body.OpMemory(wasm.OpV128Load, 0, 0)
+		depth++
+		p = p[3:]
+	}
 	for len(p) > 0 {
 		d := p[0]
 		if n = v.address(p); n > 0 {
@@ -117,6 +170,17 @@ func (v *vectorLoop) expression(p []loopInstruction) bool {
 			v.body.OpMemory(wasm.OpV128Load, 0, 0)
 			depth++
 		} else if v.fixed(d) || d.Opcode == v.constant {
+			if depth > 0 && len(p) >= 2 {
+				if op := v.shiftOp(p[1].Opcode); op != 0 {
+					v.body.Raw(d.raw)
+					if v.shift == 3 {
+						v.body.Op(wasm.OpI32WrapI64)
+					}
+					v.body.Op(op)
+					p = p[2:]
+					continue
+				}
+			}
 			v.body.Raw(d.raw)
 			v.body.Op(v.splat)
 			depth++
@@ -188,16 +252,26 @@ func hasOpcodes(p []loopInstruction, pattern ...wasm.Opcode) bool {
 
 // Match the generator's unit-stride loop, including the exact back edge.
 // Any additional assignment, early exit or unsupported operation rejects it.
-func vectorize(out *wasm.Body, p []loopInstruction) string {
+func (g *generator) vectorize(out *wasm.Body, p []loopInstruction) string {
 	const header, trailer = 5, 8
 	if len(p) <= header+trailer {
 		return "short-loop"
 	}
-	comparison := p[3].Opcode
+	counter, limit, comparison := p[1], p[2], p[3].Opcode
+	// Both operands must be leaf reads, so reversing the comparison cannot
+	// reorder effects or traps.
+	if comparison == wasm.OpI32GtU || comparison == wasm.OpI32GtS {
+		counter, limit = limit, counter
+		if comparison == wasm.OpI32GtU {
+			comparison = wasm.OpI32LtU
+		} else {
+			comparison = wasm.OpI32LtS
+		}
+	}
 	if comparison != wasm.OpI32LtU && comparison != wasm.OpI32LtS {
 		return "comparison"
 	}
-	if p[1].Opcode != wasm.OpLocalGet || p[4].Opcode != wasm.OpIf {
+	if counter.Opcode != wasm.OpLocalGet || p[4].Opcode != wasm.OpIf {
 		return "condition"
 	}
 	end := len(p) - trailer
@@ -209,12 +283,24 @@ func vectorize(out *wasm.Body, p []loopInstruction) string {
 	if !hasOpcodes(step, wasm.OpLocalGet, wasm.OpI32Const, wasm.OpI32Add, wasm.OpLocalSet, wasm.OpBr, wasm.OpEnd, wasm.OpEnd) {
 		return "back-edge"
 	}
-	v := vectorLoop{laneShape: shape, counter: p[1], limit: p[2]}
+	v := vectorLoop{laneShape: shape, counter: counter, limit: limit}
 	if step[0].Index != v.counter.Index || step[1].I32 != 1 || step[3].Index != v.counter.Index || step[4].Index != 1 {
 		return "stride"
 	}
-	if (!v.fixed(v.limit) && v.limit.Opcode != wasm.OpI32Const) || !v.expression(p[header:end]) {
+	if (!v.fixed(v.limit) && v.limit.Opcode != wasm.OpI32Const) || !v.expression(g, p, p[header:end]) {
 		return "expression"
+	}
+	if v.limit.Opcode == wasm.OpI32Const {
+		// The guarded path accepts only nonnegative counters. Even at
+		// counter zero, do not generate a vector loop if it cannot pay
+		// for the guards and a complete SIMD batch.
+		trips := uint32(v.limit.I32)
+		lanes := uint32(16) >> v.shift
+		work := uint64(trips/lanes) * uint64(lanes-1) * uint64(end-header+trailer)
+		setup := 12 + 12*len(v.bases) + 8*(len(v.bases)-1)
+		if (comparison == wasm.OpI32LtS && v.limit.I32 < 0) || work < uint64(setup) {
+			return "cost"
+		}
 	}
 	v.emit(out, comparison)
 	return ""

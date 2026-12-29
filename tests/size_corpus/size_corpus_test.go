@@ -36,6 +36,7 @@ const mostBytesInTotal = 33000
 type configuration struct {
 	prefix        string
 	unoptimized   bool
+	shrink        bool
 	optimizeLoops bool
 	inlineLimit   uint32
 }
@@ -50,6 +51,7 @@ func compileCorpusProgram(test *testing.T, name string, chosen configuration) []
 	options.Path = name + ".bokki"
 	options.Validate = true
 	options.Unoptimized = chosen.unoptimized
+	options.Shrink = chosen.shrink
 	options.OptimizeLoops = chosen.optimizeLoops
 	options.InlineLimit = chosen.inlineLimit
 	result := cupbokki.CompileBokki(source, options)
@@ -103,6 +105,7 @@ func TestCorpusBehavesTheSameInEveryConfiguration(test *testing.T) {
 	configurations := []configuration{
 		{prefix: "default_", inlineLimit: cupbokki.DefaultOptions().InlineLimit},
 		{prefix: "unoptimized_", unoptimized: true, inlineLimit: cupbokki.DefaultOptions().InlineLimit},
+		{prefix: "shrink_", shrink: true, inlineLimit: cupbokki.DefaultOptions().InlineLimit},
 		{prefix: "loops_", optimizeLoops: true, inlineLimit: cupbokki.DefaultOptions().InlineLimit},
 		{prefix: "calls_", inlineLimit: 0},
 		{prefix: "plain_", unoptimized: true, inlineLimit: 0},

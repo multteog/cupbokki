@@ -1,6 +1,10 @@
 package bokki
 
-import "github.com/multteog/cupbokki/internal/wasm"
+import (
+	"math/bits"
+
+	"github.com/multteog/cupbokki/internal/wasm"
+)
 
 func isComparison(operator TokenKind) bool {
 	return operator >= TokenEqual && operator <= TokenGreaterEqual
@@ -358,9 +362,48 @@ func (generator *generator) applyBinary(operator TokenKind, left value, right va
 		// "x != 0" as a condition is x itself.
 		return value{valueType: resultType}, inverted
 	}
+	if right.isConstant && leftType.isInteger() && !compilation.options.Unoptimized {
+		if generator.simplifyInteger(operator, kind, right.bits) {
+			return value{valueType: resultType}, inverted
+		}
+	}
 	generator.materialize(&right)
 	generator.body.Op(binaryOpcode(operator, kind))
 	return value{valueType: resultType, isBoolean: isComparison(operator)}, inverted
+}
+
+// The left operand has already run. Keep its effects and traps even for
+// identities, and never treat signed division as a rounding shift.
+func (g *generator) simplifyInteger(op TokenKind, kind typeKind, c uint64) bool {
+	switch op {
+	case TokenPlus, TokenMinus, TokenPipe, TokenCaret, TokenShiftLeft, TokenShiftRight:
+		return c == 0
+	case TokenAmpersand:
+		return c == wrapToKind(kind, ^uint64(0))
+	case TokenStar, TokenSlash, TokenPercent:
+		if c == 0 || c&(c-1) != 0 {
+			return false
+		}
+		if c == 1 && op != TokenPercent {
+			return true
+		}
+		if op != TokenStar && kindTable[kind].isSigned {
+			return false
+		}
+		if op == TokenPercent {
+			g.emitConstant(kind, c-1)
+			g.body.Op(binaryOpcode(TokenAmpersand, kind))
+		} else {
+			shift := TokenShiftLeft
+			if op == TokenSlash {
+				shift = TokenShiftRight
+			}
+			g.emitConstant(kind, uint64(bits.TrailingZeros64(c)))
+			g.body.Op(binaryOpcode(shift, kind))
+		}
+		return true
+	}
+	return false
 }
 
 // stepPointer generates pointer + count and pointer - count: the count is multiplied by the

@@ -2442,10 +2442,11 @@ assert.throws(() => exports.stop(), WebAssembly.RuntimeError);
   module and calling one function costs that function and what it calls.
 - **Automatic inlining.** A function is expanded at its calls when it is not recursive,
   contains no `while`, needs no stack frame, and its body is at most `--inline-limit` bytes of
-  WebAssembly (default 64; a vector constant and a shuffle mask count as 2 bytes). Outside
-  loops it is expanded only when that does not make the module larger. A call inside a
-  `while` (in its condition or its body) counts as hot and is expanded even when the module
-  gets a little larger. Small accessors and vector helpers therefore cost no call.
+  WebAssembly (default 64, counting a vector constant or shuffle mask as 2 bytes). The
+  compiler favors small functions and calls in a `while` even if inlining adds bytes.
+  At levels 1 and 2, `--shrink` also applies the estimated size test to these calls.
+  This estimate includes repeated calls, the full size of SIMD immediates and whether
+  the function still needs a separate body.
 - **`inline` functions.** A function marked `inline` is expanded at every call, whatever its
   size and whether or not the module gets larger, as long as one expansion stays within 16,384
   bytes of WebAssembly. It may contain `while`, early `return` and assignments to its
@@ -2460,9 +2461,16 @@ assert.throws(() => exports.stop(), WebAssembly.RuntimeError);
 - **Size optimizations** that do not change what the program computes (shorter encodings of
   constants, `local.tee`, branch-free `&&`/`||` for cheap operands without effects).
   `--optimize 0` turns them off.
-- There is no common subexpression elimination, no loop optimization and no strength
-  reduction: `x * 2` stays a multiplication. The engine's own compiler does that work. Write
-  the computation you want; hoist loop-invariant work yourself.
+- **Integer operations.** At levels 1 and 2, the compiler removes identities such as
+  `x * 1` and reduces multiplication by a constant power of two on the right to a shift.
+  For unsigned integers, division and remainder by these constants can use a right shift
+  and a mask. Signed division still rounds toward zero.
+- **Loops.** Experimental `--optimize 2` can move pure, non-trapping invariant expressions
+  out of inner loops and use SIMD for unit-stride stores, including `d[i] *= a`. The
+  compiler skips short constant bounds when the estimated work cannot cover the guards.
+  The scalar loop handles remaining elements, possible cross-lane dependencies and failed
+  bounds checks, including those in `--safe` mode. Use `--opt-report` to inspect individual
+  decisions. A module containing SIMD instructions needs a SIMD-capable engine.
 
 ```bokki run
 struct Particle { f32 x; f32 y; }

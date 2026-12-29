@@ -16,11 +16,14 @@ try {
   writeFileSync(join(folder,'probe.bokki'),`export void mix(f32* a,u32 n,f32 x,f32 y){
     u32 i=0;while(i<n){a[i]=a[i]*(x*y);i+=1;}
   }
+  export f32 fixed(f32* p){return p[3];}
+  export f32 splat(f32* p){f32x4 v=f32x4.load_splat(p+3);return v[0];}
+  export void store(f32* p){f32x4.store(p+3,f32x4.splat(6.25));}
   export u32 first(u8[] text,u32 i){return text[i];}`);
   for (const safe of [false,true]) {
     const report = execFileSync(resolve(process.argv[2]),['probe.bokki','--optimize','2','--validate',
       '--opt-report',...(safe?['--safe']:[])],{cwd:folder,encoding:'utf8'});
-    assert.equal(JSON.parse(report).vectorized,!safe);
+    assert.equal(JSON.parse(report).vectorized,true);
     probes.push([...readFileSync(join(folder,'probe.wasm'))]);
   }
 } finally {
@@ -44,16 +47,24 @@ for (const engine of engines) {
     await page.evaluate(async probes => {
       for (const [i,bytes] of probes.entries()) {
         const {instance} = await WebAssembly.instantiate(new Uint8Array(bytes));
-        const {memory,mix,first} = instance.exports;
+        const {memory,mix,first,fixed,splat,store} = instance.exports;
+        store(-4);
+        if (splat(-4)!==6.25 || new Float32Array(memory.buffer)[2]!==6.25 ||
+            (!i && fixed(-4)!==6.25)) throw Error('wrapping address');
         const a = new Float32Array(memory.buffer,1024,14);
         a.fill(2);
         mix(1024,13,2,3);
         if (a[13] !== 2 || !a.slice(0,13).every(x => x === 12)) throw Error('tail');
         if (i) {
-          for (const fn of [()=>mix(0,5,1,1),()=>first(1024,1,1)]) {
+          const last = memory.buffer.byteLength-12;
+          const tail = new Float32Array(memory.buffer,last,3);
+          tail.fill(2);
+          mix(0,0,1,1);
+          for (const fn of [()=>fixed(-4),()=>mix(0,5,1,1),()=>first(1024,1,1),()=>mix(last,8,2,3)]) {
             try { fn(); throw Error('expected trap'); }
             catch (e) { if (!(e instanceof WebAssembly.RuntimeError)) throw e; }
           }
+          if (!tail.every(x => x===12)) throw Error('partial write before checked trap');
         }
       }
     },probes);

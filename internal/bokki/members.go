@@ -181,71 +181,80 @@ func (generator *generator) indexOperand(node *ExpressionNode) operand {
 	}
 	elementSize := compilation.sizeOf(target.placeType)
 	if position.isConstant {
-		isNegative := position.valueType.kind == kindI32 && int32(uint32(position.bits)) < 0
-		reach := uint64(target.offset) + uint64(uint32(position.bits))*uint64(elementSize)
-		if !isNegative && reach <= math.MaxUint32 {
-			target.offset = uint32(reach)
-			return placeOperand(target)
+		// Index arithmetic wraps at 32 bits, whereas a Wasm memarg is
+		// added in 33 bits. Only a known base or an offset within the
+		// checked stack frame can safely avoid the explicit addition.
+		target.offset += uint32(position.bits) * elementSize
+		if target.base != baseConstant && !generator.inFrame(target) {
+			generator.addIndexOffset(&target)
 		}
-		generator.materialize(&position)
+		return placeOperand(target)
 	}
-	isSmallIndex := position.isBoolean || generator.endsWithSmallMask(indexStart, target.offset, elementSize)
-	generator.scaleIndex(elementSize)
-	switch target.base {
-	case baseConstant:
-		// The address of the array is added like the address in a pointer, so that an index
-		// below zero wraps around to the memory before the array. As the offset of the access
-		// it would not: the engine adds an offset without wrapping, and the access would trap.
-		// Only an index that is known to be small may leave the address there.
-		if !isSmallIndex {
-			generator.emitInteger(target.offset)
-			generator.body.Op(wasm.OpI32Add)
-			target.offset = 0
+	isSmallIndex := false
+	if target.base == baseConstant {
+		largest := uint32(math.MaxUint32)
+		if position.isBoolean {
+			largest = 1
+		} else if !compilation.options.Unoptimized {
+			largest = unsignedUpperBound(generator.body.Bytes()[indexStart:])
 		}
-	case baseStack:
-		generator.body.Op(wasm.OpI32Add)
-	case baseLocal:
-		generator.body.OpIndex(wasm.OpLocalGet, target.index)
+		isSmallIndex = uint64(target.offset)+uint64(largest)*uint64(elementSize)+uint64(elementSize) <= math.MaxUint32
+	}
+	generator.scaleIndex(elementSize)
+	if target.base != baseConstant {
+		generator.emitBase(target)
 		generator.body.Op(wasm.OpI32Add)
 	}
 	target.base = baseStack
+	if !isSmallIndex {
+		generator.addIndexOffset(&target)
+	}
 	return placeOperand(target)
 }
 
-// endsWithSmallMask tells whether the code written since start gives an index with a known
-// largest value, and the element that index reaches still has an address of 32 bits: the code
-// ends with a mask that is not negative, with an unsigned remainder or shift by a constant,
-// or with the load of a small unsigned integer.
-func (generator *generator) endsWithSmallMask(start int, base uint32, elementSize uint32) bool {
-	if generator.compilation.options.Unoptimized {
-		return false
+func (generator *generator) inFrame(target place) bool {
+	return target.base == baseLocal && target.index == generator.frameLocal && target.offset < generator.frameSize
+}
+
+func (generator *generator) addIndexOffset(target *place) {
+	if target.offset == 0 {
+		return
 	}
-	code := generator.body.Bytes()
+	generator.emitBase(*target)
+	generator.emitInteger(target.offset)
+	generator.body.Op(wasm.OpI32Add)
+	target.base = baseStack
+	target.offset = 0
+}
+
+// unsignedUpperBound returns a conservative bound on an i32 expression.
+func unsignedUpperBound(code []byte) uint32 {
 	var last, previous wasm.Decoded
 	count := 0
-	for offset := start; offset < len(code); count++ {
+	for offset := 0; offset < len(code); count++ {
 		decoded, next, isWellFormed := wasm.Decode(code, offset)
 		if !isWellFormed {
-			return false
+			return math.MaxUint32
 		}
 		previous, last = last, decoded
 		offset = next
 	}
 	hasConstant := count >= 2 && previous.Opcode == wasm.OpI32Const
-	largest := uint64(math.MaxUint32)
 	switch {
+	case count >= 1 && last.Opcode == wasm.OpI32Const:
+		return uint32(last.I32)
 	case count >= 1 && last.Opcode == wasm.OpI32Load8U:
-		largest = math.MaxUint8
+		return math.MaxUint8
 	case count >= 1 && last.Opcode == wasm.OpI32Load16U:
-		largest = math.MaxUint16
-	case hasConstant && last.Opcode == wasm.OpI32And && previous.I32 >= 0:
-		largest = uint64(previous.I32)
-	case hasConstant && last.Opcode == wasm.OpI32RemU && previous.I32 > 0:
-		largest = uint64(previous.I32) - 1
-	case hasConstant && last.Opcode == wasm.OpI32ShrU && previous.I32&31 != 0:
-		largest = uint64(math.MaxUint32) >> (uint32(previous.I32) & 31)
+		return math.MaxUint16
+	case hasConstant && last.Opcode == wasm.OpI32And:
+		return uint32(previous.I32)
+	case hasConstant && last.Opcode == wasm.OpI32RemU && previous.I32 != 0:
+		return uint32(previous.I32) - 1
+	case hasConstant && last.Opcode == wasm.OpI32ShrU:
+		return math.MaxUint32 >> (uint32(previous.I32) & 31)
 	}
-	return uint64(base)+largest*uint64(elementSize)+uint64(elementSize) <= math.MaxUint32
+	return math.MaxUint32
 }
 
 // scaleIndex multiplies the count on the stack by the size of an element.

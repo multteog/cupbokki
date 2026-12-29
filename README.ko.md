@@ -70,12 +70,12 @@ console.log(instance.exports.speed(3, 4));
 | :---: | :---: |
 | [![2D 유체 · 입자 16,000개](docs/screenshots/fluid-2d.png)](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ko) | [![3D 천 · 입자 16,384개](docs/screenshots/cloth-3d.png)](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ko) |
 
-왼쪽의 유체를 계산하는 Wasm 모듈은 **6,981바이트**, 오른쪽의 천을 계산하는 모듈은 **9,268바이트**입니다. 각 모듈은 계산 결과를 선형 메모리에 쓰고, WebGL2 렌더러는 형식화 배열로 그 값을 읽습니다. 용량은 시뮬레이션 모듈만 측정했습니다.
+왼쪽의 유체를 계산하는 Wasm 모듈은 **6,679바이트**, 오른쪽의 천을 계산하는 모듈은 **9,124바이트**입니다. 각 모듈은 계산 결과를 선형 메모리에 쓰고, WebGL2 렌더러는 형식화 배열로 그 값을 읽습니다. 용량은 시뮬레이션 모듈만 측정했습니다.
 
 **[웹 예제 모음 열기](https://multteog.github.io/cupbokki/?lang=ko)** · 미리보기나 제목을 누르면 WebGL2를 지원하는 브라우저에서 바로 실행됩니다. 설치할 필요가 없습니다.
 
 레이 트레이싱과 패스 트레이싱에서는 구체나 빛나는 광원을 드래그하면 반사와 그림자가 실시간으로 바뀝니다. 빈 곳을 드래그하면 회전하고, Shift + 드래그로 화면을 이동합니다. 휠이나 두 손가락으로 확대·축소합니다. 더블클릭이나 `Home`은 시점만, **장면 초기화**는 물체와 광원까지 원래 위치로 되돌립니다.
-각 크기에서 같은 작업을 50회 예열하고 200회 측정했습니다. **JS ÷ Wasm**은 단계당 시간 중앙값의 비율이며, 표에는 크기별 최솟값과 최댓값을 표시합니다. 2×는 Wasm의 계산 시간이 JS의 절반이라는 뜻입니다. 화면 출력은 제외했습니다. [측정 원자료](examples/results.json)
+갤러리의 JS 비교는 `v0.1.0-rc.2` 기준입니다. 각 크기에서 같은 작업을 50회 예열하고 200회 측정했습니다. **JS ÷ Wasm**은 단계당 시간 중앙값의 비율이며, 표에는 크기별 최솟값과 최댓값을 표시합니다. 2×는 Wasm의 계산 시간이 JS의 절반이라는 뜻입니다. 화면 출력은 제외했습니다. [측정 원자료](examples/results.json)
 
 | 미리보기 | 실행 | 관찰할 내용 | JS ÷ Wasm | 소스 |
 | :---: | --- | --- | ---: | :---: |
@@ -140,9 +140,22 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 `cupbokki kernel.bokki --optimize 2 --validate`를 실행하면 반복마다 값이 같은 계산을 루프 밖으로 옮기고, 조건에 맞는 배열 연산을 자동으로 벡터화합니다. SIMD 명령이 생성되면 실행 환경도 SIMD를 지원해야 합니다. 기본값은 1입니다.
 
-25개 예제의 43개 조건에서 **이전 Wasm 시간 ÷ 최적화 후 시간**의 중앙값은 **1.00배**였습니다(0.974~1.133배). 조건마다 첫 번째 입력 크기로 Node.js에서 세 차례 측정했습니다. Wasm 파일의 총크기는 0.49% 늘었습니다. [예제별 최적화 전후 측정표](docs/loop-benchmarks.md)
+### 현재 소스의 Wasm 최적화
 
-### JavaScript와 Wasm
+`--shrink`는 함수 호출을 본문으로 바꿀 때 예상되는 용량 증가를 제한합니다. `--optimize 2`는 `d[i] *= a` 같은 복합 대입도 벡터화할 수 있습니다. `--safe`와 함께 쓰면 범위를 먼저 확인하고, 조건을 만족하지 않을 때는 원래 순서로 한 원소씩 검사하고 실행합니다.
+
+아래는 `cf61139`와 현재 소스를 같은 조건에서 비교한 결과입니다. 새 `--shrink` 옵션은 `v0.1.0-rc.2` 다운로드에 포함되지 않습니다.
+
+| 빌드 | 이전 바이트 | 현재 바이트 | 시간 배수 |
+| --- | ---: | ---: | ---: |
+| 기본 | 180,929 | 172,142 | 0.998× |
+| `--shrink` | 180,929 | 164,059 | 0.998× |
+| `--optimize 2` | 181,813 | 172,954 | 0.992× |
+| `--safe --optimize 2` | 329,859 | 315,570 | 1.000× |
+
+25개 모듈의 합계입니다. 시간 배수는 43개 조건에서 각각 측정한 **이전 시간 ÷ 현재 시간**의 중앙값입니다. `--shrink`는 이전 기본 빌드와 비교했습니다. 1보다 크면 현재 빌드가 빠릅니다. [측정 방법과 예제별 결과](docs/loop-benchmarks.md)
+
+### 기본 빌드의 실행 시간
 
 | 3D 물리 · 강체 4,000개 | 2D 길 찾기 · 내비게이션 메시 |
 | :---: | :---: |
@@ -150,10 +163,10 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 | 예제 | 단계당 작업량 | Wasm 크기(바이트) | 중앙값 | 95백분위 |
 | --- | ---: | ---: | ---: | ---: |
-| [2D 유체](examples/example-fluid-2d/scene.bokki) | 입자 16,000개 | 6,981 | 4.227 ms | 4.520 ms |
-| [3D 천](examples/example-cloth-3d/scene.bokki) | 입자 16,384개 | 9,268 | 0.980 ms | 1.040 ms |
-| [3D 물리](examples/example-physics-3d/scene.bokki) | 강체 4,000개 | 21,755 | 2.117 ms | 2.940 ms |
-| [2D 길 찾기](examples/example-pathfinding-2d/scene.bokki) | 경로 질의 512개 | 19,300 | 10.049 ms | 11.439 ms |
+| [2D 유체](examples/example-fluid-2d/scene.bokki) | 입자 16,000개 | 6,679 | 4.200 ms | 4.432 ms |
+| [3D 천](examples/example-cloth-3d/scene.bokki) | 입자 16,384개 | 9,124 | 0.996 ms | 1.014 ms |
+| [3D 물리](examples/example-physics-3d/scene.bokki) | 강체 4,000개 | 21,004 | 2.245 ms | 3.267 ms |
+| [2D 길 찾기](examples/example-pathfinding-2d/scene.bokki) | 경로 질의 512개 | 17,958 | 10.485 ms | 13.503 ms |
 
 AMD Ryzen AI Max+ 395, Windows x64, Node.js 26.12.1에서 한 번 측정했습니다. 시드 1로 50단계 예열 후 200단계를 측정했습니다. 시간은 초기화와 렌더링을 제외한 시뮬레이션 한 단계 기준이며 환경에 따라 달라집니다. [측정 원자료](docs/benchmarks.json)
 
@@ -208,7 +221,7 @@ go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
 
 [함수 2,000개 WAT 벤치](internal/wat/benchmark_test.go)에서 조립 **5.04 ms**, 텍스트 출력 **3.30 ms**를 기록했습니다. Go 1.27.5, GOMAXPROCS=32에서 각각 네 번 측정한 중앙값입니다.
 
-[크기 회귀 시험](tests/size_corpus/)의 프로그램 13개를 컴파일한 결과는 총 **31,465바이트**입니다. [WebAssembly 공식 시험 묶음](tests/specification/README.md)에서 선정한 155개 파일의 명령 **54,099건**이 모두 통과했습니다. 이 검사를 재현하려면 Node.js와 안내된 버전의 시험 묶음을 준비합니다.
+[크기 회귀 시험](tests/size_corpus/)의 프로그램 13개를 컴파일한 결과는 총 **30,781바이트**입니다. [WebAssembly 공식 시험 묶음](tests/specification/README.md)에서 선정한 155개 파일의 명령 **54,099건**이 모두 통과했습니다. 이 검사를 재현하려면 Node.js와 안내된 버전의 시험 묶음을 준비합니다.
 
 ```sh
 go test -count=1 ./...

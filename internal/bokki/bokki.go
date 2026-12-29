@@ -37,6 +37,7 @@ type Options struct {
 	// pays. Tests compare a program with and without it.
 	Unoptimized   bool
 	OptimizeLoops bool
+	Shrink        bool
 	Safe          bool
 	ReportLoop    func(LoopDecision)
 	// RelaxedSimd allows the relaxed SIMD instructions.
@@ -296,6 +297,9 @@ func (compilation *compilation) buildModule(generated []generatedFunction, limit
 		if generated[index].usesFunctionTypes {
 			code = compilation.retypeIndirectCalls(code, typeIndexOf)
 			callsValues = true
+		}
+		if !compilation.options.Unoptimized && len(generated[index].locals) != 0 {
+			code = compactLocals(code, &generated[index], len(information.parameterTypes))
 		}
 		module.Functions = append(module.Functions, wasm.Function{
 			TypeIndex:  typeIndex,

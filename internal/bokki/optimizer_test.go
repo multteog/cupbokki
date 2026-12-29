@@ -86,9 +86,9 @@ export u32 viaFrame(u32 a) { u32 inFrame = 0; u32* pointer = &inFrame; *pointer 
 	found := listingsOf(test, source, Options{InlineLimit: 100000, Unoptimized: false})
 	for name, wanted := range map[string]string{
 		"plain":              "local.get 1; local.get 0; i32.add",
-		"notZero":            "i32.const 1; local.set 1; f32.const -0; f64.promote_f32; local.set 2; f32.const 1; local.set 3; local.get 2",
-		"structure":          "local.get 2",
-		"structureWithValue": "f32.const 0; i32.const 3; i64.const 0; local.set 2; local.set 1; local.set 0; local.get 2; local.get 1; i64.extend_i32_u; i64.add",
+		"notZero":            "i32.const 1; drop; f32.const -0; f64.promote_f32; local.set 1; f32.const 1; drop; local.get 1",
+		"structure":          "local.get 0",
+		"structureWithValue": "f32.const 0; i32.const 3; i64.const 0; local.set 0; local.set 1; drop; local.get 0; local.get 1; i64.extend_i32_u; i64.add",
 		"looped":             "loop; local.get 2; local.get 0; i32.lt_u; if; i32.const 0; local.tee 3; local.get 2; i32.add; local.set 3; local.get 1; local.get 3; i32.add; local.set 1; local.get 2; i32.const 1; i32.add; local.set 2; br 1; end; end; local.get 1",
 		"block":              "local.get 0; i32.const 1; i32.gt_u; if; local.get 1; local.get 0; i32.add; local.tee 1; return; end; i32.const 0",
 	} {
@@ -128,10 +128,10 @@ export u32 looped(u32 a) { u32 x = 1; while (x < a) { x = x * 2; } return x; }
 export u32 branches(u32 a) { u32 x = a + 1; if (x > 3) { x = x + 2; } return x; }
 `
 	expectListings(test, listingsOf(test, source, Options{}), map[string]string{
-		"chain":    "local.get 0; i32.const 3; i32.mul; local.tee 1; i32.const 1; i32.add; local.set 2; i32.const 5; local.get 2; i32.sub",
+		"chain":    "local.get 0; i32.const 3; i32.mul; i32.const 1; i32.add; local.set 1; i32.const 5; local.get 1; i32.sub",
 		"reversed": "local.get 0; i32.const 3; i32.mul; local.set 1; i32.const 5; local.get 1; i32.sub",
 		"other":    "local.get 0; i32.const 3; i32.mul; local.set 1; local.get 0; i32.const 1; i32.add; local.set 2; local.get 1; local.get 2; i32.sub",
-		"looped":   "i32.const 1; local.set 1; loop; local.get 1; local.get 0; i32.lt_u; if; local.get 1; i32.const 2; i32.mul; local.set 1; br 1; end; end; local.get 1",
+		"looped":   "i32.const 1; local.set 1; loop; local.get 1; local.get 0; i32.lt_u; if; local.get 1; i32.const 1; i32.shl; local.set 1; br 1; end; end; local.get 1",
 		"branches": "local.get 0; i32.const 1; i32.add; local.tee 1; i32.const 3; i32.gt_u; if; local.get 1; i32.const 2; i32.add; local.set 1; end; local.get 1",
 	})
 	runProgram(test, source, `
@@ -303,11 +303,12 @@ assert.strictEqual(exports.inLoop(3), ((2 * 0.5 + 3) * 0.5 + 3) * 0.5 + 3 + 1);
 `)
 }
 
-// A constant added to the pointer of a vector load or store becomes the offset of the instruction.
+// Only bounded pointers permit a constant addend to become a memory offset.
 func TestVectorAccessFoldsConstantOffsets(test *testing.T) {
 	const source = `
 f32[16] data = { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0 };
 f32x4 load(f32* p) { return f32x4.load(p + 4); }
+export f32 bounded(u32 p) { return f32x4.load(cast(f32*, p & 255) + 4)[0]; }
 f32x4 loadPlain(f32* p, u32 index) { return f32x4.load(p + index); }
 f32x4 loadBefore(f32* p) { return f32x4.load(p - 1); }
 f32x4 splat(f32* p) { return f32x4.load_splat(p + 3); }
@@ -322,12 +323,13 @@ export f32 run() {
 `
 	found := listingsOf(test, source, Options{})
 	for name, wanted := range map[string]string{
-		"load":       "local.get 0; v128.load offset=16",
+		"load":       "local.get 0; i32.const 16; i32.add; v128.load",
+		"bounded":    "local.get 0; i32.const 255; i32.and; v128.load offset=16",
 		"loadPlain":  "local.get 0; local.get 1; i32.const 2; i32.shl; i32.add; v128.load",
 		"loadBefore": "local.get 0; i32.const 4; i32.sub; v128.load",
-		"splat":      "local.get 0; v128.load32_splat offset=12",
-		"store":      "local.get 0; local.get 1; v128.store offset=8",
-		"lane":       "local.get 0; local.get 1; v128.load32_lane offset=20",
+		"splat":      "local.get 0; i32.const 12; i32.add; v128.load32_splat",
+		"store":      "local.get 0; i32.const 8; i32.add; local.get 1; v128.store",
+		"lane":       "local.get 0; i32.const 20; i32.add; local.get 1; v128.load32_lane",
 	} {
 		if !strings.HasPrefix(found[name], wanted) {
 			test.Errorf("%s:\n  found  %s\n  wanted %s", name, found[name], wanted)

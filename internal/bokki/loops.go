@@ -70,7 +70,12 @@ func (g *generator) optimizeLoops(code []byte) []byte {
 			default:
 				moved := g.moveInvariants(&out, &ops, budget)
 				budget -= moved
-				reason := vectorize(&out, ops)
+				var reason string
+				if opts.Safe {
+					reason = g.vectorizeChecked(&out, ops)
+				} else {
+					reason = g.vectorize(&out, ops)
+				}
 				if reason == "" {
 					budget--
 				}

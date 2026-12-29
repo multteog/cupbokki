@@ -217,6 +217,7 @@ func optionsFor(planned plannedInput, command commandLine, jobs int) cupbokki.Op
 	options.MemoryLimit = command.memoryLimit
 	options.Unoptimized = command.unoptimized
 	options.OptimizeLoops = command.optimizeLoops
+	options.Shrink = command.shrink
 	options.Safe = command.safe
 	options.ReportLoops = command.reportLoops
 	if command.hasStackSize {

@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, ubuntu-24.04-arm]
     uses: ./.github/workflows/platform.yml
     with:
       os: ${{ matrix.os }}
@@ -47,11 +47,22 @@ jobs:
           (cd baseline && go build -trimpath -buildvcs=false -o "$RUNNER_TEMP/reference" ./command/cupbokki)
           go build -trimpath -buildvcs=false ./command/cupbokki
           node tests/quality/compare.mjs "$RUNNER_TEMP/reference" ./cupbokki > performance.json
+      - uses: actions/checkout@v7
+        with:
+          ref: cf61139a2d4317e5fa3663272b9cfd1a78c2ce9f
+          path: previous
+          persist-credentials: false
+      - name: Compare scene state at the smallest and largest benchmark inputs
+        run: |
+          (cd previous && go build -trimpath -buildvcs=false -o "$RUNNER_TEMP/previous" ./command/cupbokki)
+          node tests/quality/examples.mjs "$RUNNER_TEMP/previous" ./cupbokki --smoke > scenes.json
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: performance
-          path: performance.json
+          path: |
+            performance.json
+            scenes.json
           if-no-files-found: error
           retention-days: 90
 

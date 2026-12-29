@@ -11,13 +11,12 @@ import "github.com/multteog/cupbokki/internal/wasm"
 //   - it needs no stack frame,
 //   - its body, as stage ③ generated it without any inlining, costs at most Options.InlineLimit
 //     bytes (inlineCostOf: an instruction that carries sixteen bytes of data counts as a short one),
-//   - its body costs at most largestAlwaysInlinedBody bytes, or inlining it does not make the
-//     module larger (chooseSmallerOutput),
+//   - it meets the duplication budget or is estimated to save space (chooseSmallerOutput),
 //   - its body with everything inlined into it is estimated at no more than
 //     inlineGrowthFactor times the limit,
 //   - and the calls inlined into it are nested at most inlineDepthLimit deep.
 //
-// A function that fails only the rule of the smaller module is still inlined at the calls that
+// Outside shrink mode, a function that fails only the size test is still inlined at calls that
 // stand inside a while, where the call costs time in every pass (inlinePlan.isInlinedInLoops).
 // It stays in the module for its other calls.
 //
@@ -123,6 +122,10 @@ func (compilation *compilation) decideInlining(generated []generatedFunction) []
 	isConsidered := append([]bool(nil), isCandidate...)
 	if !compilation.options.Unoptimized {
 		compilation.chooseSmallerOutput(generated, isCandidate, isMarked)
+		// In size mode a rejected candidate stays a call even inside loops.
+		if compilation.options.Shrink {
+			copy(isConsidered, isCandidate)
+		}
 	}
 
 	// The estimate of a function is its own size and the estimates of the inlined functions it
@@ -308,11 +311,12 @@ func (compilation *compilation) emittedFunctions(plans []inlinePlan) []bool {
 // The sizes the decision counts with, in bytes: a call instruction with a small function
 // number, the local.set that binds one parameter value, and what a function costs besides its
 // instructions (its entries in the function and the code section).
-// largestAlwaysInlinedBody is the largest body, in bytes, that is inlined at every call even
-// where that makes the module larger: a call costs more time than such a body takes, and the
+// A small body may be duplicated for speed up to a per-callee growth budget.
+// A call can cost more time than such a body takes, and the
 // accessors and the arithmetic of small value structures have to become straight-line code
 // without relying on the engine to inline them.
 const largestAlwaysInlinedBody = 40
+const inlineDuplicationBudget = 128
 
 const (
 	callInstructionSize  = 2
@@ -324,26 +328,20 @@ const (
 //
 // Inlining a function puts its body, and the binding of its parameters, in place of every call
 // of it, and takes the function itself out of the module unless it is exported by the entry
-// file. A function with a single call is always worth it, and a body of at most
-// largestAlwaysInlinedBody bytes is inlined for speed whatever it costs. The number of calls is the number in
-// the module as it will be emitted: a call inside a function that is itself inlined counts once
-// for every copy of that function. The candidates are therefore decided callers first; each
-// decision is exact for what was decided before it, so only the small bodies can make the module larger.
+// file or referenced by the table. Process callers first so each accepted
+// expansion adds the calls of its copies to the estimates of its callees.
+// In speed mode, allow single-use private functions and bounded duplication.
 func (compilation *compilation) chooseSmallerOutput(generated []generatedFunction, isCandidate []bool, isMarked []bool) {
 	count := len(compilation.functions)
 	callersFirst := compilation.candidatesCallersFirst(isCandidate)
-	// copies is the number of times the body of a function is emitted.
-	copies := make([]int, count)
-	for index, information := range compilation.functions {
-		if information.isLive {
-			copies[index] = 1
-		}
-	}
+	// Only a bounded count matters to the cost comparison. Saturate
+	// before long chains of repeated calls can overflow the estimate.
+	const maxCopies = 1<<30 - 1
 	callCount := make([]int, count)
 	addCalls := func(caller int, weight int) {
 		for _, callee := range compilation.functions[caller].callees {
 			if callee >= 0 {
-				callCount[callee] += weight
+				callCount[callee] = min(maxCopies, callCount[callee]+weight)
 			}
 		}
 	}
@@ -362,8 +360,13 @@ func (compilation *compilation) chooseSmallerOutput(generated []generatedFunctio
 		if staysEmitted {
 			removed = 0
 		}
-		isSmaller := calls*growthByCall <= removed || (calls == 1 && !staysEmitted)
-		isAlwaysInlined := generated[function].inlineCost <= largestAlwaysInlinedBody || isMarked[function]
+		// Use the encoded size (including wide SIMD immediates) for the
+		// duplication decision. Compare by division to avoid a product overflow.
+		isSmaller := growthByCall <= 0 || calls <= removed/growthByCall
+		small := generated[function].inlineCost <= largestAlwaysInlinedBody &&
+			(growthByCall <= 0 || calls <= (removed+inlineDuplicationBudget)/growthByCall)
+		forSpeed := !compilation.options.Shrink && (small || (calls == 1 && !staysEmitted))
+		isAlwaysInlined := forSpeed || isMarked[function]
 		if !isSmaller && !isAlwaysInlined {
 			isCandidate[function] = false
 			continue
@@ -374,7 +377,6 @@ func (compilation *compilation) chooseSmallerOutput(generated []generatedFunctio
 		if !staysEmitted {
 			added--
 		}
-		copies[function] += added
 		addCalls(int(function), added)
 	}
 }

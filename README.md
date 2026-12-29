@@ -70,12 +70,12 @@ console.log(instance.exports.speed(3, 4));
 | :---: | :---: |
 | [![2D fluid · 16,000 particles](docs/screenshots/fluid-2d.png)](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=en) | [![3D cloth · 16,384 particles](docs/screenshots/cloth-3d.png)](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=en) |
 
-The fluid simulation fits in **6,981 bytes** of Wasm. The cloth simulation takes **9,268 bytes**. Both write their state to linear memory, which the WebGL2 renderer reads through typed arrays. The sizes cover the simulation modules only.
+The fluid simulation fits in **6,679 bytes** of Wasm. The cloth simulation takes **9,124 bytes**. Both write their state to linear memory, which the WebGL2 renderer reads through typed arrays. The sizes cover the simulation modules only.
 
 **[Open the gallery](https://multteog.github.io/cupbokki/?lang=en)** · Select a preview or title to run the example in a WebGL2 browser. No installation required.
 
 In ray tracing and path tracing, drag a sphere or the glowing light to see reflections and shadows update in real time. Drag the background to orbit, Shift-drag to pan, and scroll or pinch to zoom. Double-click or press `Home` to reset the view. **Reset scene** also restores the spheres and light.
-Each size used 50 warm-up steps and 200 measured steps. **JS ÷ Wasm** is the ratio of median step times for the same workload. Each row shows the range across sizes. At 2×, Wasm took half the JS time. Display work is excluded. [Measurements](examples/results.json)
+The JS comparisons in the gallery use `v0.1.0-rc.2`. Each size used 50 warm-up steps and 200 measured steps. **JS ÷ Wasm** is the ratio of median step times for the same workload. Each row shows the range across sizes. At 2×, Wasm took half the JS time. Display work is excluded. [Measurements](examples/results.json)
 
 | Preview | Run | What to watch | JS ÷ Wasm | Source |
 | :---: | --- | --- | ---: | :---: |
@@ -140,9 +140,22 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 Run `cupbokki kernel.bokki --optimize 2 --validate` to move invariant calculations out of loops and vectorize eligible array operations. Generated SIMD requires a compatible runtime. The default remains level 1.
 
-Across 25 examples and 43 variants, the median **previous Wasm time ÷ level 2 time** was **1.00×** (0.974–1.133×). Each variant used its first benchmark size in three Node.js runs. Wasm size grew by 0.49% overall. [Before and after, by example](docs/loop-benchmarks.md)
+### Wasm optimizations in the current source
 
-### JavaScript and Wasm
+`--shrink` limits estimated growth from inlining. Level 2 can also vectorize compound assignments such as `d[i] *= a`. With `--safe`, it checks the range first and falls back to checking each element in the original order when needed.
+
+The table compares `cf61139` and the current source under the same conditions. The new `--shrink` flag is available in source builds and is absent from the `v0.1.0-rc.2` downloads.
+
+| Build | Previous bytes | Current bytes | Time ratio |
+| --- | ---: | ---: | ---: |
+| Default | 180,929 | 172,142 | 0.998× |
+| `--shrink` | 180,929 | 164,059 | 0.998× |
+| `--optimize 2` | 181,813 | 172,954 | 0.992× |
+| `--safe --optimize 2` | 329,859 | 315,570 | 1.000× |
+
+Sizes are totals for 25 modules. Each ratio is the median of **previous time ÷ current time** across 43 workloads. The reference for `--shrink` is the previous default build. Values above 1 favor the current build. [Method and per-example results](docs/loop-benchmarks.md)
+
+### Default build timings
 
 | 3D physics · 4,000 bodies | 2D pathfinding · navigation mesh |
 | :---: | :---: |
@@ -150,10 +163,10 @@ Across 25 examples and 43 variants, the median **previous Wasm time ÷ level 2 t
 
 | Scene | Work per step | Wasm bytes | Median | 95th percentile |
 | --- | ---: | ---: | ---: | ---: |
-| [2D fluid](examples/example-fluid-2d/scene.bokki) | 16,000 particles | 6,981 | 4.227 ms | 4.520 ms |
-| [3D cloth](examples/example-cloth-3d/scene.bokki) | 16,384 particles | 9,268 | 0.980 ms | 1.040 ms |
-| [3D physics](examples/example-physics-3d/scene.bokki) | 4,000 bodies | 21,755 | 2.117 ms | 2.940 ms |
-| [2D pathfinding](examples/example-pathfinding-2d/scene.bokki) | 512 queries | 19,300 | 10.049 ms | 11.439 ms |
+| [2D fluid](examples/example-fluid-2d/scene.bokki) | 16,000 particles | 6,679 | 4.200 ms | 4.432 ms |
+| [3D cloth](examples/example-cloth-3d/scene.bokki) | 16,384 particles | 9,124 | 0.996 ms | 1.014 ms |
+| [3D physics](examples/example-physics-3d/scene.bokki) | 4,000 bodies | 21,004 | 2.245 ms | 3.267 ms |
+| [2D pathfinding](examples/example-pathfinding-2d/scene.bokki) | 512 queries | 17,958 | 10.485 ms | 13.503 ms |
 
 One local run on an AMD Ryzen AI Max+ 395, Windows x64, Node.js 26.12.1. Seed 1, 50 warm-up steps, 200 measured steps. Times cover one simulation step and exclude initialization and rendering. Results vary by machine. [Raw data](docs/benchmarks.json)
 
@@ -208,7 +221,7 @@ go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
 
 The [2,000-function WAT benchmark](internal/wat/benchmark_test.go) took **5.04 ms** to assemble and **3.30 ms** to print (median of four runs, Go 1.27.5, GOMAXPROCS=32).
 
-The [size corpus](tests/size_corpus/) produced **31,465 bytes** across 13 programs. The [pinned WebAssembly test suite](tests/specification/README.md) passed all **54,099 commands** in 155 scripts. Install Node.js and fetch the pinned suite to include those checks.
+The [size corpus](tests/size_corpus/) produced **30,781 bytes** across 13 programs. The [pinned WebAssembly test suite](tests/specification/README.md) passed all **54,099 commands** in 155 scripts. Install Node.js and fetch the pinned suite to include those checks.
 
 ```sh
 go test -count=1 ./...

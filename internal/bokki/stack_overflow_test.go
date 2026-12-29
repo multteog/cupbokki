@@ -228,7 +228,7 @@ export u32 early(u32 a) { u32[2] pair; if (a == 0) { return 1; } pair[0] = a; re
 		"looped":    "loop; local.get 2; local.get 0; i32.lt_u; if; local.get 1; local.get 2; call 0; i32.add; local.set 1; local.get 2; i32.const 1; i32.add; local.set 2; br 1; end; end; local.get 1",
 		"recursive": "local.get 0; i32.eqz; if; i32.const 0; return; end; local.get 0; i32.const 1; i32.sub; call 3; i32.const 1; i32.add",
 		"counted":   "global.get 0; i32.const 1; i32.add; global.set 0",
-		"loaded":    "local.get 0; i32.load offset=4",
+		"loaded":    "local.get 0; i32.const 4; i32.add; i32.load",
 	}
 	const wantedPrologue = "global.get 1; i32.const 32; i32.sub; local.tee 1; global.get 1; i32.gt_u; if; unreachable; end; local.get 1; global.set 1; "
 	wantedFramed := map[string]string{

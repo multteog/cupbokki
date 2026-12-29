@@ -70,12 +70,12 @@ console.log(instance.exports.speed(3, 4));
 | :---: | :---: |
 | [![2D 流体 · 粒子 16,000 個](docs/screenshots/fluid-2d.png)](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ja) | [![3D クロス · 粒子 16,384 個](docs/screenshots/cloth-3d.png)](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ja) |
 
-流体を計算する Wasm モジュールは **6,981 バイト**、布の動きを計算するモジュールは **9,268 バイト**です。各モジュールが線形メモリに書き込んだ状態を、WebGL2 レンダラーが型付き配列で読み取ります。サイズはシミュレーション用モジュールのみの値です。
+流体を計算する Wasm モジュールは **6,679 バイト**、布の動きを計算するモジュールは **9,124 バイト**です。各モジュールが線形メモリに書き込んだ状態を、WebGL2 レンダラーが型付き配列で読み取ります。サイズはシミュレーション用モジュールのみの値です。
 
 **[サンプル一覧を開く](https://multteog.github.io/cupbokki/?lang=ja)** · 画像またはタイトルを選ぶと、WebGL2 対応ブラウザでそのまま実行できます。インストールは不要です。
 
 レイトレーシングとパストレーシングでは、球や光源をドラッグすると反射と影がリアルタイムで変わります。背景のドラッグで回転、Shift + ドラッグで移動、ホイールまたはピンチでズームできます。ダブルクリックか `Home` で視点が戻り、**シーンをリセット**で球と光源も元に戻ります。
-規模ごとに 50 回の予備実行後、同じ処理を 200 回測定しました。**JS ÷ Wasm** はステップ時間の中央値の比で、各行に規模別の最小値と最大値を示します。2× の場合、Wasm の計算時間は JS の半分です。画面表示は含みません。 [測定データ](examples/results.json)
+ギャラリーの JS 比較には `v0.1.0-rc.2` を使用しました。 規模ごとに 50 回の予備実行後、同じ処理を 200 回測定しました。**JS ÷ Wasm** はステップ時間の中央値の比で、各行に規模別の最小値と最大値を示します。2× の場合、Wasm の計算時間は JS の半分です。画面表示は含みません。 [測定データ](examples/results.json)
 
 | プレビュー | 実行 | 見どころ | JS ÷ Wasm | ソース |
 | :---: | --- | --- | ---: | :---: |
@@ -140,9 +140,22 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 `cupbokki kernel.bokki --optimize 2 --validate` を実行すると、ループ不変式の移動と配列演算の自動ベクトル化が有効になります。SIMD 命令を生成した場合は対応する実行環境が必要です。既定値は 1 です。
 
-25 サンプルの 43 条件で、**変更前の Wasm 実行時間 ÷ レベル 2 の実行時間**の中央値は **1.00 倍**（0.974～1.133 倍）でした。各条件の最初の入力サイズで Node.js 上で 3 回測定しました。Wasm の合計サイズは 0.49% 増えました。[サンプル別の測定結果](docs/loop-benchmarks.md)
+### 現在のソースでの Wasm 最適化
 
-### JavaScript と Wasm
+`--shrink` はインライン展開によるサイズの増加を見積もって抑えます。レベル 2 では `d[i] *= a` のような複合代入もベクトル化できます。`--safe` では範囲を先に確認し、条件を満たさない場合は元の順序で要素ごとに検査して実行します。
+
+同じ条件で `cf61139` と現在のソースを比較しました。新しい `--shrink` オプションは `v0.1.0-rc.2` の配布版には含まれていません。
+
+| ビルド | 変更前のバイト数 | 変更後のバイト数 | 時間比 |
+| --- | ---: | ---: | ---: |
+| 既定 | 180,929 | 172,142 | 0.998× |
+| `--shrink` | 180,929 | 164,059 | 0.998× |
+| `--optimize 2` | 181,813 | 172,954 | 0.992× |
+| `--safe --optimize 2` | 329,859 | 315,570 | 1.000× |
+
+サイズは 25 モジュールの合計です。時間比は 43 条件での **変更前の時間 ÷ 変更後の時間** の中央値です。`--shrink` は変更前の既定ビルドと比較しました。1 を超えると変更後の方が高速です。 [測定方法とサンプル別の結果](docs/loop-benchmarks.md)
+
+### 既定ビルドの実行時間
 
 | 3D 物理 · 剛体 4,000 個 | 2D 経路探索 · ナビゲーションメッシュ |
 | :---: | :---: |
@@ -150,10 +163,10 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 | サンプル | 1 ステップの処理量 | Wasm サイズ（バイト） | 中央値 | 95 パーセンタイル |
 | --- | ---: | ---: | ---: | ---: |
-| [2D 流体](examples/example-fluid-2d/scene.bokki) | 粒子 16,000 個 | 6,981 | 4.227 ms | 4.520 ms |
-| [3D クロス](examples/example-cloth-3d/scene.bokki) | 粒子 16,384 個 | 9,268 | 0.980 ms | 1.040 ms |
-| [3D 物理](examples/example-physics-3d/scene.bokki) | 剛体 4,000 個 | 21,755 | 2.117 ms | 2.940 ms |
-| [2D 経路探索](examples/example-pathfinding-2d/scene.bokki) | 経路検索 512 件 | 19,300 | 10.049 ms | 11.439 ms |
+| [2D 流体](examples/example-fluid-2d/scene.bokki) | 粒子 16,000 個 | 6,679 | 4.200 ms | 4.432 ms |
+| [3D クロス](examples/example-cloth-3d/scene.bokki) | 粒子 16,384 個 | 9,124 | 0.996 ms | 1.014 ms |
+| [3D 物理](examples/example-physics-3d/scene.bokki) | 剛体 4,000 個 | 21,004 | 2.245 ms | 3.267 ms |
+| [2D 経路探索](examples/example-pathfinding-2d/scene.bokki) | 経路検索 512 件 | 17,958 | 10.485 ms | 13.503 ms |
 
 AMD Ryzen AI Max+ 395、Windows x64、Node.js 26.12.1 での 1 回の測定結果です。シード値を 1 に固定し、50 ステップのウォームアップ後に 200 ステップを計測しました。時間は初期化と描画を除いた 1 ステップあたりの値で、実行環境によって変わります。[測定データ](docs/benchmarks.json)
 
@@ -208,7 +221,7 @@ go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
 
 [関数 2,000 個の WAT ベンチマーク](internal/wat/benchmark_test.go)では、アセンブルが **5.04 ms**、テキスト出力が **3.30 ms** でした。Go 1.27.5、GOMAXPROCS=32 で各 4 回測定した中央値です。
 
-[サイズ回帰テスト](tests/size_corpus/)の 13 プログラムの出力は合計 **31,465 バイト**です。[WebAssembly 公式テストスイート](tests/specification/README.md)から選んだ 155 ファイルの **54,099 コマンド**がすべて合格しました。再現には Node.js と指定のテストスイートが必要です。
+[サイズ回帰テスト](tests/size_corpus/)の 13 プログラムの出力は合計 **30,781 バイト**です。[WebAssembly 公式テストスイート](tests/specification/README.md)から選んだ 155 ファイルの **54,099 コマンド**がすべて合格しました。再現には Node.js と指定のテストスイートが必要です。
 
 ```sh
 go test -count=1 ./...

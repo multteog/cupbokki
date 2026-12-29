@@ -53,7 +53,7 @@ export u8[] hello() { return "hi"; }
 		"foldedReal":     "i32.const -4; f64.convert_i32_s",
 		"foldedCompare":  "i32.const 1",
 		"fieldOffset":    "local.get 0; f32.load offset=8",
-		"constantIndex":  "local.get 0; i32.load offset=12",
+		"constantIndex":  "local.get 0; i32.const 12; i32.add; i32.load",
 		"variableIndex":  "local.get 1; i32.const 2; i32.add; i32.const 2; i32.shl; local.get 0; i32.add; i32.load",
 		"scaled":         "local.get 1; i32.const 4; i32.shl; local.get 0; i32.add; i32.load8_u offset=12",
 		"storeField":     "local.get 0; local.get 1; i32.store8 offset=12",
@@ -68,7 +68,7 @@ export u8[] hello() { return "hi"; }
 		"notCompare":     "local.get 0; local.get 1; i32.ge_s; if; i32.const 1; return; end; i32.const 0",
 		"notCompareReal": "local.get 0; local.get 1; f32.lt; i32.eqz; if; i32.const 1; return; end; i32.const 0",
 		"zeroTest":       "local.get 0; if; i32.const 1; return; end; local.get 0; i32.eqz; if; i32.const 2; return; end; i32.const 0",
-		"bytes":          "local.get 0; i32.load8_u offset=1; local.get 1; i32.add",
+		"bytes":          "local.get 0; i32.const 1; i32.add; i32.load8_u; local.get 1; i32.add",
 		"tick":           "global.get 0; i32.const 1; i32.add; global.set 0; global.get 0",
 		"hello":          "i32.const 65536; i32.const 2",
 	} {

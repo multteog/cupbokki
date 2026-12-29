@@ -471,8 +471,8 @@ func (generator *generator) generateLoopWithoutExit(node *StatementNode) bool {
 // foldAddressOffset takes a constant that is added last to the address written from start to
 // end out of the code, and returns it, so that it becomes the offset of the load or store that
 // uses the address: "address; i32.const 16; i32.add" becomes "address" and 16. The code after
-// end, the other operands of the instruction, stays. An element of a pointer is read the same
-// way: where the sum would wrap around, the access traps.
+// end, the other operands of the instruction, stays. A memarg uses a 33-bit sum,
+// so retain the wrapping i32.add unless the base has a sufficient upper bound.
 func (generator *generator) foldAddressOffset(start int, end int) uint32 {
 	if generator.compilation.options.Unoptimized {
 		return 0
@@ -496,7 +496,7 @@ func (generator *generator) foldAddressOffset(start int, end int) uint32 {
 		}
 		position = next
 	}
-	if offset == 0 {
+	if offset == 0 || unsignedUpperBound(code[start:constantStart]) > math.MaxUint32-offset {
 		return 0
 	}
 	rest := append([]byte(nil), code[end:]...)

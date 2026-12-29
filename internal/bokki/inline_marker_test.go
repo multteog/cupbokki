@@ -290,7 +290,7 @@ assert.strictEqual(exports.second(1) !== 0, true);
 `)
 }
 
-func TestVectorConstantsCountLittleForTheInlineLimit(test *testing.T) {
+func TestVectorConstantsCountTowardDuplicationBudget(test *testing.T) {
 	source := `
 f32x4 mixLanes(f32x4 value) {
     f32x4 scaled = value * f32x4.make(0.5, 0.25, 0.125, 2.0) + f32x4.make(1.0, 2.0, 3.0, 4.0);
@@ -302,8 +302,15 @@ export f32 twice(f32 a) { return mixLanes(mixLanes(f32x4.splat(a)))[1]; }
 export f32 thrice(f32 a) { return mixLanes(f32x4.make(a, 1.0, 2.0, 3.0))[2] + mixLanes(f32x4.splat(a))[3]; }
 `
 	found := listingsOf(test, source, defaultInlining)
-	if _, isEmitted := found["mixLanes"]; isEmitted {
-		test.Errorf("mixLanes was not inlined; its calls: once %d, twice %d", callCount(found["once"]), callCount(found["twice"]))
+	if _, emitted := found["mixLanes"]; !emitted || callCount(found["once"]) != 1 ||
+		callCount(found["twice"]) != 2 || callCount(found["thrice"]) != 2 {
+		test.Errorf("expected one shared body and five calls: %v", found)
+	}
+	// The discounted instruction cost still admits a single use. Only
+	// duplication pays for each sixteen-byte immediate at its actual size.
+	once, _, _ := strings.Cut(source, "export f32 twice")
+	if one := listingsOf(test, once, defaultInlining); callCount(one["once"]) != 0 {
+		test.Errorf("single call should inline: %v", one)
 	}
 	runProgram(test, source, `
 const f = Math.fround;

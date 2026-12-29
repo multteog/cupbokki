@@ -336,6 +336,9 @@ func (compilation *compilation) generateFunction(index int) generatedFunction {
 		code = generator.optimizeLoops(code)
 	}
 	if !compilation.options.Unoptimized {
+		if compilation.options.Safe && len(generator.found) == 0 {
+			code = generator.simplifyCheckedAccesses(code)
+		}
 		code = fuseSetAndGet(code)
 	}
 	if information.isInline && compilation.inlinePlans == nil {

@@ -70,12 +70,12 @@ console.log(instance.exports.speed(3, 4));
 | :---: | :---: |
 | [![二维流体 · 16,000 个粒子](docs/screenshots/fluid-2d.png)](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=zh-CN) | [![三维布料 · 16,384 个粒子](docs/screenshots/cloth-3d.png)](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=zh-CN) |
 
-流体模拟的 Wasm 模块只有 **6,981 字节**，布料模拟的模块为 **9,268 字节**。模块将计算结果写入线性内存，WebGL2 渲染器通过类型化数组读取这些数据。这里的大小只计算模拟模块。
+流体模拟的 Wasm 模块只有 **6,679 字节**，布料模拟的模块为 **9,124 字节**。模块将计算结果写入线性内存，WebGL2 渲染器通过类型化数组读取这些数据。这里的大小只计算模拟模块。
 
 **[打开在线示例列表](https://multteog.github.io/cupbokki/?lang=zh-CN)** · 点击预览图或标题，即可在支持 WebGL2 的浏览器中运行，无需安装。
 
 在光线追踪和路径追踪示例中，拖动球体或发光的光源，反射和阴影会实时更新。拖动背景旋转视角，按住 Shift 拖动平移，滚轮或双指捏合缩放。双击或按 `Home` 仅重置视角，选择**重置场景**还会还原球体和光源的位置。
-每种规模预热 50 步，测量 200 步。**JS ÷ Wasm** 表示相同工作量下单步耗时中位数之比，每行列出不同规模的最小值和最大值。2× 表示 Wasm 耗时为 JS 的一半。测量不计屏幕显示耗时。 [测量数据](examples/results.json)
+示例表中的 JS 对比使用 `v0.1.0-rc.2`。 每种规模预热 50 步，测量 200 步。**JS ÷ Wasm** 表示相同工作量下单步耗时中位数之比，每行列出不同规模的最小值和最大值。2× 表示 Wasm 耗时为 JS 的一半。测量不计屏幕显示耗时。 [测量数据](examples/results.json)
 
 | 预览 | 运行 | 看点 | JS ÷ Wasm | 源码 |
 | :---: | --- | --- | ---: | :---: |
@@ -140,9 +140,22 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 运行 `cupbokki kernel.bokki --optimize 2 --validate` 可将循环不变量移到循环外，并自动向量化符合条件的数组运算。生成 SIMD 指令后，运行环境也需要支持 SIMD。默认级别仍为 1。
 
-在 25 个示例的 43 种配置中，**原 Wasm 耗时 ÷ 级别 2 耗时**的中位数为 **1.00 倍**（0.974～1.133 倍）。每种配置选取第一个输入规模，在 Node.js 下测量三次。Wasm 总大小增加了 0.49%。[各示例优化前后的测量结果](docs/loop-benchmarks.md)
+### 当前源码的 Wasm 优化
 
-### JavaScript 与 Wasm
+`--shrink` 会估算并限制函数内联带来的体积增长。级别 2 也能对 `d[i] *= a` 等复合赋值进行向量化。启用 `--safe` 后，编译器会生成范围检查，条件不满足时按原顺序逐个检查并处理元素。
+
+下表在相同条件下比较 `cf61139` 和当前源码。`v0.1.0-rc.2` 下载版尚未包含新增的 `--shrink` 选项。
+
+| 构建方式 | 之前的字节数 | 当前字节数 | 耗时比 |
+| --- | ---: | ---: | ---: |
+| 默认 | 180,929 | 172,142 | 0.998× |
+| `--shrink` | 180,929 | 164,059 | 0.998× |
+| `--optimize 2` | 181,813 | 172,954 | 0.992× |
+| `--safe --optimize 2` | 329,859 | 315,570 | 1.000× |
+
+体积为 25 个模块的总和。耗时比取 43 种配置下 **之前耗时 ÷ 当前耗时** 的中位数。`--shrink` 与之前的默认构建对比。大于 1 表示当前构建更快。 [测量方法和各示例结果](docs/loop-benchmarks.md)
+
+### 默认构建的运行时间
 
 | 三维物理 · 4,000 个刚体 | 二维寻路 · 导航网格 |
 | :---: | :---: |
@@ -150,10 +163,10 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 | 示例 | 每步工作量 | Wasm 大小（字节） | 中位数 | 第 95 百分位数 |
 | --- | ---: | ---: | ---: | ---: |
-| [二维流体](examples/example-fluid-2d/scene.bokki) | 16,000 个粒子 | 6,981 | 4.227 ms | 4.520 ms |
-| [三维布料](examples/example-cloth-3d/scene.bokki) | 16,384 个粒子 | 9,268 | 0.980 ms | 1.040 ms |
-| [三维物理](examples/example-physics-3d/scene.bokki) | 4,000 个刚体 | 21,755 | 2.117 ms | 2.940 ms |
-| [二维寻路](examples/example-pathfinding-2d/scene.bokki) | 512 次路径查询 | 19,300 | 10.049 ms | 11.439 ms |
+| [二维流体](examples/example-fluid-2d/scene.bokki) | 16,000 个粒子 | 6,679 | 4.200 ms | 4.432 ms |
+| [三维布料](examples/example-cloth-3d/scene.bokki) | 16,384 个粒子 | 9,124 | 0.996 ms | 1.014 ms |
+| [三维物理](examples/example-physics-3d/scene.bokki) | 4,000 个刚体 | 21,004 | 2.245 ms | 3.267 ms |
+| [二维寻路](examples/example-pathfinding-2d/scene.bokki) | 512 次路径查询 | 17,958 | 10.485 ms | 13.503 ms |
 
 本次测量使用 AMD Ryzen AI Max+ 395、Windows x64 和 Node.js 26.12.1。随机种子为 1，预热 50 步后测量 200 步。表中时间为单步模拟耗时，不含初始化和渲染。实际结果因运行环境而异。[原始数据](docs/benchmarks.json)
 
@@ -208,7 +221,7 @@ go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
 
 [含 2,000 个函数的 WAT 基准测试](internal/wat/benchmark_test.go)中，汇编耗时 **5.04 ms**，输出文本耗时 **3.30 ms**。数据为 Go 1.27.5、GOMAXPROCS=32 环境下各测量 4 次的中位数。
 
-[体积回归测试](tests/size_corpus/)中 13 个程序的编译产物共 **31,465 字节**。[WebAssembly 官方测试套件](tests/specification/README.md)中选取的 155 个文件共 **54,099 条命令**，全部通过。复现测试需要安装 Node.js 并获取指定版本的测试套件。
+[体积回归测试](tests/size_corpus/)中 13 个程序的编译产物共 **30,781 字节**。[WebAssembly 官方测试套件](tests/specification/README.md)中选取的 155 个文件共 **54,099 条命令**，全部通过。复现测试需要安装 Node.js 并获取指定版本的测试套件。
 
 ```sh
 go test -count=1 ./...

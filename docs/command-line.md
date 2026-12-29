@@ -54,6 +54,7 @@ from a folder beside the entry folder, name it with `--library`.
 | `--memory-pages` | pages, 0 to 65536; default 0 | Initial size of the memory in pages of 64 KiB. 0 means the smallest size that holds the stack and the static data. A value that is too small is the error B0501. bokki only. |
 | `--memory-limit` | pages, 0 to 65536; default 0 | Maximum size of the memory. 0 means no limit. Must not be below the initial size. bokki only. |
 | `--inline-limit` | bytes, 0 to 4294967295; default 64 | Largest function body, in bytes of WebAssembly, that is inlined automatically. Functions marked `inline` are expanded whatever their size. 0 turns all inlining off, the marked functions included. bokki only. |
+| `--shrink` | switch, off | Prefer smaller output at levels 1 and 2. Automatic inlining must fit the estimated byte budget even inside loops. Explicit `inline` requests still apply. bokki only. |
 | `--safe` | switch, off | [Check indexed access and null pointers](deployment.md#checked-access). bokki only. |
 | `--opt-report` | switch, off | Write one JSON object per generated loop to stdout. [Fields and reasons](deployment.md#loop-reports). bokki only. |
 | `--optimize` | `0`, `1` (default), `2` | 0 disables size optimizations. 1 enables them. 2 adds [experimental loop optimizations](loop-benchmarks.md) and can emit SIMD. bokki only. |
@@ -73,7 +74,7 @@ from a folder beside the entry folder, name it with `--library`.
   an input/output error.
 - An option not marked "may be repeated" may be given once.
 - `--feature`, `--library`, `--stack-size`, `--memory-pages`, `--memory-limit`,
-  `--inline-limit`, `--safe`, `--opt-report` and `--optimize` apply to bokki script. They are an error when every input
+  `--inline-limit`, `--safe`, `--shrink`, `--opt-report` and `--optimize` apply to bokki script. They are an error when every input
   is WAT.
 - An unknown option is an error that names the closest option:
 
@@ -264,6 +265,7 @@ func main() {
 | `Unoptimized` | `bool`; false | Disable size and loop optimizations (`--optimize 0`). | yes | – |
 | `Safe` | `bool`; false | Emit index and null checks (`--safe`). | yes | – |
 | `ReportLoops` | `bool`; false | Collect loop decisions (`--opt-report`). | yes | – |
+| `Shrink` | `bool`, false | Prefer smaller output (`--shrink`). Ignored if `Unoptimized` is true. | yes | – |
 | `OptimizeLoops` | `bool`; false | Add invariant motion and automatic SIMD (`--optimize 2`). Ignored if `Unoptimized` is true. | yes | – |
 
 The package import path is `github.com/multteog/cupbokki`.

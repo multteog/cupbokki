@@ -50,6 +50,9 @@ type Options struct {
 	Unoptimized bool
 	// OptimizeLoops enables experimental SIMD and invariant motion unless Unoptimized is set.
 	OptimizeLoops bool
+	// Shrink favors smaller generated bodies over automatic inlining for speed.
+	// Unoptimized takes precedence.
+	Shrink bool
 	// Safe checks array and slice indices, indexed address overflow and null memory operands.
 	Safe bool
 	// ReportLoops records loop decisions in Result.Loops.
@@ -106,6 +109,7 @@ func CompileBokki(source []byte, options Options) (result Result) {
 		InlineLimit:    options.InlineLimit,
 		Unoptimized:    options.Unoptimized,
 		OptimizeLoops:  options.OptimizeLoops,
+		Shrink:         options.Shrink,
 		Safe:           options.Safe,
 		ReportLoop:     report,
 		RelaxedSimd:    options.RelaxedSimd,

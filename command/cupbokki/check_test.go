@@ -159,7 +159,8 @@ export i32 sum(i32 n){i32 s=0;while(n>0){s+=n;n-=1;}return s;}`)
 		t.Fatal(disabled)
 	}
 	checked, safe := build("--safe", "--optimize", "2", "--opt-report")
-	if bytes.Equal(safe, plain) || strings.Contains(checked, `"vectorized":true`) {
+	_, unreported := build("--safe", "--optimize", "2")
+	if bytes.Equal(safe, plain) || !bytes.Equal(safe, unreported) || strings.Count(checked, `"vectorized":true`) != 1 {
 		t.Fatal(checked)
 	}
 }
