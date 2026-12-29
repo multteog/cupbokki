@@ -1,11 +1,12 @@
 // broadphase3d.js: the mirror of broadphase3d.bokki.
 
-import * as uniformGrid from '../../common/collections/uniform_grid3.js';
+import { scatter } from './proxy_grid.js';
 import { BOUND_FLOATS } from './body3d.js';
 
 function placeProxies(world) {
-  const { grid, cellSize, cells, proxyX, proxyY, proxyZ, proxyBody, proxyCapacity, count } = world;
-  const { originX, originY, originZ } = grid;
+  const { grid, cells, proxyBody, proxyCapacity, count } = world;
+  const { columns, rows, itemCell, cellStart } = grid;
+  cellStart.fill(0);
   let proxyCount = 0;
   for (let body = 0, cell = 0; body < count; body += 1, cell += BOUND_FLOATS) {
     const firstColumn = cells[cell];
@@ -18,13 +19,12 @@ function placeProxies(world) {
       break;
     }
     for (let layer = firstLayer; layer <= lastLayer; layer += 1) {
-      const centerZ = originZ + (layer + 0.5) * cellSize;
       for (let row = firstRow; row <= lastRow; row += 1) {
-        const centerY = originY + (row + 0.5) * cellSize;
+        const rowStart = (layer * rows + row) * columns;
         for (let column = firstColumn; column <= lastColumn; column += 1) {
-          proxyX[proxyCount] = originX + (column + 0.5) * cellSize;
-          proxyY[proxyCount] = centerY;
-          proxyZ[proxyCount] = centerZ;
+          const id = rowStart + column;
+          itemCell[proxyCount] = id;
+          cellStart[id] += 1;
           proxyBody[proxyCount] = body;
           proxyCount += 1;
         }
@@ -32,18 +32,13 @@ function placeProxies(world) {
     }
   }
   world.proxyCount = proxyCount;
+  scatter(grid, proxyCount, proxyBody, world.slotBody);
 }
 
 export function findPairs(world) {
   placeProxies(world);
-  const { grid, proxyCount, proxyBody, slotBody } = world;
-  uniformGrid.build(grid, world.proxyX, world.proxyY, world.proxyZ, proxyCount);
-
-  const { cellItems, cellStart, columns, rows, layers } = grid;
-  for (let slot = 0; slot < proxyCount; slot += 1) {
-    slotBody[slot] = proxyBody[cellItems[slot]];
-  }
-
+  const { grid, slotBody } = world;
+  const { cellStart, columns, rows, layers } = grid;
   const { cells, bounds, inverseMass, pairs, pairCapacity } = world;
   let pairCount = 0;
   let cellNumber = 0;

@@ -1,11 +1,12 @@
 // broadphase2d.js: the mirror of broadphase2d.bokki.
 
-import * as uniformGrid from '../../common/collections/uniform_grid2.js';
+import { scatter } from './proxy_grid.js';
 import { BOUND_FLOATS } from './body2d.js';
 
 function placeProxies(world) {
-  const { grid, cellSize, cells, proxyX, proxyY, proxyBody, proxyCapacity, count } = world;
-  const { originX, originY } = grid;
+  const { grid, cells, proxyBody, proxyCapacity, count } = world;
+  const { columns, itemCell, cellStart } = grid;
+  cellStart.fill(0);
   let proxyCount = 0;
   for (let body = 0, cell = 0; body < count; body += 1, cell += BOUND_FLOATS) {
     const firstColumn = cells[cell];
@@ -16,28 +17,24 @@ function placeProxies(world) {
       break;
     }
     for (let row = firstRow; row <= lastRow; row += 1) {
-      const centerY = originY + (row + 0.5) * cellSize;
+      const rowStart = row * columns;
       for (let column = firstColumn; column <= lastColumn; column += 1) {
-        proxyX[proxyCount] = originX + (column + 0.5) * cellSize;
-        proxyY[proxyCount] = centerY;
+        const id = rowStart + column;
+        itemCell[proxyCount] = id;
+        cellStart[id] += 1;
         proxyBody[proxyCount] = body;
         proxyCount += 1;
       }
     }
   }
   world.proxyCount = proxyCount;
+  scatter(grid, proxyCount, proxyBody, world.slotBody);
 }
 
 export function findPairs(world) {
   placeProxies(world);
-  const { grid, proxyCount, proxyBody, slotBody } = world;
-  uniformGrid.build(grid, world.proxyX, world.proxyY, proxyCount);
-
-  const { cellItems, cellStart, columns, rows } = grid;
-  for (let slot = 0; slot < proxyCount; slot += 1) {
-    slotBody[slot] = proxyBody[cellItems[slot]];
-  }
-
+  const { grid, slotBody } = world;
+  const { cellStart, columns, rows } = grid;
   const { cells, bounds, inverseMass, pairs, pairCapacity } = world;
   let pairCount = 0;
   let cellNumber = 0;

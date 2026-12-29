@@ -351,6 +351,10 @@ function collideBoxes(world, bodyA, bodyB) {
   const differenceX = transforms[transformB + 12] - transforms[transformA + 12];
   const differenceY = transforms[transformB + 13] - transforms[transformA + 13];
   const differenceZ = transforms[transformB + 14] - transforms[transformA + 14];
+  let best = -1.0e30;
+  let bestFeature = FEATURE_FACE_A;
+  let bestFirst = 0;
+  let bestSecond = 0;
   for (let first = 0; first < 3; first += 1) {
     const axisA = transformA + first * 4;
     offsetA[first] = differenceX * transforms[axisA] + differenceY * transforms[axisA + 1] + differenceZ * transforms[axisA + 2];
@@ -360,13 +364,6 @@ function collideBoxes(world, bodyA, bodyB) {
       rotation[first * 3 + second] = cosine;
       absolute[first * 3 + second] = Math.abs(cosine) + 0.000001;
     }
-  }
-
-  let best = -1.0e30;
-  let bestFeature = FEATURE_FACE_A;
-  let bestFirst = 0;
-  let bestSecond = 0;
-  for (let first = 0; first < 3; first += 1) {
     const separation = Math.abs(offsetA[first]) - transforms[transformA + first * 4 + 3]
       - (transforms[transformB + 3] * absolute[first * 3] + transforms[transformB + 7] * absolute[first * 3 + 1] + transforms[transformB + 11] * absolute[first * 3 + 2]);
     if (separation > 0) {
@@ -399,13 +396,13 @@ function collideBoxes(world, bodyA, bodyB) {
       const afterB = (second + 2) % 3;
       const lengthSquared = 1 - rotation[first * 3 + second] * rotation[first * 3 + second];
       if (lengthSquared > 0.001) {
-        const separation = (Math.abs(offsetA[afterA] * rotation[nextA * 3 + second] - offsetA[nextA] * rotation[afterA * 3 + second])
+        const gap = (Math.abs(offsetA[afterA] * rotation[nextA * 3 + second] - offsetA[nextA] * rotation[afterA * 3 + second])
           - (transforms[transformA + nextA * 4 + 3] * absolute[afterA * 3 + second] + transforms[transformA + afterA * 4 + 3] * absolute[nextA * 3 + second])
-          - (transforms[transformB + nextB * 4 + 3] * absolute[first * 3 + afterB] + transforms[transformB + afterB * 4 + 3] * absolute[first * 3 + nextB]))
-          / Math.sqrt(lengthSquared);
-        if (separation > 0) {
-          return;
-        }
+          - (transforms[transformB + nextB * 4 + 3] * absolute[first * 3 + afterB] + transforms[transformB + afterB * 4 + 3] * absolute[first * 3 + nextB]));
+        if (gap > 0) return;
+        // Normalization cannot increase a nonpositive gap.
+        if (gap <= best + EDGE_MARGIN) continue;
+        const separation = gap / Math.sqrt(lengthSquared);
         if (separation > best + EDGE_MARGIN) {
           best = separation;
           bestFeature = FEATURE_EDGES;

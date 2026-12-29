@@ -64,12 +64,8 @@ export function create(capacity, originX, originY, originZ, cellSize, columns, r
     cells: new Uint32Array(slots * BOUND_FLOATS),
 
     grid,
-    cellSize,
     proxyCapacity,
     proxyCount: 0,
-    proxyX: new Float32Array(proxyCapacity),
-    proxyY: new Float32Array(proxyCapacity),
-    proxyZ: new Float32Array(proxyCapacity),
     proxyBody: new Uint32Array(proxyCapacity),
     slotBody: new Uint32Array(proxyCapacity),
     pairCapacity,

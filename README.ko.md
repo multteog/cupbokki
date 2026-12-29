@@ -209,12 +209,14 @@ Windows x64, Node.js 26.12.1에서 `0a51952`와 같은 `--shrink` 설정으로 3
 
 | 예제 | 단계당 작업량 | Wasm 크기(바이트) | 중앙값 | 95백분위 |
 | --- | ---: | ---: | ---: | ---: |
-| [2D 유체](examples/example-fluid-2d/scene.bokki) | 입자 16,000개 | 6,679 | 5.490 ms | 8.236 ms |
-| [3D 천](examples/example-cloth-3d/scene.bokki) | 입자 16,384개 | 9,124 | 1.118 ms | 1.521 ms |
-| [3D 물리](examples/example-physics-3d/scene.bokki) | 강체 4,000개 | 21,004 | 2.370 ms | 6.353 ms |
-| [2D 길 찾기](examples/example-pathfinding-2d/scene.bokki) | 경로 질의 512개 | 17,958 | 13.947 ms | 18.052 ms |
+| [2D 유체](examples/example-fluid-2d/scene.bokki) | 입자 16,000개 | 6,679 | 4.118 ms | 4.314 ms |
+| [3D 천](examples/example-cloth-3d/scene.bokki) | 입자 16,384개 | 9,124 | 0.984 ms | 1.003 ms |
+| [3D 물리](examples/example-physics-3d/scene.bokki) | 강체 4,000개 | 19,667 | 2.059 ms | 2.848 ms |
+| [2D 길 찾기](examples/example-pathfinding-2d/scene.bokki) | 경로 질의 512개 | 17,958 | 9.963 ms | 11.330 ms |
 
 AMD Ryzen AI Max+ 395, Windows x64, Node.js 26.12.1에서 한 번 측정했습니다. 시드 1로 50단계 예열 후 200단계를 측정했습니다. 시간은 초기화와 렌더링을 제외한 시뮬레이션 한 단계 기준이며 환경에 따라 달라집니다. [측정 원자료](docs/benchmarks.json)
+
+물리 예제는 물체가 차지하는 격자 칸의 번호를 바로 사용합니다. 3D에서는 속도를 읽고 쓰는 SIMD 코드를 공통 함수로 묶었습니다. 위와 같은 조건으로 `6fc5aed`와 따로 비교한 5회 측정의 중앙값은 2D 물체 10,000개에서 1.912 → 1.858 ms, 3D 물체 4,000개에서 2.151 → 2.096 ms였습니다. Wasm 크기는 각각 15,271 → 14,709바이트, 21,004 → 19,667바이트로 줄었습니다.
 
 <details>
 <summary>측정 재현 방법</summary>

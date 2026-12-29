@@ -209,12 +209,14 @@ The default 2D crowd `crossing-2` ratio was 0.919×. With `--shrink`, 3D ray cas
 
 | Scene | Work per step | Wasm bytes | Median | 95th percentile |
 | --- | ---: | ---: | ---: | ---: |
-| [2D fluid](examples/example-fluid-2d/scene.bokki) | 16,000 particles | 6,679 | 5.490 ms | 8.236 ms |
-| [3D cloth](examples/example-cloth-3d/scene.bokki) | 16,384 particles | 9,124 | 1.118 ms | 1.521 ms |
-| [3D physics](examples/example-physics-3d/scene.bokki) | 4,000 bodies | 21,004 | 2.370 ms | 6.353 ms |
-| [2D pathfinding](examples/example-pathfinding-2d/scene.bokki) | 512 queries | 17,958 | 13.947 ms | 18.052 ms |
+| [2D fluid](examples/example-fluid-2d/scene.bokki) | 16,000 particles | 6,679 | 4.118 ms | 4.314 ms |
+| [3D cloth](examples/example-cloth-3d/scene.bokki) | 16,384 particles | 9,124 | 0.984 ms | 1.003 ms |
+| [3D physics](examples/example-physics-3d/scene.bokki) | 4,000 bodies | 19,667 | 2.059 ms | 2.848 ms |
+| [2D pathfinding](examples/example-pathfinding-2d/scene.bokki) | 512 queries | 17,958 | 9.963 ms | 11.330 ms |
 
 One local run on an AMD Ryzen AI Max+ 395, Windows x64, Node.js 26.12.1. Seed 1, 50 warm-up steps, 200 measured steps. Times cover one simulation step and exclude initialization and rendering. Results vary by machine. [Raw data](docs/benchmarks.json)
+
+The physics examples now place bodies directly into grid cells. The 3D solver shares SIMD code for loading and storing velocities. In a separate comparison with `6fc5aed`, median step time for 10,000 bodies in 2D fell from 1.912 to 1.858 ms and Wasm size from 15,271 to 14,709 bytes. For 4,000 bodies in 3D the corresponding figures were 2.151 → 2.096 ms and 21,004 → 19,667 bytes. These are medians of five trials with the same settings as above.
 
 <details>
 <summary>Reproduce the measurements</summary>

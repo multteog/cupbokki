@@ -1,0 +1,22 @@
+// The broadphase counts each proxy in its cell during placement.
+// Convert counts to ends and scatter backwards to keep body order stable.
+// Preserve proxy IDs for grid queries and map slots to bodies in the same pass.
+export void scatter(u32 cellCount, u32* cellStart, u32* cellItems, u32* itemCell,
+                    u32 count, u32* proxyBody, u32* slotBody) {
+    u32 running = 0;
+    u32 cell = 0;
+    while (cell < cellCount) {
+        running += cellStart[cell];
+        cellStart[cell] = running;
+        cell += 1;
+    }
+    cellStart[cellCount] = running;
+    while (count > 0) {
+        count -= 1;
+        u32* start = cellStart + itemCell[count];
+        u32 slot = *start - 1;
+        *start = slot;
+        cellItems[slot] = count;
+        slotBody[slot] = proxyBody[count];
+    }
+}

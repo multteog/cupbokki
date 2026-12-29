@@ -20,10 +20,9 @@ const f32 EDGE_MARGIN = 0.015;
 const u32 VERTEX_FLOATS = 3;
 const u32 CONTACT_LIMIT = 4;
 
-f32[9] rotation;
-f32[9] absolute;
+f32[12] rotation;
+f32[12] absolute;
 f32[3] offsetA;
-f32[3] offsetB;
 f32[48] polygon;
 f32[48] clipped;
 
@@ -380,7 +379,7 @@ void collideEdges(bodies.World3* world, u32 bodyA, u32 bodyB, f32* transformA, f
     f32 betweenX = pointAX - pointBX;
     f32 betweenY = pointAY - pointBY;
     f32 betweenZ = pointAZ - pointBZ;
-    f32 cosine = rotation[first * 3 + second];
+    f32 cosine = rotation[first * 4 + second];
     f32 alongA = axisA[0] * betweenX + axisA[1] * betweenY + axisA[2] * betweenZ;
     f32 alongB = axisB[0] * betweenX + axisB[1] * betweenY + axisB[2] * betweenZ;
     f32 denominator = 1.0 - cosine * cosine;
@@ -398,49 +397,46 @@ void collideBoxes(bodies.World3* world, u32 bodyA, u32 bodyB) {
     f32 differenceX = transformB[12] - transformA[12];
     f32 differenceY = transformB[13] - transformA[13];
     f32 differenceZ = transformB[14] - transformA[14];
-    u32 first = 0;
-    u32 second = 0;
-    while (first < 3) {
-        f32* axisA = transformA + first * 4;
-        offsetA[first] = differenceX * axisA[0] + differenceY * axisA[1] + differenceZ * axisA[2];
-        second = 0;
-        while (second < 3) {
-            f32* axisB = transformB + second * 4;
-            f32 cosine = axisA[0] * axisB[0] + axisA[1] * axisB[1] + axisA[2] * axisB[2];
-            rotation[first * 3 + second] = cosine;
-            absolute[first * 3 + second] = f32.abs(cosine) + 0.000001;
-            second += 1;
-        }
-        first += 1;
-    }
-
+    // Three lanes correspond to B's axes. Keep the fourth lane out of
+    // every decision, and keep the scalar solver's feature priority.
+    f32x4 bx = f32x4.make(transformB[0], transformB[4], transformB[8], 0.0);
+    f32x4 by = f32x4.make(transformB[1], transformB[5], transformB[9], 0.0);
+    f32x4 bz = f32x4.make(transformB[2], transformB[6], transformB[10], 0.0);
+    f32x4 halfB = f32x4.make(transformB[3], transformB[7], transformB[11], 0.0);
     f32 best = -1.0e30;
     u32 bestFeature = FEATURE_FACE_A;
     u32 bestFirst = 0;
     u32 bestSecond = 0;
-    f32 separation = 0.0;
-    first = 0;
+    u32 first = 0;
     while (first < 3) {
-        separation = f32.abs(offsetA[first]) - transformA[first * 4 + 3]
-            - (transformB[3] * absolute[first * 3] + transformB[7] * absolute[first * 3 + 1] + transformB[11] * absolute[first * 3 + 2]);
+        f32* axisA = transformA + first * 4;
+        f32 distance = differenceX * axisA[0] + differenceY * axisA[1] + differenceZ * axisA[2];
+        offsetA[first] = distance;
+        f32x4 cosine = f32x4.splat(axisA[0]) * bx + f32x4.splat(axisA[1]) * by + f32x4.splat(axisA[2]) * bz;
+        f32x4 magnitude = f32x4.abs(cosine) + f32x4.splat(0.000001);
+        f32x4 extent = halfB * magnitude;
+        f32 separation = f32.abs(distance) - axisA[3] - (extent[0] + extent[1] + extent[2]);
         if (separation > 0.0) {
             return;
         }
+        f32x4.store(rotation + first * 4, cosine);
+        f32x4.store(absolute + first * 4, magnitude);
         if (separation > best) {
             best = separation;
             bestFirst = first;
         }
         first += 1;
     }
-    second = 0;
+    f32x4 distances = f32x4.splat(differenceX) * bx + f32x4.splat(differenceY) * by + f32x4.splat(differenceZ) * bz;
+    f32x4 faces = f32x4.abs(distances) - halfB
+        - (f32x4.splat(transformA[3]) * f32x4.load(absolute) + f32x4.splat(transformA[7]) * f32x4.load(absolute + 4)
+            + f32x4.splat(transformA[11]) * f32x4.load(absolute + 8));
+    if ((i32x4.bitmask(faces > f32x4.splat(0.0)) & 7) != 0) {
+        return;
+    }
+    u32 second = 0;
     while (second < 3) {
-        f32* faceB = transformB + second * 4;
-        offsetB[second] = differenceX * faceB[0] + differenceY * faceB[1] + differenceZ * faceB[2];
-        separation = f32.abs(offsetB[second]) - faceB[3]
-            - (transformA[3] * absolute[second] + transformA[7] * absolute[3 + second] + transformA[11] * absolute[6 + second]);
-        if (separation > 0.0) {
-            return;
-        }
+        f32 separation = f32x4.lane(faces, second);
         if (separation > best + FACE_B_MARGIN) {
             best = separation;
             bestFeature = FEATURE_FACE_B;
@@ -448,31 +444,37 @@ void collideBoxes(bodies.World3* world, u32 bodyA, u32 bodyB) {
         }
         second += 1;
     }
+    f32x4 nextB = f32x4.shuffle(halfB, halfB, 1, 2, 0, 3);
+    f32x4 afterB = f32x4.shuffle(halfB, halfB, 2, 0, 1, 3);
     first = 0;
     while (first < 3) {
         u32 nextA = (first + 1) % 3;
         u32 afterA = (first + 2) % 3;
-        second = 0;
-        while (second < 3) {
-            u32 nextB = (second + 1) % 3;
-            u32 afterB = (second + 2) % 3;
-            f32 lengthSquared = 1.0 - rotation[first * 3 + second] * rotation[first * 3 + second];
-            if (lengthSquared > 0.001) {
-                separation = (f32.abs(offsetA[afterA] * rotation[nextA * 3 + second] - offsetA[nextA] * rotation[afterA * 3 + second])
-                    - (transformA[nextA * 4 + 3] * absolute[afterA * 3 + second] + transformA[afterA * 4 + 3] * absolute[nextA * 3 + second])
-                    - (transformB[nextB * 4 + 3] * absolute[first * 3 + afterB] + transformB[afterB * 4 + 3] * absolute[first * 3 + nextB]))
-                    / f32.sqrt(lengthSquared);
-                if (separation > 0.0) {
-                    return;
-                }
-                if (separation > best + EDGE_MARGIN) {
-                    best = separation;
-                    bestFeature = FEATURE_EDGES;
-                    bestFirst = first;
-                    bestSecond = second;
-                }
+        f32x4 row = f32x4.load(rotation + first * 4);
+        f32x4 magnitude = f32x4.load(absolute + first * 4);
+        f32x4 lengthSquared = f32x4.splat(1.0) - row * row;
+        f32x4 gap = f32x4.abs(f32x4.splat(offsetA[afterA]) * f32x4.load(rotation + nextA * 4)
+            - f32x4.splat(offsetA[nextA]) * f32x4.load(rotation + afterA * 4))
+            - (f32x4.splat(transformA[nextA * 4 + 3]) * f32x4.load(absolute + afterA * 4)
+            + f32x4.splat(transformA[afterA * 4 + 3]) * f32x4.load(absolute + nextA * 4))
+            - (nextB * f32x4.shuffle(magnitude, magnitude, 2, 0, 1, 3) + afterB * f32x4.shuffle(magnitude, magnitude, 1, 2, 0, 3));
+        i32x4 valid = lengthSquared > f32x4.splat(0.001);
+        if ((i32x4.bitmask(valid & (gap > f32x4.splat(0.0))) & 7) != 0) {
+            return;
+        }
+        // Dividing a nonpositive gap by a length <= 1 cannot raise it.
+        // Normalize only candidates that can still win, in axis order.
+        u32 candidates = i32x4.bitmask(valid & (gap > f32x4.splat(best + EDGE_MARGIN))) & 7;
+        while (candidates != 0) {
+            second = u32.ctz(candidates);
+            candidates &= candidates - 1;
+            f32 separation = f32x4.lane(gap, second) / f32.sqrt(f32x4.lane(lengthSquared, second));
+            if (separation > best + EDGE_MARGIN) {
+                best = separation;
+                bestFeature = FEATURE_EDGES;
+                bestFirst = first;
+                bestSecond = second;
             }
-            second += 1;
         }
         first += 1;
     }
@@ -480,7 +482,7 @@ void collideBoxes(bodies.World3* world, u32 bodyA, u32 bodyB) {
     if (bestFeature == FEATURE_FACE_A) {
         collideFace(world, bodyA, bodyB, transformA, transformB, bestFirst, f32.copysign(1.0, offsetA[bestFirst]), 1.0);
     } else if (bestFeature == FEATURE_FACE_B) {
-        collideFace(world, bodyA, bodyB, transformB, transformA, bestSecond, -f32.copysign(1.0, offsetB[bestSecond]), -1.0);
+        collideFace(world, bodyA, bodyB, transformB, transformA, bestSecond, -f32.copysign(1.0, f32x4.lane(distances, bestSecond)), -1.0);
     } else {
         collideEdges(world, bodyA, bodyB, transformA, transformB, bestFirst, bestSecond, -best);
     }

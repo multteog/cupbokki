@@ -267,6 +267,38 @@ void solveLane(f32* lane, f32* solverA, f32* solverB) {
     solverB[6] = angularBZ;
 }
 
+// Transpose four padded xyz records into one vector per component.
+struct Axes {
+    f32x4 x;
+    f32x4 y;
+    f32x4 z;
+}
+
+Axes gather(f32* a, f32* b, f32* c, f32* d) {
+    f32x4 first = f32x4.load(a);
+    f32x4 second = f32x4.load(b);
+    f32x4 third = f32x4.load(c);
+    f32x4 fourth = f32x4.load(d);
+    f32x4 xy01 = f32x4.shuffle(first, second, 0, 4, 1, 5);
+    f32x4 xy23 = f32x4.shuffle(third, fourth, 0, 4, 1, 5);
+    f32x4 z01 = f32x4.shuffle(first, second, 2, 6, 3, 7);
+    f32x4 z23 = f32x4.shuffle(third, fourth, 2, 6, 3, 7);
+    return Axes.make(f32x4.shuffle(xy01, xy23, 0, 1, 4, 5),
+                     f32x4.shuffle(xy01, xy23, 2, 3, 6, 7),
+                     f32x4.shuffle(z01, z23, 0, 1, 4, 5));
+}
+
+void scatter(f32* a, f32* b, f32* c, f32* d, Axes values) {
+    f32x4 xy01 = f32x4.shuffle(values.x, values.y, 0, 4, 1, 5);
+    f32x4 xy23 = f32x4.shuffle(values.x, values.y, 2, 6, 3, 7);
+    f32x4 z01 = f32x4.shuffle(values.z, f32x4.splat(0.0), 0, 4, 1, 5);
+    f32x4 z23 = f32x4.shuffle(values.z, f32x4.splat(0.0), 2, 6, 3, 7);
+    f32x4.store(a, f32x4.shuffle(xy01, z01, 0, 1, 4, 5));
+    f32x4.store(b, f32x4.shuffle(xy01, z01, 2, 3, 6, 7));
+    f32x4.store(c, f32x4.shuffle(xy23, z23, 0, 1, 4, 5));
+    f32x4.store(d, f32x4.shuffle(xy23, z23, 2, 3, 6, 7));
+}
+
 export void solveVelocities(bodies.World3* world) {
     f32* solverBodies = world.solverBodies;
     f32* batch = world.batches;
@@ -285,42 +317,10 @@ export void solveVelocities(bodies.World3* world) {
         f32* thirdB = solverBodies + batchBody[6] * bodies.SOLVER_BODY_FLOATS;
         f32* fourthB = solverBodies + batchBody[7] * bodies.SOLVER_BODY_FLOATS;
 
-        f32x4 loadedFirst = f32x4.load(firstA);
-        f32x4 loadedSecond = f32x4.load(secondA);
-        f32x4 loadedThird = f32x4.load(thirdA);
-        f32x4 loadedFourth = f32x4.load(fourthA);
-        f32x4 lowerPair = f32x4.shuffle(loadedFirst, loadedSecond, 0, 4, 1, 5);
-        f32x4 upperPair = f32x4.shuffle(loadedThird, loadedFourth, 0, 4, 1, 5);
-        f32x4 linearAX = f32x4.shuffle(lowerPair, upperPair, 0, 1, 4, 5);
-        f32x4 linearAY = f32x4.shuffle(lowerPair, upperPair, 2, 3, 6, 7);
-        f32x4 linearAZ = f32x4.shuffle(f32x4.shuffle(loadedFirst, loadedSecond, 2, 6, 3, 7), f32x4.shuffle(loadedThird, loadedFourth, 2, 6, 3, 7), 0, 1, 4, 5);
-        loadedFirst = f32x4.load(firstA + 4);
-        loadedSecond = f32x4.load(secondA + 4);
-        loadedThird = f32x4.load(thirdA + 4);
-        loadedFourth = f32x4.load(fourthA + 4);
-        lowerPair = f32x4.shuffle(loadedFirst, loadedSecond, 0, 4, 1, 5);
-        upperPair = f32x4.shuffle(loadedThird, loadedFourth, 0, 4, 1, 5);
-        f32x4 angularAX = f32x4.shuffle(lowerPair, upperPair, 0, 1, 4, 5);
-        f32x4 angularAY = f32x4.shuffle(lowerPair, upperPair, 2, 3, 6, 7);
-        f32x4 angularAZ = f32x4.shuffle(f32x4.shuffle(loadedFirst, loadedSecond, 2, 6, 3, 7), f32x4.shuffle(loadedThird, loadedFourth, 2, 6, 3, 7), 0, 1, 4, 5);
-        loadedFirst = f32x4.load(firstB);
-        loadedSecond = f32x4.load(secondB);
-        loadedThird = f32x4.load(thirdB);
-        loadedFourth = f32x4.load(fourthB);
-        lowerPair = f32x4.shuffle(loadedFirst, loadedSecond, 0, 4, 1, 5);
-        upperPair = f32x4.shuffle(loadedThird, loadedFourth, 0, 4, 1, 5);
-        f32x4 linearBX = f32x4.shuffle(lowerPair, upperPair, 0, 1, 4, 5);
-        f32x4 linearBY = f32x4.shuffle(lowerPair, upperPair, 2, 3, 6, 7);
-        f32x4 linearBZ = f32x4.shuffle(f32x4.shuffle(loadedFirst, loadedSecond, 2, 6, 3, 7), f32x4.shuffle(loadedThird, loadedFourth, 2, 6, 3, 7), 0, 1, 4, 5);
-        loadedFirst = f32x4.load(firstB + 4);
-        loadedSecond = f32x4.load(secondB + 4);
-        loadedThird = f32x4.load(thirdB + 4);
-        loadedFourth = f32x4.load(fourthB + 4);
-        lowerPair = f32x4.shuffle(loadedFirst, loadedSecond, 0, 4, 1, 5);
-        upperPair = f32x4.shuffle(loadedThird, loadedFourth, 0, 4, 1, 5);
-        f32x4 angularBX = f32x4.shuffle(lowerPair, upperPair, 0, 1, 4, 5);
-        f32x4 angularBY = f32x4.shuffle(lowerPair, upperPair, 2, 3, 6, 7);
-        f32x4 angularBZ = f32x4.shuffle(f32x4.shuffle(loadedFirst, loadedSecond, 2, 6, 3, 7), f32x4.shuffle(loadedThird, loadedFourth, 2, 6, 3, 7), 0, 1, 4, 5);
+        Axes linearA = gather(firstA, secondA, thirdA, fourthA);
+        Axes angularA = gather(firstA + 4, secondA + 4, thirdA + 4, fourthA + 4);
+        Axes linearB = gather(firstB, secondB, thirdB, fourthB);
+        Axes angularB = gather(firstB + 4, secondB + 4, thirdB + 4, fourthB + 4);
 
         f32x4 inverseMassA = f32x4.load(batch + BATCH_INVERSE_MASS_A);
         f32x4 inverseMassB = f32x4.load(batch + BATCH_INVERSE_MASS_B);
@@ -334,27 +334,27 @@ export void solveVelocities(bodies.World3* world) {
             f32x4 directionX = f32x4.load(row);
             f32x4 directionY = f32x4.load(row + 4);
             f32x4 directionZ = f32x4.load(row + 8);
-            f32x4 along = directionX * (linearBX - linearAX) + directionY * (linearBY - linearAY) + directionZ * (linearBZ - linearAZ)
-                + f32x4.load(row + ROW_ARM_B) * angularBX + f32x4.load(row + ROW_ARM_B + 4) * angularBY + f32x4.load(row + ROW_ARM_B + 8) * angularBZ
-                - f32x4.load(row + ROW_ARM_A) * angularAX - f32x4.load(row + ROW_ARM_A + 4) * angularAY - f32x4.load(row + ROW_ARM_A + 8) * angularAZ;
+            f32x4 along = directionX * (linearB.x - linearA.x) + directionY * (linearB.y - linearA.y) + directionZ * (linearB.z - linearA.z)
+                + f32x4.load(row + ROW_ARM_B) * angularB.x + f32x4.load(row + ROW_ARM_B + 4) * angularB.y + f32x4.load(row + ROW_ARM_B + 8) * angularB.z
+                - f32x4.load(row + ROW_ARM_A) * angularA.x - f32x4.load(row + ROW_ARM_A + 4) * angularA.y - f32x4.load(row + ROW_ARM_A + 8) * angularA.z;
             f32x4 oldImpulse = f32x4.load(impulse);
             f32x4 newImpulse = f32x4.pmin(f32x4.pmax(oldImpulse + f32x4.load(row + ROW_MASS) * (target - along), lowerBound), upperBound);
             f32x4.store(impulse, newImpulse);
             f32x4 applied = newImpulse - oldImpulse;
             f32x4 pushA = inverseMassA * applied;
             f32x4 pushB = inverseMassB * applied;
-            linearAX = linearAX - directionX * pushA;
-            linearAY = linearAY - directionY * pushA;
-            linearAZ = linearAZ - directionZ * pushA;
-            angularAX = angularAX - f32x4.load(row + ROW_TURN_A) * applied;
-            angularAY = angularAY - f32x4.load(row + ROW_TURN_A + 4) * applied;
-            angularAZ = angularAZ - f32x4.load(row + ROW_TURN_A + 8) * applied;
-            linearBX = linearBX + directionX * pushB;
-            linearBY = linearBY + directionY * pushB;
-            linearBZ = linearBZ + directionZ * pushB;
-            angularBX = angularBX + f32x4.load(row + ROW_TURN_B) * applied;
-            angularBY = angularBY + f32x4.load(row + ROW_TURN_B + 4) * applied;
-            angularBZ = angularBZ + f32x4.load(row + ROW_TURN_B + 8) * applied;
+            linearA.x = linearA.x - directionX * pushA;
+            linearA.y = linearA.y - directionY * pushA;
+            linearA.z = linearA.z - directionZ * pushA;
+            angularA.x = angularA.x - f32x4.load(row + ROW_TURN_A) * applied;
+            angularA.y = angularA.y - f32x4.load(row + ROW_TURN_A + 4) * applied;
+            angularA.z = angularA.z - f32x4.load(row + ROW_TURN_A + 8) * applied;
+            linearB.x = linearB.x + directionX * pushB;
+            linearB.y = linearB.y + directionY * pushB;
+            linearB.z = linearB.z + directionZ * pushB;
+            angularB.x = angularB.x + f32x4.load(row + ROW_TURN_B) * applied;
+            angularB.y = angularB.y + f32x4.load(row + ROW_TURN_B + 4) * applied;
+            angularB.z = angularB.z + f32x4.load(row + ROW_TURN_B + 8) * applied;
             if (rowIndex == 0) {
                 upperBound = f32x4.load(batch + BATCH_FRICTION) * newImpulse;
                 lowerBound = zero - upperBound;
@@ -365,38 +365,10 @@ export void solveVelocities(bodies.World3* world) {
             rowIndex += 1;
         }
 
-        lowerPair = f32x4.shuffle(linearAX, linearAY, 0, 4, 1, 5);
-        upperPair = f32x4.shuffle(linearAX, linearAY, 2, 6, 3, 7);
-        f32x4 lowerRest = f32x4.shuffle(linearAZ, zero, 0, 4, 1, 5);
-        f32x4 upperRest = f32x4.shuffle(linearAZ, zero, 2, 6, 3, 7);
-        f32x4.store(firstA, f32x4.shuffle(lowerPair, lowerRest, 0, 1, 4, 5));
-        f32x4.store(secondA, f32x4.shuffle(lowerPair, lowerRest, 2, 3, 6, 7));
-        f32x4.store(thirdA, f32x4.shuffle(upperPair, upperRest, 0, 1, 4, 5));
-        f32x4.store(fourthA, f32x4.shuffle(upperPair, upperRest, 2, 3, 6, 7));
-        lowerPair = f32x4.shuffle(angularAX, angularAY, 0, 4, 1, 5);
-        upperPair = f32x4.shuffle(angularAX, angularAY, 2, 6, 3, 7);
-        lowerRest = f32x4.shuffle(angularAZ, zero, 0, 4, 1, 5);
-        upperRest = f32x4.shuffle(angularAZ, zero, 2, 6, 3, 7);
-        f32x4.store(firstA + 4, f32x4.shuffle(lowerPair, lowerRest, 0, 1, 4, 5));
-        f32x4.store(secondA + 4, f32x4.shuffle(lowerPair, lowerRest, 2, 3, 6, 7));
-        f32x4.store(thirdA + 4, f32x4.shuffle(upperPair, upperRest, 0, 1, 4, 5));
-        f32x4.store(fourthA + 4, f32x4.shuffle(upperPair, upperRest, 2, 3, 6, 7));
-        lowerPair = f32x4.shuffle(linearBX, linearBY, 0, 4, 1, 5);
-        upperPair = f32x4.shuffle(linearBX, linearBY, 2, 6, 3, 7);
-        lowerRest = f32x4.shuffle(linearBZ, zero, 0, 4, 1, 5);
-        upperRest = f32x4.shuffle(linearBZ, zero, 2, 6, 3, 7);
-        f32x4.store(firstB, f32x4.shuffle(lowerPair, lowerRest, 0, 1, 4, 5));
-        f32x4.store(secondB, f32x4.shuffle(lowerPair, lowerRest, 2, 3, 6, 7));
-        f32x4.store(thirdB, f32x4.shuffle(upperPair, upperRest, 0, 1, 4, 5));
-        f32x4.store(fourthB, f32x4.shuffle(upperPair, upperRest, 2, 3, 6, 7));
-        lowerPair = f32x4.shuffle(angularBX, angularBY, 0, 4, 1, 5);
-        upperPair = f32x4.shuffle(angularBX, angularBY, 2, 6, 3, 7);
-        lowerRest = f32x4.shuffle(angularBZ, zero, 0, 4, 1, 5);
-        upperRest = f32x4.shuffle(angularBZ, zero, 2, 6, 3, 7);
-        f32x4.store(firstB + 4, f32x4.shuffle(lowerPair, lowerRest, 0, 1, 4, 5));
-        f32x4.store(secondB + 4, f32x4.shuffle(lowerPair, lowerRest, 2, 3, 6, 7));
-        f32x4.store(thirdB + 4, f32x4.shuffle(upperPair, upperRest, 0, 1, 4, 5));
-        f32x4.store(fourthB + 4, f32x4.shuffle(upperPair, upperRest, 2, 3, 6, 7));
+        scatter(firstA, secondA, thirdA, fourthA, linearA);
+        scatter(firstA + 4, secondA + 4, thirdA + 4, fourthA + 4, angularA);
+        scatter(firstB, secondB, thirdB, fourthB, linearB);
+        scatter(firstB + 4, secondB + 4, thirdB + 4, fourthB + 4, angularB);
 
         batch += bodies.BATCH_FLOATS;
         batchBody += bodies.BATCH_BODIES;

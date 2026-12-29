@@ -92,12 +92,8 @@ export struct World3 {
     u32* cells;
 
     uniformGrid.UniformGrid3* grid;
-    f32 cellSize;
     u32 proxyCapacity;
     u32 proxyCount;
-    f32* proxyX;
-    f32* proxyY;
-    f32* proxyZ;
     u32* proxyBody;
     u32* slotBody;
     u32 pairCapacity;
@@ -174,12 +170,8 @@ export void create(World3* world, u32 capacity, f32 originX, f32 originY, f32 or
     world.bounds = arena.allocateFloats(slots * BOUND_FLOATS);
     world.cells = arena.allocateUnsigned(slots * BOUND_FLOATS);
 
-    world.cellSize = cellSize;
     world.proxyCapacity = capacity * 16 + 4096;
     world.proxyCount = 0;
-    world.proxyX = arena.allocateFloats(world.proxyCapacity);
-    world.proxyY = arena.allocateFloats(world.proxyCapacity);
-    world.proxyZ = arena.allocateFloats(world.proxyCapacity);
     world.proxyBody = arena.allocateUnsigned(world.proxyCapacity);
     world.slotBody = arena.allocateUnsigned(world.proxyCapacity);
     world.grid = cast(uniformGrid.UniformGrid3*, arena.allocateZeroed(size(uniformGrid.UniformGrid3), 16));

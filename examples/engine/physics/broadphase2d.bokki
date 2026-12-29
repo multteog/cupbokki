@@ -2,23 +2,23 @@
 //
 // exports  findPairs(world)   fills world.pairs (two body indices per pair) and world.pairCount; needs refreshBounds first
 //
-// A body is listed in every cell its bounds overlap: one proxy point per cell, placed at the cell's center, and the grid
+// A body is listed in every cell its bounds overlap: one proxy ID per cell. The grid
 // sorts the proxies. Bodies of very different sizes share one grid this way — a small body costs one to four proxies, a
 // large one as many as it covers. A pair that shares several cells is reported once: only in the cell that holds the
 // lower corner of the overlap of both bounds. Bounds and cell ranges are compared as vectors of four. Pairs of two bodies
 // without mass are skipped.
 
+import proxies "physics/proxy_grid.bokki";
 import bodies "physics/body2d.bokki";
 import uniformGrid "collections/uniform_grid2.bokki";
 
 void placeProxies(bodies.World2* world) {
     uniformGrid.UniformGrid2* grid = world.grid;
-    f32 originX = grid.originX;
-    f32 originY = grid.originY;
-    f32 cellSize = world.cellSize;
+    u32 columns = grid.columns;
+    u32* cellStart = grid.cellStart;
+    u32* itemCell = grid.itemCell;
+    memory.fill(cellStart, 0, grid.cellCount * size(u32));
     u32* cell = world.cells;
-    f32* proxyX = world.proxyX;
-    f32* proxyY = world.proxyY;
     u32* proxyBody = world.proxyBody;
     u32 proxyCapacity = world.proxyCapacity;
     u32 proxyCount = 0;
@@ -33,11 +33,12 @@ void placeProxies(bodies.World2* world) {
             break;
         }
         while (row <= lastRow) {
-            f32 centerY = originY + (cast(f32, row) + 0.5) * cellSize;
+            u32 rowStart = row * columns;
             u32 column = firstColumn;
             while (column <= lastColumn) {
-                proxyX[proxyCount] = originX + (cast(f32, column) + 0.5) * cellSize;
-                proxyY[proxyCount] = centerY;
+                u32 id = rowStart + column;
+                itemCell[proxyCount] = id;
+                cellStart[id] += 1;
                 proxyBody[proxyCount] = body;
                 proxyCount += 1;
                 column += 1;
@@ -48,23 +49,14 @@ void placeProxies(bodies.World2* world) {
         body += 1;
     }
     world.proxyCount = proxyCount;
+    grid.itemCount = proxyCount;
+    proxies.scatter(grid.cellCount, cellStart, grid.cellItems, itemCell, proxyCount, proxyBody, world.slotBody);
 }
 
 export void findPairs(bodies.World2* world) {
     placeProxies(world);
     uniformGrid.UniformGrid2* grid = world.grid;
-    u32 proxyCount = world.proxyCount;
-    uniformGrid.build(grid, world.proxyX, world.proxyY, proxyCount);
-
-    u32* cellItems = grid.cellItems;
-    u32* proxyBody = world.proxyBody;
     u32* slotBody = world.slotBody;
-    u32 slot = 0;
-    while (slot < proxyCount) {
-        slotBody[slot] = proxyBody[cellItems[slot]];
-        slot += 1;
-    }
-
     u32* cellStart = grid.cellStart;
     u32 columns = grid.columns;
     u32 rows = grid.rows;
