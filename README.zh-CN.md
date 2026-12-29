@@ -70,7 +70,7 @@ console.log(instance.exports.speed(3, 4));
 | :---: | :---: |
 | [![二维流体 · 16,000 个粒子](docs/screenshots/fluid-2d.png)](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=zh-CN) | [![三维布料 · 16,384 个粒子](docs/screenshots/cloth-3d.png)](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=zh-CN) |
 
-流体模拟的 Wasm 模块只有 **6,679 字节**，布料模拟的模块为 **9,124 字节**。模块将计算结果写入线性内存，WebGL2 渲染器通过类型化数组读取这些数据。这里的大小只计算模拟模块。
+流体模拟的 Wasm 模块只有 **6,568 字节**，布料模拟的模块为 **8,766 字节**。模块将计算结果写入线性内存，WebGL2 渲染器通过类型化数组读取这些数据。这里的大小只计算模拟模块。
 
 **[打开在线示例列表](https://multteog.github.io/cupbokki/?lang=zh-CN)** · 点击预览图或标题，即可在支持 WebGL2 的浏览器中运行，无需安装。
 
@@ -232,14 +232,16 @@ go test ./tests -run '^$' -bench BenchmarkCompileExamples -benchtime 10x -count 
 
 | 示例 | 每步工作量 | Wasm 大小（字节） | 中位数 | 第 95 百分位数 |
 | --- | ---: | ---: | ---: | ---: |
-| [二维流体](examples/example-fluid-2d/scene.bokki) | 16,000 个粒子 | 6,568 | 4.048 ms | 4.263 ms |
-| [三维布料](examples/example-cloth-3d/scene.bokki) | 16,384 个粒子 | 9,123 | 0.987 ms | 1.003 ms |
-| [三维物理](examples/example-physics-3d/scene.bokki) | 4,000 个刚体 | 19,664 | 2.120 ms | 2.914 ms |
-| [二维寻路](examples/example-pathfinding-2d/scene.bokki) | 512 次路径查询 | 18,035 | 9.031 ms | 10.271 ms |
+| [二维流体](examples/example-fluid-2d/scene.bokki) | 16,000 个粒子 | 6,568 | 4.060 ms | 4.278 ms |
+| [三维布料](examples/example-cloth-3d/scene.bokki) | 16,384 个粒子 | 8,766 | 0.941 ms | 0.955 ms |
+| [三维物理](examples/example-physics-3d/scene.bokki) | 4,000 个刚体 | 19,664 | 2.077 ms | 2.885 ms |
+| [二维寻路](examples/example-pathfinding-2d/scene.bokki) | 512 次路径查询 | 18,035 | 9.068 ms | 10.322 ms |
 
 本次测量使用 AMD Ryzen AI Max+ 395、Windows x64 和 Node.js 26.12.1。随机种子为 1，预热 50 步后测量 200 步。表中时间为单步模拟耗时，不含初始化和渲染。实际结果因运行环境而异。[原始数据](docs/benchmarks.json)
 
 流体示例在每个子步只记录一次邻近粒子的范围。使用 16,000 个粒子另与 `3b24ea7` 对比，Wasm 单步耗时从 4.140 降至 4.034 ms（5 轮平均耗时的中位数）。模块减少了 90 字节，此时网格所需的临时内存增加了约 213 KiB。
+
+布料模拟的两种横向约束共用计算逻辑，每次并行计算四个四边形的拉伸程度。接触地面时，固定粒子保持原位。另与 `0213767` 对比，默认模块从 9,123 减至 8,766 字节。使用 16,384 个粒子，5 轮测试的单步耗时中位数从 0.961 降至 0.920 ms。
 
 [软件光栅化器](examples/example-rasterizer/scene.bokki)对每个三角形只裁剪一次绘制范围，阴影内的像素跳过法线插值和镜面反射计算。与 `d0885bd` 相比，在 512 × 512 分辨率下，Wasm 每帧耗时从 10.586 降至 8.765 ms（不含屏幕显示，取 5 轮平均耗时的中位数）。默认模块从 2,770 减至 2,522 字节，使用 gzip 级别 9 压缩后则从 1,315 增至 1,395 字节。
 

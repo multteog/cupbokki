@@ -33,9 +33,9 @@ export void collideSpheres(clothModule.Cloth* cloth) {
             f32x4 differenceY = y - centerY;
             f32x4 differenceZ = z - centerZ;
             f32x4 distanceSquared = differenceX * differenceX + differenceY * differenceY + differenceZ * differenceZ;
-            i32x4 inside = (distanceSquared < radiusSquared) & (f32x4.load(inverseMass + index) > zeros);
+            i32x4 inside = distanceSquared < radiusSquared;
             if (v128.any_true(inside)) {
-                f32x4 touching = f32x4.reinterpret(inside);
+                f32x4 touching = f32x4.reinterpret(inside & (f32x4.load(inverseMass + index) > zeros));
                 f32x4 scale = radius / f32x4.pmax(f32x4.sqrt(distanceSquared), smallestDistance);
                 f32x4 pushedX = centerX + differenceX * scale;
                 f32x4 pushedY = centerY + differenceY * scale;
@@ -56,13 +56,14 @@ export void collideSpheres(clothModule.Cloth* cloth) {
     }
 }
 
-// A particle below the ground is lifted onto it and loses the share groundGrip of its sideways motion.
+// A movable particle below the ground is lifted onto it and loses the share groundGrip of its sideways motion.
 export void collideGround(clothModule.Cloth* cloth) {
     f32* positionX = cloth.positionX;
     f32* positionY = cloth.positionY;
     f32* positionZ = cloth.positionZ;
     f32* previousX = cloth.previousX;
     f32* previousZ = cloth.previousZ;
+    f32* inverseMass = cloth.inverseMass;
     f32x4 groundHeight = f32x4.splat(cloth.groundHeight);
     f32x4 slide = f32x4.splat(1.0 - cloth.groundGrip);
     u32 end = (cloth.count + 3) & ~3;
@@ -71,12 +72,13 @@ export void collideGround(clothModule.Cloth* cloth) {
         f32x4 y = f32x4.load(positionY + index);
         i32x4 below = y < groundHeight;
         if (v128.any_true(below)) {
-            f32x4 touching = f32x4.reinterpret(below);
+            i32x4 movable = f32x4.load(inverseMass + index) > f32x4.splat(0.0);
+            f32x4 touching = f32x4.reinterpret(below & movable);
             f32x4 x = f32x4.load(positionX + index);
             f32x4 z = f32x4.load(positionZ + index);
             f32x4 beforeX = f32x4.load(previousX + index);
             f32x4 beforeZ = f32x4.load(previousZ + index);
-            f32x4.store(positionY + index, f32x4.pmax(y, groundHeight));
+            f32x4.store(positionY + index, v128.bitselect(groundHeight, y, touching));
             f32x4.store(previousX + index, v128.bitselect(x - (x - beforeX) * slide, beforeX, touching));
             f32x4.store(previousZ + index, v128.bitselect(z - (z - beforeZ) * slide, beforeZ, touching));
         }

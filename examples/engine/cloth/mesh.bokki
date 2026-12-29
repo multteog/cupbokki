@@ -53,26 +53,35 @@ export void writeVertices(clothModule.Cloth* cloth, f32* vertices, f32* colors, 
         vertex[2] = positionZ[index];
         index += 1;
     }
-    f32 inverseSpacingSquared = 1.0 / (cloth.spacing * cloth.spacing);
-    f32 lastColor = cast(f32, PALETTE_SIZE - 1);
+    f32x4 inverseSpacingSquared = f32x4.splat(1.0 / (cloth.spacing * cloth.spacing));
+    f32x4 lastColor = f32x4.splat(cast(f32, PALETTE_SIZE - 1));
+    f32x4 scale = f32x4.splat(stretchScale);
     u32 row = 0;
     while (row + 1 < rows) {
         u32 rowEnd = row * columns + columns - 1;
         index = row * columns;
         while (index < rowEnd) {
-            f32 x = positionX[index];
-            f32 y = positionY[index];
-            f32 z = positionZ[index];
-            f32 alongX = positionX[index + 1] - x;
-            f32 alongY = positionY[index + 1] - y;
-            f32 alongZ = positionZ[index + 1] - z;
-            f32 acrossX = positionX[index + columns] - x;
-            f32 acrossY = positionY[index + columns] - y;
-            f32 acrossZ = positionZ[index + columns] - z;
-            f32 longest = f32.max(alongX * alongX + alongY * alongY + alongZ * alongZ, acrossX * acrossX + acrossY * acrossY + acrossZ * acrossZ);
-            f32 stretch = f32.max(f32.sqrt(longest * inverseSpacingSquared) - 1.0, 0.0);
-            colors[index + 1] = palette[cast(u32, f32.min(stretch * stretchScale, lastColor))];
-            index += 1;
+            // Positions have four spare floats, so the last packet can read
+            // past a row. Only complete quads have a color in the output.
+            f32x4 x = f32x4.load(positionX + index);
+            f32x4 y = f32x4.load(positionY + index);
+            f32x4 z = f32x4.load(positionZ + index);
+            f32x4 alongX = f32x4.load(positionX + index + 1) - x;
+            f32x4 alongY = f32x4.load(positionY + index + 1) - y;
+            f32x4 alongZ = f32x4.load(positionZ + index + 1) - z;
+            f32x4 acrossX = f32x4.load(positionX + index + columns) - x;
+            f32x4 acrossY = f32x4.load(positionY + index + columns) - y;
+            f32x4 acrossZ = f32x4.load(positionZ + index + columns) - z;
+            f32x4 longest = f32x4.pmax(alongX * alongX + alongY * alongY + alongZ * alongZ,
+                                       acrossX * acrossX + acrossY * acrossY + acrossZ * acrossZ);
+            f32x4 stretch = f32x4.sqrt(longest * inverseSpacingSquared) - f32x4.splat(1.0);
+            f32x4 intensity = f32x4.pmax(stretch, f32x4.splat(0.0)) * scale;
+            u32x4 ids = cast(u32x4, f32x4.pmin(intensity, lastColor));
+            colors[index + 1] = palette[ids[0]];
+            if (index + 1 < rowEnd) { colors[index + 2] = palette[ids[1]]; }
+            if (index + 2 < rowEnd) { colors[index + 3] = palette[ids[2]]; }
+            if (index + 3 < rowEnd) { colors[index + 4] = palette[ids[3]]; }
+            index += 4;
         }
         row += 1;
     }

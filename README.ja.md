@@ -70,7 +70,7 @@ console.log(instance.exports.speed(3, 4));
 | :---: | :---: |
 | [![2D 流体 · 粒子 16,000 個](docs/screenshots/fluid-2d.png)](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ja) | [![3D クロス · 粒子 16,384 個](docs/screenshots/cloth-3d.png)](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ja) |
 
-流体を計算する Wasm モジュールは **6,679 バイト**、布の動きを計算するモジュールは **9,124 バイト**です。各モジュールが線形メモリに書き込んだ状態を、WebGL2 レンダラーが型付き配列で読み取ります。サイズはシミュレーション用モジュールのみの値です。
+流体を計算する Wasm モジュールは **6,568 バイト**、布の動きを計算するモジュールは **8,766 バイト**です。各モジュールが線形メモリに書き込んだ状態を、WebGL2 レンダラーが型付き配列で読み取ります。サイズはシミュレーション用モジュールのみの値です。
 
 **[サンプル一覧を開く](https://multteog.github.io/cupbokki/?lang=ja)** · 画像またはタイトルを選ぶと、WebGL2 対応ブラウザでそのまま実行できます。インストールは不要です。
 
@@ -232,14 +232,16 @@ Windows x64、Node.js 26.12.1、`--shrink`、32,400 ピクセルで `9dd5bac` �
 
 | サンプル | 1 ステップの処理量 | Wasm サイズ（バイト） | 中央値 | 95 パーセンタイル |
 | --- | ---: | ---: | ---: | ---: |
-| [2D 流体](examples/example-fluid-2d/scene.bokki) | 粒子 16,000 個 | 6,568 | 4.048 ms | 4.263 ms |
-| [3D クロス](examples/example-cloth-3d/scene.bokki) | 粒子 16,384 個 | 9,123 | 0.987 ms | 1.003 ms |
-| [3D 物理](examples/example-physics-3d/scene.bokki) | 剛体 4,000 個 | 19,664 | 2.120 ms | 2.914 ms |
-| [2D 経路探索](examples/example-pathfinding-2d/scene.bokki) | 経路検索 512 件 | 18,035 | 9.031 ms | 10.271 ms |
+| [2D 流体](examples/example-fluid-2d/scene.bokki) | 粒子 16,000 個 | 6,568 | 4.060 ms | 4.278 ms |
+| [3D クロス](examples/example-cloth-3d/scene.bokki) | 粒子 16,384 個 | 8,766 | 0.941 ms | 0.955 ms |
+| [3D 物理](examples/example-physics-3d/scene.bokki) | 剛体 4,000 個 | 19,664 | 2.077 ms | 2.885 ms |
+| [2D 経路探索](examples/example-pathfinding-2d/scene.bokki) | 経路検索 512 件 | 18,035 | 9.068 ms | 10.322 ms |
 
 AMD Ryzen AI Max+ 395、Windows x64、Node.js 26.12.1 での 1 回の測定結果です。シード値を 1 に固定し、50 ステップのウォームアップ後に 200 ステップを計測しました。時間は初期化と描画を除いた 1 ステップあたりの値で、実行環境によって変わります。[測定データ](docs/benchmarks.json)
 
 流体の例では、各サブステップで近傍粒子の範囲を一度だけ記録します。粒子 16,000 個で別途 `3b24ea7` と比較したところ、Wasm の 1 ステップは 4.140 → 4.034 ms でした（各回の平均を 5 回分集計した中央値）。モジュールは 90 バイト小さくなり、この条件でグリッドの作業用メモリは約 213 KiB 増えました。
+
+布のシミュレーションは 2 種類の横方向の制約で計算処理を共有し、四角形 4 個の伸びを同時に求めます。地面と接触しても固定した粒子は動きません。`0213767` と別途比較したところ、標準モジュールは 9,123 → 8,766 バイトに縮小しました。粒子 16,384 個で 5 回計測した 1 ステップの時間の中央値は 0.961 → 0.920 ms でした。
 
 [ソフトウェアラスタライザー](examples/example-rasterizer/scene.bokki)は三角形ごとに描画範囲を一度だけ画面内に制限し、影の中では法線の補間と鏡面反射の計算を省きます。`d0885bd` と比較すると、512 × 512 での Wasm の処理時間は 1 フレームあたり 10.586 → 8.765 ms でした（画面表示を除く、5 回の平均値の中央値）。標準モジュールは 2,770 → 2,522 バイトに縮小し、gzip レベル 9 での圧縮後は 1,315 → 1,395 バイトに増えました。
 

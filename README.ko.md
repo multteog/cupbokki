@@ -70,7 +70,7 @@ console.log(instance.exports.speed(3, 4));
 | :---: | :---: |
 | [![2D 유체 · 입자 16,000개](docs/screenshots/fluid-2d.png)](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ko) | [![3D 천 · 입자 16,384개](docs/screenshots/cloth-3d.png)](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ko) |
 
-왼쪽의 유체를 계산하는 Wasm 모듈은 **6,679바이트**, 오른쪽의 천을 계산하는 모듈은 **9,124바이트**입니다. 각 모듈은 계산 결과를 선형 메모리에 쓰고, WebGL2 렌더러는 형식화 배열로 그 값을 읽습니다. 용량은 시뮬레이션 모듈만 측정했습니다.
+왼쪽의 유체를 계산하는 Wasm 모듈은 **6,568바이트**, 오른쪽의 천을 계산하는 모듈은 **8,766바이트**입니다. 각 모듈은 계산 결과를 선형 메모리에 쓰고, WebGL2 렌더러는 형식화 배열로 그 값을 읽습니다. 용량은 시뮬레이션 모듈만 측정했습니다.
 
 **[웹 예제 모음 열기](https://multteog.github.io/cupbokki/?lang=ko)** · 미리보기나 제목을 누르면 WebGL2를 지원하는 브라우저에서 바로 실행됩니다. 설치할 필요가 없습니다.
 
@@ -232,14 +232,16 @@ Windows x64, Node.js 26.12.1에서 `9dd5bac`와 같은 `--shrink` 설정으로 3
 
 | 예제 | 단계당 작업량 | Wasm 크기(바이트) | 중앙값 | 95백분위 |
 | --- | ---: | ---: | ---: | ---: |
-| [2D 유체](examples/example-fluid-2d/scene.bokki) | 입자 16,000개 | 6,568 | 4.048 ms | 4.263 ms |
-| [3D 천](examples/example-cloth-3d/scene.bokki) | 입자 16,384개 | 9,123 | 0.987 ms | 1.003 ms |
-| [3D 물리](examples/example-physics-3d/scene.bokki) | 강체 4,000개 | 19,664 | 2.120 ms | 2.914 ms |
-| [2D 길 찾기](examples/example-pathfinding-2d/scene.bokki) | 경로 질의 512개 | 18,035 | 9.031 ms | 10.271 ms |
+| [2D 유체](examples/example-fluid-2d/scene.bokki) | 입자 16,000개 | 6,568 | 4.060 ms | 4.278 ms |
+| [3D 천](examples/example-cloth-3d/scene.bokki) | 입자 16,384개 | 8,766 | 0.941 ms | 0.955 ms |
+| [3D 물리](examples/example-physics-3d/scene.bokki) | 강체 4,000개 | 19,664 | 2.077 ms | 2.885 ms |
+| [2D 길 찾기](examples/example-pathfinding-2d/scene.bokki) | 경로 질의 512개 | 18,035 | 9.068 ms | 10.322 ms |
 
 AMD Ryzen AI Max+ 395, Windows x64, Node.js 26.12.1에서 한 번 측정했습니다. 시드 1로 50단계 예열 후 200단계를 측정했습니다. 시간은 초기화와 렌더링을 제외한 시뮬레이션 한 단계 기준이며 환경에 따라 달라집니다. [측정 원자료](docs/benchmarks.json)
 
 유체 예제는 각 하위 단계에서 이웃 입자의 범위를 한 번만 기록합니다. 입자 16,000개로 `3b24ea7`과 별도 비교한 결과, Wasm 한 단계의 실행 시간은 4.140 → 4.034 ms였습니다(5회 평균 시간의 중앙값). 모듈은 90바이트 작아졌고, 이 조건에서 격자 계산용 임시 메모리는 약 213 KiB 늘었습니다.
+
+천 시뮬레이션은 두 종류의 가로 연결에 같은 계산 코드를 쓰고, 사각형 네 개의 늘어난 정도를 동시에 구합니다. 지면에 닿아도 고정한 입자는 제자리에 남습니다. `0213767`과 별도로 비교했을 때 기본 모듈은 9,123 → 8,766바이트로 줄었습니다. 입자 16,384개로 5회 측정한 단계별 실행 시간의 중앙값은 0.961 → 0.920 ms였습니다.
 
 [소프트웨어 래스터라이저](examples/example-rasterizer/scene.bokki)는 삼각형마다 그릴 범위를 한 번만 화면에 맞춰 자르고, 그림자 안에서는 법선 보간과 반사광 계산을 건너뜁니다. `d0885bd`와 비교해 512 × 512에서 프레임당 Wasm 실행 시간은 10.586 → 8.765 ms였습니다(화면 표시 제외, 5회 평균 시간의 중앙값). 기본 모듈은 2,770 → 2,522바이트로 줄었고, gzip 레벨 9로 압축한 크기는 1,315 → 1,395바이트로 늘었습니다.
 

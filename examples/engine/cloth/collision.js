@@ -29,12 +29,12 @@ export function collideSpheres(cloth) {
     }
 }
 
-// A particle below the ground is lifted onto it and loses the share groundGrip of its sideways motion.
+// A movable particle below the ground is lifted onto it and loses the share groundGrip of its sideways motion.
 export function collideGround(cloth) {
-    const { positionX, positionY, positionZ, previousX, previousZ, count, groundHeight } = cloth;
+    const { positionX, positionY, positionZ, previousX, previousZ, inverseMass, count, groundHeight } = cloth;
     const slide = 1 - cloth.groundGrip;
     for (let index = 0; index < count; index += 1) {
-        if (positionY[index] < groundHeight) {
+        if (positionY[index] < groundHeight && inverseMass[index] > 0) {
             positionY[index] = groundHeight;
             previousX[index] = positionX[index] - (positionX[index] - previousX[index]) * slide;
             previousZ[index] = positionZ[index] - (positionZ[index] - previousZ[index]) * slide;

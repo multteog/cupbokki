@@ -70,7 +70,7 @@ console.log(instance.exports.speed(3, 4));
 | :---: | :---: |
 | [![2D fluid · 16,000 particles](docs/screenshots/fluid-2d.png)](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=en) | [![3D cloth · 16,384 particles](docs/screenshots/cloth-3d.png)](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=en) |
 
-The fluid simulation fits in **6,679 bytes** of Wasm. The cloth simulation takes **9,124 bytes**. Both write their state to linear memory, which the WebGL2 renderer reads through typed arrays. The sizes cover the simulation modules only.
+The fluid simulation fits in **6,568 bytes** of Wasm. The cloth simulation takes **8,766 bytes**. Both write their state to linear memory, which the WebGL2 renderer reads through typed arrays. The sizes cover the simulation modules only.
 
 **[Open the gallery](https://multteog.github.io/cupbokki/?lang=en)** · Select a preview or title to run the example in a WebGL2 browser. No installation required.
 
@@ -232,14 +232,16 @@ The default 2D crowd `crossing-2` ratio was 0.919×. With `--shrink`, 3D ray cas
 
 | Scene | Work per step | Wasm bytes | Median | 95th percentile |
 | --- | ---: | ---: | ---: | ---: |
-| [2D fluid](examples/example-fluid-2d/scene.bokki) | 16,000 particles | 6,568 | 4.048 ms | 4.263 ms |
-| [3D cloth](examples/example-cloth-3d/scene.bokki) | 16,384 particles | 9,123 | 0.987 ms | 1.003 ms |
-| [3D physics](examples/example-physics-3d/scene.bokki) | 4,000 bodies | 19,664 | 2.120 ms | 2.914 ms |
-| [2D pathfinding](examples/example-pathfinding-2d/scene.bokki) | 512 queries | 18,035 | 9.031 ms | 10.271 ms |
+| [2D fluid](examples/example-fluid-2d/scene.bokki) | 16,000 particles | 6,568 | 4.060 ms | 4.278 ms |
+| [3D cloth](examples/example-cloth-3d/scene.bokki) | 16,384 particles | 8,766 | 0.941 ms | 0.955 ms |
+| [3D physics](examples/example-physics-3d/scene.bokki) | 4,000 bodies | 19,664 | 2.077 ms | 2.885 ms |
+| [2D pathfinding](examples/example-pathfinding-2d/scene.bokki) | 512 queries | 18,035 | 9.068 ms | 10.322 ms |
 
 One local run on an AMD Ryzen AI Max+ 395, Windows x64, Node.js 26.12.1. Seed 1, 50 warm-up steps, 200 measured steps. Times cover one simulation step and exclude initialization and rendering. Results vary by machine. [Raw data](docs/benchmarks.json)
 
 The fluid solver now records neighboring particle ranges once per substep. With 16,000 particles, a separate comparison against `3b24ea7` measured 4.140 → 4.034 ms per Wasm step (median of five run averages). The module shrank by 90 bytes and the grid used 213 KiB more scratch space at this size.
+
+The cloth solver shares the calculations for two types of horizontal links and computes stretch for four quads at a time. Ground contact now leaves pinned particles in place. In a separate comparison with `0213767`, the default module shrank from 9,123 to 8,766 bytes. With 16,384 particles, the median step time went from 0.961 to 0.920 ms across five trials.
 
 The [software rasterizer](examples/example-rasterizer/scene.bokki) clips bounds once per triangle and skips normal interpolation and specular lighting in shadow. At 512 × 512, Wasm time per frame fell from 10.586 to 8.765 ms compared with `d0885bd` (median of five run averages, excluding display). The default module went from 2,770 to 2,522 bytes, or 1,315 to 1,395 bytes with gzip level 9.
 

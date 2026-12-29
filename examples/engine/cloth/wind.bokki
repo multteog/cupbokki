@@ -15,18 +15,15 @@ export void computeAccelerations(clothModule.Cloth* cloth) {
     f32* accelerationZ = cloth.accelerationZ;
     u32 columns = cloth.columns;
     u32 rows = cloth.rows;
-    f32 windX = cloth.windX;
-    f32 windY = cloth.windY;
-    f32 windZ = cloth.windZ;
-    f32x4 windsX = f32x4.splat(windX);
-    f32x4 windsY = f32x4.splat(windY);
-    f32x4 windsZ = f32x4.splat(windZ);
+    f32x4 windsX = f32x4.splat(cloth.windX);
+    f32x4 windsY = f32x4.splat(cloth.windY);
+    f32x4 windsZ = f32x4.splat(cloth.windZ);
     f32x4 smallestArea = f32x4.splat(SMALLEST_AREA);
     u32 row = 1;
     while (row + 1 < rows) {
         u32 rowEnd = row * columns + columns - 1;
         u32 index = row * columns + 1;
-        while (index + 4 <= rowEnd) {
+        while (index < rowEnd) {
             f32x4 alongsX = f32x4.load(positionX + index + 1) - f32x4.load(positionX + index - 1);
             f32x4 alongsY = f32x4.load(positionY + index + 1) - f32x4.load(positionY + index - 1);
             f32x4 alongsZ = f32x4.load(positionZ + index + 1) - f32x4.load(positionZ + index - 1);
@@ -38,27 +35,21 @@ export void computeAccelerations(clothModule.Cloth* cloth) {
             f32x4 normalsZ = alongsX * acrossesY - alongsY * acrossesX;
             f32x4 facings = (normalsX * windsX + normalsY * windsY + normalsZ * windsZ)
                 / f32x4.pmax(normalsX * normalsX + normalsY * normalsY + normalsZ * normalsZ, smallestArea);
-            f32x4.store(accelerationX + index, normalsX * facings);
-            f32x4.store(accelerationY + index, normalsY * facings);
-            f32x4.store(accelerationZ + index, normalsZ * facings);
+            f32x4 ax = normalsX * facings;
+            f32x4 ay = normalsY * facings;
+            f32x4 az = normalsZ * facings;
+            // The arrays have four spare elements. Preserve border values
+            // and the next row when the final group is only partly filled.
+            if (rowEnd - index < 4) {
+                i32x4 lanes = i32x4.make(0, 1, 2, 3) < i32x4.splat(cast(i32, rowEnd - index));
+                ax = f32x4.select(ax, f32x4.load(accelerationX + index), lanes);
+                ay = f32x4.select(ay, f32x4.load(accelerationY + index), lanes);
+                az = f32x4.select(az, f32x4.load(accelerationZ + index), lanes);
+            }
+            f32x4.store(accelerationX + index, ax);
+            f32x4.store(accelerationY + index, ay);
+            f32x4.store(accelerationZ + index, az);
             index += 4;
-        }
-        while (index < rowEnd) {
-            f32 alongX = positionX[index + 1] - positionX[index - 1];
-            f32 alongY = positionY[index + 1] - positionY[index - 1];
-            f32 alongZ = positionZ[index + 1] - positionZ[index - 1];
-            f32 acrossX = positionX[index + columns] - positionX[index - columns];
-            f32 acrossY = positionY[index + columns] - positionY[index - columns];
-            f32 acrossZ = positionZ[index + columns] - positionZ[index - columns];
-            f32 normalX = alongY * acrossZ - alongZ * acrossY;
-            f32 normalY = alongZ * acrossX - alongX * acrossZ;
-            f32 normalZ = alongX * acrossY - alongY * acrossX;
-            f32 facing = (normalX * windX + normalY * windY + normalZ * windZ)
-                / f32.max(normalX * normalX + normalY * normalY + normalZ * normalZ, SMALLEST_AREA);
-            accelerationX[index] = normalX * facing;
-            accelerationY[index] = normalY * facing;
-            accelerationZ[index] = normalZ * facing;
-            index += 1;
         }
         row += 1;
     }

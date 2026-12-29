@@ -9,7 +9,7 @@
 //                  taken apart and put back with shuffles; the second color starts one particle later
 //   solveSkip      two apart in a row, two colors: eight particles give the pairs (0,2) (1,3) (4,6) (5,7); the second
 //                  color starts two particles later
-// What does not fill a group of four at the end of a run is solved one constraint at a time.
+// solveColor shares the correction math for both horizontal patterns. Solve partial groups one link at a time.
 //
 // correction = stiffness * (length - restLength) / (length * (inverse mass sum)), shared by the two particles by inverse mass.
 
@@ -22,21 +22,27 @@ void solvePair(clothModule.Cloth* cloth, u32 first, u32 second, f32 restLength, 
     f32* positionX = cloth.positionX;
     f32* positionY = cloth.positionY;
     f32* positionZ = cloth.positionZ;
-    f32 differenceX = positionX[second] - positionX[first];
-    f32 differenceY = positionY[second] - positionY[first];
-    f32 differenceZ = positionZ[second] - positionZ[first];
+    f32 ax = positionX[first];
+    f32 ay = positionY[first];
+    f32 az = positionZ[first];
+    f32 bx = positionX[second];
+    f32 by = positionY[second];
+    f32 bz = positionZ[second];
+    f32 differenceX = bx - ax;
+    f32 differenceY = by - ay;
+    f32 differenceZ = bz - az;
     f32 length = f32.sqrt(differenceX * differenceX + differenceY * differenceY + differenceZ * differenceZ);
     f32 firstMass = cloth.inverseMass[first];
     f32 secondMass = cloth.inverseMass[second];
     f32 correction = stiffness * (length - restLength) / (f32.max(length, SMALLEST) * f32.max(firstMass + secondMass, SMALLEST));
     f32 firstScale = correction * firstMass;
     f32 secondScale = correction * secondMass;
-    positionX[first] += differenceX * firstScale;
-    positionY[first] += differenceY * firstScale;
-    positionZ[first] += differenceZ * firstScale;
-    positionX[second] -= differenceX * secondScale;
-    positionY[second] -= differenceY * secondScale;
-    positionZ[second] -= differenceZ * secondScale;
+    positionX[first] = ax + differenceX * firstScale;
+    positionY[first] = ay + differenceY * firstScale;
+    positionZ[first] = az + differenceZ * firstScale;
+    positionX[second] = bx - differenceX * secondScale;
+    positionY[second] = by - differenceY * secondScale;
+    positionZ[second] = bz - differenceZ * secondScale;
 }
 
 f32x4 corrections(f32x4 differenceX, f32x4 differenceY, f32x4 differenceZ, f32x4 massSum, f32x4 restLength, f32x4 stiffness) {
@@ -59,16 +65,16 @@ export void solveShifted(clothModule.Cloth* cloth, u32 first, u32 shift, u32 con
     while (index < vectorEnd) {
         u32 other = index + shift;
         f32x4 firstX = f32x4.load(positionX + index);
-        f32x4 firstY = f32x4.load(positionY + index);
-        f32x4 firstZ = f32x4.load(positionZ + index);
         f32x4 secondX = f32x4.load(positionX + other);
+        f32x4 differenceX = secondX - firstX;
+        f32x4 firstY = f32x4.load(positionY + index);
         f32x4 secondY = f32x4.load(positionY + other);
+        f32x4 differenceY = secondY - firstY;
+        f32x4 firstZ = f32x4.load(positionZ + index);
         f32x4 secondZ = f32x4.load(positionZ + other);
+        f32x4 differenceZ = secondZ - firstZ;
         f32x4 firstMass = f32x4.load(inverseMass + index);
         f32x4 secondMass = f32x4.load(inverseMass + other);
-        f32x4 differenceX = secondX - firstX;
-        f32x4 differenceY = secondY - firstY;
-        f32x4 differenceZ = secondZ - firstZ;
         f32x4 correction = corrections(differenceX, differenceY, differenceZ, firstMass + secondMass, rest, stiff);
         f32x4 firstScale = correction * firstMass;
         f32x4 secondScale = correction * secondMass;
@@ -86,8 +92,17 @@ export void solveShifted(clothModule.Cloth* cloth, u32 first, u32 shift, u32 con
     }
 }
 
-// One color of the constraints between neighbors: the pairs (start, start + 1), (start + 2, start + 3), … below end.
-void solveAdjacentColor(clothModule.Cloth* cloth, u32 start, u32 end, f32 restLength, f32 stiffness) {
+// Four independent endpoints, one per lane.
+struct Endpoints {
+    f32x4 x;
+    f32x4 y;
+    f32x4 z;
+    f32x4 mass;
+}
+
+// Process one of the two independent sets of links in a row.
+// Adjacent links join consecutive particles, bend links skip one particle.
+void solveColor(i32 adjacent, clothModule.Cloth* cloth, u32 start, u32 end, f32 restLength, f32 stiffness) {
     f32* positionX = cloth.positionX;
     f32* positionY = cloth.positionY;
     f32* positionZ = cloth.positionZ;
@@ -104,111 +119,83 @@ void solveAdjacentColor(clothModule.Cloth* cloth, u32 start, u32 end, f32 restLe
         f32x4 highZ = f32x4.load(positionZ + index + 4);
         f32x4 lowMass = f32x4.load(inverseMass + index);
         f32x4 highMass = f32x4.load(inverseMass + index + 4);
-        f32x4 firstX = f32x4.shuffle(lowX, highX, 0, 2, 4, 6);
-        f32x4 secondX = f32x4.shuffle(lowX, highX, 1, 3, 5, 7);
-        f32x4 firstY = f32x4.shuffle(lowY, highY, 0, 2, 4, 6);
-        f32x4 secondY = f32x4.shuffle(lowY, highY, 1, 3, 5, 7);
-        f32x4 firstZ = f32x4.shuffle(lowZ, highZ, 0, 2, 4, 6);
-        f32x4 secondZ = f32x4.shuffle(lowZ, highZ, 1, 3, 5, 7);
-        f32x4 firstMass = f32x4.shuffle(lowMass, highMass, 0, 2, 4, 6);
-        f32x4 secondMass = f32x4.shuffle(lowMass, highMass, 1, 3, 5, 7);
-        f32x4 differenceX = secondX - firstX;
-        f32x4 differenceY = secondY - firstY;
-        f32x4 differenceZ = secondZ - firstZ;
-        f32x4 correction = corrections(differenceX, differenceY, differenceZ, firstMass + secondMass, rest, stiff);
-        f32x4 firstScale = correction * firstMass;
-        f32x4 secondScale = correction * secondMass;
-        firstX += differenceX * firstScale;
-        firstY += differenceY * firstScale;
-        firstZ += differenceZ * firstScale;
-        secondX -= differenceX * secondScale;
-        secondY -= differenceY * secondScale;
-        secondZ -= differenceZ * secondScale;
-        f32x4.store(positionX + index, f32x4.shuffle(firstX, secondX, 0, 4, 1, 5));
-        f32x4.store(positionX + index + 4, f32x4.shuffle(firstX, secondX, 2, 6, 3, 7));
-        f32x4.store(positionY + index, f32x4.shuffle(firstY, secondY, 0, 4, 1, 5));
-        f32x4.store(positionY + index + 4, f32x4.shuffle(firstY, secondY, 2, 6, 3, 7));
-        f32x4.store(positionZ + index, f32x4.shuffle(firstZ, secondZ, 0, 4, 1, 5));
-        f32x4.store(positionZ + index + 4, f32x4.shuffle(firstZ, secondZ, 2, 6, 3, 7));
+        Endpoints first = uninitialized;
+        Endpoints second = uninitialized;
+        if (adjacent) {
+            first.x = f32x4.shuffle(lowX, highX, 0, 2, 4, 6);
+            second.x = f32x4.shuffle(lowX, highX, 1, 3, 5, 7);
+            first.y = f32x4.shuffle(lowY, highY, 0, 2, 4, 6);
+            second.y = f32x4.shuffle(lowY, highY, 1, 3, 5, 7);
+            first.z = f32x4.shuffle(lowZ, highZ, 0, 2, 4, 6);
+            second.z = f32x4.shuffle(lowZ, highZ, 1, 3, 5, 7);
+            first.mass = f32x4.shuffle(lowMass, highMass, 0, 2, 4, 6);
+            second.mass = f32x4.shuffle(lowMass, highMass, 1, 3, 5, 7);
+        } else {
+            first.x = f32x4.shuffle(lowX, highX, 0, 1, 4, 5);
+            second.x = f32x4.shuffle(lowX, highX, 2, 3, 6, 7);
+            first.y = f32x4.shuffle(lowY, highY, 0, 1, 4, 5);
+            second.y = f32x4.shuffle(lowY, highY, 2, 3, 6, 7);
+            first.z = f32x4.shuffle(lowZ, highZ, 0, 1, 4, 5);
+            second.z = f32x4.shuffle(lowZ, highZ, 2, 3, 6, 7);
+            first.mass = f32x4.shuffle(lowMass, highMass, 0, 1, 4, 5);
+            second.mass = f32x4.shuffle(lowMass, highMass, 2, 3, 6, 7);
+        }
+        f32x4 differenceX = second.x - first.x;
+        f32x4 differenceY = second.y - first.y;
+        f32x4 differenceZ = second.z - first.z;
+        f32x4 correction = corrections(differenceX, differenceY, differenceZ, first.mass + second.mass, rest, stiff);
+        f32x4 firstScale = correction * first.mass;
+        f32x4 secondScale = correction * second.mass;
+        first.x += differenceX * firstScale;
+        second.x -= differenceX * secondScale;
+        first.y += differenceY * firstScale;
+        second.y -= differenceY * secondScale;
+        first.z += differenceZ * firstScale;
+        second.z -= differenceZ * secondScale;
+        if (adjacent) {
+            f32x4.store(positionX + index, f32x4.shuffle(first.x, second.x, 0, 4, 1, 5));
+            f32x4.store(positionX + index + 4, f32x4.shuffle(first.x, second.x, 2, 6, 3, 7));
+            f32x4.store(positionY + index, f32x4.shuffle(first.y, second.y, 0, 4, 1, 5));
+            f32x4.store(positionY + index + 4, f32x4.shuffle(first.y, second.y, 2, 6, 3, 7));
+            f32x4.store(positionZ + index, f32x4.shuffle(first.z, second.z, 0, 4, 1, 5));
+            f32x4.store(positionZ + index + 4, f32x4.shuffle(first.z, second.z, 2, 6, 3, 7));
+        } else {
+            f32x4.store(positionX + index, f32x4.shuffle(first.x, second.x, 0, 1, 4, 5));
+            f32x4.store(positionX + index + 4, f32x4.shuffle(first.x, second.x, 2, 3, 6, 7));
+            f32x4.store(positionY + index, f32x4.shuffle(first.y, second.y, 0, 1, 4, 5));
+            f32x4.store(positionY + index + 4, f32x4.shuffle(first.y, second.y, 2, 3, 6, 7));
+            f32x4.store(positionZ + index, f32x4.shuffle(first.z, second.z, 0, 1, 4, 5));
+            f32x4.store(positionZ + index + 4, f32x4.shuffle(first.z, second.z, 2, 3, 6, 7));
+        }
         index += 8;
     }
-    while (index + 1 < end) {
-        solvePair(cloth, index, index + 1, restLength, stiffness);
-        index += 2;
+    if (adjacent) {
+        while (index + 1 < end) {
+            solvePair(cloth, index, index + 1, restLength, stiffness);
+            index += 2;
+        }
+    } else {
+        // Each remaining quartet links (0,2) and (1,3).
+        while (index + 2 < end) {
+            solvePair(cloth, index, index + 2, restLength, stiffness);
+            if (index + 3 < end) {
+                solvePair(cloth, index + 1, index + 3, restLength, stiffness);
+            }
+            index += 4;
+        }
     }
 }
 
 // The constraints between neighbors in a run of particles: first the pairs (0,1) (2,3) …, then the pairs (1,2) (3,4) ….
 export void solveAdjacent(clothModule.Cloth* cloth, u32 first, u32 particleCount, f32 restLength, f32 stiffness) {
-    solveAdjacentColor(cloth, first, first + particleCount, restLength, stiffness);
-    solveAdjacentColor(cloth, first + 1, first + particleCount, restLength, stiffness);
-}
-
-// One color of the constraints across one particle: from start, groups of eight particles give the pairs (0,2) (1,3) (4,6) (5,7).
-void solveSkipColor(clothModule.Cloth* cloth, u32 start, u32 end, f32 restLength, f32 stiffness) {
-    f32* positionX = cloth.positionX;
-    f32* positionY = cloth.positionY;
-    f32* positionZ = cloth.positionZ;
-    f32* inverseMass = cloth.inverseMass;
-    f32x4 rest = f32x4.splat(restLength);
-    f32x4 stiff = f32x4.splat(stiffness);
-    u32 base = start;
-    while (base + 8 <= end) {
-        f32x4 lowX = f32x4.load(positionX + base);
-        f32x4 highX = f32x4.load(positionX + base + 4);
-        f32x4 lowY = f32x4.load(positionY + base);
-        f32x4 highY = f32x4.load(positionY + base + 4);
-        f32x4 lowZ = f32x4.load(positionZ + base);
-        f32x4 highZ = f32x4.load(positionZ + base + 4);
-        f32x4 lowMass = f32x4.load(inverseMass + base);
-        f32x4 highMass = f32x4.load(inverseMass + base + 4);
-        f32x4 firstX = f32x4.shuffle(lowX, highX, 0, 1, 4, 5);
-        f32x4 secondX = f32x4.shuffle(lowX, highX, 2, 3, 6, 7);
-        f32x4 firstY = f32x4.shuffle(lowY, highY, 0, 1, 4, 5);
-        f32x4 secondY = f32x4.shuffle(lowY, highY, 2, 3, 6, 7);
-        f32x4 firstZ = f32x4.shuffle(lowZ, highZ, 0, 1, 4, 5);
-        f32x4 secondZ = f32x4.shuffle(lowZ, highZ, 2, 3, 6, 7);
-        f32x4 firstMass = f32x4.shuffle(lowMass, highMass, 0, 1, 4, 5);
-        f32x4 secondMass = f32x4.shuffle(lowMass, highMass, 2, 3, 6, 7);
-        f32x4 differenceX = secondX - firstX;
-        f32x4 differenceY = secondY - firstY;
-        f32x4 differenceZ = secondZ - firstZ;
-        f32x4 correction = corrections(differenceX, differenceY, differenceZ, firstMass + secondMass, rest, stiff);
-        f32x4 firstScale = correction * firstMass;
-        f32x4 secondScale = correction * secondMass;
-        firstX += differenceX * firstScale;
-        firstY += differenceY * firstScale;
-        firstZ += differenceZ * firstScale;
-        secondX -= differenceX * secondScale;
-        secondY -= differenceY * secondScale;
-        secondZ -= differenceZ * secondScale;
-        f32x4.store(positionX + base, f32x4.shuffle(firstX, secondX, 0, 1, 4, 5));
-        f32x4.store(positionX + base + 4, f32x4.shuffle(firstX, secondX, 2, 3, 6, 7));
-        f32x4.store(positionY + base, f32x4.shuffle(firstY, secondY, 0, 1, 4, 5));
-        f32x4.store(positionY + base + 4, f32x4.shuffle(firstY, secondY, 2, 3, 6, 7));
-        f32x4.store(positionZ + base, f32x4.shuffle(firstZ, secondZ, 0, 1, 4, 5));
-        f32x4.store(positionZ + base + 4, f32x4.shuffle(firstZ, secondZ, 2, 3, 6, 7));
-        base += 8;
-    }
-    while (base + 2 < end) {
-        solvePair(cloth, base, base + 2, restLength, stiffness);
-        if (base + 3 < end) {
-            solvePair(cloth, base + 1, base + 3, restLength, stiffness);
-        }
-        if (base + 6 < end) {
-            solvePair(cloth, base + 4, base + 6, restLength, stiffness);
-        }
-        if (base + 7 < end) {
-            solvePair(cloth, base + 5, base + 7, restLength, stiffness);
-        }
-        base += 8;
-    }
+    solveColor(1, cloth, first, first + particleCount, restLength, stiffness);
+    solveColor(1, cloth, first + 1, first + particleCount, restLength, stiffness);
 }
 
 // The constraints between every particle of a run and the one two places on, in two colors: groups from 0, then groups from 2.
 export void solveSkip(clothModule.Cloth* cloth, u32 first, u32 particleCount, f32 restLength, f32 stiffness) {
-    solveSkipColor(cloth, first, first + particleCount, restLength, stiffness);
-    solveSkipColor(cloth, first + 2, first + particleCount, restLength, stiffness);
+    solveColor(0, cloth, first, first + particleCount, restLength, stiffness);
+    solveColor(0, cloth, first + 2, first + particleCount, restLength, stiffness);
 }
 
 // One Gauss-Seidel pass over every constraint: structural, shear, bend.
@@ -217,22 +204,25 @@ export void solveAll(clothModule.Cloth* cloth) {
     u32 rows = cloth.rows;
     f32 spacing = cloth.spacing;
     f32 diagonal = spacing * SQUARE_ROOT_OF_TWO;
+    f32 structure = cloth.structuralStiffness;
+    f32 shear = cloth.shearStiffness;
+    f32 bend = cloth.bendStiffness;
     u32 row = 0;
     while (row < rows) {
-        solveAdjacent(cloth, row * columns, columns, spacing, cloth.structuralStiffness);
+        solveAdjacent(cloth, row * columns, columns, spacing, structure);
         row += 1;
     }
-    solveShifted(cloth, 0, columns, columns * (rows - 1), spacing, cloth.structuralStiffness);
+    solveShifted(cloth, 0, columns, columns * (rows - 1), spacing, structure);
     row = 0;
     while (row + 1 < rows) {
-        solveShifted(cloth, row * columns, columns + 1, columns - 1, diagonal, cloth.shearStiffness);
-        solveShifted(cloth, row * columns + 1, columns - 1, columns - 1, diagonal, cloth.shearStiffness);
+        solveShifted(cloth, row * columns, columns + 1, columns - 1, diagonal, shear);
+        solveShifted(cloth, row * columns + 1, columns - 1, columns - 1, diagonal, shear);
         row += 1;
     }
     row = 0;
     while (row < rows) {
-        solveSkip(cloth, row * columns, columns, spacing * 2.0, cloth.bendStiffness);
+        solveSkip(cloth, row * columns, columns, spacing * 2.0, bend);
         row += 1;
     }
-    solveShifted(cloth, 0, columns * 2, columns * (rows - 2), spacing * 2.0, cloth.bendStiffness);
+    solveShifted(cloth, 0, columns * 2, columns * (rows - 2), spacing * 2.0, bend);
 }
