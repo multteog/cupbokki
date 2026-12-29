@@ -144,13 +144,18 @@ Run `cupbokki kernel.bokki --optimize 2 --validate` to move invariant calculatio
 
 Both Wasm and JS build the bounding volume hierarchy (BVH) once. Each frame updates the bounds and reuses the triangle order. Fixed terrain stays packed.
 
-| moving-256k · `--shrink` | Before | After |
-| --- | ---: | ---: |
-| Object placement and BVH update | 37.050 ms | 2.325 ms |
-| Full step including tracing | 44.825 ms | 8.806 ms |
-| Wasm bytes | 10,738 | 11,198 |
+The Wasm builder skips axes with no spread and shares the same code for computing bounds during construction and updates. Each ray uses its direction to order box intersections.
 
-Compared with `906f18e` on Windows x64, Node.js 26.12.1, `moving-256k`, `--shrink`, 32,400 pixels. The ratio of median step times across five trials was **5.09×** (before ÷ after). Initial construction and display are excluded. Smaller moving scenes spent slightly longer tracing. [All six presets, image differences and reproduction steps](docs/raycast-refit.md)
+| `--shrink` | Before | After |
+| --- | ---: | ---: |
+| First BVH build · moving-256k | 36.736 ms | 33.701 ms |
+| Trace · moving-4k | 2.660 ms | 2.500 ms |
+| Trace · moving (16k) | 3.400 ms | 3.250 ms |
+| Trace · moving-64k | 4.120 ms | 3.890 ms |
+| Full step · moving-256k | 8.540 ms | 8.185 ms |
+| Wasm bytes | 11,198 | 10,788 |
+
+Compared with `0a51952` on Windows x64, Node.js 26.12.1, `--shrink`, 32,400 pixels. First build is the median of 11 fresh instances. Frame times use five trials. Hit IDs and colors matched for all 20,217,600 pixels checked. [All six presets and reproduction steps](docs/raycast-refit.md)
 
 ### Wasm optimization results · `f47c3e7` → `a4c9528`
 

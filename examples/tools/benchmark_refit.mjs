@@ -6,7 +6,7 @@ import { loadWasmModule } from '../engine/core/wasm_loader.js';
 import { loadSceneDefinition } from './benchmark_runner.js';
 
 const files = process.argv.slice(2);
-assert.equal(files.length, 2, 'provide a full-build module and a refit module');
+assert.equal(files.length, 2, 'provide previous and current ray casting modules');
 const programs = files.map(file => readFileSync(file));
 const scene = await loadSceneDefinition('example-raycasting-3d');
 const warmup = 24, steps = 80, trials = 5;
@@ -51,18 +51,44 @@ function compare(first, second, differences) {
   }
 }
 
+// Measure the first build on freshly placed vertices. Module loading, allocation,
+// object placement and the first render are outside the timed interval.
+async function firstBuilds(config) {
+  const times = [[], []];
+  for (let trial = -2; trial < 11; trial++) {
+    for (let j = 0; j < 2; j++) {
+      const i = (trial + 2 + j) % 2;
+      const module = await loadWasmModule(programs[i]);
+      const { buildHierarchy } = module.exports;
+      module.exports = { ...module.exports, buildHierarchy() {
+        const start = performance.now();
+        buildHierarchy();
+        const elapsed = performance.now() - start;
+        if (trial >= 0) times[i].push(elapsed);
+      } };
+      const engine = scene.createWasmBackend(module);
+      engine.initialize(config);
+      engine.dispose?.();
+    }
+  }
+  for (const samples of times) assert.equal(samples.length, 11);
+  return times.map(median);
+}
+
 async function run(variant) {
   const def = resolveVariant(scene, variant);
   const config = createConfiguration(def, { count: 32400, seed: 1 });
+  const initial = await firstBuilds(config);
   const results = [[], []];
   const differences = { edgeHits: 0, colors: 0 };
   for (let trial = 0; trial < trials; trial++) {
     const modules = await Promise.all(programs.map(bytes => loadWasmModule(bytes)));
-    assert.equal(modules[0].exports.refitHierarchy, undefined);
+    const sameTopology = typeof modules[0].exports.refitHierarchy === 'function';
     assert.equal(typeof modules[1].exports.refitHierarchy, 'function');
     const engines = modules.map(module => scene.createWasmBackend(module));
     const samples = [[], []];
     for (const engine of engines) engine.initialize(config);
+    if (sameTopology) compare(...engines, differences);
     for (let step = -warmup; step < steps; step++) {
       for (let j = 0; j < 2; j++) {
         const i = (trial + step + warmup + j) % 2;
@@ -76,18 +102,19 @@ async function run(variant) {
       }
       if (trial === 0) compare(...engines, differences);
     }
+    if (sameTopology) assert.deepEqual(differences, { edgeHits: 0, colors: 0 });
     for (const [i, engine] of engines.entries()) {
       results[i].push(summarize(samples[i]));
       engine.dispose?.();
     }
   }
-  return { variant, differences, medians: results.map(summarize), results };
+  return { variant, initial, differences, medians: results.map(summarize), results };
 }
 
 const measurements = [];
 for (const variant of ['moving-256k', 'moving-64k', 'moving', 'moving-4k', 'still-256k', 'still']) {
   measurements.push(await run(variant));
-  console.error(variant, measurements.at(-1).medians);
+  console.error(variant, measurements.at(-1).initial, measurements.at(-1).medians);
 }
 console.log(JSON.stringify({ node: process.version, bytes: programs.map(p => p.length),
   warmup, steps, trials, measurements }, null, 2));

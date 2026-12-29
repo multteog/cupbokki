@@ -15,6 +15,10 @@ import hierarchy3 "raycast/hierarchy3.bokki";
 
 // Read the packed 16-word record written by hierarchy3.writeChildBounds
 // directly, keeping all three SIMD loads relative to the node base.
+// The reciprocal sign (including -0 directions) determines the lane order
+// for the entire ray. After a swap, lanes 0 and 1 enter, lanes 2 and 3 exit.
+// Start both reductions with the ray interval. A parallel ray on a slab
+// produces 0 * infinity, which pmin/pmax ignore in their second operand.
 struct Node {
     f32x4 x;
     f32x4 y;
@@ -59,6 +63,9 @@ export Hit closestHit(hierarchy3.Hierarchy3* hierarchy, f32 originX, f32 originY
     f32x4 inverseX = f32x4.splat(1.0 / directionX);
     f32x4 inverseY = f32x4.splat(1.0 / directionY);
     f32x4 inverseZ = f32x4.splat(1.0 / directionZ);
+    i32 flipX = inverseX[0] < 0.0;
+    i32 flipY = inverseY[0] < 0.0;
+    i32 flipZ = inverseZ[0] < 0.0;
     f32x4 zero = f32x4.splat(0.0);
     f32x4 one = f32x4.splat(1.0);
     Pending[128] pending = uninitialized;
@@ -74,13 +81,18 @@ export Hit closestHit(hierarchy3.Hierarchy3* hierarchy, f32 originX, f32 originY
             f32x4 slabX = (node.x - startX) * inverseX;
             f32x4 slabY = (node.y - startY) * inverseY;
             f32x4 slabZ = (node.z - startZ) * inverseZ;
-            f32x4 otherX = f32x4.shuffle(slabX, slabX, 2, 3, 0, 1);
-            f32x4 otherY = f32x4.shuffle(slabY, slabY, 2, 3, 0, 1);
-            f32x4 otherZ = f32x4.shuffle(slabZ, slabZ, 2, 3, 0, 1);
-            f32x4 entry = f32x4.pmax(f32x4.pmax(f32x4.pmin(slabX, otherX), f32x4.pmin(slabY, otherY)),
-                                    f32x4.pmax(f32x4.pmin(slabZ, otherZ), zero));
-            f32x4 leave = f32x4.pmin(f32x4.pmin(f32x4.pmax(slabX, otherX), f32x4.pmax(slabY, otherY)),
-                                    f32x4.pmin(f32x4.pmax(slabZ, otherZ), f32x4.splat(best)));
+            if (flipX) {
+                slabX = f32x4.shuffle(slabX, slabX, 2, 3, 0, 1);
+            }
+            if (flipY) {
+                slabY = f32x4.shuffle(slabY, slabY, 2, 3, 0, 1);
+            }
+            if (flipZ) {
+                slabZ = f32x4.shuffle(slabZ, slabZ, 2, 3, 0, 1);
+            }
+            f32x4 entry = f32x4.pmax(f32x4.pmax(f32x4.pmax(zero, slabX), slabY), slabZ);
+            f32x4 ends = f32x4.pmin(f32x4.pmin(f32x4.pmin(f32x4.splat(best), slabX), slabY), slabZ);
+            f32x4 leave = f32x4.shuffle(ends, ends, 2, 3, 0, 1);
             u32 reached = i32x4.bitmask(entry <= leave) & 3;
             if (reached == 3) {
                 f32 entryLeft = entry[0];
@@ -173,6 +185,10 @@ export i32 anyHitWithReciprocals(hierarchy3.Hierarchy3* hierarchy, f32 originX, 
     f32x4 inverseX = f32x4.splat(reciprocalX);
     f32x4 inverseY = f32x4.splat(reciprocalY);
     f32x4 inverseZ = f32x4.splat(reciprocalZ);
+    i32 flipX = inverseX[0] < 0.0;
+    i32 flipY = inverseY[0] < 0.0;
+    i32 flipZ = inverseZ[0] < 0.0;
+    i32 flip = flipX | flipY | flipZ;
     f32x4 zero = f32x4.splat(0.0);
     f32x4 one = f32x4.splat(1.0);
     i32[128] pendingReference = uninitialized;
@@ -188,13 +204,20 @@ export i32 anyHitWithReciprocals(hierarchy3.Hierarchy3* hierarchy, f32 originX, 
             f32x4 slabX = (node.x - startX) * inverseX;
             f32x4 slabY = (node.y - startY) * inverseY;
             f32x4 slabZ = (node.z - startZ) * inverseZ;
-            f32x4 otherX = f32x4.shuffle(slabX, slabX, 2, 3, 0, 1);
-            f32x4 otherY = f32x4.shuffle(slabY, slabY, 2, 3, 0, 1);
-            f32x4 otherZ = f32x4.shuffle(slabZ, slabZ, 2, 3, 0, 1);
-            f32x4 entry = f32x4.pmax(f32x4.pmax(f32x4.pmin(slabX, otherX), f32x4.pmin(slabY, otherY)),
-                                    f32x4.pmax(f32x4.pmin(slabZ, otherZ), zero));
-            f32x4 leave = f32x4.pmin(f32x4.pmin(f32x4.pmax(slabX, otherX), f32x4.pmax(slabY, otherY)),
-                                    f32x4.pmin(f32x4.pmax(slabZ, otherZ), farthest));
+            if (flip) {
+                if (flipX) {
+                    slabX = f32x4.shuffle(slabX, slabX, 2, 3, 0, 1);
+                }
+                if (flipY) {
+                    slabY = f32x4.shuffle(slabY, slabY, 2, 3, 0, 1);
+                }
+                if (flipZ) {
+                    slabZ = f32x4.shuffle(slabZ, slabZ, 2, 3, 0, 1);
+                }
+            }
+            f32x4 entry = f32x4.pmax(f32x4.pmax(f32x4.pmax(zero, slabX), slabY), slabZ);
+            f32x4 ends = f32x4.pmin(f32x4.pmin(f32x4.pmin(farthest, slabX), slabY), slabZ);
+            f32x4 leave = f32x4.shuffle(ends, ends, 2, 3, 0, 1);
             u32 reached = i32x4.bitmask(entry <= leave) & 3;
             if (reached == 3) {
                 pendingReference[depth] = node.right;

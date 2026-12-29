@@ -1,12 +1,42 @@
 # 3D ray casting with moving geometry
 
+## Initial build and traversal
+
+This comparison starts at [0a51952](https://github.com/multteog/cupbokki/tree/0a51952), which already refits moving geometry. The Wasm builder now groups the two corners of each bin, skips collapsed axes, stores the weighted suffix cost once and compares the scaled center directly with the split threshold. A single bottom-up pass computes the child boxes for both initial construction and later updates. This removes separate box-merging paths for regular and fallback splits.
+
+A fixed partition can make a ray cross more boxes as objects move. Using the same previous module and camera path, median node visits per frame for a full rebuild versus refitting rose from 305,728 to 308,101 (4k), 377,883 to 382,794 (16k) and 438,663 to 443,702 (64k). These increases of 0.8–1.3% explain some of the extra traversal work. They do not isolate all sources of timing variation.
+
+The new traversal keeps the same tree. For each ray, the reciprocal direction signs determine which endpoints to swap. The first two SIMD lanes then hold entry distances and the other two hold exit distances. Parallel rays starting on a face retain the current interval on that axis. The common positive light direction skips all three swaps.
+
+| Preset | First BVH build ms | Trace ms | Full step ms |
+| --- | ---: | ---: | ---: |
+| moving-256k | 36.736 → 33.701 | 5.990 → 5.800 | 8.540 → 8.185 |
+| moving-64k | 8.146 → 7.239 | 4.120 → 3.890 | 4.473 → 4.245 |
+| moving (16k) | 2.045 → 1.691 | 3.400 → 3.250 | 3.488 → 3.337 |
+| moving-4k | 0.371 → 0.325 | 2.660 → 2.500 | 2.678 → 2.524 |
+| still-256k | 36.504 → 32.885 | 6.380 → 6.130 | 6.381 → 6.130 |
+| still (16k) | 1.799 → 1.828 | 3.355 → 3.200 | 3.355 → 3.202 |
+
+Windows x64, Ryzen AI Max+ 395, Node.js 26.12.1, `--shrink`, seed 1, 32,400 pixels. First build measures only the initial `buildHierarchy()` call on each fresh instance, after placement and before rendering. The median uses 11 instances per version after two warm-ups. Static and moving presets with the same budget use the same initial geometry. The small increase for still-16k reversed in a separate 61-instance check (1.853 → 1.672 ms).
+
+The trace and full step columns use five trial medians after 24 warm-up and 80 measured frames per trial, alternating execution order. The full step excludes loading, initialization and display. The first trial compared all 104 frames per preset. State, vertices, hit IDs and RGBA pixels matched exactly across 20,217,600 pixels. The other 24 default example binaries were unchanged.
+
+| Flags | Bytes before → after | gzip -9 bytes before → after |
+| --- | ---: | ---: |
+| Default | 11,249 → 10,839 | 5,639 → 5,515 |
+| `--shrink` | 11,198 → 10,788 | 5,666 → 5,536 |
+| `--optimize 2` | 11,325 → 10,915 | 5,713 → 5,589 |
+| `--safe --optimize 2` | 18,727 → 18,338 | 6,465 → 6,391 |
+
+## Earlier comparison with a full rebuild
+
 The `moving-256k` preset uses a triangle budget. Seed 1 generates 243,056 triangles, including 102,152 fixed terrain triangles and 228 moving objects. The initial hierarchy has 72,550 internal nodes.
 
 The old **build ms** counter included object placement and the entire hierarchy build. An earlier run measured 38.79 ms. In a separate diagnostic build we split the original code at the boundaries of the build phases. Medians over 80 frames after 24 warm-up frames were 0.34 ms for placement, 0.52 ms for bounds and initial order, **33.99 ms for recursive partitioning** and 2.52 ms for packing. Ray traversal took 7.90 ms outside that counter. These independent medians need not add up to the paired measurements below.
 
 Each split scans a range of triangle centers, fills eight bins on each of three axes, evaluates surface area costs and partitions the range. This repeats down the tree, including the terrain. The boxes rotate and the spheres move up and down without changing triangle IDs. Both backends now build once at initialization, keep leaf order and update the bounds from children to parents. They skip repacking terrain. Wasm reuses build scratch for aggregate boxes and reads the original vertices to avoid rounding when reconstructing endpoints. Restoring time and camera state uses the same topology. Geometry with a different triangle set requires a new build.
 
-## Paired measurements
+### Paired measurements
 
 Windows x64, Ryzen AI Max+ 395, Node.js 26.12.1, `--shrink`, 32,400 pixels, seed 1, 1/60 s steps. Each entry is the median of five trial medians, with 24 warm-up and 80 measured steps per trial. Execution order alternates. Total includes advancing time, updating geometry and tracing into the pixel buffer. Initialization and display are excluded. Stage counters round to 0.01 ms before aggregation.
 
@@ -32,15 +62,15 @@ The first trial compared all 104 frames per preset including warm-up. State and 
 
 ## Reproduce
 
-Use the same source-built compiler for both example revisions. On Windows use the corresponding executable path.
+For the initial build and traversal comparison, use the same source-built compiler for both example revisions. To repeat the earlier full rebuild comparison, run from `0a51952` and use `906f18e` as the reference. On Windows use the corresponding executable path.
 
 ```sh
 export CGO_ENABLED=0
-git worktree add --detach ../cupbokki-before-refit 906f18e
+git worktree add --detach ../cupbokki-reference 0a51952
 go build -trimpath -buildvcs=false ./command/cupbokki
-old=../cupbokki-before-refit/examples
+old=../cupbokki-reference/examples
 ./cupbokki "$old/example-raycasting-3d/scene.bokki" --library "$old/common" --library "$old/engine" --validate --shrink --output before.wasm
 ./cupbokki examples/example-raycasting-3d/scene.bokki --library examples/common --library examples/engine --validate --shrink --output after.wasm
 node examples/tools/benchmark_refit.mjs before.wasm after.wasm
-node tests/quality/examples.mjs ./cupbokki ./cupbokki ../cupbokki-before-refit --smoke
+node tests/quality/examples.mjs ./cupbokki ./cupbokki ../cupbokki-reference --smoke
 ```
