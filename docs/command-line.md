@@ -54,7 +54,7 @@ from a folder beside the entry folder, name it with `--library`.
 | `--memory-pages` | pages, 0 to 65536; default 0 | Initial size of the memory in pages of 64 KiB. 0 means the smallest size that holds the stack and the static data. A value that is too small is the error B0501. bokki only. |
 | `--memory-limit` | pages, 0 to 65536; default 0 | Maximum size of the memory. 0 means no limit. Must not be below the initial size. bokki only. |
 | `--inline-limit` | bytes, 0 to 4294967295; default 64 | Largest function body, in bytes of WebAssembly, that is inlined automatically. Functions marked `inline` are expanded whatever their size. 0 turns all inlining off, the marked functions included. bokki only. |
-| `--optimize` | `0` or `1`; default 1 | 0 turns off the optimizations that only make the module smaller. The program computes the same either way. bokki only. |
+| `--optimize` | `0`, `1` (default), `2` | 0 disables size optimizations. 1 enables them. 2 adds [experimental loop optimizations](loop-benchmarks.md) and can emit SIMD. bokki only. |
 | `--jobs` | 1 to 1024; default: number of processors | Number of workers. A single input is also split up inside the file. 1 means no parallel work. The output is byte-for-byte the same for every count. |
 | `--help` | – | Print the usage to standard output and exit with 0. |
 | `--version` | – | Print `cupbokki 0.1.0` (the version) to standard output and exit with 0. |
@@ -258,7 +258,8 @@ func main() {
 | `StackSize` | `uint32`; 65536 | Stack size in bytes; 0 means 65536; at most `LargestStackSize`. | yes | – |
 | `MemoryPages`, `MemoryLimit` | `uint32`; 0 | Initial pages (0: smallest), maximum pages (0: none). | yes | – |
 | `InlineLimit` | `uint32`; 64 | Largest inlined body in bytes; 0 turns inlining off. | yes | – |
-| `Unoptimized` | `bool`; false | Turn off the size optimizations (`--optimize 0`). | yes | – |
+| `Unoptimized` | `bool`; false | Disable size and loop optimizations (`--optimize 0`). | yes | – |
+| `OptimizeLoops` | `bool`; false | Add invariant motion and automatic SIMD (`--optimize 2`). Ignored if `Unoptimized` is true. | yes | – |
 
 The package import path is `github.com/multteog/cupbokki`.
 

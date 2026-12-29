@@ -36,8 +36,8 @@ Options:
                           Default: 0, no limit.
   --inline-limit <bytes>  Largest function body that is inlined. 0 turns
                           inlining off. Default: 64.
-  --optimize 0|1          0 turns off the optimizations that make the module
-                          smaller. Default: 1.
+  --optimize 0|1|2        0 disables size optimizations. 1 is the default.
+                          2 also optimizes loops (experimental, may use SIMD).
   --jobs <count>          Number of workers, 1 to 1024. Default: the number of
                           processors. A single input is split up inside the
                           file. 1 means no parallel work. The output is the

@@ -121,6 +121,14 @@ console.log(instance.exports.speed(3, 4));
 
 ## 示例实测数据
 
+### 实验性循环优化
+
+使用当前源码构建的可执行文件运行 `cupbokki kernel.bokki --optimize 2 --validate`，可将循环不变量移到循环外，并自动向量化符合条件的数组运算。生成 SIMD 指令后，运行环境也需要支持 SIMD。默认级别仍为 1，当前提供下载的 rc.1 不支持级别 2。
+
+在 25 个示例的 43 种配置中，**原 Wasm 耗时 ÷ 级别 2 耗时**的中位数为 **1.00 倍**（0.974～1.133 倍）。每种配置选取第一个输入规模，在 Node.js 下测量三次。Wasm 总大小增加了 0.49%。[各示例优化前后的测量结果](docs/loop-benchmarks.md)
+
+### JavaScript 与 Wasm
+
 | 三维物理 · 4,000 个刚体 | 二维寻路 · 导航网格 |
 | :---: | :---: |
 | [![三维物理 · 4,000 个刚体](docs/screenshots/physics-3d.png)](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=zh-CN) | [![二维寻路 · 导航网格](docs/screenshots/pathfinding-2d.png)](https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=zh-CN&variant=mesh) |

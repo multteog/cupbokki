@@ -48,6 +48,8 @@ type Options struct {
 	InlineLimit    uint32
 	// Unoptimized turns off the size optimizations of the bokki compiler (the command line: --optimize 0).
 	Unoptimized bool
+	// OptimizeLoops enables experimental SIMD and invariant motion unless Unoptimized is set.
+	OptimizeLoops bool
 }
 
 // Result is what CompileBokki and AssembleWat return.
@@ -90,6 +92,7 @@ func CompileBokki(source []byte, options Options) (result Result) {
 		MemoryLimit:    options.MemoryLimit,
 		InlineLimit:    options.InlineLimit,
 		Unoptimized:    options.Unoptimized,
+		OptimizeLoops:  options.OptimizeLoops,
 		RelaxedSimd:    options.RelaxedSimd,
 		Pool:           pool,
 	})

@@ -17,7 +17,7 @@ cupbokki program.bokki --wat                        # writes program.wat (to rea
 
 Options: `--output <file|folder/>`, `--stack-size <bytes>` (default 65536), `--memory-pages <n>`
 (initial 64 KiB pages; default: smallest that fits), `--memory-limit <n>`, `--library <folder>`,
-`--feature relaxed-simd`, `--inline-limit <bytes>` (default 64; 0 = off), `--optimize 0|1`,
+`--feature relaxed-simd`, `--inline-limit <bytes>` (default 64; 0 = off), `--optimize 0|1|2` (1 by default, 2 adds experimental loop motion and SIMD),
 (imported files must lie below the entry file's folder or a `--library` folder, else B0304)
 `--names`, `--validate`, `--jobs <n>`. Exit codes: 0 ok, 1 source error, 2 bad arguments,
 3 file error, 4 compiler defect. Each diagnostic is

@@ -35,7 +35,8 @@ type Options struct {
 	// Unoptimized turns off everything that only makes the module smaller: the code is generated
 	// in its plain form, and every function within InlineLimit is inlined whether or not that
 	// pays. Tests compare a program with and without it.
-	Unoptimized bool
+	Unoptimized   bool
+	OptimizeLoops bool
 	// RelaxedSimd allows the relaxed SIMD instructions.
 	RelaxedSimd bool
 	// Pool runs the parallel stages. nil means sequential.

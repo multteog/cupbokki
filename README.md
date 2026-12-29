@@ -121,6 +121,14 @@ These ten examples use synthetic inputs. The FFT analyzes two tones at a 48 kHz 
 
 ## Measurements from the examples
 
+### Experimental loop optimizations
+
+Build from the current source to try `cupbokki kernel.bokki --optimize 2 --validate`. This moves invariant calculations out of loops and automatically vectorizes eligible array operations. Generated SIMD requires a compatible runtime. The default remains level 1. The rc.1 downloads predate level 2.
+
+Across 25 examples and 43 variants, the median **previous Wasm time ÷ level 2 time** was **1.00×** (0.974–1.133×). Each variant used its first benchmark size in three Node.js runs. Wasm size grew by 0.49% overall. [Before and after, by example](docs/loop-benchmarks.md)
+
+### JavaScript and Wasm
+
 | 3D physics · 4,000 bodies | 2D pathfinding · navigation mesh |
 | :---: | :---: |
 | [![3D physics · 4,000 bodies](docs/screenshots/physics-3d.png)](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=en) | [![2D pathfinding · navigation mesh](docs/screenshots/pathfinding-2d.png)](https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=en&variant=mesh) |

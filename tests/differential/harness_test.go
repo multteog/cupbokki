@@ -18,8 +18,9 @@ import (
 // configuration is one way to compile a program. Every program is compiled in all of them,
 // each with one worker and with eight.
 type configuration struct {
-	inlineLimit uint32
-	unoptimized bool
+	inlineLimit   uint32
+	unoptimized   bool
+	optimizeLoops bool
 }
 
 func configurations() []configuration {
@@ -28,6 +29,7 @@ func configurations() []configuration {
 		{inlineLimit: 0},
 		{inlineLimit: 64, unoptimized: true},
 		{inlineLimit: 64},
+		{inlineLimit: 64, optimizeLoops: true},
 		{inlineLimit: 1024, unoptimized: true},
 		{inlineLimit: 1024},
 	}
@@ -35,6 +37,9 @@ func configurations() []configuration {
 
 func (item configuration) label() string {
 	text := "inline" + strconv.FormatUint(uint64(item.inlineLimit), 10)
+	if item.optimizeLoops {
+		return text + "-loops"
+	}
 	if item.unoptimized {
 		return text + "-unoptimized"
 	}
@@ -65,6 +70,7 @@ func compileProgram(files map[string]string, relaxedSimd bool) (binaries []binar
 			options.Jobs = jobs
 			options.InlineLimit = item.inlineLimit
 			options.Unoptimized = item.unoptimized
+			options.OptimizeLoops = item.optimizeLoops
 			options.RelaxedSimd = relaxedSimd
 			result := cupbokki.CompileBokki([]byte(files["main.bokki"]), options)
 			if !result.Ok || hasErrorAmong(result.Diagnostics) {

@@ -103,18 +103,23 @@ func TestRunPassesTheOptimizationLevel(test *testing.T) {
 	input := filepath.Join(folder, "kernel.bokki")
 	writeFile(test, input, "alpha")
 	cases := []struct {
-		arguments   []string
-		unoptimized bool
+		arguments     []string
+		unoptimized   bool
+		optimizeLoops bool
 	}{
-		{[]string{input}, false},
-		{[]string{input, "--optimize", "1"}, false},
-		{[]string{input, "--optimize=0"}, true},
+		{[]string{input}, false, false},
+		{[]string{input, "--optimize", "1"}, false, false},
+		{[]string{input, "--optimize", "2"}, false, true},
+		{[]string{input, "--optimize=0"}, true, false},
 	}
 	for _, item := range cases {
 		recorder := newRecorder()
 		outcome := runToolWith(fakeToolchain(recorder), item.arguments...)
 		if outcome.exitCode != exitSuccess || outcome.standardError != "" {
 			test.Fatalf("%v: unexpected outcome: %+v", item.arguments, outcome)
+		}
+		if actual := recorder.calls["kernel.bokki"].options.OptimizeLoops; actual != item.optimizeLoops {
+			test.Errorf("%v: OptimizeLoops is %v", item.arguments, actual)
 		}
 		if actual := recorder.calls["kernel.bokki"].options.Unoptimized; actual != item.unoptimized {
 			test.Errorf("%v: Unoptimized is %v", item.arguments, actual)

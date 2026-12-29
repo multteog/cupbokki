@@ -66,7 +66,7 @@ const batchSize = steps => steps >= 20 ? 10 : 1;
 
 // Keep the clocks outside the engine switch. Both engines see the same step
 // indices within each batch and retain their own state throughout the run.
-function measureGroup(engines, configuration, options) {
+export function measureGroup(engines, configuration, options) {
   const samples = engines.map(() => new Float64Array(options.steps));
   const totals = engines.map(() => 0);
   for (const backend of engines) { backend.initialize(configuration); }

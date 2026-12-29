@@ -121,6 +121,14 @@ console.log(instance.exports.speed(3, 4));
 
 ## 예제로 측정한 성능
 
+### 실험적 반복문 최적화
+
+현재 소스에서 빌드한 실행 파일로 `cupbokki kernel.bokki --optimize 2 --validate`를 실행하면 반복마다 값이 같은 계산을 루프 밖으로 옮기고, 조건에 맞는 배열 연산을 자동으로 벡터화합니다. SIMD 명령이 생성되면 실행 환경도 SIMD를 지원해야 합니다. 기본값은 1이며, rc.1 다운로드 버전은 2를 지원하지 않습니다.
+
+25개 예제의 43개 조건에서 **이전 Wasm 시간 ÷ 최적화 후 시간**의 중앙값은 **1.00배**였습니다(0.974~1.133배). 조건마다 첫 번째 입력 크기로 Node.js에서 세 차례 측정했습니다. Wasm 파일의 총크기는 0.49% 늘었습니다. [예제별 최적화 전후 측정표](docs/loop-benchmarks.md)
+
+### JavaScript와 Wasm
+
 | 3D 물리 · 강체 4,000개 | 2D 길 찾기 · 내비게이션 메시 |
 | :---: | :---: |
 | [![3D 물리 · 강체 4,000개](docs/screenshots/physics-3d.png)](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=ko) | [![2D 길 찾기 · 내비게이션 메시](docs/screenshots/pathfinding-2d.png)](https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=ko&variant=mesh) |

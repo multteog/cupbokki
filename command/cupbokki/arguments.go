@@ -69,6 +69,7 @@ type commandLine struct {
 	check            bool
 	diagnostics      diagnosticFormat
 	unoptimized      bool
+	optimizeLoops    bool
 	warnings         warningMode
 	bokkiOnlyOptions []string
 }
@@ -340,10 +341,10 @@ func applyValue(command *commandLine, name string, value string) error {
 		switch value {
 		case "0":
 			command.unoptimized = true
-		case "1":
-			command.unoptimized = false
+		case "1", "2":
+			command.optimizeLoops = value == "2"
 		default:
-			return newUsageError("invalid value '%s' for '--optimize': expected '0' or '1'", value)
+			return newUsageError("invalid value '%s' for '--optimize': expected '0', '1' or '2'", value)
 		}
 	case "--warnings":
 		switch value {

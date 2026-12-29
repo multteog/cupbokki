@@ -1,0 +1,958 @@
+{
+  "baseline": "466cd4d",
+  "platform": "win32 x64",
+  "cpu": "AMD Ryzen AI Max+ 395",
+  "node": "26.12.1",
+  "warmup": 50,
+  "steps": 200,
+  "seed": 1,
+  "units": "Each pair is [before, level 2] in ms per step, median of 200 steps.",
+  "rows": [
+    {
+      "name": "cloth-3d",
+      "variant": "default",
+      "count": 4096,
+      "beforeBytes": 9268,
+      "afterBytes": 9312,
+      "identical": false,
+      "values": [
+        [
+          0.2496,
+          0.251
+        ],
+        [
+          0.2489,
+          0.2501
+        ],
+        [
+          0.2485,
+          0.2483
+        ]
+      ]
+    },
+    {
+      "name": "compression",
+      "variant": "rle",
+      "count": 16384,
+      "beforeBytes": 1088,
+      "afterBytes": 1092,
+      "identical": false,
+      "values": [
+        [
+          0.0113,
+          0.0113
+        ],
+        [
+          0.0114,
+          0.0113
+        ],
+        [
+          0.0113,
+          0.0113
+        ]
+      ]
+    },
+    {
+      "name": "compression",
+      "variant": "lz",
+      "count": 16384,
+      "beforeBytes": 1088,
+      "afterBytes": 1092,
+      "identical": false,
+      "values": [
+        [
+          0.0333,
+          0.0333
+        ],
+        [
+          0.0334,
+          0.0333
+        ],
+        [
+          0.0331,
+          0.0331
+        ]
+      ]
+    },
+    {
+      "name": "crowd-2d",
+      "variant": "crossing-4",
+      "count": 5000,
+      "beforeBytes": 18865,
+      "afterBytes": 19007,
+      "identical": false,
+      "values": [
+        [
+          1.22625,
+          1.22355
+        ],
+        [
+          1.22365,
+          1.22615
+        ],
+        [
+          1.22265,
+          1.2224
+        ]
+      ]
+    },
+    {
+      "name": "crowd-2d",
+      "variant": "crossing-2",
+      "count": 5000,
+      "beforeBytes": 18865,
+      "afterBytes": 19007,
+      "identical": false,
+      "values": [
+        [
+          1.30185,
+          1.3045
+        ],
+        [
+          1.31765,
+          1.31125
+        ],
+        [
+          1.29065,
+          1.29365
+        ]
+      ]
+    },
+    {
+      "name": "crowd-2d",
+      "variant": "circle-swap",
+      "count": 5000,
+      "beforeBytes": 18865,
+      "afterBytes": 19007,
+      "identical": false,
+      "values": [
+        [
+          1.2865,
+          1.2848
+        ],
+        [
+          1.2903,
+          1.29195
+        ],
+        [
+          1.28695,
+          1.28575
+        ]
+      ]
+    },
+    {
+      "name": "crowd-2d",
+      "variant": "evacuation",
+      "count": 5000,
+      "beforeBytes": 18865,
+      "afterBytes": 19007,
+      "identical": false,
+      "values": [
+        [
+          1.14695,
+          1.1502
+        ],
+        [
+          1.14905,
+          1.14905
+        ],
+        [
+          1.16615,
+          1.1655
+        ]
+      ]
+    },
+    {
+      "name": "crowd-2d",
+      "variant": "flocking",
+      "count": 5000,
+      "beforeBytes": 18865,
+      "afterBytes": 19007,
+      "identical": false,
+      "values": [
+        [
+          0.3212,
+          0.32135
+        ],
+        [
+          0.323,
+          0.3226
+        ],
+        [
+          0.3221,
+          0.32185
+        ]
+      ]
+    },
+    {
+      "name": "crowd-3d",
+      "variant": "flock",
+      "count": 4000,
+      "beforeBytes": 27349,
+      "afterBytes": 27485,
+      "identical": false,
+      "values": [
+        [
+          0.4085,
+          0.40765
+        ],
+        [
+          0.4081,
+          0.4076
+        ],
+        [
+          0.4068,
+          0.4063
+        ]
+      ]
+    },
+    {
+      "name": "crowd-3d",
+      "variant": "terrain",
+      "count": 4000,
+      "beforeBytes": 27349,
+      "afterBytes": 27485,
+      "identical": false,
+      "values": [
+        [
+          1.61875,
+          1.62075
+        ],
+        [
+          1.6064,
+          1.6046
+        ],
+        [
+          1.61785,
+          1.60945
+        ]
+      ]
+    },
+    {
+      "name": "fft",
+      "variant": "default",
+      "count": 2048,
+      "beforeBytes": 815,
+      "afterBytes": 815,
+      "identical": true,
+      "values": [
+        [
+          0.0229,
+          0.0229
+        ],
+        [
+          0.0228,
+          0.0228
+        ],
+        [
+          0.0229,
+          0.023
+        ]
+      ]
+    },
+    {
+      "name": "fluid-2d",
+      "variant": "default",
+      "count": 4000,
+      "beforeBytes": 6981,
+      "afterBytes": 6981,
+      "identical": true,
+      "values": [
+        [
+          1.11345,
+          1.11485
+        ],
+        [
+          1.22205,
+          1.21135
+        ],
+        [
+          0.99565,
+          0.9963
+        ]
+      ]
+    },
+    {
+      "name": "fractal",
+      "variant": "default",
+      "count": 14400,
+      "beforeBytes": 1161,
+      "afterBytes": 1161,
+      "identical": true,
+      "values": [
+        [
+          0.1334,
+          0.1367
+        ],
+        [
+          0.14365,
+          0.1428
+        ],
+        [
+          0.1239,
+          0.1239
+        ]
+      ]
+    },
+    {
+      "name": "image",
+      "variant": "scalar",
+      "count": 921600,
+      "beforeBytes": 1517,
+      "afterBytes": 1529,
+      "identical": false,
+      "values": [
+        [
+          9.3829,
+          9.38075
+        ],
+        [
+          9.8007,
+          9.7612
+        ],
+        [
+          7.9929,
+          7.9919
+        ]
+      ]
+    },
+    {
+      "name": "image",
+      "variant": "simd",
+      "count": 921600,
+      "beforeBytes": 1517,
+      "afterBytes": 1529,
+      "identical": false,
+      "values": [
+        [
+          2.74925,
+          2.73955
+        ],
+        [
+          2.42105,
+          2.43085
+        ],
+        [
+          2.19945,
+          2.19265
+        ]
+      ]
+    },
+    {
+      "name": "neural",
+      "variant": "default",
+      "count": 128,
+      "beforeBytes": 1381,
+      "afterBytes": 1391,
+      "identical": false,
+      "values": [
+        [
+          0.0125,
+          0.00955
+        ],
+        [
+          0.0084,
+          0.0084
+        ],
+        [
+          0.0083,
+          0.0083
+        ]
+      ]
+    },
+    {
+      "name": "pathfinding-2d",
+      "variant": "grid",
+      "count": 16,
+      "beforeBytes": 19300,
+      "afterBytes": 19342,
+      "identical": false,
+      "values": [
+        [
+          6.48105,
+          6.22565
+        ],
+        [
+          5.5969,
+          5.6332
+        ],
+        [
+          5.3506,
+          5.39115
+        ]
+      ]
+    },
+    {
+      "name": "pathfinding-2d",
+      "variant": "jump",
+      "count": 64,
+      "beforeBytes": 19300,
+      "afterBytes": 19342,
+      "identical": false,
+      "values": [
+        [
+          10.5823,
+          10.3747
+        ],
+        [
+          8.44285,
+          8.4485
+        ],
+        [
+          8.2762,
+          8.2255
+        ]
+      ]
+    },
+    {
+      "name": "pathfinding-2d",
+      "variant": "mesh",
+      "count": 256,
+      "beforeBytes": 19300,
+      "afterBytes": 19342,
+      "identical": false,
+      "values": [
+        [
+          5.21315,
+          5.2356
+        ],
+        [
+          5.13885,
+          5.12805
+        ],
+        [
+          5.02035,
+          5.01585
+        ]
+      ]
+    },
+    {
+      "name": "pathfinding-3d",
+      "variant": "default",
+      "count": 256,
+      "beforeBytes": 10414,
+      "afterBytes": 10444,
+      "identical": false,
+      "values": [
+        [
+          1.8127,
+          1.8054
+        ],
+        [
+          1.79695,
+          1.78245
+        ],
+        [
+          1.76,
+          1.7527
+        ]
+      ]
+    },
+    {
+      "name": "pathtracing",
+      "variant": "default",
+      "count": 9216,
+      "beforeBytes": 3298,
+      "afterBytes": 3302,
+      "identical": false,
+      "values": [
+        [
+          0.8887,
+          0.887
+        ],
+        [
+          0.90155,
+          0.90555
+        ],
+        [
+          0.86945,
+          0.8715
+        ]
+      ]
+    },
+    {
+      "name": "physics-2d",
+      "variant": "default",
+      "count": 2500,
+      "beforeBytes": 16122,
+      "afterBytes": 16148,
+      "identical": false,
+      "values": [
+        [
+          0.55935,
+          0.56385
+        ],
+        [
+          0.58475,
+          0.5816
+        ],
+        [
+          0.55245,
+          0.5492
+        ]
+      ]
+    },
+    {
+      "name": "physics-3d",
+      "variant": "default",
+      "count": 2000,
+      "beforeBytes": 21755,
+      "afterBytes": 21865,
+      "identical": false,
+      "values": [
+        [
+          1.11165,
+          1.1275
+        ],
+        [
+          1.1142,
+          1.141
+        ],
+        [
+          1.11265,
+          1.13895
+        ]
+      ]
+    },
+    {
+      "name": "rasterizer",
+      "variant": "default",
+      "count": 16384,
+      "beforeBytes": 2644,
+      "afterBytes": 2656,
+      "identical": false,
+      "values": [
+        [
+          1.00285,
+          0.99395
+        ],
+        [
+          0.97595,
+          0.97965
+        ],
+        [
+          0.9805,
+          0.9742
+        ]
+      ]
+    },
+    {
+      "name": "raycasting-2d",
+      "variant": "brute-force",
+      "count": 8192,
+      "beforeBytes": 9902,
+      "afterBytes": 9944,
+      "identical": false,
+      "values": [
+        [
+          14.1114,
+          14.1114
+        ],
+        [
+          14.04675,
+          14.0519
+        ],
+        [
+          14.3444,
+          14.22015
+        ]
+      ]
+    },
+    {
+      "name": "raycasting-2d",
+      "variant": "grid",
+      "count": 32768,
+      "beforeBytes": 9902,
+      "afterBytes": 9944,
+      "identical": false,
+      "values": [
+        [
+          0.8951,
+          0.89275
+        ],
+        [
+          0.90615,
+          0.91015
+        ],
+        [
+          1.49055,
+          1.48615
+        ]
+      ]
+    },
+    {
+      "name": "raycasting-2d",
+      "variant": "hierarchy",
+      "count": 32768,
+      "beforeBytes": 9902,
+      "afterBytes": 9944,
+      "identical": false,
+      "values": [
+        [
+          2.1786,
+          2.19385
+        ],
+        [
+          2.10365,
+          2.10145
+        ],
+        [
+          3.65375,
+          3.6242
+        ]
+      ]
+    },
+    {
+      "name": "raycasting-2d",
+      "variant": "tile-map",
+      "count": 32768,
+      "beforeBytes": 9902,
+      "afterBytes": 9944,
+      "identical": false,
+      "values": [
+        [
+          0.94915,
+          0.9746
+        ],
+        [
+          0.9102,
+          0.9141
+        ],
+        [
+          1.908,
+          1.9111
+        ]
+      ]
+    },
+    {
+      "name": "raycasting-3d",
+      "variant": "moving",
+      "count": 32400,
+      "beforeBytes": 10826,
+      "afterBytes": 10904,
+      "identical": false,
+      "values": [
+        [
+          5.4639,
+          5.4971
+        ],
+        [
+          5.422,
+          5.4138
+        ],
+        [
+          9.44735,
+          9.21905
+        ]
+      ]
+    },
+    {
+      "name": "raycasting-3d",
+      "variant": "still",
+      "count": 32400,
+      "beforeBytes": 10826,
+      "afterBytes": 10904,
+      "identical": false,
+      "values": [
+        [
+          3.98425,
+          3.90295
+        ],
+        [
+          3.55295,
+          3.57975
+        ],
+        [
+          5.98925,
+          6.18225
+        ]
+      ]
+    },
+    {
+      "name": "raycasting-3d",
+      "variant": "moving-4k",
+      "count": 32400,
+      "beforeBytes": 10826,
+      "afterBytes": 10904,
+      "identical": false,
+      "values": [
+        [
+          3.4225,
+          3.4685
+        ],
+        [
+          3.1919,
+          3.2206
+        ],
+        [
+          5.3749,
+          5.8969
+        ]
+      ]
+    },
+    {
+      "name": "raycasting-3d",
+      "variant": "moving-64k",
+      "count": 32400,
+      "beforeBytes": 10826,
+      "afterBytes": 10904,
+      "identical": false,
+      "values": [
+        [
+          16.1289,
+          15.7974
+        ],
+        [
+          12.59695,
+          12.6633
+        ],
+        [
+          21.2532,
+          21.20625
+        ]
+      ]
+    },
+    {
+      "name": "raycasting-3d",
+      "variant": "moving-256k",
+      "count": 32400,
+      "beforeBytes": 10826,
+      "afterBytes": 10904,
+      "identical": false,
+      "values": [
+        [
+          53.76485,
+          54.79535
+        ],
+        [
+          44.57235,
+          44.49975
+        ],
+        [
+          44.4618,
+          44.23285
+        ]
+      ]
+    },
+    {
+      "name": "raycasting-3d",
+      "variant": "still-256k",
+      "count": 32400,
+      "beforeBytes": 10826,
+      "afterBytes": 10904,
+      "identical": false,
+      "values": [
+        [
+          6.7694,
+          6.93265
+        ],
+        [
+          5.2064,
+          5.19955
+        ],
+        [
+          5.4755,
+          5.3565
+        ]
+      ]
+    },
+    {
+      "name": "raytracing",
+      "variant": "default",
+      "count": 9216,
+      "beforeBytes": 3298,
+      "afterBytes": 3302,
+      "identical": false,
+      "values": [
+        [
+          0.33825,
+          0.3389
+        ],
+        [
+          0.3338,
+          0.3342
+        ],
+        [
+          0.33275,
+          0.33315
+        ]
+      ]
+    },
+    {
+      "name": "reaction",
+      "variant": "default",
+      "count": 16384,
+      "beforeBytes": 797,
+      "afterBytes": 819,
+      "identical": false,
+      "values": [
+        [
+          0.0953,
+          0.0848
+        ],
+        [
+          0.0954,
+          0.0842
+        ],
+        [
+          0.0956,
+          0.0842
+        ]
+      ]
+    },
+    {
+      "name": "smoke",
+      "variant": "default",
+      "count": 4096,
+      "beforeBytes": 1941,
+      "afterBytes": 2037,
+      "identical": false,
+      "values": [
+        [
+          0.1295,
+          0.1257
+        ],
+        [
+          0.1285,
+          0.1247
+        ],
+        [
+          0.1291,
+          0.1252
+        ]
+      ]
+    },
+    {
+      "name": "sorting",
+      "variant": "radix",
+      "count": 4096,
+      "beforeBytes": 948,
+      "afterBytes": 948,
+      "identical": true,
+      "values": [
+        [
+          0.0213,
+          0.0213
+        ],
+        [
+          0.0211,
+          0.0211
+        ],
+        [
+          0.0212,
+          0.0211
+        ]
+      ]
+    },
+    {
+      "name": "sorting",
+      "variant": "merge",
+      "count": 4096,
+      "beforeBytes": 948,
+      "afterBytes": 948,
+      "identical": true,
+      "values": [
+        [
+          0.16875,
+          0.1738
+        ],
+        [
+          0.13135,
+          0.13145
+        ],
+        [
+          0.1304,
+          0.1305
+        ]
+      ]
+    },
+    {
+      "name": "template",
+      "variant": "default",
+      "count": 1000,
+      "beforeBytes": 1600,
+      "afterBytes": 1600,
+      "identical": true,
+      "values": [
+        [
+          0.4305,
+          0.42785
+        ],
+        [
+          0.4032,
+          0.4034
+        ],
+        [
+          0.4021,
+          0.4022
+        ]
+      ]
+    },
+    {
+      "name": "template-3d",
+      "variant": "default",
+      "count": 4000,
+      "beforeBytes": 2448,
+      "afterBytes": 2452,
+      "identical": false,
+      "values": [
+        [
+          0.0261,
+          0.0258
+        ],
+        [
+          0.0258,
+          0.0257
+        ],
+        [
+          0.0258,
+          0.0257
+        ]
+      ]
+    },
+    {
+      "name": "terrain-3d",
+      "variant": "default",
+      "count": 131072,
+      "beforeBytes": 6020,
+      "afterBytes": 6086,
+      "identical": false,
+      "values": [
+        [
+          2.7426,
+          2.7963
+        ],
+        [
+          2.6178,
+          2.61685
+        ],
+        [
+          2.60265,
+          2.6047
+        ]
+      ]
+    },
+    {
+      "name": "voxels",
+      "variant": "default",
+      "count": 8192,
+      "beforeBytes": 1191,
+      "afterBytes": 1191,
+      "identical": true,
+      "values": [
+        [
+          0.0181,
+          0.0181
+        ],
+        [
+          0.018,
+          0.018
+        ],
+        [
+          0.0182,
+          0.0181
+        ]
+      ]
+    }
+  ]
+}

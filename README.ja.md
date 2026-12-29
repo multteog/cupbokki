@@ -121,6 +121,14 @@ console.log(instance.exports.speed(3, 4));
 
 ## サンプルの実測値
 
+### 実験的なループ最適化
+
+現行ソースからビルドした実行ファイルで `cupbokki kernel.bokki --optimize 2 --validate` を実行すると、ループ不変式の移動と配列演算の自動ベクトル化が有効になります。SIMD 命令を生成した場合は対応する実行環境が必要です。既定値は 1 です。配布中の rc.1 はレベル 2 に対応していません。
+
+25 サンプルの 43 条件で、**変更前の Wasm 実行時間 ÷ レベル 2 の実行時間**の中央値は **1.00 倍**（0.974～1.133 倍）でした。各条件の最初の入力サイズで Node.js 上で 3 回測定しました。Wasm の合計サイズは 0.49% 増えました。[サンプル別の測定結果](docs/loop-benchmarks.md)
+
+### JavaScript と Wasm
+
 | 3D 物理 · 剛体 4,000 個 | 2D 経路探索 · ナビゲーションメッシュ |
 | :---: | :---: |
 | [![3D 物理 · 剛体 4,000 個](docs/screenshots/physics-3d.png)](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=ja) | [![2D 経路探索 · ナビゲーションメッシュ](docs/screenshots/pathfinding-2d.png)](https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=ja&variant=mesh) |
