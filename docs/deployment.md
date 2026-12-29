@@ -59,7 +59,7 @@ After upload the workflow downloads each available macOS executable and checksum
 
 CI also builds the previous compiler at `cf61139` and compares exported scene state with the current compiler at the first and last configured inputs. This check covers default, size-oriented, loop and checked loop builds. The [scene measurements](loop-benchmarks.md) use longer runs for timing.
 
-The browser check runs all scene agreement tests and dedicated SIMD, wrapping address and checked-memory probes in headless Chromium, Firefox and WebKit. These are engine tests. They do not cover device-specific rendering or the full Safari application.
+The browser check runs all scene agreement tests and dedicated SIMD, wrapping address and checked-memory probes in headless Chromium, Firefox and WebKit. The deliberate linear-memory fault runs in a separate browser process. On Linux, Chromium uses explicit Wasm bounds checks for that probe. Scene execution and the partial-write check at a slice boundary use default engine settings. These are engine tests. They do not cover device-specific rendering or the full Safari application.
 
 ```sh
 node tests/quality/compare.mjs /path/to/reference /path/to/current

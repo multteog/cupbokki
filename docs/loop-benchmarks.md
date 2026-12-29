@@ -37,6 +37,8 @@ Windows x64, AMD Ryzen AI Max+ 395, Node.js v26.12.1. Each of the 43 variants us
 | Loops | 181813 | 172954 | 80688 | 79199 | 0.992 |
 | Safe | 329859 | 315570 | 92822 | 91602 | 1.000 |
 
+The default build shrank 16 modules, grew 8 and left one unchanged. The checked level 2 build shrank all 25. These size changes did not yield a consistent runtime gain. In particular, the size preference slowed crowd-2d flocking. In a follow-up with 50 warm-up steps, 150 timed steps and five trials, its ratio was 0.885×. The level 2 image scalar ratio changed from 0.918× to 0.993× on repetition, and still-256k ray casting changed from 0.839× to 0.958×. The follow-up covered seven selected cases during other checks and is excluded from the tables. Benchmark the intended workload before choosing a profile.
+
 ### Module sizes in bytes
 
 | Scene | Default old | Default new | Shrink | Loops old | Loops new | Safe old | Safe new |

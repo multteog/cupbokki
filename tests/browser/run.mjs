@@ -17,13 +17,17 @@ try {
     u32 i=0;while(i<n){a[i]=a[i]*(x*y);i+=1;}
   }
   export f32 fixed(f32* p){return p[3];}
+  export void scale(f32[] a,u32 n){u32 i=0;while(i<n){a[i]*=2.0;i+=1;}}
   export f32 splat(f32* p){f32x4 v=f32x4.load_splat(p+3);return v[0];}
   export void store(f32* p){f32x4.store(p+3,f32x4.splat(6.25));}
   export u32 first(u8[] text,u32 i){return text[i];}`);
   for (const safe of [false,true]) {
     const report = execFileSync(resolve(process.argv[2]),['probe.bokki','--optimize','2','--validate',
       '--opt-report',...(safe?['--safe']:[])],{cwd:folder,encoding:'utf8'});
-    assert.equal(JSON.parse(report).vectorized,true);
+    const decisions = report.trim().split(/\r?\n/).map(line => JSON.parse(line));
+    for (const name of ['mix','scale']) {
+      assert.equal(decisions.find(x => x.function === name)?.vectorized,true,name);
+    }
     probes.push([...readFileSync(join(folder,'probe.wasm'))]);
   }
 } finally {
@@ -31,7 +35,35 @@ try {
 }
 const engines = [chromium,firefox,webkit].filter(engine => !process.argv[3] || engine.name() === process.argv[3]);
 assert.ok(engines.length);
+
+// Keep the deliberate end-of-memory fault separate from normal scene and
+// slice checks. Linux headless Chromium can lose the renderer on this fault.
+// Ask V8 to emit explicit bounds checks only for this isolated probe.
+async function checkPartialWrite(engine) {
+  const explicit = engine === chromium && process.platform === 'linux';
+  console.log(engine.name(), 'linear memory boundary', explicit ? 'explicit bounds' : 'default bounds');
+  const browser = await engine.launch({
+    headless: true, args: explicit ? ['--js-flags=--wasm-enforce-bounds-checks'] : [],
+  });
+  try {
+    const page = await browser.newPage();
+    await page.evaluate(async bytes => {
+      const {instance} = await WebAssembly.instantiate(new Uint8Array(bytes));
+      const {memory, mix} = instance.exports;
+      const last = memory.buffer.byteLength - 12;
+      const tail = new Float32Array(memory.buffer, last, 3);
+      tail.fill(2);
+      try { mix(last, 8, 2, 3); throw Error('expected memory trap'); }
+      catch (e) { if (!(e instanceof WebAssembly.RuntimeError)) throw e; }
+      if (!tail.every(x => x === 12)) throw Error('partial write before checked trap');
+    }, probes[1]);
+  } finally {
+    await browser.close();
+  }
+}
+
 for (const engine of engines) {
+  await checkPartialWrite(engine);
   const browser = await engine.launch({headless:true});
   try {
     const page = await browser.newPage();
@@ -44,6 +76,7 @@ for (const engine of engines) {
       return route.fulfill({path,contentType:path.endsWith('.js')?'text/javascript':'application/wasm'});
     });
     await page.goto('http://localhost/');
+    console.log(engine.name(), 'wrapping addresses, SIMD tails and checked indices');
     await page.evaluate(async probes => {
       for (const [i,bytes] of probes.entries()) {
         const {instance} = await WebAssembly.instantiate(new Uint8Array(bytes));
@@ -56,15 +89,15 @@ for (const engine of engines) {
         mix(1024,13,2,3);
         if (a[13] !== 2 || !a.slice(0,13).every(x => x === 12)) throw Error('tail');
         if (i) {
-          const last = memory.buffer.byteLength-12;
-          const tail = new Float32Array(memory.buffer,last,3);
-          tail.fill(2);
           mix(0,0,1,1);
-          for (const fn of [()=>fixed(-4),()=>mix(0,5,1,1),()=>first(1024,1,1),()=>mix(last,8,2,3)]) {
+          for (const fn of [()=>fixed(-4),()=>mix(0,5,1,1),()=>first(1024,1,1)]) {
             try { fn(); throw Error('expected trap'); }
             catch (e) { if (!(e instanceof WebAssembly.RuntimeError)) throw e; }
           }
-          if (!tail.every(x => x===12)) throw Error('partial write before checked trap');
+          a.fill(2);
+          try { instance.exports.scale(1024, 5, 12); throw Error('expected slice trap'); }
+          catch (e) { if (!(e instanceof WebAssembly.RuntimeError)) throw e; }
+          if (!a.every((x,j) => x === (j < 5 ? 4 : 2))) throw Error('partial slice write');
         }
       }
     },probes);
