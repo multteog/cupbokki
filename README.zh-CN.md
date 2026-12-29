@@ -144,10 +144,10 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 ### 编译时间与 Wasm 大小
 
-从 `0c4365f` 开始，编译器在合并局部变量指令时一并估算函数内联成本。[Go API 基准测试](tests/examples_benchmark_test.go)显示，与 `1270151` 相比，编译并验证全部 25 个示例的耗时从 47.605 降至 44.932 ms。默认构建结果共 169,346 字节，与修改前逐字节一致。在 Windows x64 上将源文件缓存到内存后，使用单个工作线程，每轮完整构建 10 次，取 11 轮平均耗时的中位数。
+编译器为表达式深度和 Wasm 指令预留存储空间，并根据声明检查未使用的名称。与 `1cee047` 相比，[Go API 基准测试](tests/examples_benchmark_test.go)中编译并验证全部 25 个示例的耗时从 46.794 降至 44.614 ms，内存分配次数从 145,027 降至 106,312 次。默认构建结果共 168,730 字节，与修改前逐字节一致。在 Windows x64 上将源文件缓存到内存后，使用单个工作线程，每轮完整构建 20 次，取 21 轮平均耗时的中位数。
 
 ```sh
-go test ./tests -run '^$' -bench BenchmarkCompileExamples -benchtime 10x -count 11
+go test ./tests -run '^$' -bench BenchmarkCompileExamples -benchtime 20x -count 21
 ```
 
 `--shrink` 适用于源码构建版本，`v0.1.0-rc.2` 下载版尚未包含此选项。它限制内联展开，复用由数组下标计算的字节偏移量，并可在循环外用标量和 `splat` 表示位模式重复的 SIMD 常量。

@@ -144,10 +144,10 @@ Run `cupbokki kernel.bokki --optimize 2 --validate` to move invariant calculatio
 
 ### Compilation time and Wasm size
 
-At `0c4365f`, the compiler began estimating inlining cost while combining local variable instructions. In the [Go API benchmark](tests/examples_benchmark_test.go), compiling and validating all 25 examples took 47.605 → 44.932 ms compared with `1270151`. The default output was byte-identical at 169,346 bytes. These are medians of 11 runs on Windows x64 with one worker and cached source files. Each run averaged ten builds of the full set.
+The compiler reserves space for expression depths and Wasm instructions and tracks unused names by declaration. Compared with `1cee047`, the [Go API benchmark](tests/examples_benchmark_test.go) took 46.794 → 44.614 ms to compile and validate all 25 examples. Allocations per set fell from 145,027 to 106,312. Default output was byte-identical at 168,730 bytes. These are medians of 21 runs on Windows x64, with one worker and cached source files. Each run averaged 20 builds of the full set.
 
 ```sh
-go test ./tests -run '^$' -bench BenchmarkCompileExamples -benchtime 10x -count 11
+go test ./tests -run '^$' -bench BenchmarkCompileExamples -benchtime 20x -count 21
 ```
 
 Source builds support `--shrink`. The `v0.1.0-rc.2` download does not include it. This mode limits inlining, reuses scaled array indices and can encode repeated SIMD constants outside loops with a scalar and a splat.

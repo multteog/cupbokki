@@ -25,8 +25,7 @@ func (generator *generator) warn(code string, message string, help string, span 
 // warningScan reads one function body.
 type warningScan struct {
 	generator *generator
-	// nameUses counts, for every name, the expressions of the body that are this name.
-	nameUses map[string]int
+	unused    map[string]bool
 	// declared lists the local variables whose initial value calls nothing: a call may be
 	// written for what it does, and then its variable is not meant to be read.
 	declared  []Span
@@ -36,7 +35,12 @@ type warningScan struct {
 // reportWarnings adds the warnings of the function that was generated.
 func (generator *generator) reportWarnings() {
 	declaration := &generator.tree.Functions[generator.function.declaration]
-	scan := warningScan{generator: generator, nameUses: make(map[string]int)}
+	// All declared locals, including parameters and names from closed
+	// scopes, are available after generation. Track only those candidates.
+	scan := warningScan{generator: generator, unused: make(map[string]bool, len(generator.locals))}
+	for _, local := range generator.locals {
+		scan.unused[generator.text(local.name)] = true
+	}
 	scan.statement(declaration.Body)
 	hasFreeSignature := !generator.function.isExported && !generator.function.isNamedAsValue
 	bodyStart := int(generator.tree.Statements[declaration.Body].Offset)
@@ -48,13 +52,13 @@ func (generator *generator) reportWarnings() {
 	}
 	for _, parameter := range generator.function.parameters {
 		text := generator.text(parameter.name)
-		if hasFreeSignature && scan.nameUses[text] == 0 {
+		if hasFreeSignature && scan.unused[text] {
 			generator.warn(CodeUnusedParameter, "the parameter '"+text+"' of the function '"+generator.function.name+"' is never used", "remove the parameter and the argument of every call", parameter.name)
 		}
 	}
 	for _, name := range scan.declared {
 		text := generator.text(name)
-		if scan.nameUses[text] == 0 {
+		if scan.unused[text] {
 			generator.warn(CodeUnusedVariable, "the variable '"+text+"' is never used", "remove the declaration, or use the variable", name)
 		}
 	}
@@ -104,7 +108,7 @@ func (scan *warningScan) expression(index ExpressionIndex) {
 	node := &tree.Expressions[index]
 	switch node.Kind {
 	case ExpressionName:
-		scan.nameUses[scan.generator.text(node.Name)]++
+		delete(scan.unused, string(node.Name.Text(scan.generator.source)))
 	case ExpressionBinary:
 		scan.generator.checkComparisonOperand(node)
 	case ExpressionCall:

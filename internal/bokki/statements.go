@@ -207,7 +207,7 @@ func (generator *generator) declareLocal(node *StatementNode) {
 			generator.generateExpression(variable.Value, Type{})
 		}
 		if isNameFree {
-			generator.addLocal(variable.Name, localVariable{name: variable.Name})
+			generator.addLocal(name, localVariable{name: variable.Name})
 		}
 		return
 	}
@@ -260,7 +260,7 @@ func (generator *generator) declareLocal(node *StatementNode) {
 		}
 	}
 	if isNameFree {
-		generator.addLocal(variable.Name, declared)
+		generator.addLocal(name, declared)
 	}
 }
 
@@ -279,8 +279,8 @@ func (generator *generator) isUninitializedMarker(index ExpressionIndex) bool {
 	return !isLocal && !isDeclared
 }
 
-func (generator *generator) addLocal(name Span, declared localVariable) {
-	generator.localByName[generator.text(name)] = int32(len(generator.locals))
+func (generator *generator) addLocal(name string, declared localVariable) {
+	generator.localByName[name] = int32(len(generator.locals))
 	generator.locals = append(generator.locals, declared)
 }
 

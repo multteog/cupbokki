@@ -144,10 +144,10 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 ### 컴파일 시간과 Wasm 크기
 
-`0c4365f`부터 컴파일러가 지역 변수 명령을 합치면서 함수 인라인 비용도 함께 계산합니다. [Go API 벤치마크](tests/examples_benchmark_test.go)에서 예제 25개를 모두 컴파일하고 검증하는 시간은 `1270151`과 비교해 47.605 → 44.932 ms였습니다. 기본 빌드 결과는 총 169,346바이트로 변경 전과 바이트 단위로 같았습니다. Windows x64에서 소스 파일을 메모리에 읽어 둔 뒤 작업자 하나로 전체 빌드 10회의 평균을 구하고, 이를 11번 반복한 중앙값입니다.
+컴파일러가 표현식 깊이와 Wasm 명령을 저장할 공간을 미리 확보하고, 선언된 이름을 기준으로 미사용 여부를 검사합니다. `1cee047`과 비교한 [Go API 벤치마크](tests/examples_benchmark_test.go)에서 예제 25개를 컴파일하고 검증하는 시간은 46.794 → 44.614 ms, 메모리 할당 횟수는 145,027 → 106,312회였습니다. 기본 빌드 결과는 총 168,730바이트로 변경 전과 바이트 단위로 같았습니다. Windows x64에서 소스 파일을 메모리에 읽어 둔 뒤 작업자 하나로 전체 빌드 20회의 평균을 구하고, 이를 21번 반복한 중앙값입니다.
 
 ```sh
-go test ./tests -run '^$' -bench BenchmarkCompileExamples -benchtime 10x -count 11
+go test ./tests -run '^$' -bench BenchmarkCompileExamples -benchtime 20x -count 21
 ```
 
 `--shrink`는 소스 빌드에서 쓸 수 있으며 `v0.1.0-rc.2` 다운로드에는 포함되지 않습니다. 이 옵션은 인라인 확장을 제한하고 배열 인덱스로 계산한 바이트 위치를 다시 씁니다. 반복문 밖에서 비트열이 반복되는 SIMD 상수는 스칼라 값과 `splat`으로 표현할 수 있습니다.

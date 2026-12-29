@@ -390,8 +390,12 @@ func (generator *generator) run() {
 	declaration := &generator.tree.Functions[information.declaration]
 	compilation := generator.compilation
 	generator.localByName = make(map[string]int32, len(information.parameters)+8)
+	generator.locals = make([]localVariable, 0, len(information.parameters))
 	generator.parameterValueCount = uint32(len(information.parameterTypes))
 	generator.localNames = make([]string, 0, len(information.parameterTypes)+8)
+	// Estimate the instruction buffer from the body alone. Limit the
+	// reservation because a large source span may be mostly comments.
+	generator.body.Grow(min(4096, int(generator.tree.Statements[declaration.Body].Length/4)))
 
 	next := uint32(0)
 	for _, parameter := range information.parameters {

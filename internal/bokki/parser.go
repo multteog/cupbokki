@@ -49,10 +49,12 @@ func Parse(source []byte, tokens []Token, file string, diagnostics *diagnostic.L
 		copy(closed, tokens)
 		tokens = append(closed, Token{Kind: TokenEnd, Offset: uint32(len(source))})
 	}
+	tree := newTree(len(tokens))
 	state := parser{
 		source:            source,
 		tokens:            tokens,
-		tree:              newTree(len(tokens)),
+		tree:              tree,
+		expressionDepths:  make([]uint16, len(tree.Expressions), cap(tree.Expressions)),
 		reporter:          reporter{diagnostics: diagnostics, file: file, source: source},
 		lastFaultPosition: -1,
 	}
@@ -1136,9 +1138,6 @@ func (parser *parser) parseAssignmentOrCall(start int) StatementIndex {
 func (parser *parser) addExpression(node ExpressionNode) ExpressionIndex {
 	if parser.failed {
 		return 0
-	}
-	for len(parser.expressionDepths) < len(parser.tree.Expressions) {
-		parser.expressionDepths = append(parser.expressionDepths, 0)
 	}
 	depth := uint16(0)
 	deepen := func(child ExpressionIndex) {

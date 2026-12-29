@@ -139,18 +139,42 @@ func limitDiagnostics(sorted []diagnostic.Diagnostic) []diagnostic.Diagnostic {
 		if end-first <= MostDiagnosticsOfOneFile {
 			kept = append(kept, sorted[first:end]...)
 		} else {
-			kept = append(kept, sorted[first:first+MostDiagnosticsOfOneFile]...)
-			summary := sorted[first+MostDiagnosticsOfOneFile]
-			summary.Severity = diagnostic.Error
-			summary.Code = CodeTooManyErrors
-			summary.Message = "too many errors in this file: " + unsignedText(uint64(end-first-MostDiagnosticsOfOneFile)) + " more are not shown"
-			summary.Help = "correct the first errors and compile again; many of the later ones follow from them"
-			summary.Length = 0
-			kept = append(kept, summary)
+			cut := first + MostDiagnosticsOfOneFile
+			kept = append(kept, sorted[first:cut]...)
+			kept = append(kept, diagnosticSummary(sorted[cut:end]))
 		}
 		first = end
 	}
 	return kept
+}
+
+// A warning-only overflow must not fail a build. Conversely, an error
+// after the cutoff must remain visible even if the first omissions were warnings.
+func diagnosticSummary(omitted []diagnostic.Diagnostic) diagnostic.Diagnostic {
+	summary := omitted[0]
+	errors := 0
+	for _, item := range omitted {
+		if item.Severity == diagnostic.Error {
+			if errors == 0 {
+				summary = item
+			}
+			errors++
+		}
+	}
+	kind := "diagnostics"
+	if errors == 0 {
+		kind = "warnings"
+		summary.Help = ""
+	} else if errors == len(omitted) {
+		kind = "errors"
+		summary.Help = "correct the first errors and compile again; many of the later ones follow from them"
+	} else {
+		summary.Help = shortenedText("first omitted error: " + summary.Message)
+	}
+	summary.Code = CodeTooManyErrors
+	summary.Message = "too many " + kind + " in this file: " + unsignedText(uint64(len(omitted))) + " more are not shown"
+	summary.Length = 0
+	return summary
 }
 
 // longestDiagnosticText is the number of bytes of a message or a help line from which the

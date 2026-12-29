@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/multteog/cupbokki/internal/diagnostic"
 	"github.com/multteog/cupbokki/internal/wasm"
 )
 
@@ -19,6 +20,27 @@ func TestOneFileReportsAThousandErrorsAndASummary(test *testing.T) {
 	}
 	if last.Line != 1002 {
 		test.Errorf("the summary stands at line %d, wanted the line of the first error left out, 1002", last.Line)
+	}
+}
+
+func TestWarningOverflowPreservesBuildStatus(t *testing.T) {
+	source := "export void run() {\n" + strings.Repeat("    { i32 unused; }\n", MostDiagnosticsOfOneFile+2) + "}\n"
+	for _, extra := range []string{"", "export void broken() { missing = 1; }"} {
+		module, found := Compile([]byte(source+extra), Options{})
+		if len(found) != MostDiagnosticsOfOneFile+1 || found[0].Code != CodeUnusedVariable {
+			t.Fatalf("unexpected diagnostics (%d)", len(found))
+		}
+		last := found[MostDiagnosticsOfOneFile]
+		if last.Code != CodeTooManyErrors {
+			t.Fatalf("expected an overflow summary, got %+v", last)
+		}
+		if extra == "" {
+			if last.Severity != diagnostic.Warning || last.Message != "too many warnings in this file: 2 more are not shown" || module == nil {
+				t.Fatalf("warning-only summary: %+v", last)
+			}
+		} else if module != nil || last.Severity != diagnostic.Error || !strings.Contains(last.Help, "missing") {
+			t.Fatalf("hidden error: %+v", last)
+		}
 	}
 }
 

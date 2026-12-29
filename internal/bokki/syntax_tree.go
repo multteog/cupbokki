@@ -275,7 +275,7 @@ func newTree(tokenCount int) *Tree {
 	tree := &Tree{
 		Types:       make([]TypeNode, 1, tokenCount/8+4),
 		Expressions: make([]ExpressionNode, 1, tokenCount/2+4),
-		Statements:  make([]StatementNode, 1, tokenCount/6+4),
+		Statements:  make([]StatementNode, 1, tokenCount/8+4),
 	}
 	return tree
 }

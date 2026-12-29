@@ -59,6 +59,8 @@ func TestWarningsForUnusedNames(test *testing.T) {
 	checkReports(test, []reportCase{
 		{"variable", "export i32 f(i32 x) {\n    i32 spare = x + 1;\n    return x;\n}\n",
 			"warning B0603 2:9 the variable 'spare' is never used | remove the declaration, or use the variable\n"},
+		{"closed scopes and repeated names", "export i32 f(i32 x) {\n    if (x) { i32 spare = x; }\n    if (x) { i32 kept = x; x = kept + kept; }\n    return x;\n}\n",
+			"warning B0603 2:18 the variable 'spare' is never used | remove the declaration, or use the variable\n"},
 		{"a variable that is only assigned counts as used", "export i32 f(i32 x) {\n    i32 last;\n    last = x;\n    return x;\n}\n", ""},
 		{"an initial value that calls", "i32 g() { return 1; }\nexport void f() {\n    i32 ignored = g();\n}\n", ""},
 		{"parameter", "i32 pick(i32 kept, i32 dropped) {\n    return kept;\n}\nexport i32 f() { return pick(1, 2); }\n",

@@ -144,10 +144,10 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 ### コンパイル時間と Wasm のサイズ
 
-`0c4365f` から、コンパイラはローカル変数の命令をまとめる際にインライン化のコストも計算します。[Go API ベンチマーク](tests/examples_benchmark_test.go)で全 25 例をコンパイルして検証する時間は、`1270151` と比べて 47.605 → 44.932 ms でした。標準ビルドの出力は合計 169,346 バイトで、変更前とバイト単位で一致しました。Windows x64 でソースをメモリに読み込み、ワーカー 1 個で全例を 10 回ビルドした平均値を 11 回分集計した中央値です。
+コンパイラは式の深さと Wasm 命令を記録する領域を事前に確保し、宣言された名前の未使用チェックを行います。`1cee047` と比較した [Go API ベンチマーク](tests/examples_benchmark_test.go)で全 25 例のコンパイルと検証にかかった時間は 46.794 → 44.614 ms、メモリ割り当て回数は 145,027 → 106,312 回でした。標準ビルドの出力は合計 168,730 バイトで、変更前とバイト単位で一致しました。Windows x64 でソースをメモリに読み込み、ワーカー 1 個で全例を 20 回ビルドした平均値を 21 回分集計した中央値です。
 
 ```sh
-go test ./tests -run '^$' -bench BenchmarkCompileExamples -benchtime 10x -count 11
+go test ./tests -run '^$' -bench BenchmarkCompileExamples -benchtime 20x -count 21
 ```
 
 `--shrink` はソースからビルドした場合に利用できます。`v0.1.0-rc.2` の配布版には含まれません。この設定ではインライン展開を制限し、配列の添字から計算したバイト位置を再利用します。ループ外では同じビット列を繰り返す SIMD 定数をスカラー値と `splat` で表現できます。
