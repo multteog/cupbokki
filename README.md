@@ -140,7 +140,18 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 Run `cupbokki kernel.bokki --optimize 2 --validate` to move invariant calculations out of loops and vectorize eligible array operations. Generated SIMD requires a compatible runtime. The default remains level 1.
 
-### 3D ray casting with moving objects
+### Sharing array indices with `--shrink`
+
+When several arrays use the same index, the compiler can calculate its byte offset once. With `--shrink` on both builds, 13 of 25 modules became smaller than at `da05bc4`. The other 12 were byte-identical.
+
+| Total across 25 examples | Before | After |
+| --- | ---: | ---: |
+| Wasm bytes | 163,631 | 162,040 |
+| gzip level 9, bytes | 77,677 | 78,023 |
+
+The median time ratio across the 28 affected workloads was 1.000×. Windows x64, Node.js 26.12.1, seed 1, 16 warm-up and 45 measured steps per trial, three trials.
+
+### 3D ray casting with moving objects · BVH measurements at `da05bc4`
 
 Both Wasm and JS build the bounding volume hierarchy (BVH) once. Each frame updates the bounds and reuses the triangle order. Fixed terrain stays packed.
 

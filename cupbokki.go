@@ -50,7 +50,8 @@ type Options struct {
 	Unoptimized bool
 	// OptimizeLoops enables experimental SIMD and invariant motion unless Unoptimized is set.
 	OptimizeLoops bool
-	// Shrink favors smaller generated bodies over automatic inlining for speed.
+	// Shrink limits automatic inlining and shares repeated integer shifts
+	// to reduce uncompressed Wasm size at optimization levels 1 and 2.
 	// Unoptimized takes precedence.
 	Shrink bool
 	// Safe checks array and slice indices, indexed address overflow and null memory operands.

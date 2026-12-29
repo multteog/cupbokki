@@ -301,6 +301,9 @@ func (compilation *compilation) buildModule(generated []generatedFunction, limit
 		if !compilation.options.Unoptimized && len(generated[index].locals) != 0 {
 			code = compactLocals(code, &generated[index], len(information.parameterTypes))
 		}
+		if compilation.options.Shrink && !compilation.options.Unoptimized {
+			code = shareShifts(code, &generated[index], len(information.parameterTypes))
+		}
 		module.Functions = append(module.Functions, wasm.Function{
 			TypeIndex:  typeIndex,
 			Locals:     generated[index].locals,

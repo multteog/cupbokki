@@ -2449,6 +2449,12 @@ assert.throws(() => exports.stop(), WebAssembly.RuntimeError);
   the function still needs a separate body. For a private multi-value helper
   called only once, the estimate also credits the parameter and result type
   bytes that may disappear when the helper is removed.
+- **Repeated shifts.** At levels 1 and 2, `--shrink` can share an index such
+  as `i << 2` across several array accesses. The compiler uses at most one
+  extra i32 local per function. It requires at least three matching shifts
+  in straight-line code and stops reuse at a write to the index or a control
+  boundary. Each memory access and bounds check stays in its original order.
+  The size target is the raw Wasm file. Compressed size and speed can vary.
 - **`inline` functions.** A function marked `inline` is expanded at every call, whatever its
   size and whether or not the module gets larger, as long as one expansion stays within 16,384
   bytes of WebAssembly. It may contain `while`, early `return` and assignments to its

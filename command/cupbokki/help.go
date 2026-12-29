@@ -25,7 +25,7 @@ Options:
   --names                 Put the name section into the binary.
   --opt-report            Write loop decisions as JSON lines to stdout.
   --safe                  Check array and slice bounds and null pointers.
-  --shrink                Favor smaller output when inlining at levels 1 and 2.
+  --shrink                Favor smaller Wasm output at levels 1 and 2.
   --validate              Validate the module that was made.
   --feature <name>        Turn on an optional feature. May be repeated.
                           The only feature is relaxed-simd.

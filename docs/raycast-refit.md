@@ -62,7 +62,7 @@ The first trial compared all 104 frames per preset including warm-up. State and 
 
 ## Reproduce
 
-For the initial build and traversal comparison, use the same source-built compiler for both example revisions. To repeat the earlier full rebuild comparison, run from `0a51952` and use `906f18e` as the reference. On Windows use the corresponding executable path.
+For the initial build and traversal comparison, run from `da05bc4` and use its compiler for both example revisions. To repeat the earlier full rebuild comparison, run from `0a51952` and use `906f18e` as the reference. On Windows use the corresponding executable path.
 
 ```sh
 export CGO_ENABLED=0
