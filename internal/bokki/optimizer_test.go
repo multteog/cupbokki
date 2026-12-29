@@ -29,6 +29,7 @@ func TestShortRealConstants(test *testing.T) {
 		}
 	}
 	runProgram(test, source.String(), script.String())
+	runProgramWith(test, source.String(), Options{Shrink: true}, "", script.String())
 
 	const shapes = `
 export f64 whole() { return 3.0; }
@@ -61,6 +62,41 @@ export f32 singleNegativeZero() { return -0.0; }
 		"half": "f64.const 0.5", "tenth": "f64.const 0.1", "negativeZero": "f64.const -0",
 		"small": "f32.const 8191", "notShorter": "f32.const 8192", "singleHalf": "f32.const 0.5", "singleNegativeZero": "f32.const -0",
 	})
+}
+
+func TestShrinkLoopConstants(t *testing.T) {
+	const source = `
+export f64 selectValue(u32 n) {
+    while (n > 0) {
+        if (n == 1) { return -0.0; }
+        if (n == 2) { return 0.1; }
+        return 2147483648.0;
+    }
+    return 0.0;
+}
+export f64 update(u32 n, f64 x) {
+    while (n > 0) { x = x * 0.5 + 3.0; n -= 1; }
+    return x;
+}`
+	shrink := Options{Shrink: true}
+	got := listingsOf(t, source, shrink)
+	if !strings.Contains(got["selectValue"], "f64.const 0.1") {
+		t.Fatalf("inexact constant was narrowed: %s", got["selectValue"])
+	}
+	if !strings.Contains(got["update"], "f32.const 0.5; f64.promote_f32; f64.mul; i32.const 3; f64.convert_i32_s") {
+		t.Fatalf("expected compact loop constants: %s", got["update"])
+	}
+	runProgramWith(t, source, shrink, "", `
+assert.ok(Object.is(exports.selectValue(1), -0));
+assert.equal(exports.selectValue(2), 0.1);
+assert.equal(exports.selectValue(3), 2147483648);
+assert.equal(exports.update(3, 2), 5.5);
+`)
+	shrink.Unoptimized = true
+	plain := listingsOf(t, source, shrink)
+	if !strings.Contains(plain["update"], "f64.const 0.5; f64.mul; f64.const 3") {
+		t.Fatalf("unoptimized constants changed: %v", plain)
+	}
 }
 
 // A declaration that stores zero in a local that is still zero writes nothing; inside a loop

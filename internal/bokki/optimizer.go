@@ -21,15 +21,16 @@ func wholeNumber(real float64) (int32, bool) {
 	return whole, isSame
 }
 
-// emitDouble writes an f64 constant in its shortest form: a whole number as an integer that is
+// emitDouble writes an f64 constant in a compact form: a whole number as an integer that is
 // converted, a number an f32 holds exactly as an f32 that is promoted. Both conversions are
 // exact, so the value has the same bits; NaN is never promoted, because that may change its bits.
 //
-// Inside a while the constant is written as it is: an engine that does not fold the conversion
-// would repeat it in every pass. An f32 constant is never shortened, for the two bytes it saves.
+// Only shrink mode adds conversions inside loops. Engines that don't fold the
+// conversion would otherwise repeat it in every iteration.
 func (generator *generator) emitDouble(bits uint64) {
 	real := math.Float64frombits(bits)
-	if generator.compilation.options.Unoptimized || generator.loopDepth > 0 {
+	options := &generator.compilation.options
+	if options.Unoptimized || (generator.loopDepth > 0 && !options.Shrink) {
 		generator.body.OpF64(wasm.OpF64Const, bits)
 		return
 	}
