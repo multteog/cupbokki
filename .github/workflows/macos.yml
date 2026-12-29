@@ -9,7 +9,8 @@ on:
       - '.github/workflows/macos-native.yml'
       - 'tests/quality/**'
   schedule:
-    - cron: '23 3 * * *'
+    # UTC. In Korea these slots are 00:23, 06:23, 12:23 and 18:23.
+    - cron: '23 3,9,15,21 * * *'
   release:
     types: [published]
   workflow_dispatch:
@@ -36,6 +37,12 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: |
+            tests/quality
       - name: Queue standalone native checks
         run: |
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
@@ -45,8 +52,13 @@ jobs:
           if [[ -n "$TAG" ]]; then
             [[ "$TAG" =~ ^v[0-9][0-9a-zA-Z.+-]*$ ]]
             assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
-            if grep -qx 'cupbokki-macos-arm64' <<< "$assets" && grep -qx 'cupbokki-macos-amd64' <<< "$assets"; then
-              exit 0
+            complete=true
+            for file in cupbokki-macos-{arm64,amd64}{,.sha256}; do
+              if ! grep -Fxq "$file" <<< "$assets"; then complete=false; fi
+            done
+            if [[ "$complete" == true ]]; then
+              state=$(node tests/quality/macos-readmes.mjs --check "$TAG")
+              if [[ "$state" == current ]]; then exit 0; fi
             fi
           fi
           gh workflow run macos.yml --ref ci/macos -f "tag=$TAG"

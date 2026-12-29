@@ -43,6 +43,7 @@ jobs:
           persist-credentials: false
       - name: Compare compile and execution times
         run: |
+          node --test tests/quality/macos-readmes.test.mjs
           (cd baseline && go build -trimpath -buildvcs=false -o "$RUNNER_TEMP/reference" ./command/cupbokki)
           go build -trimpath -buildvcs=false ./command/cupbokki
           node tests/quality/compare.mjs "$RUNNER_TEMP/reference" ./cupbokki > performance.json

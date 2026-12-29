@@ -38,8 +38,11 @@ jobs:
           fi
           sha=$(gh api "repos/$GH_REPO/commits/$ref" --jq .sha)
           echo "revision=$sha" >> "$GITHUB_OUTPUT"
-          if ! grep -qx 'cupbokki-macos-arm64' <<< "$assets"; then echo 'arm=yes' >> "$GITHUB_OUTPUT"; fi
-          if ! grep -qx 'cupbokki-macos-amd64' <<< "$assets"; then echo 'intel=yes' >> "$GITHUB_OUTPUT"; fi
+          complete() {
+            grep -Fxq "$1" <<< "$assets" && grep -Fxq "$1.sha256" <<< "$assets"
+          }
+          if ! complete cupbokki-macos-arm64; then echo 'arm=yes' >> "$GITHUB_OUTPUT"; fi
+          if ! complete cupbokki-macos-amd64; then echo 'intel=yes' >> "$GITHUB_OUTPUT"; fi
 
   arm:
     needs: source
@@ -85,13 +88,62 @@ jobs:
           ARM: ${{ needs.arm.result }}
           INTEL: ${{ needs.intel.result }}
         run: |
+          set -euo pipefail
           [[ "$(gh api "repos/$GH_REPO/commits/tags/$TAG" --jq .sha)" == "$REVISION" ]]
+          assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          mkdir existing
+          upload() {
+            if grep -Fxq "$1" <<< "$assets"; then
+              gh release download "$TAG" -p "$1" -D existing
+              cmp "$1" "existing/$1"
+            else
+              gh release upload "$TAG" "$1${2:+#$2}"
+            fi
+          }
           publish() {
             local file="cupbokki-macos-$2"
             cp "tested/cupbokki-macOS-$1/cupbokki" "$file"
             file "$file" | grep -F 'Mach-O' | grep -F "$3" | grep -F 'executable'
             sha256sum "$file" > "$file.sha256"
-            gh release upload "$TAG" "$file" "$file.sha256"
+            upload "$file"
+            upload "$file.sha256" "$file.sha256 (tested $REVISION)"
           }
           if [[ "$ARM" == success ]]; then publish ARM64 arm64 arm64; fi
           if [[ "$INTEL" == success ]]; then publish X64 amd64 x86_64; fi
+
+  documentation:
+    needs: [source, arm, publish]
+    # A later scheduled run can repair a failed docs push without another Mac.
+    if: >-
+      always() && !cancelled() && inputs.tag != '' && needs.source.result == 'success' &&
+      (needs.source.outputs.arm != 'yes' ||
+       (needs.arm.result == 'success' && needs.publish.result == 'success'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Verify release downloads and update all translations together
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          REVISION: ${{ needs.source.outputs.revision }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GH_REPO/commits/tags/$TAG" --jq .sha)" == "$REVISION" ]]
+          gh release view "$TAG" --json isDraft,assets | jq -e --arg rev "$REVISION" '
+            .isDraft == false and any(.assets[];
+              .name == "cupbokki-macos-arm64.sha256" and
+              .label == ("cupbokki-macos-arm64.sha256 (tested " + $rev + ")"))'
+          gh release download "$TAG" -p cupbokki-macos-arm64 -p cupbokki-macos-arm64.sha256 -D "$RUNNER_TEMP/arm"
+          node tests/quality/macos-readmes.mjs --apply "$TAG" "$RUNNER_TEMP/arm"
+          git add -- README.md README.ko.md README.ja.md README.zh-CN.md
+          if git diff --cached --quiet; then exit 0; fi
+          git diff --cached --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Document verified macOS ARM64 download for $TAG"
+          git push origin HEAD:main

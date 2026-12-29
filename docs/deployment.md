@@ -47,6 +47,10 @@ Pin the compiler revision, options and dependency sources. Preserve the previous
 3. CI assembles a review artifact from the tested executables. It checks OS, architecture, version, commit and SHA-256 and includes license notices and a manifest. Extract the archive and run `sha256sum --check SHA256SUMS`. Review the bundle before publishing. Packaging does not create a release.
 4. macOS verification runs separately on Apple Silicon and Intel. A queued or cancelled job does not qualify. Only a successful native job for the release tag can add its binary to the release.
 
+The [macOS queue](../.github/workflows/macos.yml) checks the latest published release, including a pre-release, at 03:23, 09:23, 15:23 and 21:23 UTC. Scheduled times are requests and can be delayed. It uses standard GitHub-hosted runners and skips architectures with both assets present. A missing ARM64 build gets a new attempt at the next slot. A main-branch build cannot publish.
+
+After upload the workflow downloads the ARM64 executable and checksum again, checks the tested revision, file format and digest, and commits the download and quick-start changes for all four READMEs together. It only updates documents that point to that release. A failed documentation push can be retried without a new Mac. Existing assets are never overwritten.
+
 ## Performance and engine checks
 
 [CI](../.github/workflows/verify.yml) compares the current compiler with revision `1ba8651` built on the same runner. It alternates order, warms up three pairs and retains eleven pairs of timings in the performance artifact. It fails when both the median and at least eight paired measurements exceed the reference by over 30% for CLI compilation or 20% for Wasm execution. These thresholds flag large changes on shared runners. They are not application performance guarantees. The CLI samples include startup and validation, the Wasm samples each cover 1,000 calls over 65,536 elements. Inspect the samples before updating the baseline.

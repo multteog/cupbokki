@@ -43,6 +43,13 @@ jobs:
         run: |
           set -euo pipefail
           test "$(go env CGO_ENABLED)" = 0
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            case "$RUNNER_ARCH" in
+              ARM64) test "$(uname -m)" = arm64; test "$(go env GOARCH)" = arm64 ;;
+              X64) test "$(uname -m)" = x86_64; test "$(go env GOARCH)" = amd64 ;;
+              *) exit 1 ;;
+            esac
+          fi
           unformatted=$(gofmt -l command internal library tests cupbokki.go)
           if [ -n "$unformatted" ]; then
             echo "$unformatted"
