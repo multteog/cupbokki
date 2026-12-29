@@ -150,7 +150,7 @@ At `0c4365f`, the compiler began estimating inlining cost while combining local 
 go test ./tests -run '^$' -bench BenchmarkCompileExamples -benchtime 10x -count 11
 ```
 
-In source builds, `--shrink` can encode `f64` constants inside loops with shorter instructions when the bits match exactly. Compared with `aa324bf`, 11 of 25 modules shrank and the rest were byte-identical. The total fell from 159,831 to 158,761 bytes. Across 13 affected workloads, the median time ratio was 1.000× (range 0.982–1.007×, before ÷ after, 50 warm-up steps, 200 timed steps, five trials). Default builds were byte-identical.
+In source builds, `--shrink` can shorten exact `f64` constants and encode repeated SIMD bits outside loops with a scalar and a splat. The SIMD change reduced 11 of 25 modules compared with `37d8413`. The other 14 were byte-identical. Total size went from 157,965 to 156,835 bytes (77,385 to 77,370 with gzip level 9), including 10,351 to 10,186 bytes for 3D ray casting. Across 25 affected workloads, the median time ratio was 1.000× (before ÷ after, range 0.990–1.015×, 50 warm-up steps, 200 timed steps, five trials). Default builds were byte-identical.
 
 #### Integer comparisons at `3b24ea7`
 

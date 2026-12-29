@@ -389,6 +389,45 @@ assert.strictEqual(exports.inLoop(3), ((2 * 0.5 + 3) * 0.5 + 3) * 0.5 + 3 + 1);
 `)
 }
 
+func TestShrinkRepeatedVectorBits(t *testing.T) {
+	const source = `
+export f32 zero() { return f32x4.splat(-0.0)[3]; }
+export i32 payload() { return i32x4.splat(0x7fc12345)[2]; }
+export i32 pair() { return i32x4.make(5, -3, 5, -3)[3]; }
+export i32 mixed() { return i32x4.make(5, -3, 5, -4)[3]; }
+export i32 repeated(i32 n) {
+    i32 sum = 0;
+    while (n > 0) { sum += i32x4.splat(3)[0]; n -= 1; }
+    return sum;
+}
+`
+	options := Options{Shrink: true, MemoryPages: testMemoryPages}
+	for _, mode := range []Options{options, {Shrink: true, Unoptimized: true}, {}} {
+		found := listingsOf(t, source, mode)
+		for name, want := range map[string]string{
+			"zero":     "i32x4.splat",
+			"payload":  "i32x4.splat",
+			"pair":     "i64x2.splat",
+			"mixed":    "v128.const",
+			"repeated": "v128.const",
+		} {
+			if mode.Unoptimized || !mode.Shrink {
+				want = "v128.const"
+			}
+			if !strings.Contains(found[name], want) {
+				t.Errorf("%s: expected %s, got %s", name, want, found[name])
+			}
+		}
+	}
+	runProgramWith(t, source, options, "", `
+assert.ok(Object.is(exports.zero(), -0));
+assert.strictEqual(exports.payload(), 0x7fc12345);
+assert.strictEqual(exports.pair(), -3);
+assert.strictEqual(exports.mixed(), -4);
+assert.strictEqual(exports.repeated(7), 21);
+`)
+}
+
 // Only bounded pointers permit a constant addend to become a memory offset.
 func TestVectorAccessFoldsConstantOffsets(test *testing.T) {
 	const source = `

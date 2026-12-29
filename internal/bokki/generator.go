@@ -226,7 +226,7 @@ func (generator *generator) emitConstant(kind typeKind, bits uint64) {
 	case wasm.F64:
 		generator.emitDouble(bits)
 	case wasm.V128:
-		generator.body.OpBytes16(wasm.OpV128Const, [16]byte{})
+		generator.emitVectorConstant([16]byte{})
 	default:
 		generator.body.OpI32(wasm.OpI32Const, int32(uint32(bits)))
 	}

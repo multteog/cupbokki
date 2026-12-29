@@ -1,11 +1,15 @@
 package bokki
 
-import "github.com/multteog/cupbokki/internal/wasm"
+import (
+	"encoding/binary"
+
+	"github.com/multteog/cupbokki/internal/wasm"
+)
 
 // A vector is one WebAssembly v128. Its lane type only chooses instructions.
 //
 // A vector is never a compile time constant: value.bits has 64 bits. The only vector the
-// compiler computes itself is the v128.const of T.make and T.splat with constant arguments.
+// compiler computes itself is the literal of T.make and T.splat with constant arguments.
 
 // laneFamily names the instructions lane types of one shape share.
 type laneFamily uint8
@@ -175,6 +179,23 @@ func signedOpcode(isSigned bool, signed wasm.Opcode, unsigned wasm.Opcode) wasm.
 }
 
 func (generator *generator) emitVectorConstant(bytes [16]byte) {
+	// A repeated bit pattern needs only a scalar constant and a splat.
+	// Use integer lanes even for floating-point data to preserve NaN payloads
+	// and signed zeros. Keep global initializers on the constant-only path.
+	// Avoid extra splats in loops on engines that don't fold them.
+	if options := generator.compilation.options; options.Shrink && !options.Unoptimized && generator.loopDepth == 0 {
+		low := binary.LittleEndian.Uint64(bytes[:])
+		if low == binary.LittleEndian.Uint64(bytes[8:]) {
+			if uint32(low) == uint32(low>>32) {
+				generator.emitInteger(uint32(low))
+				generator.body.Op(wasm.OpI32x4Splat)
+			} else {
+				generator.body.OpI64(wasm.OpI64Const, int64(low))
+				generator.body.Op(wasm.OpI64x2Splat)
+			}
+			return
+		}
+	}
 	generator.body.OpBytes16(wasm.OpV128Const, bytes)
 }
 
