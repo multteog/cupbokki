@@ -121,6 +121,19 @@ console.log(instance.exports.speed(3, 4));
 
 ## サンプルの実測値
 
+### 配布前の確認
+
+以下のオプションは現行ソースからビルドした `0.1.0-dev` で利用できます。配布中の rc.1 には含まれません。
+
+`--safe` は配列とスライスの範囲、null アクセス、添字計算時のアドレスのオーバーフローを検査します。違反すると実行時にトラップします。生ポインターは長さを持ちません。外部バッファはホスト側で長さを確認してスライスで渡してください。
+
+`--opt-report` はループごとの最適化結果と除外理由を JSON で 1 行ずつ出力します。CI ではコンパイル時間と Wasm 実行時間を追跡し、Chromium、Firefox、WebKit でサンプルを実行します。Linux と Windows の実行ファイルはバージョンと SHA-256 を確認してからまとめます。macOS の実機検証は別途実施します。[互換性と検証範囲](docs/deployment.md)
+
+```sh
+cupbokki kernel.bokki --safe --validate
+cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
+```
+
 ### 実験的なループ最適化
 
 現行ソースからビルドした実行ファイルで `cupbokki kernel.bokki --optimize 2 --validate` を実行すると、ループ不変式の移動と配列演算の自動ベクトル化が有効になります。SIMD 命令を生成した場合は対応する実行環境が必要です。既定値は 1 です。配布中の rc.1 はレベル 2 に対応していません。

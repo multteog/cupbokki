@@ -23,6 +23,8 @@ Options:
                           nor --wat, the binary is written.
   --output <path>         Output file or folder. Default: beside each input.
   --names                 Put the name section into the binary.
+  --opt-report            Write loop decisions as JSON lines to stdout.
+  --safe                  Check array and slice bounds and null pointers.
   --validate              Validate the module that was made.
   --feature <name>        Turn on an optional feature. May be repeated.
                           The only feature is relaxed-simd.
@@ -59,8 +61,8 @@ Arguments:
   '*' or '?' and names no existing file stands for every file it matches.
   An option not marked "May be repeated" may be given once.
   --feature, --library, --stack-size, --memory-pages, --memory-limit,
-  --inline-limit and --optimize apply to bokki script; they are an error
-  when every input is WAT.
+  --inline-limit, --safe, --opt-report and --optimize apply to bokki script.
+  They are an error when every input is WAT.
   --output, --wasm, --wat and --names say what is written; they are an error
   together with --check.
 

@@ -121,6 +121,19 @@ These ten examples use synthetic inputs. The FFT analyzes two tones at a 48 kHz 
 
 ## Measurements from the examples
 
+### Deployment checks
+
+The following options require a current source build (`0.1.0-dev`). The downloadable rc.1 predates them.
+
+`--safe` checks array and slice bounds, null memory operands and indexed address overflow at runtime. A failed check traps. Raw pointers carry no length. Use slices for externally supplied buffers and verify their lengths in the host.
+
+`--opt-report` prints loop decisions as JSON lines. CI tracks compiler and Wasm timings, runs scene checks in Chromium, Firefox and WebKit, and checks the version and SHA-256 of tested Linux and Windows executables before packaging. Native macOS checks run separately. [Compatibility, limits and release checks](docs/deployment.md)
+
+```sh
+cupbokki kernel.bokki --safe --validate
+cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
+```
+
 ### Experimental loop optimizations
 
 Build from the current source to try `cupbokki kernel.bokki --optimize 2 --validate`. This moves invariant calculations out of loops and automatically vectorizes eligible array operations. Generated SIMD requires a compatible runtime. The default remains level 1. The rc.1 downloads predate level 2.

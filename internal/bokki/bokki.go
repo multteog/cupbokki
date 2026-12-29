@@ -37,6 +37,8 @@ type Options struct {
 	// pays. Tests compare a program with and without it.
 	Unoptimized   bool
 	OptimizeLoops bool
+	Safe          bool
+	ReportLoop    func(LoopDecision)
 	// RelaxedSimd allows the relaxed SIMD instructions.
 	RelaxedSimd bool
 	// Pool runs the parallel stages. nil means sequential.
@@ -286,6 +288,10 @@ func (compilation *compilation) buildModule(generated []generatedFunction, limit
 			identifier = compilation.files[information.file].moduleName + "." + information.name
 		}
 		typeIndex := typeIndexOf(&information.signature)
+		for _, d := range generated[index].loops {
+			d.Function = identifier
+			compilation.options.ReportLoop(d)
+		}
 		code := generated[index].code
 		if generated[index].usesFunctionTypes {
 			code = compilation.retypeIndirectCalls(code, typeIndexOf)

@@ -2,6 +2,21 @@ package bokki
 
 import "github.com/multteog/cupbokki/internal/wasm"
 
+// LoopDecision identifies the loop by its byte offset before optimization.
+type LoopDecision struct {
+	Function   string `json:"function"`
+	Offset     int    `json:"offset"`
+	Hoisted    int    `json:"hoisted"`
+	Vectorized bool   `json:"vectorized"`
+	Reason     string `json:"reason,omitempty"`
+}
+
+func (g *generator) recordLoop(start, moved int, reason string) {
+	if g.compilation.options.ReportLoop != nil {
+		g.decisions = append(g.decisions, LoopDecision{Offset: start, Hoisted: moved, Vectorized: reason == "", Reason: reason})
+	}
+}
+
 // Analyze the final typed instruction stream so that inlined code and ordinary
 // expressions share the same rules. Only retain one innermost loop, with a
 // bounded scratch space independent of the nesting depth.
@@ -16,12 +31,15 @@ func (g *generator) optimizeLoops(code []byte) []byte {
 	var out wasm.Body
 	start, depth, copied := 0, 0, 0
 	budget := 128
-	for at := 0; at < len(code) && budget > 0; {
+	for at := 0; at < len(code); {
 		d, next, ok := wasm.Decode(code, at)
 		if !ok {
 			break
 		}
 		if d.Opcode == wasm.OpLoop {
+			if depth > 0 {
+				g.recordLoop(start, 0, "nested-loop")
+			}
 			start, depth, ops = at, 1, ops[:0]
 		} else if depth > 0 {
 			switch d.Opcode {
@@ -35,6 +53,7 @@ func (g *generator) optimizeLoops(code []byte) []byte {
 			continue
 		}
 		if len(ops) == maxInstructions {
+			g.recordLoop(start, 0, "instruction-limit")
 			depth = 0
 			at = next
 			continue
@@ -42,9 +61,20 @@ func (g *generator) optimizeLoops(code []byte) []byte {
 		ops = append(ops, loopInstruction{d, code[at:next]})
 		if depth == 0 {
 			out.Raw(code[copied:start])
-			budget -= g.moveInvariants(&out, &ops, budget)
-			if vectorize(&out, ops) {
-				budget--
+			opts := g.compilation.options
+			switch {
+			case opts.Unoptimized || !opts.OptimizeLoops:
+				g.recordLoop(start, 0, "level-disabled")
+			case budget <= 0:
+				g.recordLoop(start, 0, "budget")
+			default:
+				moved := g.moveInvariants(&out, &ops, budget)
+				budget -= moved
+				reason := vectorize(&out, ops)
+				if reason == "" {
+					budget--
+				}
+				g.recordLoop(start, moved, reason)
 			}
 			// The original loop handles the tail, failed guards and all scalar traps.
 			for _, op := range ops {

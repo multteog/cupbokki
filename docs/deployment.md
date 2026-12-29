@@ -1,0 +1,63 @@
+# Deploying a compiled module
+
+The new flags below require the current source build. The v0.1.0-rc.1 binaries do not implement them.
+
+## Checked access
+
+```sh
+cupbokki kernel.bokki --safe --validate
+```
+
+`--validate` checks the generated module. `--safe` inserts runtime checks in bokki script, including imported source modules. Violations trap with `WebAssembly.RuntimeError`.
+
+| Operation | Check |
+| --- | --- |
+| Fixed array or slice indexing, including writes | Reject negative indices and indices at or beyond the declared length. A slice captures its address and length before evaluating the index. |
+| Indexed pointer | Reject negative indices and addresses where the element would extend beyond the 32-bit address space. |
+| Dereference, field access through a pointer, slice indexing | Reject a zero base before adding an offset. |
+| SIMD memory operations and bulk memory copy or fill | Reject null pointer arguments, including zero-byte operations. |
+
+Raw pointers have no allocation length. Pointer arithmetic before a check can wrap. Array-to-pointer conversion loses the length. A fabricated slice can still claim an invalid length. Use slices where possible, verify external addresses and lengths at the host boundary and set resource limits. After a trap, discard the instance or follow the [stack recovery procedure](language.md#14-memory). Earlier writes remain visible. Compile untrusted input and execute its output with separate limits on time and memory.
+
+## Loop reports
+
+```sh
+cupbokki kernel.bokki --optimize 2 --opt-report --validate > loops.jsonl
+```
+
+Each JSON line identifies the input, emitted function and byte offset in its pre-optimization instruction stream. `hoisted` counts moved expressions. `vectorized` means the compiler emitted a guarded vector path. At runtime it may take the scalar path. The report uses stdout and leaves stderr available for diagnostics. In Go, set `Options.ReportLoops` and inspect `Result.Loops`. Worker count does not affect ordering within an input.
+
+| Reason | Interpretation |
+| --- | --- |
+| `level-disabled` | Select level 2 to enable loop optimizations. |
+| `nested-loop` | An outer loop contains another loop. Only innermost loops are candidates. |
+| `instruction-limit`, `budget` | Analysis or transformation limit reached. |
+| `short-loop`, `comparison`, `condition` | The loop header does not match the supported counter and less-than test. |
+| `store`, `back-edge`, `stride` | The loop lacks the expected contiguous store and unit increment followed by a branch to the header. |
+| `expression` | The body has unsupported operations, address forms, dependencies or runtime guards. |
+
+Checked accesses can prevent vectorization. Keep checks enabled when evaluating whether a deployment meets its latency target.
+
+## Compatibility and releases
+
+Pin the compiler revision, options and dependency sources. Preserve the previous working Wasm for rollback. Version strings use `MAJOR.MINOR.PATCH`, with `-dev` for development and `-rc.N` for release candidates. Until 1.0, minor releases may change source or host interfaces. Patch releases target compatibility for documented CLI behavior, public Go APIs and exported Wasm calling conventions. Experimental level 2 and report details can evolve. Binary layout and optimization choices can change between releases.
+
+1. Review changes to the language, CLI, Go API, memory layout and host imports. Document migrations and repeat application tests on the intended runtime.
+2. Set the source version and use a matching `v` tag for release builds. A development version cannot pass the tagged bundle check. Verify the Linux and Windows x64 jobs, browser jobs and performance comparisons for that revision.
+3. CI assembles a review artifact from the tested executables. It checks OS, architecture, version, commit and SHA-256 and includes license notices and a manifest. Extract the archive and run `sha256sum --check SHA256SUMS`. Review the bundle before publishing. Packaging does not create a release.
+4. macOS verification runs separately on Apple Silicon and Intel. A queued or cancelled job does not qualify. Only a successful native job for the release tag can add its binary to the release.
+
+## Performance and engine checks
+
+[CI](../.github/workflows/verify.yml) compares the current compiler with revision `1ba8651` built on the same runner. It alternates order, warms up three pairs and retains eleven pairs of timings in the performance artifact. It fails when both the median and at least eight paired measurements exceed the reference by over 30% for CLI compilation or 20% for Wasm execution. These thresholds flag large changes on shared runners. They are not application performance guarantees. The CLI samples include startup and validation, the Wasm samples each cover 1,000 calls over 65,536 elements. Inspect the samples before updating the baseline.
+
+The browser check runs all scene agreement tests and dedicated SIMD and checked-memory probes in headless Chromium, Firefox and WebKit. These are engine tests. They do not cover device-specific rendering or the full Safari application.
+
+```sh
+node tests/quality/compare.mjs /path/to/reference /path/to/current
+node tests/quality/verify-cli.mjs /path/to/current
+CUPBOKKI=/path/to/current node examples/tools/build.js
+npm ci --prefix tests/browser --ignore-scripts
+node tests/browser/node_modules/playwright/cli.js install chromium firefox webkit
+node tests/browser/run.mjs /path/to/current
+```

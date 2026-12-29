@@ -188,36 +188,36 @@ func hasOpcodes(p []loopInstruction, pattern ...wasm.Opcode) bool {
 
 // Match the generator's unit-stride loop, including the exact back edge.
 // Any additional assignment, early exit or unsupported operation rejects it.
-func vectorize(out *wasm.Body, p []loopInstruction) bool {
+func vectorize(out *wasm.Body, p []loopInstruction) string {
 	const header, trailer = 5, 8
 	if len(p) <= header+trailer {
-		return false
+		return "short-loop"
 	}
 	comparison := p[3].Opcode
 	if comparison != wasm.OpI32LtU && comparison != wasm.OpI32LtS {
-		return false
+		return "comparison"
 	}
 	if p[1].Opcode != wasm.OpLocalGet || p[4].Opcode != wasm.OpIf {
-		return false
+		return "condition"
 	}
 	end := len(p) - trailer
 	store, step := p[end], p[end+1:]
 	shape, ok := laneShapes[store.Opcode]
 	if !ok || store.Offset != 0 {
-		return false
+		return "store"
 	}
 	if !hasOpcodes(step, wasm.OpLocalGet, wasm.OpI32Const, wasm.OpI32Add, wasm.OpLocalSet, wasm.OpBr, wasm.OpEnd, wasm.OpEnd) {
-		return false
+		return "back-edge"
 	}
 	v := vectorLoop{laneShape: shape, counter: p[1], limit: p[2]}
 	if step[0].Index != v.counter.Index || step[1].I32 != 1 || step[3].Index != v.counter.Index || step[4].Index != 1 {
-		return false
+		return "stride"
 	}
 	if (!v.fixed(v.limit) && v.limit.Opcode != wasm.OpI32Const) || !v.expression(p[header:end]) {
-		return false
+		return "expression"
 	}
 	v.emit(out, comparison)
-	return true
+	return ""
 }
 
 func (v *vectorLoop) emit(out *wasm.Body, comparison wasm.Opcode) {

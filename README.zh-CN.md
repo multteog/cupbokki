@@ -121,6 +121,19 @@ console.log(instance.exports.speed(3, 4));
 
 ## 示例实测数据
 
+### 部署前检查
+
+以下选项适用于从当前源码构建的 `0.1.0-dev`，下载版 rc.1 尚未包含这些选项。
+
+`--safe` 在运行时检查数组和切片越界、空指针访问以及索引计算中的地址溢出。检查失败时会触发陷阱。原始指针不含长度信息。请在宿主端验证外部缓冲区的长度，并以切片传递。
+
+`--opt-report` 按循环逐行输出 JSON，说明优化结果和跳过原因。CI 跟踪编译时间和 Wasm 执行时间，在 Chromium、Firefox 和 WebKit 中运行示例。Linux 和 Windows 可执行文件通过版本及 SHA-256 检查后才会打包。macOS 真机验证独立运行。[兼容性策略与检查范围](docs/deployment.md)
+
+```sh
+cupbokki kernel.bokki --safe --validate
+cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
+```
+
 ### 实验性循环优化
 
 使用当前源码构建的可执行文件运行 `cupbokki kernel.bokki --optimize 2 --validate`，可将循环不变量移到循环外，并自动向量化符合条件的数组运算。生成 SIMD 指令后，运行环境也需要支持 SIMD。默认级别仍为 1，当前提供下载的 rc.1 不支持级别 2。

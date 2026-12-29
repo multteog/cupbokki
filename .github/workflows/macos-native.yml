@@ -46,7 +46,7 @@ jobs:
     if: needs.source.outputs.arm == 'yes'
     uses: ./.github/workflows/platform.yml
     with:
-      os: macos-15
+      os: macos-latest
       revision: ${{ needs.source.outputs.revision }}
       save: true
 

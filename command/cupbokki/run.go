@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -89,6 +90,19 @@ func runWith(compilers toolchain, arguments []string, standardOutput io.Writer, 
 	outcomes := compileInputs(compilers, plan.inputs, command, jobs)
 	for index, planned := range plan.inputs {
 		code := finishInput(planned, outcomes[index], plan.folder, reporter)
+		if command.reportLoops && code == exitSuccess {
+			enc := json.NewEncoder(standardOutput)
+			for _, decision := range outcomes[index].result.Loops {
+				if err := enc.Encode(struct {
+					Input string `json:"input"`
+					cupbokki.LoopDecision
+				}{planned.path, decision}); err != nil {
+					reporter.toolError(codeUnwritableOutput, planned.path, err.Error())
+					code = exitInputOutputError
+					break
+				}
+			}
+		}
 		if code > exitCode {
 			exitCode = code
 		}
@@ -203,6 +217,8 @@ func optionsFor(planned plannedInput, command commandLine, jobs int) cupbokki.Op
 	options.MemoryLimit = command.memoryLimit
 	options.Unoptimized = command.unoptimized
 	options.OptimizeLoops = command.optimizeLoops
+	options.Safe = command.safe
+	options.ReportLoops = command.reportLoops
 	if command.hasStackSize {
 		options.StackSize = command.stackSize
 	}

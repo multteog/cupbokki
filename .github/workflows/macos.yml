@@ -1,5 +1,13 @@
 name: macOS checks
 on:
+  push:
+    branches: [main]
+    paths:
+      - '**.go'
+      - 'go.mod'
+      - '.github/workflows/platform.yml'
+      - '.github/workflows/macos-native.yml'
+      - 'tests/quality/**'
   schedule:
     - cron: '23 3 * * *'
   release:

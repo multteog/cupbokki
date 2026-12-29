@@ -121,6 +121,19 @@ console.log(instance.exports.speed(3, 4));
 
 ## 예제로 측정한 성능
 
+### 배포 전 확인
+
+아래 옵션은 현재 소스에서 빌드한 `0.1.0-dev`에서 사용할 수 있습니다. 다운로드용 rc.1에는 포함되지 않습니다.
+
+`--safe`는 실행 중 배열·슬라이스 범위, null 접근, 인덱스 계산의 주소 넘침을 검사합니다. 검사에 실패하면 해당 호출이 중단됩니다. 원시 포인터에는 길이 정보가 없습니다. 외부 버퍼는 호스트에서 길이를 확인하고 슬라이스로 전달하세요.
+
+`--opt-report`는 반복문별 최적화 결과와 제외 사유를 JSON 한 줄씩 출력합니다. CI는 컴파일·Wasm 실행 시간을 추적하고 Chromium, Firefox, WebKit에서 예제를 실행합니다. Linux·Windows 실행 파일은 버전과 SHA-256을 대조한 뒤 묶습니다. macOS 실기 검증은 별도로 진행합니다. [호환성 정책과 검사 범위](docs/deployment.md)
+
+```sh
+cupbokki kernel.bokki --safe --validate
+cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
+```
+
 ### 실험적 반복문 최적화
 
 현재 소스에서 빌드한 실행 파일로 `cupbokki kernel.bokki --optimize 2 --validate`를 실행하면 반복마다 값이 같은 계산을 루프 밖으로 옮기고, 조건에 맞는 배열 연산을 자동으로 벡터화합니다. SIMD 명령이 생성되면 실행 환경도 SIMD를 지원해야 합니다. 기본값은 1이며, rc.1 다운로드 버전은 2를 지원하지 않습니다.

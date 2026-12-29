@@ -2370,7 +2370,7 @@ assert.deepStrictEqual(globalThis.notes, [1, 2, 3, 4, 5, 6, 7, 0, 1, 0, 1]);
 
 ## 19. Run-time behaviour
 
-The language adds one run-time check, the stack overflow check. Everything else is the
+The table below describes default builds. [Checked access](deployment.md#checked-access) with `--safe` adds index and null checks. Default builds check stack overflow. Everything else is the
 behaviour of the WebAssembly instruction. A **trap** stops the call and surfaces in JavaScript
 as a `WebAssembly.RuntimeError`.
 

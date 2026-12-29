@@ -54,6 +54,8 @@ from a folder beside the entry folder, name it with `--library`.
 | `--memory-pages` | pages, 0 to 65536; default 0 | Initial size of the memory in pages of 64 KiB. 0 means the smallest size that holds the stack and the static data. A value that is too small is the error B0501. bokki only. |
 | `--memory-limit` | pages, 0 to 65536; default 0 | Maximum size of the memory. 0 means no limit. Must not be below the initial size. bokki only. |
 | `--inline-limit` | bytes, 0 to 4294967295; default 64 | Largest function body, in bytes of WebAssembly, that is inlined automatically. Functions marked `inline` are expanded whatever their size. 0 turns all inlining off, the marked functions included. bokki only. |
+| `--safe` | switch, off | [Check indexed access and null pointers](deployment.md#checked-access). bokki only. |
+| `--opt-report` | switch, off | Write one JSON object per generated loop to stdout. [Fields and reasons](deployment.md#loop-reports). bokki only. |
 | `--optimize` | `0`, `1` (default), `2` | 0 disables size optimizations. 1 enables them. 2 adds [experimental loop optimizations](loop-benchmarks.md) and can emit SIMD. bokki only. |
 | `--jobs` | 1 to 1024; default: number of processors | Number of workers. A single input is also split up inside the file. 1 means no parallel work. The output is byte-for-byte the same for every count. |
 | `--help` | – | Print the usage to standard output and exit with 0. |
@@ -71,7 +73,7 @@ from a folder beside the entry folder, name it with `--library`.
   an input/output error.
 - An option not marked "may be repeated" may be given once.
 - `--feature`, `--library`, `--stack-size`, `--memory-pages`, `--memory-limit`,
-  `--inline-limit` and `--optimize` apply to bokki script. They are an error when every input
+  `--inline-limit`, `--safe`, `--opt-report` and `--optimize` apply to bokki script. They are an error when every input
   is WAT.
 - An unknown option is an error that names the closest option:
 
@@ -238,6 +240,7 @@ func main() {
 | `Ok` | `bool` | True when there is no error. |
 | `Wasm` | `[]byte` | The binary; nil when not asked for or on failure. |
 | `Wat` | `[]byte` | The text; nil when not asked for or on failure. |
+| `Loops` | `[]LoopDecision` | Loop decisions in emission order when `ReportLoops` is set. |
 | `Diagnostics` | `[]Diagnostic` | In file and position order. |
 
 `Diagnostic`: `Severity` (`Error` or `Warning`), `Code`, `Message`, `Help` (may be empty),
@@ -259,6 +262,8 @@ func main() {
 | `MemoryPages`, `MemoryLimit` | `uint32`; 0 | Initial pages (0: smallest), maximum pages (0: none). | yes | – |
 | `InlineLimit` | `uint32`; 64 | Largest inlined body in bytes; 0 turns inlining off. | yes | – |
 | `Unoptimized` | `bool`; false | Disable size and loop optimizations (`--optimize 0`). | yes | – |
+| `Safe` | `bool`; false | Emit index and null checks (`--safe`). | yes | – |
+| `ReportLoops` | `bool`; false | Collect loop decisions (`--opt-report`). | yes | – |
 | `OptimizeLoops` | `bool`; false | Add invariant motion and automatic SIMD (`--optimize 2`). Ignored if `Unoptimized` is true. | yes | – |
 
 The package import path is `github.com/multteog/cupbokki`.

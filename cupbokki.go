@@ -13,7 +13,7 @@ import (
 	"github.com/multteog/cupbokki/library"
 )
 
-const version = "0.1.0"
+const version = "0.1.0-dev"
 
 // InternalErrorCode marks a diagnostic that reports a defect in the compiler itself.
 const InternalErrorCode = "X0001"
@@ -50,10 +50,18 @@ type Options struct {
 	Unoptimized bool
 	// OptimizeLoops enables experimental SIMD and invariant motion unless Unoptimized is set.
 	OptimizeLoops bool
+	// Safe checks array and slice indices, indexed address overflow and null memory operands.
+	Safe bool
+	// ReportLoops records loop decisions in Result.Loops.
+	ReportLoops bool
 }
+
+// LoopDecision describes one loop in an emitted function.
+type LoopDecision = bokki.LoopDecision
 
 // Result is what CompileBokki and AssembleWat return.
 type Result struct {
+	Loops       []LoopDecision
 	Ok          bool
 	Wasm        []byte
 	Wat         []byte
@@ -81,6 +89,11 @@ func CompileBokki(source []byte, options Options) (result Result) {
 	}
 	defer recoverInternalError(path, &result)
 	pool := parallel.NewPool(options.Jobs)
+	var loops []LoopDecision
+	var report func(LoopDecision)
+	if options.ReportLoops {
+		report = func(d LoopDecision) { loops = append(loops, d) }
+	}
 	module, diagnostics := bokki.Compile(source, bokki.Options{
 		Path:           path,
 		ReadFile:       options.ReadFile,
@@ -93,10 +106,14 @@ func CompileBokki(source []byte, options Options) (result Result) {
 		InlineLimit:    options.InlineLimit,
 		Unoptimized:    options.Unoptimized,
 		OptimizeLoops:  options.OptimizeLoops,
+		Safe:           options.Safe,
+		ReportLoop:     report,
 		RelaxedSimd:    options.RelaxedSimd,
 		Pool:           pool,
 	})
-	return finish(module, diagnostics, path, options, pool)
+	result = finish(module, diagnostics, path, options, pool)
+	result.Loops = loops
+	return result
 }
 
 // AssembleWat assembles WebAssembly text.

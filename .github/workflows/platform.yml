@@ -81,11 +81,19 @@ jobs:
         env:
           CUPBOKKI_STRESS: '1'
         run: go test -count=1 -timeout=25m ./tests -run 'TestLimits|TestRegression(LongChainEndsTheProcess|SuperLinearCompileTime)'
+      - name: Verify CLI compatibility and identify the tested binary
+        shell: bash
+        env:
+          TESTED_REVISION: ${{ inputs.revision }}
+        run: |
+          if [[ -f tests/quality/verify-cli.mjs ]]; then node tests/quality/verify-cli.mjs "$CLI" verified.json; fi
       - name: Save tested executable
-        if: inputs.save || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        if: inputs.save || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')))
         uses: actions/upload-artifact@v7
         with:
           name: cupbokki-${{ runner.os }}-${{ runner.arch }}
-          path: ${{ env.CLI }}
+          path: |
+            ${{ env.CLI }}
+            verified.json
           if-no-files-found: error
           retention-days: 7

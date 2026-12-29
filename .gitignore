@@ -21,3 +21,4 @@
 /tests/specification/testdata/testsuite/
 
 /_site/
+/tests/browser/node_modules/

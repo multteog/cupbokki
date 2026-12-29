@@ -320,6 +320,10 @@ func (generator *generator) keepLeaves(leaves []leaf, first int, count int) {
 // A pointer in a local is used where it is; nothing is written for it.
 func (generator *generator) pointerBase(pointer operand, span Span) place {
 	target := place{kind: placeMemory, placeType: pointer.operandType().pointee(), local: noLocal}
+	if generator.compilation.options.Safe {
+		generator.checkedPointer(pointer, span)
+		return target
+	}
 	if pointer.isPlace {
 		if pointer.place.kind == placeLocal {
 			target.base = baseLocal

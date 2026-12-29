@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -124,5 +126,40 @@ func TestRunPassesTheOptimizationLevel(test *testing.T) {
 		if actual := recorder.calls["kernel.bokki"].options.Unoptimized; actual != item.unoptimized {
 			test.Errorf("%v: Unoptimized is %v", item.arguments, actual)
 		}
+	}
+}
+func TestLoopReport(t *testing.T) {
+	folder := t.TempDir()
+	input := filepath.Join(folder, "kernel.bokki")
+	writeFile(t, input, `export void mix(f32* a,u32 n,f32 x,f32 y){u32 i=0;while(i<n){a[i]=a[i]*(x*y);i+=1;}}
+export i32 sum(i32 n){i32 s=0;while(n>0){s+=n;n-=1;}return s;}`)
+	build := func(flags ...string) (string, []byte) {
+		r := runTool(append([]string{input, "--validate", "--diagnostics", "json"}, flags...)...)
+		if r.exitCode != exitSuccess {
+			t.Fatal(r)
+		}
+		b, err := os.ReadFile(filepath.Join(folder, "kernel.wasm"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.standardOutput, b
+	}
+	_, plain := build("--optimize", "2")
+	report, observed := build("--optimize", "2", "--opt-report", "--jobs", "1")
+	parallel, _ := build("--optimize", "2", "--opt-report", "--jobs", "8")
+	if report != parallel || !bytes.Equal(plain, observed) {
+		t.Fatal("report changed output")
+	}
+	lines := strings.Split(strings.TrimSpace(report), "\n")
+	if len(lines) != 2 || !json.Valid([]byte(lines[0])) || !strings.Contains(lines[0], `"hoisted":1,"vectorized":true`) || !strings.Contains(lines[1], `"reason":`) {
+		t.Fatal(report)
+	}
+	disabled, _ := build("--opt-report")
+	if !strings.Contains(disabled, "level-disabled") {
+		t.Fatal(disabled)
+	}
+	checked, safe := build("--safe", "--optimize", "2", "--opt-report")
+	if bytes.Equal(safe, plain) || strings.Contains(checked, `"vectorized":true`) {
+		t.Fatal(checked)
 	}
 }

@@ -275,6 +275,9 @@ func (generator *generator) generatePointerArgument(argument ExpressionIndex, ro
 		return false
 	}
 	if result.valueType.isPointer() {
+		if generator.compilation.options.Safe {
+			generator.checkNonNull()
+		}
 		return true
 	}
 	span := generator.tree.Expressions[argument].Span

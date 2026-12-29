@@ -70,6 +70,8 @@ type commandLine struct {
 	diagnostics      diagnosticFormat
 	unoptimized      bool
 	optimizeLoops    bool
+	safe             bool
+	reportLoops      bool
 	warnings         warningMode
 	bokkiOnlyOptions []string
 }
@@ -118,6 +120,8 @@ func optionDefinitions() []optionDefinition {
 		{name: "--wat", kind: optionSwitch},
 		{name: "--output", kind: optionWithValue},
 		{name: "--names", kind: optionSwitch},
+		{name: "--opt-report", kind: optionSwitch, bokkiOnly: true},
+		{name: "--safe", kind: optionSwitch, bokkiOnly: true},
 		{name: "--validate", kind: optionSwitch},
 		{name: "--feature", kind: optionWithValue, repeatable: true, bokkiOnly: true},
 		{name: "--library", kind: optionWithValue, repeatable: true, bokkiOnly: true},
@@ -283,6 +287,10 @@ func applySwitch(command *commandLine, name string) {
 		command.emitWat = true
 	case "--names":
 		command.names = true
+	case "--opt-report":
+		command.reportLoops = true
+	case "--safe":
+		command.safe = true
 	case "--validate":
 		command.validate = true
 	case "--check":

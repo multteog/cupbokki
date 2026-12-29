@@ -19,3 +19,91 @@ jobs:
     with:
       os: ${{ matrix.os }}
       revision: ${{ github.sha }}
+
+  performance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BASELINE: 1ba8651260fc4e441f00d86249073caea83ca1c8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.BASELINE }}
+          path: baseline
+          persist-credentials: false
+      - name: Compare compile and execution times
+        run: |
+          (cd baseline && go build -trimpath -buildvcs=false -o "$RUNNER_TEMP/reference" ./command/cupbokki)
+          go build -trimpath -buildvcs=false ./command/cupbokki
+          node tests/quality/compare.mjs "$RUNNER_TEMP/reference" ./cupbokki > performance.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: performance
+          path: performance.json
+          if-no-files-found: error
+          retention-days: 90
+
+  browsers:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+      - name: Run scenes and compiler probes in three browser engines
+        run: |
+          go build -trimpath -buildvcs=false ./command/cupbokki
+          CUPBOKKI="$PWD/cupbokki" node examples/tools/build.js
+          npm ci --prefix tests/browser --ignore-scripts --no-audit --no-fund
+          node tests/browser/node_modules/playwright/cli.js install --with-deps ${{ matrix.engine }}
+          node tests/browser/run.mjs ./cupbokki ${{ matrix.engine }}
+
+  bundle:
+    needs: [verify, performance, browsers]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cupbokki-*-X64
+          path: tested
+      - name: Check version, architecture, revision and checksums
+        run: |
+          tag=''
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then tag="$GITHUB_REF_NAME"; fi
+          node tests/quality/package.mjs tested bundle "$GITHUB_SHA" "$tag"
+          (cd bundle && sha256sum --check SHA256SUMS)
+          tar -czf cupbokki-tested.tar.gz -C bundle .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: verified-bundle
+          path: cupbokki-tested.tar.gz
+          if-no-files-found: error

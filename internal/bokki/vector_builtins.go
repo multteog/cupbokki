@@ -112,7 +112,11 @@ func (generator *generator) generateElementPointer(call *vectorCall, position in
 	if element == kindInvalid {
 		return generator.generatePointerArgument(call.arguments[position], call.role(position))
 	}
-	return generator.generateTypedArgument(call, position, plainType(element).pointerTo())
+	ok := generator.generateTypedArgument(call, position, plainType(element).pointerTo())
+	if ok && generator.compilation.options.Safe {
+		generator.checkNonNull()
+	}
+	return ok
 }
 
 // generateAnyVector puts an argument that may be any vector on the stack and returns its type,

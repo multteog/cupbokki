@@ -137,6 +137,9 @@ func (generator *generator) indexOperand(node *ExpressionNode) operand {
 	compilation := generator.compilation
 	base := generator.generateOperand(node.Left, Type{})
 	baseType := base.operandType()
+	if compilation.options.Safe && (baseType.isArray() || baseType.isSlice() || baseType.isPointer()) {
+		return generator.checkedIndex(base, node)
+	}
 	var target place
 	switch {
 	case !baseType.isValid():

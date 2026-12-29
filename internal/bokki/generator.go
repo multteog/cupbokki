@@ -72,6 +72,7 @@ type generator struct {
 	file        *fileInformation
 	tree        *Tree
 	source      []byte
+	decisions   []LoopDecision
 	found       []diagnostic.Diagnostic
 
 	// constantOnly makes every construct that needs code an error.
@@ -291,6 +292,7 @@ type generatedFunction struct {
 	code       []byte
 	locals     []wasm.ValueType
 	localNames []string
+	loops      []LoopDecision
 	found      []diagnostic.Diagnostic
 	bodySize   int
 	// inlineCost is bodySize with every instruction that carries sixteen bytes of data counted
@@ -330,10 +332,10 @@ func (compilation *compilation) generateFunction(index int) generatedFunction {
 		}
 	}
 	code := generator.body.Bytes()
+	if generator.containsWhile && len(generator.found) == 0 && (compilation.options.ReportLoop != nil || (compilation.options.OptimizeLoops && !compilation.options.Unoptimized)) {
+		code = generator.optimizeLoops(code)
+	}
 	if !compilation.options.Unoptimized {
-		if compilation.options.OptimizeLoops && generator.containsWhile && len(generator.found) == 0 {
-			code = generator.optimizeLoops(code)
-		}
 		code = fuseSetAndGet(code)
 	}
 	if information.isInline && compilation.inlinePlans == nil {
@@ -344,6 +346,7 @@ func (compilation *compilation) generateFunction(index int) generatedFunction {
 		generator.reportWarnings()
 	}
 	return generatedFunction{
+		loops:              generator.decisions,
 		code:               code,
 		locals:             generator.wasmLocals,
 		localNames:         generator.localNames,
