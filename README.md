@@ -144,16 +144,34 @@ Run `cupbokki kernel.bokki --optimize 2 --validate` to move invariant calculatio
 
 `--shrink` limits estimated growth from inlining. Level 2 can also vectorize compound assignments such as `d[i] *= a`. With `--safe`, it checks the range first and falls back to checking each element in the original order when needed.
 
-The table compares `cf61139` and the current source under the same conditions. The new `--shrink` flag is available in source builds and is absent from the `v0.1.0-rc.2` downloads.
+We built the compiler and examples from `f47c3e7` and from the updated source, using matching flags for each pair. Source builds support `--shrink`. The `v0.1.0-rc.2` downloads do not include it.
 
 | Build | Previous bytes | Current bytes | Time ratio |
 | --- | ---: | ---: | ---: |
-| Default | 180,929 | 172,142 | 0.998× |
-| `--shrink` | 180,929 | 164,059 | 0.998× |
-| `--optimize 2` | 181,813 | 172,954 | 0.992× |
-| `--safe --optimize 2` | 329,859 | 315,570 | 1.000× |
+| Default | 172,142 | 171,728 | 1.000× |
+| `--shrink` | 164,059 | 163,581 | 1.022× |
+| `--optimize 2` | 172,954 | 172,528 | 1.013× |
+| `--safe --optimize 2` | 315,570 | 311,842 | 1.005× |
 
-Sizes are totals for 25 modules. Each ratio is the median of **previous time ÷ current time** across 43 workloads. The reference for `--shrink` is the previous default build. Values above 1 favor the current build. [Method and per-example results](docs/loop-benchmarks.md)
+Sizes sum 25 modules. The time ratio is the median of **previous time ÷ current time** across 43 workloads. Values above 1 favor the current build. The default binaries for 18 examples stayed byte-identical.
+
+The 2D crowd shares calculations between the two jitter axes. The 3D ray caster reuses the reciprocal light direction across each row of shadow rays. The following timings cover one step per example.
+
+| Example and settings | Previous ms | Current ms | Time ratio |
+| --- | ---: | ---: | ---: |
+| 2D crowd · flocking · Default | 0.54620 | 0.54770 | 0.997× |
+| 2D crowd · flocking · `--shrink` | 0.61930 | 0.57350 | 1.080× |
+| 3D ray casting · still-256k · Default | 9.27720 | 9.15070 | 1.014× |
+| 3D ray casting · still-256k · `--optimize 2` | 10.64050 | 10.53925 | 1.010× |
+| Reaction diffusion · Default | 0.24735 | 0.16515 | 1.498× |
+| 3D template · Default | 0.02890 | 0.02605 | 1.109× |
+| FFT · `--safe --optimize 2` | 0.04100 | 0.03220 | 1.273× |
+| Image filters · scalar · `--optimize 2` | 17.80000 | 14.68950 | 1.212× |
+| Image filters · simd · Default | 3.51005 | 2.88755 | 1.216× |
+
+The default 2D crowd `crossing-2` ratio was 0.919×. With `--shrink`, 3D ray casting `moving-256k` measured 0.924×. Even identical binaries showed timing differences. Results can vary with the environment and run order.
+
+[Full results and reproduction steps](docs/loop-benchmarks.md)
 
 ### Default build timings
 
@@ -163,10 +181,10 @@ Sizes are totals for 25 modules. Each ratio is the median of **previous time ÷ 
 
 | Scene | Work per step | Wasm bytes | Median | 95th percentile |
 | --- | ---: | ---: | ---: | ---: |
-| [2D fluid](examples/example-fluid-2d/scene.bokki) | 16,000 particles | 6,679 | 4.200 ms | 4.432 ms |
-| [3D cloth](examples/example-cloth-3d/scene.bokki) | 16,384 particles | 9,124 | 0.996 ms | 1.014 ms |
-| [3D physics](examples/example-physics-3d/scene.bokki) | 4,000 bodies | 21,004 | 2.245 ms | 3.267 ms |
-| [2D pathfinding](examples/example-pathfinding-2d/scene.bokki) | 512 queries | 17,958 | 10.485 ms | 13.503 ms |
+| [2D fluid](examples/example-fluid-2d/scene.bokki) | 16,000 particles | 6,679 | 5.490 ms | 8.236 ms |
+| [3D cloth](examples/example-cloth-3d/scene.bokki) | 16,384 particles | 9,124 | 1.118 ms | 1.521 ms |
+| [3D physics](examples/example-physics-3d/scene.bokki) | 4,000 bodies | 21,004 | 2.370 ms | 6.353 ms |
+| [2D pathfinding](examples/example-pathfinding-2d/scene.bokki) | 512 queries | 17,958 | 13.947 ms | 18.052 ms |
 
 One local run on an AMD Ryzen AI Max+ 395, Windows x64, Node.js 26.12.1. Seed 1, 50 warm-up steps, 200 measured steps. Times cover one simulation step and exclude initialization and rendering. Results vary by machine. [Raw data](docs/benchmarks.json)
 
