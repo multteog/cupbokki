@@ -140,7 +140,11 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 `cupbokki kernel.bokki --optimize 2 --validate`를 실행하면 반복마다 값이 같은 계산을 루프 밖으로 옮기고, 조건에 맞는 배열 연산을 자동으로 벡터화합니다. SIMD 명령이 생성되면 실행 환경도 SIMD를 지원해야 합니다. 기본값은 1입니다.
 
-### `--shrink`의 배열 인덱스 재사용
+### 생성된 Wasm 크기
+
+`x`가 부호 없는 32비트 정수이면 `x > 0` 분기에서 `x`를 직접 검사합니다. 비교 결과를 값으로 쓸 때는 0 또는 1을 반환합니다. `51401bb`와 비교해 기본 빌드 예제 25개 중 15개가 작아졌고 10개는 바이트 단위로 같았습니다. 합계는 170,219 → 169,978바이트(gzip 레벨 9는 78,361 → 78,280바이트), `--shrink`는 160,386 → 160,173바이트였습니다. 변경된 31개 조건의 실행 시간 비율 중앙값은 두 모드 모두 1.000배였습니다.
+
+#### `6fc5aed`의 배열 인덱스 재사용
 
 여러 배열이 같은 인덱스를 사용하면 컴파일러가 바이트 오프셋을 한 번만 계산할 수 있습니다. `da05bc4`와 변경 후 소스에 모두 `--shrink`를 적용해 비교한 결과, 예제 25개 중 13개가 작아졌고 12개는 바이트 단위로 같았습니다.
 
@@ -210,10 +214,10 @@ Windows x64, Node.js 26.12.1에서 `9dd5bac`와 같은 `--shrink` 설정으로 3
 
 | 예제 | 단계당 작업량 | Wasm 크기(바이트) | 중앙값 | 95백분위 |
 | --- | ---: | ---: | ---: | ---: |
-| [2D 유체](examples/example-fluid-2d/scene.bokki) | 입자 16,000개 | 6,679 | 4.166 ms | 4.376 ms |
-| [3D 천](examples/example-cloth-3d/scene.bokki) | 입자 16,384개 | 9,124 | 0.987 ms | 1.003 ms |
-| [3D 물리](examples/example-physics-3d/scene.bokki) | 강체 4,000개 | 19,667 | 2.080 ms | 2.886 ms |
-| [2D 길 찾기](examples/example-pathfinding-2d/scene.bokki) | 경로 질의 512개 | 18,110 | 9.038 ms | 10.266 ms |
+| [2D 유체](examples/example-fluid-2d/scene.bokki) | 입자 16,000개 | 6,658 | 4.121 ms | 4.335 ms |
+| [3D 천](examples/example-cloth-3d/scene.bokki) | 입자 16,384개 | 9,123 | 0.979 ms | 0.994 ms |
+| [3D 물리](examples/example-physics-3d/scene.bokki) | 강체 4,000개 | 19,664 | 2.079 ms | 2.868 ms |
+| [2D 길 찾기](examples/example-pathfinding-2d/scene.bokki) | 경로 질의 512개 | 18,035 | 8.936 ms | 10.174 ms |
 
 AMD Ryzen AI Max+ 395, Windows x64, Node.js 26.12.1에서 한 번 측정했습니다. 시드 1로 50단계 예열 후 200단계를 측정했습니다. 시간은 초기화와 렌더링을 제외한 시뮬레이션 한 단계 기준이며 환경에 따라 달라집니다. [측정 원자료](docs/benchmarks.json)
 

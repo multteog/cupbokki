@@ -140,7 +140,11 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 Run `cupbokki kernel.bokki --optimize 2 --validate` to move invariant calculations out of loops and vectorize eligible array operations. Generated SIMD requires a compatible runtime. The default remains level 1.
 
-### Sharing array indices with `--shrink`
+### Generated Wasm size
+
+The compiler can branch directly on an unsigned 32-bit value for `x > 0`. When a comparison produces a value, the result remains 0 or 1. Compared with `51401bb`, the default build reduced 15 of 25 modules and left 10 byte-identical. Total size went from 170,219 to 169,978 bytes (78,361 to 78,280 with gzip level 9). With `--shrink`, the total went from 160,386 to 160,173 bytes. The median time ratio was 1.000× across 31 affected workloads in each mode.
+
+#### Array index reuse at `6fc5aed`
 
 When several arrays use the same index, the compiler can calculate its byte offset once. With `--shrink` on both builds, 13 of 25 modules became smaller than at `da05bc4`. The other 12 were byte-identical.
 
@@ -210,10 +214,10 @@ The default 2D crowd `crossing-2` ratio was 0.919×. With `--shrink`, 3D ray cas
 
 | Scene | Work per step | Wasm bytes | Median | 95th percentile |
 | --- | ---: | ---: | ---: | ---: |
-| [2D fluid](examples/example-fluid-2d/scene.bokki) | 16,000 particles | 6,679 | 4.166 ms | 4.376 ms |
-| [3D cloth](examples/example-cloth-3d/scene.bokki) | 16,384 particles | 9,124 | 0.987 ms | 1.003 ms |
-| [3D physics](examples/example-physics-3d/scene.bokki) | 4,000 bodies | 19,667 | 2.080 ms | 2.886 ms |
-| [2D pathfinding](examples/example-pathfinding-2d/scene.bokki) | 512 queries | 18,110 | 9.038 ms | 10.266 ms |
+| [2D fluid](examples/example-fluid-2d/scene.bokki) | 16,000 particles | 6,658 | 4.121 ms | 4.335 ms |
+| [3D cloth](examples/example-cloth-3d/scene.bokki) | 16,384 particles | 9,123 | 0.979 ms | 0.994 ms |
+| [3D physics](examples/example-physics-3d/scene.bokki) | 4,000 bodies | 19,664 | 2.079 ms | 2.868 ms |
+| [2D pathfinding](examples/example-pathfinding-2d/scene.bokki) | 512 queries | 18,035 | 8.936 ms | 10.174 ms |
 
 One local run on an AMD Ryzen AI Max+ 395, Windows x64, Node.js 26.12.1. Seed 1, 50 warm-up steps, 200 measured steps. Times cover one simulation step and exclude initialization and rendering. Results vary by machine. [Raw data](docs/benchmarks.json)
 

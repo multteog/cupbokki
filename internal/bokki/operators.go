@@ -349,18 +349,25 @@ func (generator *generator) applyBinary(operator TokenKind, left value, right va
 		// Only a constant expression is refused for what it computes: this one runs, and traps.
 		generator.materialize(&left)
 	}
-	isZeroTest := right.isConstant && right.bits == 0 && !leftType.isReal() && (operator == TokenEqual || operator == TokenNotEqual)
-	if isZeroTest && operator == TokenEqual {
-		if isWideKind(kind) {
-			generator.body.Op(wasm.OpI64Eqz)
-		} else {
-			generator.body.Op(wasm.OpI32Eqz)
+	// An unsigned value has no representable values below zero or between
+	// zero and one. Reuse zero tests after any branch inversion.
+	if right.isConstant && (kind == kindU32 || kind == kindU64) && !compilation.options.Unoptimized {
+		switch {
+		case operator == TokenLessEqual && right.bits == 0, operator == TokenLess && right.bits == 1:
+			operator, right.bits = TokenEqual, 0
+		case operator == TokenGreater && right.bits == 0, operator == TokenGreaterEqual && right.bits == 1:
+			operator, right.bits = TokenNotEqual, 0
 		}
-		return value{valueType: resultType, isBoolean: true}, inverted
 	}
-	if isZeroTest && use != useValue && !isWideKind(kind) {
-		// "x != 0" as a condition is x itself.
-		return value{valueType: resultType}, inverted
+	isZeroTest := right.isConstant && right.bits == 0 && !leftType.isReal() && (operator == TokenEqual || operator == TokenNotEqual)
+	if isZeroTest {
+		nonzero := operator == TokenNotEqual
+		// A branch consumes any nonzero i32 directly. A value must be 0 or 1.
+		if nonzero && !isWideKind(kind) && (use != useValue || left.isBoolean && !compilation.options.Unoptimized) {
+			return value{valueType: resultType, isBoolean: left.isBoolean}, inverted
+		}
+		generator.emitZeroTest(kind, nonzero)
+		return value{valueType: resultType, isBoolean: true}, inverted
 	}
 	if right.isConstant && leftType.isInteger() && !compilation.options.Unoptimized {
 		if generator.simplifyInteger(operator, kind, right.bits) {
@@ -370,6 +377,24 @@ func (generator *generator) applyBinary(operator TokenKind, left value, right va
 	generator.materialize(&right)
 	generator.body.Op(binaryOpcode(operator, kind))
 	return value{valueType: resultType, isBoolean: isComparison(operator)}, inverted
+}
+
+// eqz always produces an i32. Inverting that result saves a byte over
+// comparing with an explicit zero and preserves the high bits of i64 inputs.
+func (g *generator) emitZeroTest(kind typeKind, nonzero bool) {
+	if nonzero && g.compilation.options.Unoptimized {
+		g.emitConstant(kind, 0)
+		g.body.Op(binaryOpcode(TokenNotEqual, kind))
+		return
+	}
+	if isWideKind(kind) {
+		g.body.Op(wasm.OpI64Eqz)
+	} else {
+		g.body.Op(wasm.OpI32Eqz)
+	}
+	if nonzero {
+		g.body.Op(wasm.OpI32Eqz)
+	}
 }
 
 // The left operand has already run. Keep its effects and traps even for

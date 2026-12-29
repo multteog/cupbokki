@@ -180,6 +180,56 @@ export void early(i32 a) { if (a == 0) { return; } counter += a; if (a > 5 && ho
 export i32 count() { return counter; }
 `
 
+func TestUnsignedZeroComparisons(t *testing.T) {
+	const source = `
+export i32 positive(u32 x) { return x > 0; }
+export i32 zero(u32 x) { return x < 1; }
+export i32 wide(u64 x) { return x >= 1; }
+export i32 wideZero(u64 x) { return x <= 0; }
+export i32 signed(i32 x) { return x > 0; }
+export i32 branch(u32 x) { if (x >= 1) { return 7; } return 9; }
+export i32 inverted(u32 x) { if (!(x > 0)) { return 7; } return 9; }
+export i32 pair(u32 x, u32 y) { return x > 0 && y >= 1; }
+export i32 either(u32 x, u32 y) { if (x != 0 || y > 0) { return 1; } return 0; }
+export i32 guarded(u32 x, u32 y) { return x > 0 && 1 / y != 0; }
+`
+	found := listingsOf(t, source, Options{})
+	for name, want := range map[string]string{
+		"positive": "local.get 0; i32.eqz; i32.eqz",
+		"zero":     "local.get 0; i32.eqz",
+		"wide":     "local.get 0; i64.eqz; i32.eqz",
+		"wideZero": "local.get 0; i64.eqz",
+		"signed":   "local.get 0; i32.const 0; i32.gt_s",
+		"branch":   "local.get 0; if; i32.const 7; return; end; i32.const 9",
+		"inverted": "local.get 0; i32.eqz; if; i32.const 7; return; end; i32.const 9",
+	} {
+		if found[name] != want {
+			t.Errorf("%s: got %s, want %s", name, found[name], want)
+		}
+	}
+	runProgram(t, source, `
+const inputs = [0, 1, 2, 65536, 0x80000000, 0xffffffff];
+for (const x of inputs) {
+  assert.equal(exports.positive(x), Number(x > 0));
+  assert.equal(exports.zero(x), Number(x === 0));
+  assert.equal(exports.signed(x), Number((x | 0) > 0));
+  assert.equal(exports.branch(x), x ? 7 : 9);
+  assert.equal(exports.inverted(x), x ? 9 : 7);
+  for (const y of inputs) {
+    assert.equal(exports.pair(x, y), Number(x > 0 && y > 0));
+    assert.equal(exports.either(x, y), Number(x > 0 || y > 0));
+  }
+}
+for (const x of [0n, 1n, 1n << 32n, 1n << 63n, (1n << 64n) - 1n]) {
+  assert.equal(exports.wide(x), Number(x !== 0n));
+  assert.equal(exports.wideZero(x), Number(x === 0n));
+}
+assert.equal(exports.guarded(0, 0), 0);
+assert.equal(exports.guarded(0x80000000, 1), 1);
+assert.throws(() => exports.guarded(2, 0), WebAssembly.RuntimeError);
+`)
+}
+
 // && and || need no branch when the right operand is pure, become nested ifs and separate exits
 // of a loop otherwise, and a condition around nothing but a jump becomes br_if. The right
 // operand runs exactly when the left one does not decide.
@@ -189,17 +239,17 @@ func TestLogicalOperatorsAsBranches(test *testing.T) {
 		"early":       "local.get 0; i32.eqz; br_if 0; global.get 0; local.get 0; i32.add; global.set 0; local.get 0; i32.const 5; i32.gt_s; if; local.get 0; call 0; br_if 1; end; global.get 0; i32.const 1; i32.add; global.set 0",
 		"flatAnd":     "local.get 0; i32.const 3; i32.lt_s; local.get 1; i32.const 4; i32.gt_s; i32.and; if; i32.const 1; return; end; i32.const 0",
 		"flatOr":      "local.get 0; i32.const 3; i32.lt_s; local.get 1; i32.const 4; i32.gt_s; i32.or; if; i32.const 1; return; end; i32.const 0",
-		"flatOrValue": "local.get 0; i32.const 0; i32.ne; local.get 1; i32.const 0; i32.ne; i32.or",
-		"flatTruth":   "local.get 0; i32.const 0; i32.ne; local.get 1; i32.mul; if; i32.const 1; return; end; i32.const 0",
-		"flatValue":   "local.get 0; i32.const 3; i32.lt_s; local.get 1; i32.const 0; i32.ne; i32.and",
+		"flatOrValue": "local.get 0; i32.eqz; i32.eqz; local.get 1; i32.eqz; i32.eqz; i32.or",
+		"flatTruth":   "local.get 0; i32.eqz; i32.eqz; local.get 1; i32.mul; if; i32.const 1; return; end; i32.const 0",
+		"flatValue":   "local.get 0; i32.const 3; i32.lt_s; local.get 1; i32.eqz; i32.eqz; i32.and",
 		"jumps":       "block; loop; local.get 2; i32.const 1; i32.add; local.tee 2; local.get 0; i32.gt_s; br_if 1; local.get 2; local.get 1; i32.eq; br_if 0; local.get 2; i32.const 5; i32.gt_s; if; local.get 2; call 0; i32.eqz; br_if 2; end; local.get 2; i32.const 3; i32.eq; br_if 0; local.get 2; call 0; i32.const 1; i32.eq; br_if 0; local.get 3; local.get 2; i32.add; local.set 3; br 0; end; end; local.get 3",
 		"loopAnd":     "loop; local.get 2; local.get 0; i32.lt_s; if; local.get 2; i32.const 2; i32.shl; i32.const 65536; i32.add; i32.load; local.get 1; i32.ne; if; local.get 2; i32.const 1; i32.add; local.set 2; br 2; end; end; end; local.get 2",
 		"loopMixed":   "block; loop; local.get 2; i32.const 10; i32.ge_s; br_if 1; local.get 2; i32.const 3; i32.and; i32.const 2; i32.shl; i32.load offset=65536; local.get 1; i32.eq; if; local.get 2; call 0; i32.eqz; br_if 2; end; local.get 2; local.get 0; i32.eq; br_if 1; local.get 2; i32.const 1; i32.add; local.set 2; br 0; end; end; local.get 2",
 		"loopOr":      "block; loop; local.get 2; local.get 0; i32.ge_s; if; local.get 2; call 0; local.get 1; i32.ge_s; br_if 2; end; local.get 2; i32.const 1; i32.add; local.set 2; br 0; end; end; local.get 2",
 		"nested":      "local.get 0; i32.const 3; i32.lt_s; if; local.get 1; call 0; if; local.get 0; i32.const 2; i32.shl; i32.const 65536; i32.add; i32.load; i32.const 2; i32.eq; if; i32.const 1; return; end; end; end; i32.const 0",
-		"orCall":      "local.get 0; i32.const 3; i32.lt_s; if i32; i32.const 1; else; local.get 1; call 0; i32.const 0; i32.ne; end; if; i32.const 1; return; end; i32.const 0",
-		"valueCall":   "local.get 0; i32.const 3; i32.lt_s; if i32; local.get 1; call 0; i32.const 0; i32.ne; else; i32.const 0; end",
-		"withElse":    "local.get 0; i32.const 3; i32.lt_s; if i32; local.get 1; call 0; i32.const 0; i32.ne; else; i32.const 0; end; if; i32.const 1; return; else; i32.const 2; return; end; unreachable",
+		"orCall":      "local.get 0; i32.const 3; i32.lt_s; if i32; i32.const 1; else; local.get 1; call 0; end; if; i32.const 1; return; end; i32.const 0",
+		"valueCall":   "local.get 0; i32.const 3; i32.lt_s; if i32; local.get 1; call 0; i32.eqz; i32.eqz; else; i32.const 0; end",
+		"withElse":    "local.get 0; i32.const 3; i32.lt_s; if i32; local.get 1; call 0; else; i32.const 0; end; if; i32.const 1; return; else; i32.const 2; return; end; unreachable",
 	} {
 		if found[name] != wanted {
 			test.Errorf("%s:\n  found  %s\n  wanted %s", name, found[name], wanted)

@@ -178,19 +178,15 @@ func (generator *generator) isCheapPureCode(start int) bool {
 // 0 or 1: the product of two arbitrary integers could wrap around to zero.
 func (generator *generator) combineLogical(isAnd bool, needsBoolean bool, leftIsBoolean bool, rightIsBoolean bool, operand []byte) value {
 	logicalType := plainType(kindI32)
-	normalize := func() {
-		generator.emitInteger(0)
-		generator.body.Op(wasm.OpI32Ne)
-	}
 	bothAreBoolean := leftIsBoolean && rightIsBoolean
 	switch {
 	case needsBoolean || (isAnd && bothAreBoolean):
 		if !leftIsBoolean {
-			normalize()
+			generator.emitZeroTest(kindI32, true)
 		}
 		generator.body.Raw(operand)
 		if !rightIsBoolean {
-			normalize()
+			generator.emitZeroTest(kindI32, true)
 		}
 		opcode := wasm.OpI32Or
 		if isAnd {
@@ -200,7 +196,7 @@ func (generator *generator) combineLogical(isAnd bool, needsBoolean bool, leftIs
 		return value{valueType: logicalType, isBoolean: true}
 	case isAnd:
 		if !leftIsBoolean && !rightIsBoolean {
-			normalize()
+			generator.emitZeroTest(kindI32, true)
 		}
 		generator.body.Raw(operand)
 		generator.body.Op(wasm.OpI32Mul)

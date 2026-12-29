@@ -140,7 +140,11 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 `cupbokki kernel.bokki --optimize 2 --validate` を実行すると、ループ不変式の移動と配列演算の自動ベクトル化が有効になります。SIMD 命令を生成した場合は対応する実行環境が必要です。既定値は 1 です。
 
-### `--shrink` による配列インデックスの再利用
+### 生成した Wasm のサイズ
+
+`x` が符号なし 32 ビット整数の場合、`x > 0` の分岐では `x` を直接判定します。比較結果を値として使う場合は 0 または 1 を返します。`51401bb` と比較すると、標準ビルドでは 25 個中 15 個が小さくなり、10 個はバイト単位で一致しました。合計は 170,219 → 169,978 バイト（gzip レベル 9 では 78,361 → 78,280 バイト）、`--shrink` では 160,386 → 160,173 バイトでした。変更のあった 31 条件で実行時間比の中央値はどちらも 1.000 倍でした。
+
+#### `6fc5aed` での配列インデックスの再利用
 
 複数の配列が同じインデックスを使う場合、バイトオフセットの計算を共有できます。両方を `--shrink` でビルドして `da05bc4` と比較すると、25 個中 13 個のモジュールが小さくなり、12 個はバイト単位で一致しました。
 
@@ -210,10 +214,10 @@ Windows x64、Node.js 26.12.1、`--shrink`、32,400 ピクセルで `9dd5bac` �
 
 | サンプル | 1 ステップの処理量 | Wasm サイズ（バイト） | 中央値 | 95 パーセンタイル |
 | --- | ---: | ---: | ---: | ---: |
-| [2D 流体](examples/example-fluid-2d/scene.bokki) | 粒子 16,000 個 | 6,679 | 4.166 ms | 4.376 ms |
-| [3D クロス](examples/example-cloth-3d/scene.bokki) | 粒子 16,384 個 | 9,124 | 0.987 ms | 1.003 ms |
-| [3D 物理](examples/example-physics-3d/scene.bokki) | 剛体 4,000 個 | 19,667 | 2.080 ms | 2.886 ms |
-| [2D 経路探索](examples/example-pathfinding-2d/scene.bokki) | 経路検索 512 件 | 18,110 | 9.038 ms | 10.266 ms |
+| [2D 流体](examples/example-fluid-2d/scene.bokki) | 粒子 16,000 個 | 6,658 | 4.121 ms | 4.335 ms |
+| [3D クロス](examples/example-cloth-3d/scene.bokki) | 粒子 16,384 個 | 9,123 | 0.979 ms | 0.994 ms |
+| [3D 物理](examples/example-physics-3d/scene.bokki) | 剛体 4,000 個 | 19,664 | 2.079 ms | 2.868 ms |
+| [2D 経路探索](examples/example-pathfinding-2d/scene.bokki) | 経路検索 512 件 | 18,035 | 8.936 ms | 10.174 ms |
 
 AMD Ryzen AI Max+ 395、Windows x64、Node.js 26.12.1 での 1 回の測定結果です。シード値を 1 に固定し、50 ステップのウォームアップ後に 200 ステップを計測しました。時間は初期化と描画を除いた 1 ステップあたりの値で、実行環境によって変わります。[測定データ](docs/benchmarks.json)
 

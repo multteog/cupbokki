@@ -20,8 +20,7 @@ func (generator *generator) generateLogicalForm(node *ExpressionNode, needsBoole
 	normalize := func(right *value) {
 		generator.materialize(right)
 		if needsBoolean && !right.isBoolean {
-			generator.emitInteger(0)
-			generator.body.Op(wasm.OpI32Ne)
+			generator.emitZeroTest(kindI32, true)
 			right.isBoolean = true
 		}
 	}
@@ -90,6 +89,10 @@ func (generator *generator) generateTruth(index ExpressionIndex, needsBoolean bo
 	inner, node := generator.withoutParentheses(index)
 	if isLogicalNode(node) && !generator.compilation.options.Unoptimized {
 		return generator.generateLogical(node, needsBoolean)
+	}
+	if !needsBoolean && node.Kind == ExpressionBinary && isComparison(node.Operator) && !generator.compilation.options.Unoptimized {
+		result, _ := generator.generateBinary(node, plainType(kindI32), useTruth)
+		return result
 	}
 	return generator.generateExpression(inner, plainType(kindI32))
 }

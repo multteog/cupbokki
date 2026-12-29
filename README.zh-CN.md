@@ -140,7 +140,11 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 运行 `cupbokki kernel.bokki --optimize 2 --validate` 可将循环不变量移到循环外，并自动向量化符合条件的数组运算。生成 SIMD 指令后，运行环境也需要支持 SIMD。默认级别仍为 1。
 
-### 使用 `--shrink` 复用数组索引
+### 生成的 Wasm 大小
+
+当 `x` 为 32 位无符号整数时，编译器可以直接用 `x` 判断 `x > 0` 分支。把比较结果作为值使用时，结果仍为 0 或 1。与 `51401bb` 相比，默认构建的 25 个模块中有 15 个变小，10 个逐字节一致。总大小从 170,219 降至 169,978 字节（gzip 级别 9 下从 78,361 降至 78,280 字节），`--shrink` 下从 160,386 降至 160,173 字节。两种模式下受影响的 31 种配置的运行时间比值中位数均为 1.000 倍。
+
+#### `6fc5aed` 中的数组索引复用
 
 多个数组使用相同索引时，编译器可以只计算一次字节偏移量。与 `da05bc4` 相比，两版均启用 `--shrink`，25 个示例中 13 个模块变小，另 12 个逐字节一致。
 
@@ -210,10 +214,10 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 | 示例 | 每步工作量 | Wasm 大小（字节） | 中位数 | 第 95 百分位数 |
 | --- | ---: | ---: | ---: | ---: |
-| [二维流体](examples/example-fluid-2d/scene.bokki) | 16,000 个粒子 | 6,679 | 4.166 ms | 4.376 ms |
-| [三维布料](examples/example-cloth-3d/scene.bokki) | 16,384 个粒子 | 9,124 | 0.987 ms | 1.003 ms |
-| [三维物理](examples/example-physics-3d/scene.bokki) | 4,000 个刚体 | 19,667 | 2.080 ms | 2.886 ms |
-| [二维寻路](examples/example-pathfinding-2d/scene.bokki) | 512 次路径查询 | 18,110 | 9.038 ms | 10.266 ms |
+| [二维流体](examples/example-fluid-2d/scene.bokki) | 16,000 个粒子 | 6,658 | 4.121 ms | 4.335 ms |
+| [三维布料](examples/example-cloth-3d/scene.bokki) | 16,384 个粒子 | 9,123 | 0.979 ms | 0.994 ms |
+| [三维物理](examples/example-physics-3d/scene.bokki) | 4,000 个刚体 | 19,664 | 2.079 ms | 2.868 ms |
+| [二维寻路](examples/example-pathfinding-2d/scene.bokki) | 512 次路径查询 | 18,035 | 8.936 ms | 10.174 ms |
 
 本次测量使用 AMD Ryzen AI Max+ 395、Windows x64 和 Node.js 26.12.1。随机种子为 1，预热 50 步后测量 200 步。表中时间为单步模拟耗时，不含初始化和渲染。实际结果因运行环境而异。[原始数据](docs/benchmarks.json)
 
