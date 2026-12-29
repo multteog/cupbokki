@@ -1,4 +1,5 @@
 // fluid2d.js: the mirror of fluid2d.bokki — a 2D particle fluid solved as position-based density constraints; state in Float32Arrays.
+import * as runs from './neighbor_runs.js';
 import * as uniformGrid2 from '../../common/collections/uniform_grid2.js';
 import * as densityConstraint2d from './density_constraint2d.js';
 import * as integration2d from './integration2d.js';
@@ -34,6 +35,7 @@ export class Fluid2 {
         this.pairCount = 0;
         this.columns = 1;
         this.rows = 1;
+        this.groups = new Uint32Array(0);
         this.grid = new uniformGrid2.UniformGrid2();
         this.positionX = new Float32Array(0);
         this.positionY = new Float32Array(0);
@@ -72,8 +74,10 @@ export function initialize(fluid, count, width, height) {
     fluid.deltaX = new Float32Array(sortedLength);
     fluid.deltaY = new Float32Array(sortedLength);
     const cellCount = fluid.columns * fluid.rows;
+    // Per-item cell indices are scratch during build. The runs reuse their storage.
+    fluid.groups = new Uint32Array(Math.max(capacity, Math.min(capacity, cellCount) * runs.GROUP_WORDS));
     uniformGrid2.initialize(fluid.grid, 0, 0, fluid.radius, fluid.columns, fluid.rows,
-        new Uint32Array(cellCount + 1), new Uint32Array(capacity), new Uint32Array(capacity), capacity);
+        new Uint32Array(cellCount + 1), new Uint32Array(capacity), fluid.groups, capacity);
 }
 
 // Sorts the particles into the grid and copies their positions into cell order.
@@ -81,6 +85,8 @@ export function rebuildNeighbors(fluid) {
     uniformGrid2.build(fluid.grid, fluid.positionX, fluid.positionY, fluid.count);
     uniformGrid2.gather(fluid.grid, fluid.positionX, fluid.sortedX);
     uniformGrid2.gather(fluid.grid, fluid.positionY, fluid.sortedY);
+
+    runs.build(fluid.groups, fluid.grid.cellStart, fluid.columns, fluid.rows);
 }
 
 function substep(fluid, deltaSeconds) {

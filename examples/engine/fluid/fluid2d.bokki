@@ -6,6 +6,7 @@
 // step     substeps × ( pointer, predict, rebuildNeighbors, iterations × ( computeLambdas, computeDeltas, applyDeltas ),
 //          finish, viscosity )
 
+import runs "neighbor_runs.bokki";
 import heap "heap.bokki";
 import uniformGrid2 "collections/uniform_grid2.bokki";
 import densityConstraint2d "density_constraint2d.bokki";
@@ -41,6 +42,7 @@ export struct Fluid2 {
     u32 pairCount;
     u32 columns;
     u32 rows;
+    u32* groups;
     uniformGrid2.UniformGrid2 grid;
     f32* positionX;
     f32* positionY;
@@ -116,10 +118,14 @@ export void initialize(Fluid2* fluid, u32 count, f32 width, f32 height) {
     fluid.deltaX = allocateFloats(sortedLength);
     fluid.deltaY = allocateFloats(sortedLength);
     u32 cellCount = fluid.columns * fluid.rows;
+    // The grid's per-item cell indices are scratch only during build.
+    // Reuse that allocation for the runs until the next grid rebuild.
+    u32 groupCount = u32.select(cellCount, capacity, cellCount < capacity);
+    u32 words = groupCount * runs.GROUP_WORDS;
+    fluid.groups = allocateUnsigned(u32.select(words, capacity, words > capacity));
     u32* cellStart = allocateUnsigned(cellCount + 1);
     u32* cellItems = allocateUnsigned(capacity);
-    u32* itemCell = allocateUnsigned(capacity);
-    uniformGrid2.initialize(&fluid.grid, 0.0, 0.0, fluid.radius, fluid.columns, fluid.rows, cellStart, cellItems, itemCell, capacity);
+    uniformGrid2.initialize(&fluid.grid, 0.0, 0.0, fluid.radius, fluid.columns, fluid.rows, cellStart, cellItems, fluid.groups, capacity);
 }
 
 // Sorts the particles into the grid and copies their positions into cell order.
@@ -127,6 +133,8 @@ export void rebuildNeighbors(Fluid2* fluid) {
     uniformGrid2.build(&fluid.grid, fluid.positionX, fluid.positionY, fluid.count);
     uniformGrid2.gather(&fluid.grid, fluid.positionX, fluid.sortedX);
     uniformGrid2.gather(&fluid.grid, fluid.positionY, fluid.sortedY);
+
+    runs.build(fluid.groups, fluid.grid.cellStart, fluid.columns, fluid.rows);
 }
 
 void substep(Fluid2* fluid, f32 deltaSeconds) {

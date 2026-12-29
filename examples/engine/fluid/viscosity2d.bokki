@@ -1,6 +1,7 @@
 // viscosity2d.bokki: every velocity moves toward the weighted mean velocity of its neighbors (XSPH), four neighbors per f32x4.
 
 import uniformGrid2 "collections/uniform_grid2.bokki";
+import runs "neighbor_runs.bokki";
 import fluid2d "fluid2d.bokki";
 
 export void apply(fluid2d.Fluid2* fluid) {
@@ -10,10 +11,7 @@ export void apply(fluid2d.Fluid2* fluid) {
     f32* sortedVelocityY = fluid.sortedVelocityY;
     f32* velocityX = fluid.velocityX;
     f32* velocityY = fluid.velocityY;
-    u32* cellStart = fluid.grid.cellStart;
     u32* cellItems = fluid.grid.cellItems;
-    u32 columns = fluid.columns;
-    u32 rows = fluid.rows;
     f32 viscosity = fluid.viscosity;
     f32x4 inverseRadius = f32x4.splat(1.0 / fluid.radius);
     f32x4 ones = f32x4.splat(1.0);
@@ -21,63 +19,42 @@ export void apply(fluid2d.Fluid2* fluid) {
     i32x4 laneNumbers = i32x4.make(0, 1, 2, 3);
     uniformGrid2.gather(&fluid.grid, velocityX, sortedVelocityX);
     uniformGrid2.gather(&fluid.grid, velocityY, sortedVelocityY);
-    u32 row = 0;
-    while (row < rows) {
-        u32 firstRow = row;
-        if (row > 0) {
-            firstRow = row - 1;
-        }
-        u32 lastRow = row;
-        if (row + 1 < rows) {
-            lastRow = row + 1;
-        }
-        u32 column = 0;
-        while (column < columns) {
-            u32 cell = row * columns + column;
-            u32 slotEnd = cellStart[cell + 1];
-            u32 firstColumn = column;
-            if (column > 0) {
-                firstColumn = column - 1;
-            }
-            u32 lastColumn = column;
-            if (column + 1 < columns) {
-                lastColumn = column + 1;
-            }
-            u32 slot = cellStart[cell];
-            while (slot < slotEnd) {
-                f32x4 centerX = f32x4.splat(sortedX[slot]);
-                f32x4 centerY = f32x4.splat(sortedY[slot]);
-                f32x4 weightSums = zeros;
-                f32x4 sumsX = zeros;
-                f32x4 sumsY = zeros;
-                u32 neighborRow = firstRow;
-                while (neighborRow <= lastRow) {
-                    u32 rowBase = neighborRow * columns;
-                    u32 end = cellStart[rowBase + lastColumn + 1];
-                    u32 neighbor = cellStart[rowBase + firstColumn];
-                    while (neighbor < end) {
-                        f32x4 differenceX = centerX - f32x4.load(sortedX + neighbor);
-                        f32x4 differenceY = centerY - f32x4.load(sortedY + neighbor);
-                        f32x4 distance = f32x4.sqrt(differenceX * differenceX + differenceY * differenceY);
-                        i32x4 insideRun = i32x4.splat(cast(i32, end - neighbor)) > laneNumbers;
-                        f32x4 weight = f32x4.reinterpret(i32x4.reinterpret(f32x4.pmax(ones - distance * inverseRadius, zeros)) & insideRun);
-                        f32x4 weightSquared = weight * weight;
-                        weightSums += weightSquared;
-                        sumsX += f32x4.load(sortedVelocityX + neighbor) * weightSquared;
-                        sumsY += f32x4.load(sortedVelocityY + neighbor) * weightSquared;
-                        neighbor += 4;
-                    }
-                    neighborRow += 1;
+    u32* group = fluid.groups;
+    u32 slot = 0;
+    u32 count = fluid.count;
+    while (slot < count) {
+        u32 slotEnd = group[0];
+        while (slot < slotEnd) {
+            f32x4 centerX = f32x4.load_splat(sortedX + slot);
+            f32x4 centerY = f32x4.load_splat(sortedY + slot);
+            f32x4 weightSums = zeros;
+            f32x4 sumsX = zeros;
+            f32x4 sumsY = zeros;
+            u32 run = 1;
+            while (run < runs.GROUP_WORDS) {
+                u32 neighbor = group[run];
+                u32 end = group[run + 1];
+                while (neighbor < end) {
+                    f32x4 differenceX = centerX - f32x4.load(sortedX + neighbor);
+                    f32x4 differenceY = centerY - f32x4.load(sortedY + neighbor);
+                    f32x4 distance = f32x4.sqrt(differenceX * differenceX + differenceY * differenceY);
+                    i32x4 insideRun = i32x4.splat(cast(i32, end - neighbor)) > laneNumbers;
+                    f32x4 weight = f32x4.reinterpret(i32x4.reinterpret(f32x4.pmax(ones - distance * inverseRadius, zeros)) & insideRun);
+                    f32x4 weightSquared = weight * weight;
+                    weightSums += weightSquared;
+                    sumsX += f32x4.load(sortedVelocityX + neighbor) * weightSquared;
+                    sumsY += f32x4.load(sortedVelocityY + neighbor) * weightSquared;
+                    neighbor += 4;
                 }
-                u32 item = cellItems[slot];
-                f32 weightSum = f32x4.reduce_add(weightSums);
-                f32 blend = viscosity / weightSum;
-                velocityX[item] = sortedVelocityX[slot] + (f32x4.reduce_add(sumsX) - sortedVelocityX[slot] * weightSum) * blend;
-                velocityY[item] = sortedVelocityY[slot] + (f32x4.reduce_add(sumsY) - sortedVelocityY[slot] * weightSum) * blend;
-                slot += 1;
+                run += 2;
             }
-            column += 1;
+            u32 item = cellItems[slot];
+            f32 weightSum = f32x4.reduce_add(weightSums);
+            f32 blend = viscosity / weightSum;
+            velocityX[item] = sortedVelocityX[slot] + (f32x4.reduce_add(sumsX) - sortedVelocityX[slot] * weightSum) * blend;
+            velocityY[item] = sortedVelocityY[slot] + (f32x4.reduce_add(sumsY) - sortedVelocityY[slot] * weightSum) * blend;
+            slot += 1;
         }
-        row += 1;
+        group = group + runs.GROUP_WORDS;
     }
 }

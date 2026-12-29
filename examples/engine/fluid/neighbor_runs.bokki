@@ -1,0 +1,50 @@
+// One record per occupied cell in sorted order. The first word is the exclusive
+// end of its slots, followed by three [start, end) neighbor runs. Missing rows
+// use empty runs. Keep rows separate to preserve SIMD lane order on each pass.
+export const u32 GROUP_WORDS = 7;
+
+export void build(u32* group, u32* cellStart, u32 columns, u32 rows) {
+    u32 row = 0;
+    while (row < rows) {
+        u32 firstRow = row;
+        if (row > 0) {
+            firstRow = row - 1;
+        }
+        u32 lastRow = row;
+        if (row + 1 < rows) {
+            lastRow = row + 1;
+        }
+        u32 column = 0;
+        while (column < columns) {
+            u32 cell = row * columns + column;
+            u32 slotEnd = cellStart[cell + 1];
+            if (slotEnd != cellStart[cell]) {
+                u32 firstColumn = column;
+                if (column > 0) {
+                    firstColumn -= 1;
+                }
+                u32 endColumn = column + 1;
+                if (endColumn < columns) {
+                    endColumn += 1;
+                }
+                group[0] = slotEnd;
+                u32 length = 1;
+                u32 neighborRow = firstRow;
+                while (neighborRow <= lastRow) {
+                    u32 base = neighborRow * columns;
+                    group[length] = cellStart[base + firstColumn];
+                    group[length + 1] = cellStart[base + endColumn];
+                    length += 2;
+                    neighborRow += 1;
+                }
+                while (length < GROUP_WORDS) {
+                    group[length] = 0;
+                    length += 1;
+                }
+                group = group + GROUP_WORDS;
+            }
+            column += 1;
+        }
+        row += 1;
+    }
+}

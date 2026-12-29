@@ -214,12 +214,14 @@ The default 2D crowd `crossing-2` ratio was 0.919×. With `--shrink`, 3D ray cas
 
 | Scene | Work per step | Wasm bytes | Median | 95th percentile |
 | --- | ---: | ---: | ---: | ---: |
-| [2D fluid](examples/example-fluid-2d/scene.bokki) | 16,000 particles | 6,658 | 4.121 ms | 4.335 ms |
-| [3D cloth](examples/example-cloth-3d/scene.bokki) | 16,384 particles | 9,123 | 0.979 ms | 0.994 ms |
-| [3D physics](examples/example-physics-3d/scene.bokki) | 4,000 bodies | 19,664 | 2.079 ms | 2.868 ms |
-| [2D pathfinding](examples/example-pathfinding-2d/scene.bokki) | 512 queries | 18,035 | 8.936 ms | 10.174 ms |
+| [2D fluid](examples/example-fluid-2d/scene.bokki) | 16,000 particles | 6,568 | 4.048 ms | 4.263 ms |
+| [3D cloth](examples/example-cloth-3d/scene.bokki) | 16,384 particles | 9,123 | 0.987 ms | 1.003 ms |
+| [3D physics](examples/example-physics-3d/scene.bokki) | 4,000 bodies | 19,664 | 2.120 ms | 2.914 ms |
+| [2D pathfinding](examples/example-pathfinding-2d/scene.bokki) | 512 queries | 18,035 | 9.031 ms | 10.271 ms |
 
 One local run on an AMD Ryzen AI Max+ 395, Windows x64, Node.js 26.12.1. Seed 1, 50 warm-up steps, 200 measured steps. Times cover one simulation step and exclude initialization and rendering. Results vary by machine. [Raw data](docs/benchmarks.json)
+
+The fluid solver now records neighboring particle ranges once per substep. With 16,000 particles, a separate comparison against `3b24ea7` measured 4.140 → 4.034 ms per Wasm step (median of five run averages). The module shrank by 90 bytes and the grid used 213 KiB more scratch space at this size.
 
 The 2D and 3D navigation meshes now calculate clearance at each passage once when first queried. A* and path smoothing share the result. In a separate comparison against `06a2dd4` with 512 queries per step, Wasm time fell from 10.09 to 9.08 ms in 2D and from 3.52 to 3.08 ms in 3D (median of five run averages). Each default module grew by 152 bytes. The cache uses eight bytes per directed link.
 

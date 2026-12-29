@@ -214,12 +214,14 @@ Windows x64, Node.js 26.12.1에서 `9dd5bac`와 같은 `--shrink` 설정으로 3
 
 | 예제 | 단계당 작업량 | Wasm 크기(바이트) | 중앙값 | 95백분위 |
 | --- | ---: | ---: | ---: | ---: |
-| [2D 유체](examples/example-fluid-2d/scene.bokki) | 입자 16,000개 | 6,658 | 4.121 ms | 4.335 ms |
-| [3D 천](examples/example-cloth-3d/scene.bokki) | 입자 16,384개 | 9,123 | 0.979 ms | 0.994 ms |
-| [3D 물리](examples/example-physics-3d/scene.bokki) | 강체 4,000개 | 19,664 | 2.079 ms | 2.868 ms |
-| [2D 길 찾기](examples/example-pathfinding-2d/scene.bokki) | 경로 질의 512개 | 18,035 | 8.936 ms | 10.174 ms |
+| [2D 유체](examples/example-fluid-2d/scene.bokki) | 입자 16,000개 | 6,568 | 4.048 ms | 4.263 ms |
+| [3D 천](examples/example-cloth-3d/scene.bokki) | 입자 16,384개 | 9,123 | 0.987 ms | 1.003 ms |
+| [3D 물리](examples/example-physics-3d/scene.bokki) | 강체 4,000개 | 19,664 | 2.120 ms | 2.914 ms |
+| [2D 길 찾기](examples/example-pathfinding-2d/scene.bokki) | 경로 질의 512개 | 18,035 | 9.031 ms | 10.271 ms |
 
 AMD Ryzen AI Max+ 395, Windows x64, Node.js 26.12.1에서 한 번 측정했습니다. 시드 1로 50단계 예열 후 200단계를 측정했습니다. 시간은 초기화와 렌더링을 제외한 시뮬레이션 한 단계 기준이며 환경에 따라 달라집니다. [측정 원자료](docs/benchmarks.json)
+
+유체 예제는 각 하위 단계에서 이웃 입자의 범위를 한 번만 기록합니다. 입자 16,000개로 `3b24ea7`과 별도 비교한 결과, Wasm 한 단계의 실행 시간은 4.140 → 4.034 ms였습니다(5회 평균 시간의 중앙값). 모듈은 90바이트 작아졌고, 이 조건에서 격자 계산용 임시 메모리는 약 213 KiB 늘었습니다.
 
 2D와 3D 길 찾기는 첫 질의 때 통로 양 끝에서 띄울 거리를 비율로 계산해 둡니다. A* 탐색과 경로를 다듬는 단계에서 이 값을 함께 씁니다. `06a2dd4`와 별도로 비교한 결과, 단계당 512개 경로를 찾는 Wasm 실행 시간은 2D에서 10.09 → 9.08 ms, 3D에서 3.52 → 3.08 ms로 줄었습니다. 각 회차의 평균을 구한 뒤 5회 중앙값을 취했습니다. 기본 빌드는 각각 152바이트 커졌고 캐시는 단방향 연결 하나당 8바이트를 씁니다.
 
