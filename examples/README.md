@@ -13,6 +13,30 @@ time one simulation step takes, so the difference is visible on the same screen.
 
 The examples use native ES modules with Canvas 2D or WebGL2. JavaScript runs directly in the browser.
 
+## Visibility and indirect light
+
+[City culling](example-culling/) uses equal-height buildings and a camera at mid-height.
+Horizontal depth bins are updated only by fully covered spans. A building is hidden
+only when all bins it touches are closer than its nearest point. Drag to turn or travel.
+The minimap shows which buildings reach drawing, including extra submissions when tests are off.
+
+The four rooms share a point light, shadow rays and a diffuse surface atlas. Drag the
+light and adjust the slice height to inspect the data at the lower left. The ring
+marks the lamp in plan view. All volumes live in CPU memory. The panel reports volume
+and ray cache sizes separately, excluding the atlas and initialization scratch space.
+
+| Scene | Horizontal slice | Update after warm-up |
+| --- | --- | --- |
+| [VXGI](example-vxgi/) | Radiance in two nested 16³ grids with cell widths 1 and 2 | Inject light, downsample five RGBA levels and composite five cones per texel by diameter |
+| [SVOGI](example-svogi/) | Occupied leaves and depths of empty octants | Gather radiance using five cached octree hits per texel |
+| [SDFGI](example-sdfgi/) | Signed distance on a 32³ grid, orange inside solids | Gather radiance using five cached distance-field hits per texel |
+| [Voxel probes](example-probe-gi/) | Mean light on an 8³ grid | Update four directional coefficients per channel from six axial links and interpolate eight neighbors |
+
+These are one-bounce approximations. Coarse cells and sparse directions can leak light
+or miss small features. Scene initialization builds the fixed geometry and probe links.
+SVOGI and SDFGI trace on the first step. Changing resolution rebuilds the data.
+Benchmark timings exclude initialization, warm-up and Canvas drawing.
+
 ## Compute examples
 
 Press B to switch engines without changing the data. Use the gallery's benchmark link to run a fixed workload in a worker. Interaction and drawing are excluded from the timing. Images stay on the device.

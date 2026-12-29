@@ -29,9 +29,11 @@ const dir = mkdtempSync(join(tmpdir(), 'cupbokki-examples-'));
 const modules = [], timings = [];
 try {
   for (const name of listBenchmarkNames()) {
+    // New examples have no historical source. Compare compilers on the same input.
+    const baseline = existsSync(join(reference, 'examples', name, 'scene.bokki')) ? reference : '.';
     const programs = {}, sizes = {};
     for (const [key, [cli, ...args]] of Object.entries(profiles)) {
-      const examples = join(key === 'before' || key.endsWith('Before') ? reference : '.', 'examples');
+      const examples = join(key === 'before' || key.endsWith('Before') ? baseline : '.', 'examples');
       const root = join(examples, name);
       const file = join(root, 'build.json');
       const flags = existsSync(file) ? JSON.parse(readFileSync(file)).flags : [];

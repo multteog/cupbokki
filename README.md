@@ -8,7 +8,7 @@
 
 CUPBOKKI was built to move the computational parts of a web app into WebAssembly.<br>One executable compiles **bokki script** or **WAT** into a `.wasm` file.
 
-[Download](#download) · [25 examples](https://multteog.github.io/cupbokki/?lang=en) · [Benchmarks](#measurements-from-the-examples) · [Language](docs/language.md) · [CLI & Go API](docs/command-line.md)
+[Download](#download) · [30 examples](https://multteog.github.io/cupbokki/?lang=en) · [Benchmarks](#measurements-from-the-examples) · [Language](docs/language.md) · [CLI & Go API](docs/command-line.md)
 
 </div>
 
@@ -64,7 +64,7 @@ console.log(instance.exports.speed(3, 4));
 
 </details>
 
-## 25 examples
+## 30 examples
 
 | 2D fluid · 16,000 particles | 3D cloth · 16,384 particles |
 | :---: | :---: |
@@ -75,7 +75,9 @@ The fluid simulation fits in **6,568 bytes** of Wasm. The cloth simulation takes
 **[Open the gallery](https://multteog.github.io/cupbokki/?lang=en)** · Select a preview or title to run the example in a WebGL2 browser. No installation required.
 
 In ray tracing and path tracing, drag a sphere or the glowing light to see reflections and shadows update in real time. Drag the background to orbit, Shift-drag to pan, and scroll or pinch to zoom. Double-click or press `Home` to reset the view. **Reset scene** also restores the spheres and light.
-The JS comparisons in the gallery use `v0.1.0-rc.2`. Each size used 50 warm-up steps and 200 measured steps. **JS ÷ Wasm** is the ratio of median step times for the same workload. Each row shows the range across sizes. At 2×, Wasm took half the JS time. Display work is excluded. [Measurements](examples/results.json)
+In **City culling**, drag sideways to turn and vertically to travel. The minimap shows the viewing cone, submitted buildings, occluded buildings and those outside the view. Toggle frustum, occlusion and backface tests independently. In the four **GI** scenes, drag the light, isolate indirect light and move the horizontal slice. These CPU examples use a fixed room and one diffuse bounce. Timings cover lighting updates after setup and warm-up, including reuse of surface hits in SVOGI and SDFGI.
+
+The five new rendering rows use `8d05dda`. The other rows use `v0.1.0-rc.2`. Each size used 50 warm-up steps and 200 measured steps. **JS ÷ Wasm** is the ratio of median step times for the same workload. Each row shows the range across sizes. At 2×, Wasm took half the JS time. Display work is excluded. [Measurements](examples/results.json)
 
 | Preview | Run | What to watch | JS ÷ Wasm | Source |
 | :---: | --- | --- | ---: | :---: |
@@ -103,6 +105,11 @@ The JS comparisons in the gallery use `v0.1.0-rc.2`. Each size used 50 warm-up s
 | <a href="https://multteog.github.io/cupbokki/example-compression/index.html?lang=en"><img src="docs/screenshots/compression.png" width="144" alt="Byte compression"></a> | [▶ Byte compression](https://multteog.github.io/cupbokki/example-compression/index.html?lang=en) | Compare run lengths and LZ references on editable byte patterns. | 1.04–1.07× | [bokki](examples/example-compression/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-sorting/index.html?lang=en"><img src="docs/screenshots/sorting.png" width="144" alt="Integer sorting"></a> | [▶ Integer sorting](https://multteog.github.io/cupbokki/example-sorting/index.html?lang=en) | Compare radix and merge sort on adjustable input distributions. | 1.51–1.71× | [bokki](examples/example-sorting/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-voxels/index.html?lang=en"><img src="docs/screenshots/voxels.png" width="144" alt="Voxel landscape"></a> | [▶ Voxel landscape](https://multteog.github.io/cupbokki/example-voxels/index.html?lang=en) | Raise terrain and extract exposed cube faces. | 1.20–1.24× | [bokki](examples/example-voxels/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-culling/index.html?lang=en"><img src="docs/screenshots/culling.png" width="144" alt="City culling"></a> | [▶ City culling](https://multteog.github.io/cupbokki/example-culling/index.html?lang=en) | Turn the camera and compare the view with the visibility map. | 1.10–4.23× | [bokki](examples/example-culling/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=en"><img src="docs/screenshots/vxgi.png" width="144" alt="VXGI · Voxel cones"></a> | [▶ VXGI · Voxel cones](https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=en) | Trace cones through two nested volumes of reflected light. | 1.18–1.23× | [bokki](examples/example-vxgi/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-svogi/index.html?lang=en"><img src="docs/screenshots/svogi.png" width="144" alt="SVOGI · Sparse octree"></a> | [▶ SVOGI · Sparse octree](https://multteog.github.io/cupbokki/example-svogi/index.html?lang=en) | Follow light through a sparse tree of occupied voxels. | 2.45–2.75× | [bokki](examples/example-svogi/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=en"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · Distance field"></a> | [▶ SDFGI · Distance field](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=en) | Trace indirect light using distances to the nearest surface. | 2.21–2.28× | [bokki](examples/example-sdfgi/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-probe-gi/index.html?lang=en"><img src="docs/screenshots/probe-gi.png" width="144" alt="Voxel probes · Directional light"></a> | [▶ Voxel probes · Directional light](https://multteog.github.io/cupbokki/example-probe-gi/index.html?lang=en) | Interpolate directional light from a grid of probes. | 1.43–1.46× | [bokki](examples/example-probe-gi/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-smoke/index.html?lang=en"><img src="docs/screenshots/smoke.png" width="144" alt="3D fluid · smoke"></a> | [▶ 3D fluid · smoke](https://multteog.github.io/cupbokki/example-smoke/index.html?lang=en) | Drag the smoke source through a projected 3D velocity field. | 1.29–1.36× | [bokki](examples/example-smoke/scene.bokki) |
 
 For Mandelbrot and voxel terrain, we alternated which engine ran first every 10 steps. Other rows retain earlier measurements. The fractal figures cover the initial Mandelbrot view. Both engines skip iterations inside the main cardioid and period-two bulb and reuse exactly mirrored rows. They fill the voxel grid one layer at a time. Wasm processes two adjacent pixels or cells with SIMD.

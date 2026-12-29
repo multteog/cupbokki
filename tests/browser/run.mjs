@@ -8,7 +8,7 @@ import { chromium, firefox, webkit } from 'playwright';
 import { listBenchmarkNames } from '../../examples/tools/benchmark_runner.js';
 
 const names = listBenchmarkNames();
-assert.equal(names.length,25);
+assert.equal(names.length,30);
 const folder = mkdtempSync(join(tmpdir(),'cupbokki-engine-'));
 const root = resolve('examples');
 const probes = [];
@@ -123,7 +123,7 @@ for (const engine of engines) {
         return variants.length;
       },name);
     }
-    assert.equal(checked,43);
+    assert.equal(checked,48);
     console.log(engine.name(),browser.version(),names.length,'scenes',checked,'agreements, SIMD and safety probes passed');
   } finally {
     await browser.close();

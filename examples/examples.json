@@ -87,6 +87,18 @@
     ]
   },
   {
+    "name": "example-culling",
+    "title": "Visibility · City blocks",
+    "description": "Turn the camera and compare the view with the visibility map.",
+    "computation": "Reject buildings outside the frustum, hidden spans and back-facing walls.",
+    "hasPage": true,
+    "entityLabel": "buildings",
+    "defaultCount": 1024,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
+  },
+  {
     "name": "example-fft",
     "title": "Audio spectrum · FFT",
     "description": "Move the signal frequency and inspect radix-2 FFT peaks.",
@@ -229,6 +241,18 @@
     "variants": []
   },
   {
+    "name": "example-probe-gi",
+    "title": "Voxel probes · Directional light",
+    "description": "Interpolate directional light from a grid of probes.",
+    "computation": "Project incoming light onto four coefficients per channel and interpolate.",
+    "hasPage": true,
+    "entityLabel": "Lightmap resolution",
+    "defaultCount": 32,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
+  },
+  {
     "name": "example-rasterizer",
     "title": "Software rasterizer",
     "description": "Drag to orbit a textured mesh with a CPU shadow map.",
@@ -331,6 +355,18 @@
     "variants": []
   },
   {
+    "name": "example-sdfgi",
+    "title": "SDFGI · Distance field",
+    "description": "Trace indirect light using distances to the nearest surface.",
+    "computation": "March a signed distance grid with adaptive step lengths.",
+    "hasPage": true,
+    "entityLabel": "Lightmap resolution",
+    "defaultCount": 32,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
+  },
+  {
     "name": "example-smoke",
     "title": "3D fluid · smoke",
     "description": "Drag the smoke source through a projected 3D velocity field.",
@@ -362,6 +398,18 @@
         "label": "Merge sort"
       }
     ]
+  },
+  {
+    "name": "example-svogi",
+    "title": "SVOGI · Sparse octree",
+    "description": "Follow light through a sparse tree of occupied voxels.",
+    "computation": "Skip empty octants and gather reflected light from surface leaves.",
+    "hasPage": true,
+    "entityLabel": "Lightmap resolution",
+    "defaultCount": 32,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
   },
   {
     "name": "example-template",
@@ -407,6 +455,18 @@
     "hasPage": true,
     "entityLabel": "voxels",
     "defaultCount": 32768,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
+  },
+  {
+    "name": "example-vxgi",
+    "title": "VXGI · Voxel cones",
+    "description": "Trace cones through two nested volumes of reflected light.",
+    "computation": "Inject radiance, build 3D mipmaps and gather indirect light.",
+    "hasPage": true,
+    "entityLabel": "Lightmap resolution",
+    "defaultCount": 32,
     "variantLabel": "variant",
     "defaultVariant": null,
     "variants": []

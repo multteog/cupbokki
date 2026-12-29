@@ -1,0 +1,113 @@
+import heap "heap.bokki";
+import light "lighting/light.bokki";
+
+f64* arena = null;
+export f64* allocate(u32 length) {
+    heap.reset();
+    arena = cast(f64*, heap.allocate(length * 8, 16));
+    if (arena == null) { unreachable(); }
+    return arena;
+}
+
+// 4096 surface links followed by 4681 premultiplied RGBA voxels.
+void inject(f64* d, u32 base) {
+    u32 src = base + 4096;
+    u32 i = 0;
+    while (i < 4096) {
+        f64 hit = d[base + i];
+        if (hit != 0.0) {
+            u32 q = src + 4 * i;
+            u32 p = cast(u32, hit);
+            d[q] = d[p + 10];
+            d[q + 1] = d[p + 11];
+            d[q + 2] = d[p + 12];
+            d[q + 3] = 1.0;
+        }
+        i += 1;
+    }
+    u32 w = 16;
+    while (w > 1) {
+        u32 row = w * 4;
+        u32 plane = row * w;
+        u32 dst = src + plane * w;
+        u32 half = w >> 1;
+        i = 0;
+        while (i < half * half * half) {
+            u32 x = i % half;
+            u32 y = (i / half) % half;
+            u32 z = i / (half * half);
+            u32 a = src + 8 * (x + w * (y + w * z));
+            u32 c = 0;
+            while (c < 4) {
+                d[dst + 4 * i + c] = (d[a] + d[a + 4] + d[a + row] + d[a + row + 4]
+                    + d[a + plane] + d[a + plane + 4] + d[a + plane + row] + d[a + plane + row + 4]) * 0.125;
+                a += 1;
+                c += 1;
+            }
+            i += 1;
+        }
+        src = dst;
+        w = half;
+    }
+}
+
+void solve(f64* d, u32 n) {
+    if (n == 0) { return; }
+    f64 end = d[4];
+    u32 base = cast(u32, end);
+    inject(d, base);
+    inject(d, base + 22820);
+    u32 p = 128;
+    while (p < base) {
+        f64 first = d[p + 9];
+        u32 r = cast(u32, first);
+        f64 red = 0.0;
+        f64 green = 0.0;
+        f64 blue = 0.0;
+        while (r < cast(u32, first) + 15) {
+            f64 t = 2.0;
+            f64 transmission = 1.0;
+            while (transmission > 0.02 && t < 48.0) {
+                f64 x = d[p] + d[r] * t;
+                f64 y = d[p + 1] + d[r + 1] * t;
+                f64 z = d[p + 2] + d[r + 2] * t;
+                if (x < 0.0 || x >= 32.0 || y < 0.0 || y >= 32.0 || z < 0.0 || z >= 32.0) { break; }
+                u32 q = base + 4096;
+                f64 pitch = 1.0;
+                if (x >= 8.0 && x < 24.0 && y < 16.0 && z >= 8.0 && z < 24.0) {
+                    x -= 8.0;
+                    z -= 8.0;
+                } else {
+                    q += 22820;
+                    pitch = 2.0;
+                }
+                f64 diameter = t * 0.45;
+                u32 w = 16;
+                while (pitch * 1.5 <= diameter && w > 1) {
+                    q += 4 * w * w * w;
+                    w >>= 1;
+                    pitch *= 2.0;
+                }
+                x /= pitch;
+                y /= pitch;
+                z /= pitch;
+                q += 4 * (cast(u32, x) + w * (cast(u32, y) + w * cast(u32, z)));
+                red += d[q] * transmission;
+                green += d[q + 1] * transmission;
+                blue += d[q + 2] * transmission;
+                transmission *= 1.0 - d[q + 3];
+                t += f64.max(1.0, diameter * 0.7);
+            }
+            r += 3;
+        }
+        d[p + 13] = red * 0.2;
+        d[p + 14] = green * 0.2;
+        d[p + 15] = blue * 0.2;
+        p += 16;
+    }
+}
+
+export void step(u32 n) {
+    light.direct(arena);
+    solve(arena, n);
+}

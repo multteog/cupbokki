@@ -8,7 +8,7 @@
 
 开发 CUPBOKKI 的初衷是把 Web 应用中的计算部分单独编译为 WebAssembly。<br>一个可执行文件即可将 **bokki script** 或 **WAT** 转换为 `.wasm` 文件。
 
-[下载](#下载) · [25 个示例](https://multteog.github.io/cupbokki/?lang=zh-CN) · [实测数据](#示例实测数据) · [语言规范](docs/language.md) · [命令行和 Go API](docs/command-line.md)
+[下载](#下载) · [30 个示例](https://multteog.github.io/cupbokki/?lang=zh-CN) · [实测数据](#示例实测数据) · [语言规范](docs/language.md) · [命令行和 Go API](docs/command-line.md)
 
 </div>
 
@@ -64,7 +64,7 @@ console.log(instance.exports.speed(3, 4));
 
 </details>
 
-## 25 个示例
+## 30 个示例
 
 | 二维流体 · 16,000 个粒子 | 三维布料 · 16,384 个粒子 |
 | :---: | :---: |
@@ -75,7 +75,9 @@ console.log(instance.exports.speed(3, 4));
 **[打开在线示例列表](https://multteog.github.io/cupbokki/?lang=zh-CN)** · 点击预览图或标题，即可在支持 WebGL2 的浏览器中运行，无需安装。
 
 在光线追踪和路径追踪示例中，拖动球体或发光的光源，反射和阴影会实时更新。拖动背景旋转视角，按住 Shift 拖动平移，滚轮或双指捏合缩放。双击或按 `Home` 仅重置视角，选择**重置场景**还会还原球体和光源的位置。
-示例表中的 JS 对比使用 `v0.1.0-rc.2`。 每种规模预热 50 步，测量 200 步。**JS ÷ Wasm** 表示相同工作量下单步耗时中位数之比，每行列出不同规模的最小值和最大值。2× 表示 Wasm 耗时为 JS 的一半。测量不计屏幕显示耗时。 [测量数据](examples/results.json)
+在**城市剔除**中，左右拖动旋转视角，上下拖动前进或后退。小地图标出视野以及显示、被遮挡和视野外的建筑。可分别切换视锥、遮挡和背面剔除。**四个 GI 示例**支持拖动光源、单独查看间接光和调整水平切片高度。CPU 在固定房间中计算一次漫反射。计时仅包括初始化和预热后的光照更新，SVOGI 和 SDFGI 会复用表面交点。
+
+五个新增渲染示例使用 `8d05dda`，其他示例使用 `v0.1.0-rc.2`。 每种规模预热 50 步，测量 200 步。**JS ÷ Wasm** 表示相同工作量下单步耗时中位数之比，每行列出不同规模的最小值和最大值。2× 表示 Wasm 耗时为 JS 的一半。测量不计屏幕显示耗时。 [测量数据](examples/results.json)
 
 | 预览 | 运行 | 看点 | JS ÷ Wasm | 源码 |
 | :---: | --- | --- | ---: | :---: |
@@ -103,6 +105,11 @@ console.log(instance.exports.speed(3, 4));
 | <a href="https://multteog.github.io/cupbokki/example-compression/index.html?lang=zh-CN"><img src="docs/screenshots/compression.png" width="144" alt="字节压缩"></a> | [▶ 字节压缩](https://multteog.github.io/cupbokki/example-compression/index.html?lang=zh-CN) | 改变输入模式并比较游程编码与 LZ 引用 | 1.04–1.07× | [bokki](examples/example-compression/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-sorting/index.html?lang=zh-CN"><img src="docs/screenshots/sorting.png" width="144" alt="整数排序"></a> | [▶ 整数排序](https://multteog.github.io/cupbokki/example-sorting/index.html?lang=zh-CN) | 改变输入分布并比较基数排序和归并排序 | 1.51–1.71× | [bokki](examples/example-sorting/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-voxels/index.html?lang=zh-CN"><img src="docs/screenshots/voxels.png" width="144" alt="体素地形"></a> | [▶ 体素地形](https://multteog.github.io/cupbokki/example-voxels/index.html?lang=zh-CN) | 改变地形高度并提取外露面 | 1.20–1.24× | [bokki](examples/example-voxels/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-culling/index.html?lang=zh-CN"><img src="docs/screenshots/culling.png" width="144" alt="城市剔除"></a> | [▶ 城市剔除](https://multteog.github.io/cupbokki/example-culling/index.html?lang=zh-CN) | 调整视野角度，在小地图上查看建筑的可见性 | 1.10–4.23× | [bokki](examples/example-culling/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=zh-CN"><img src="docs/screenshots/vxgi.png" width="144" alt="VXGI · 体素锥追踪"></a> | [▶ VXGI · 体素锥追踪](https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=zh-CN) | 在两层体素中追踪反射光 | 1.18–1.23× | [bokki](examples/example-vxgi/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-svogi/index.html?lang=zh-CN"><img src="docs/screenshots/svogi.png" width="144" alt="SVOGI · 稀疏八叉树"></a> | [▶ SVOGI · 稀疏八叉树](https://multteog.github.io/cupbokki/example-svogi/index.html?lang=zh-CN) | 跳过空区域，查找体素表面 | 2.45–2.75× | [bokki](examples/example-svogi/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=zh-CN"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · 距离场"></a> | [▶ SDFGI · 距离场](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=zh-CN) | 根据到表面的距离调整光线步长 | 2.21–2.28× | [bokki](examples/example-sdfgi/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-probe-gi/index.html?lang=zh-CN"><img src="docs/screenshots/probe-gi.png" width="144" alt="体素光照探针"></a> | [▶ 体素光照探针](https://multteog.github.io/cupbokki/example-probe-gi/index.html?lang=zh-CN) | 插值网格点存储的方向光照 | 1.43–1.46× | [bokki](examples/example-probe-gi/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-smoke/index.html?lang=zh-CN"><img src="docs/screenshots/smoke.png" width="144" alt="三维流体 · 烟雾"></a> | [▶ 三维流体 · 烟雾](https://multteog.github.io/cupbokki/example-smoke/index.html?lang=zh-CN) | 在压力投影后的三维速度场中拖动烟源 | 1.29–1.36× | [bokki](examples/example-smoke/scene.bokki) |
 
 曼德勃罗和体素地形已重新测量，每组 10 步，交替切换 JS 和 Wasm 的执行顺序。其余行保留原有测量值。分形数据取自曼德勃罗初始视图。两个引擎都跳过主心形和周期 2 圆内部的迭代，并复用坐标严格对称的行。体素按层生成。Wasm 使用 SIMD 同时处理相邻的两个像素或单元。

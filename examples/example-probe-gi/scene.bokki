@@ -1,0 +1,83 @@
+import heap "heap.bokki";
+import light "lighting/light.bokki";
+
+f64* arena = null;
+export f64* allocate(u32 length) {
+    heap.reset();
+    arena = cast(f64*, heap.allocate(length * 8, 16));
+    if (arena == null) { unreachable(); }
+    return arena;
+}
+
+f64 incoming(f64* d, u32 slot, u32 channel) {
+    f64 hit = d[slot];
+    if (hit == 0.0) { return 0.0; }
+    return d[cast(u32, hit) + 10 + channel];
+}
+
+void solve(f64* d, u32 n) {
+    if (n == 0) { return; }
+    f64 end = d[4];
+    u32 base = cast(u32, end);
+    u32 q = base;
+    while (q < base + 512 * 18) {
+        u32 c = 0;
+        while (c < 3) {
+            f64 xp = incoming(d, q + 0, c);
+            f64 xm = incoming(d, q + 1, c);
+            f64 yp = incoming(d, q + 2, c);
+            f64 ym = incoming(d, q + 3, c);
+            f64 zp = incoming(d, q + 4, c);
+            f64 zm = incoming(d, q + 5, c);
+            // First-order diffuse SH in the Cartesian basis.
+            d[q + 6 + c] = (xp + xm + yp + ym + zp + zm) / 6.0;
+            d[q + 9 + c] = (xp - xm) / 3.0;
+            d[q + 12 + c] = (yp - ym) / 3.0;
+            d[q + 15 + c] = (zp - zm) / 3.0;
+            c += 1;
+        }
+        q += 18;
+    }
+
+    u32 p = 128;
+    while (p < base) {
+        f64 x = f64.max(0.0, f64.min(6.999999, (d[p + 0] + d[p + 3] * 2.0) * 0.25 - 0.5));
+        u32 ix = cast(u32, x);
+        x -= cast(f64, ix);
+        d[p + 13] = 0.0;
+        f64 y = f64.max(0.0, f64.min(6.999999, (d[p + 1] + d[p + 4] * 2.0) * 0.25 - 0.5));
+        u32 iy = cast(u32, y);
+        y -= cast(f64, iy);
+        d[p + 14] = 0.0;
+        f64 z = f64.max(0.0, f64.min(6.999999, (d[p + 2] + d[p + 5] * 2.0) * 0.25 - 0.5));
+        u32 iz = cast(u32, z);
+        z -= cast(f64, iz);
+        d[p + 15] = 0.0;
+        u32 corner = 0;
+        while (corner < 8) {
+            u32 index = ix + iy * 8 + iz * 64;
+            f64 weight = 1.0;
+            if ((corner & 1) == 0) { weight *= 1.0 - x; }
+            else { weight *= x; index += 1; }
+            if ((corner & 2) == 0) { weight *= 1.0 - y; }
+            else { weight *= y; index += 8; }
+            if ((corner & 4) == 0) { weight *= 1.0 - z; }
+            else { weight *= z; index += 64; }
+            q = base + index * 18 + 6;
+            u32 channel = 0;
+            while (channel < 3) {
+                f64 value = d[q] + d[p + 3] * d[q + 3] + d[p + 4] * d[q + 6] + d[p + 5] * d[q + 9];
+                d[p + 13 + channel] += weight * f64.max(0.0, value);
+                q += 1;
+                channel += 1;
+            }
+            corner += 1;
+        }
+        p += 16;
+    }
+}
+
+export void step(u32 n) {
+    light.direct(arena);
+    solve(arena, n);
+}

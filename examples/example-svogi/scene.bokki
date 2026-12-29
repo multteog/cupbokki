@@ -1,0 +1,87 @@
+import heap "heap.bokki";
+import light "lighting/light.bokki";
+
+f64* arena = null;
+export f64* allocate(u32 length) {
+    heap.reset();
+    arena = cast(f64*, heap.allocate(length * 8, 16));
+    if (arena == null) { unreachable(); }
+    return arena;
+}
+
+f64 boundary(f64 x, f64 dir, f64 width) {
+    if (dir == 0.0) { return 100.0; }
+    f64 face = f64.floor(x / width) * width;
+    if (dir > 0.0) { face += width; }
+    return (face - x) / dir;
+}
+
+u32 trace(f64* d, u32 base, f64 ox, f64 oy, f64 oz, f64 dx, f64 dy, f64 dz) {
+    f64 t = 1.7;
+    while (t < 56.0) {
+        f64 x = ox + dx * t;
+        f64 y = oy + dy * t;
+        f64 z = oz + dz * t;
+        if (x < 0.0 || x >= 32.0 || z < 0.0 || z >= 32.0 || y < 0.0 || y >= 19.0) { return 0; }
+        u32 ix = cast(u32, x);
+        u32 iy = cast(u32, y);
+        u32 iz = cast(u32, z);
+        u32 node = base;
+        u32 level = 4;
+        while (true) {
+            u32 slot = ((ix >> level) & 1) | (((iy >> level) & 1) << 1) | (((iz >> level) & 1) << 2);
+            f64 child = d[node + slot];
+            if (child == 0.0) { break; }
+            node = cast(u32, child);
+            if (level == 0) { return node; }
+            level -= 1;
+        }
+        // Jump to the exit of the largest empty octant.
+        u32 edge = 1 << level;
+        f64 width = cast(f64, edge);
+        t += 0.0001 + f64.min(boundary(x, dx, width), f64.min(boundary(y, dy, width), boundary(z, dz, width)));
+    }
+    return 0;
+}
+
+void solve(f64* d, u32 n) {
+    if (n == 0) { return; }
+    f64 end = d[4];
+    // Geometry and outgoing ray directions are fixed. A light move only
+    // changes radiance, so trace the five links once per receiver.
+    f64 offset = d[5];
+    u32 link = cast(u32, offset);
+    u32 p = 128;
+    while (p < cast(u32, end)) {
+        f64 first = d[p + 9];
+        u32 r = cast(u32, first);
+        f64 red = 0.0;
+        f64 green = 0.0;
+        f64 blue = 0.0;
+        while (r < cast(u32, first) + 15) {
+            if (d[6] == 0.0) {
+                u32 target = trace(d, cast(u32, end), d[p], d[p + 1], d[p + 2], d[r], d[r + 1], d[r + 2]);
+                d[link] = cast(f64, target);
+            }
+            f64 address = d[link];
+            u32 hit = cast(u32, address);
+            link += 1;
+            if (hit != 0) {
+                red += d[hit + 10];
+                green += d[hit + 11];
+                blue += d[hit + 12];
+            }
+            r += 3;
+        }
+        d[p + 13] = red * 0.2;
+        d[p + 14] = green * 0.2;
+        d[p + 15] = blue * 0.2;
+        p += 16;
+    }
+    d[6] = 1.0;
+}
+
+export void step(u32 n) {
+    light.direct(arena);
+    solve(arena, n);
+}

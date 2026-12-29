@@ -1,5 +1,30 @@
 // English UI keys followed by Korean, Japanese and Simplified Chinese.
 export const messages = {
+  "Slice height": ["단면 높이","断面の高さ","切片高度"],
+  "Field of view": ["시야각","視野角","视野角度"],
+  "View distance": ["시야 거리","表示距離","视距"],
+  "Frustum": ["시야 밖 제외","視錐台","视锥剔除"],
+  "Occlusion": ["가림 제외","遮蔽","遮挡剔除"],
+  "Backface": ["뒷면 제외","裏面","背面剔除"],
+  "Enabled": ["켜기","オン","开启"],
+  "Disabled": ["끄기","オフ","关闭"],
+  "Visible": ["표시","表示","显示"],
+  "Outside": ["시야 밖","視野外","视野外"],
+  "Hidden": ["가려짐","遮蔽","被遮挡"],
+  "Submitted walls": ["제출한 벽면","描画に渡す壁面","提交的墙面"],
+  "Turn and move": ["회전 및 이동","回転と移動","旋转与移动"],
+  "buildings": ["건물","建物","建筑"],
+  "Lightmap resolution": ["라이트맵 해상도","ライトマップ解像度","光照贴图分辨率"],
+  "Light height": ["광원 높이","光源の高さ","光源高度"],
+  "Bounce strength": ["반사광 세기","反射光の強さ","反射光强度"],
+  "Lighting": ["조명","照明","光照"],
+  "Combined": ["합성","合成","合成"],
+  "Direct only": ["직접광만","直接光のみ","仅直接光"],
+  "Indirect only": ["간접광만","間接光のみ","仅间接光"],
+  "Move light": ["광원 이동","光源を移動","移动光源"],
+  "Surface samples": ["표면 샘플","表面サンプル","表面采样数"],
+  "Volume data": ["볼륨 데이터","ボリュームデータ","体数据"],
+  "Ray cache": ["광선 캐시","光線キャッシュ","光线缓存"],
   "Move divider": ["비교선 이동","境界を移動","移动分界"],
   "Pan · wheel to zoom": ["이동 · 휠로 확대·축소","移動・ホイールで拡大","平移 · 滚轮缩放"],
   "Add reagent": ["반응 물질 추가","物質を追加","添加反应物"],
@@ -262,7 +287,7 @@ export const messages = {
   "WebGL2 is not available": ["WebGL2를 사용할 수 없습니다", "WebGL2 を利用できません", "无法使用 WebGL2"],
   "Could not start the example": ["예제를 시작할 수 없습니다", "サンプルを開始できません", "无法启动示例"],
   "The WebGL context was lost. The page reloads when the browser restores it.": ["WebGL 연결이 끊겼습니다. 복구되면 페이지가 다시 열립니다.", "WebGL が切断されました。復旧時に再読み込みします。", "WebGL 上下文已丢失，恢复后将重新加载页面。"],
-  "Run 25 examples in your browser. Press B to switch between WebAssembly and JavaScript, Space to pause, and H to hide the panel.": ["브라우저에서 예제 25개를 실행해 보세요. B로 WebAssembly와 JavaScript를 전환하고 스페이스로 일시 정지하며 H로 패널을 숨깁니다.", "ブラウザで 25 のサンプルを実行できます。B で WebAssembly と JavaScript の切り替え、スペースで一時停止、H でパネルを非表示にします。", "在浏览器中运行 25 个示例。按 B 切换 WebAssembly 与 JavaScript，按空格暂停，按 H 隐藏面板。"],
+  "Run 30 examples in your browser. Press B to switch between WebAssembly and JavaScript, Space to pause, and H to hide the panel.": ["브라우저에서 예제 30개를 실행해 보세요. B로 WebAssembly와 JavaScript를 전환하고 스페이스로 일시 정지하며 H로 패널을 숨깁니다.", "ブラウザで 30 のサンプルを実行できます。B で WebAssembly と JavaScript の切り替え、スペースで一時停止、H でパネルを非表示にします。", "在浏览器中运行 30 个示例。按 B 切换 WebAssembly 与 JavaScript，按空格暂停，按 H 隐藏面板。"],
   "One Go binary compiles bokki script and WAT. These examples read the Wasm memory directly and draw with Canvas 2D or WebGL2.": ["Go로 만든 실행 파일 하나가 bokki script와 WAT를 컴파일합니다. 예제는 Wasm 메모리에서 계산 결과를 직접 읽어 Canvas 2D 또는 WebGL2로 그립니다.", "Go 製の実行ファイルひとつで bokki script と WAT をコンパイルします。サンプルは Wasm メモリから結果を直接読み、Canvas 2D または WebGL2 で描画します。", "一个 Go 可执行文件即可编译 bokki script 和 WAT。示例直接读取 Wasm 内存中的计算结果，用 Canvas 2D 或 WebGL2 绘制。"],
   "Ratios show median JS step time divided by Wasm step time across tested sizes in Node.js. Benchmarks exclude rendering.": ["배율은 Node.js에서 측정한 JS와 Wasm의 단계당 시간 중앙값을 JS ÷ Wasm으로 계산한 범위입니다. 렌더링 시간은 제외했습니다.", "倍率は Node.js で測った各規模のステップ時間の中央値の比（JS ÷ Wasm）です。描画時間は含みません。", "倍率为 Node.js 下各规模的单步耗时中位数之比（JS ÷ Wasm），不含渲染时间。"],
   "Source": ["소스", "ソース", "源码"],
@@ -272,6 +297,31 @@ export const messages = {
 
 // Keep the original English scene metadata in the scene modules and examples.json.
 export const scenes = {
+  'example-culling': {
+    title: ["도시 컬링","都市のカリング","城市剔除"],
+    description: ["시야각을 바꾸며 미니맵에서 건물의 가시성 확인","視野角を変えてミニマップで建物の可視性を確認","调整视野角度，在小地图上查看建筑的可见性"],
+    computation: ["시야 밖 건물, 가려진 건물, 뒷면 제외","視錐台の外側、遮蔽物の奥、裏面を除外","剔除视锥外的建筑、被遮挡的建筑和背面"],
+  },
+  'example-vxgi': {
+    title: ["VXGI · 복셀 콘 추적","VXGI · ボクセルコーン追跡","VXGI · 体素锥追踪"],
+    description: ["두 겹의 복셀 볼륨에서 반사광 추적","二重のボクセル空間で反射光を追跡","在两层体素中追踪反射光"],
+    computation: ["빛을 기록하고 3D 밉맵에서 간접광 수집","光を格納し3Dミップマップで間接光を集計","写入辐射亮度并从三维多级纹理采集间接光"],
+  },
+  'example-svogi': {
+    title: ["SVOGI · 희소 옥트리","SVOGI · 疎な八分木","SVOGI · 稀疏八叉树"],
+    description: ["빈 공간을 건너뛰며 복셀 표면 탐색","空の領域を飛ばしてボクセル表面を探索","跳过空区域，查找体素表面"],
+    computation: ["옥트리로 찾은 표면에서 반사광 수집","八分木で見つけた面から反射光を集計","从八叉树找到的表面采集反射光"],
+  },
+  'example-sdfgi': {
+    title: ["SDFGI · 거리장","SDFGI · 距離場","SDFGI · 距离场"],
+    description: ["표면까지의 거리로 광선 이동 폭 조절","表面までの距離に応じて光線の歩幅を調整","根据到表面的距离调整光线步长"],
+    computation: ["부호 거리장을 따라 간접광 추적","符号付き距離場で間接光を追跡","利用有符号距离场追踪间接光"],
+  },
+  'example-probe-gi': {
+    title: ["복셀 조명 프로브","ボクセル光プローブ","体素光照探针"],
+    description: ["격자점에 저장된 방향별 조명 보간","格子点の方向別照明を補間","插值网格点存储的方向光照"],
+    computation: ["색상 채널마다 네 계수로 빛을 압축하고 보간","色ごとに光を4係数に圧縮して補間","每个颜色通道以四个系数压缩光照并插值"],
+  },
   'example-image': {
     title: ["이미지 필터","画像フィルター","图像滤镜"],
     description: ["사진을 놓고 드래그해 3×3 필터 전후 비교","写真をドロップしてドラッグで3×3フィルターを比較","拖入照片并拖动对比 3×3 滤镜效果"],
