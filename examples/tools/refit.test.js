@@ -13,8 +13,8 @@ test('refit preserves slots, updates packed edges and encloses every leaf exactl
     for (let i = 0; i < count * 9; i++) vertices[i] = Math.sin(i);
     build(h, count);
     const original = order.slice();
-    const fixed = Math.floor(count / 3);
-    for (const scale of [50, 0, -2]) {
+    const prefix = Math.floor(count / 3);
+    for (const [scale, fixed] of [[50, prefix], [1, count], [0, prefix], [-2, 0], [3, Math.max(0, count - 1)]]) {
       for (let i = fixed * 9; i < count * 9; i++) vertices[i] = scale * Math.cos(i);
       refit(h, fixed);
       assert.deepEqual(order, original);
@@ -31,7 +31,7 @@ test('refit preserves slots, updates packed edges and encloses every leaf exactl
           return Array.from(order.slice(first, first + (~child & 7)));
         }
         const offset = child * NODE_WORDS;
-        return [0, 1].flatMap(side => {
+        const subtree = [0, 1].flatMap(side => {
           const ids = check(nodeWords[offset + 12 + side]);
           for (let axis = 0; axis < 3; axis++) {
             const coords = ids.flatMap(id => [0, 3, 6].map(k => vertices[id * 9 + k + axis]));
@@ -41,6 +41,8 @@ test('refit preserves slots, updates packed edges and encloses every leaf exactl
           }
           return ids;
         });
+        assert.equal(nodeWords[offset + 14], Math.max(...subtree));
+        return subtree;
       }
       if (count > 4) assert.deepEqual(check(0), Array.from(order.slice(0, count)));
     }

@@ -151,22 +151,23 @@ When several arrays use the same index, the compiler can calculate its byte offs
 
 The median time ratio across the 28 affected workloads was 1.000×. Windows x64, Node.js 26.12.1, seed 1, 16 warm-up and 45 measured steps per trial, three trials.
 
-### 3D ray casting with moving objects · BVH measurements at `da05bc4`
+### 3D ray casting · BVH construction and updates
 
-Both Wasm and JS build the bounding volume hierarchy (BVH) once. Each frame updates the bounds and reuses the triangle order. Fixed terrain stays packed.
+The builder saves each triangle’s bin during the first pass and reuses it when splitting a node. It borrows space from the packed triangle buffer until traversal starts. On moving frames, subtrees containing only fixed triangles keep their bounds.
 
-The Wasm builder skips axes with no spread and shares the same code for computing bounds during construction and updates. Each ray uses its direction to order box intersections.
+Trace time changed little. The default module grew by 36 bytes, while `--shrink` saved 39 bytes.
 
 | `--shrink` | Before | After |
 | --- | ---: | ---: |
-| First BVH build · moving-256k | 36.736 ms | 33.701 ms |
-| Trace · moving-4k | 2.660 ms | 2.500 ms |
-| Trace · moving (16k) | 3.400 ms | 3.250 ms |
-| Trace · moving-64k | 4.120 ms | 3.890 ms |
-| Full step · moving-256k | 8.540 ms | 8.185 ms |
-| Wasm bytes | 11,198 | 10,788 |
+| First BVH build · moving-256k | 32.264 ms | 31.358 ms |
+| BVH update · moving-256k | 2.185 ms | 1.400 ms |
+| Trace · moving-4k | 2.510 ms | 2.510 ms |
+| Trace · moving (16k) | 3.220 ms | 3.230 ms |
+| Trace · moving-64k | 3.865 ms | 3.875 ms |
+| Full step · moving-256k | 8.068 ms | 7.220 ms |
+| Wasm bytes | 10,691 | 10,652 |
 
-Compared with `0a51952` on Windows x64, Node.js 26.12.1, `--shrink`, 32,400 pixels. First build is the median of 11 fresh instances. Frame times use five trials. Hit IDs and colors matched for all 20,217,600 pixels checked. [All six presets and reproduction steps](docs/raycast-refit.md)
+Compared with `9dd5bac` on Windows x64, Node.js 26.12.1, `--shrink`, 32,400 pixels. First build is the median of 11 fresh instances. Frame times use five trials. Hit IDs and colors matched for all 20,217,600 pixels checked. [All six presets and reproduction steps](docs/raycast-refit.md)
 
 ### Wasm optimization results · `f47c3e7` → `a4c9528`
 

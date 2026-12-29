@@ -34,7 +34,6 @@ export function createHierarchy(triangleCapacity) {
         triangleCapacity,
         triangleCount: 0,
         bounds: new Float32Array(triangleCapacity * BOUNDS_FLOATS + 4),
-        centers: new Float32Array(triangleCapacity * CENTER_FLOATS + 4),
         order: new Uint32Array(triangleCapacity + 4),
         nodes,
         nodeWords: new Int32Array(nodes.buffer),
@@ -45,8 +44,9 @@ export function createHierarchy(triangleCapacity) {
     };
 }
 
-function computeBounds(hierarchy, staticCount = 0) {
-    const { vertices, bounds, centers, triangleCount } = hierarchy;
+// Build borrows packed storage until the final partition. Never write centers during refit.
+function computeBounds(hierarchy, staticCount, centers) {
+    const { vertices, bounds, triangleCount } = hierarchy;
     for (let triangle = staticCount; triangle < triangleCount; triangle += 1) {
         const vertex = triangle * TRIANGLE_FLOATS;
         const box = triangle * BOUNDS_FLOATS;
@@ -59,7 +59,7 @@ function computeBounds(hierarchy, staticCount = 0) {
             const highest = Math.max(first, second, third);
             bounds[box + axis] = lowest;
             bounds[box + 4 + axis] = highest;
-            centers[center + axis] = lowest + highest;
+            if (centers) centers[center + axis] = lowest + highest;
         }
     }
 }
@@ -95,7 +95,8 @@ function growBin(bin, lowestX, lowestY, lowestZ, highestX, highestY, highestZ) {
 }
 
 function fillBins(hierarchy, first, count) {
-    const { bounds, centers, order } = hierarchy;
+    const { bounds, packed: centers, order } = hierarchy;
+    const assignments = hierarchy.triangleCount * CENTER_FLOATS;
     binCount.fill(0);
     binMinimum.fill(Infinity);
     binMaximum.fill(-Infinity);
@@ -119,6 +120,10 @@ function fillBins(hierarchy, first, count) {
         const binX = fround(fround(centers[center] - originX) * scaleX) | 0;
         const binY = BIN_COUNT + (fround(fround(centers[center + 1] - originY) * scaleY) | 0);
         const binZ = BIN_COUNT * 2 + (fround(fround(centers[center + 2] - originZ) * scaleZ) | 0);
+        const offset = assignments + slot * 4;
+        hierarchy.packed[offset] = binX;
+        hierarchy.packed[offset + 1] = binY - BIN_COUNT;
+        hierarchy.packed[offset + 2] = binZ - BIN_COUNT * 2;
         growBin(binX, lowestX, lowestY, lowestZ, highestX, highestY, highestZ);
         growBin(binY, lowestX, lowestY, lowestZ, highestX, highestY, highestZ);
         growBin(binZ, lowestX, lowestY, lowestZ, highestX, highestY, highestZ);
@@ -179,20 +184,22 @@ function findBestSplit() {
 }
 
 function partitionByBin(hierarchy, first, count, axis, splitBin) {
-    const { centers, order } = hierarchy;
-    const origin = splitOrigin[axis];
-    const scale = splitScale[axis];
+    const { packed, order } = hierarchy;
+    const bins = hierarchy.triangleCount * CENTER_FLOATS + axis;
     let low = first;
     let high = first + count;
+    let source = low;
     while (low < high) {
-        const triangle = order[low];
-        const bin = fround(fround(centers[triangle * CENTER_FLOATS + axis] - origin) * scale) | 0;
-        if (bin < splitBin) {
+        if (packed[bins + source * 4] < splitBin) {
             low += 1;
+            source = low;
         } else {
             high -= 1;
+            const triangle = order[low];
             order[low] = order[high];
             order[high] = triangle;
+            // The triangle now at low came from high. Its bin stayed at high.
+            source = high;
         }
     }
     return low;
@@ -220,7 +227,7 @@ function mergeBins(firstBin, endBin, target) {
 }
 
 function splitNode(hierarchy, taskCount, nodeIndex, first, count, level) {
-    const { centers, order, nodes, nodeWords } = hierarchy;
+    const { packed: centers, order, nodes, nodeWords } = hierarchy;
     const end = first + count;
     let lowestX = Infinity;
     let lowestY = Infinity;
@@ -228,7 +235,9 @@ function splitNode(hierarchy, taskCount, nodeIndex, first, count, level) {
     let highestX = -Infinity;
     let highestY = -Infinity;
     let highestZ = -Infinity;
+    let lastTriangle = 0;
     for (let slot = first; slot < end; slot += 1) {
+        lastTriangle = Math.max(lastTriangle, order[slot]);
         const center = order[slot] * CENTER_FLOATS;
         const x = centers[center];
         const y = centers[center + 1];
@@ -272,7 +281,7 @@ function splitNode(hierarchy, taskCount, nodeIndex, first, count, level) {
     }
     writeChildBounds(nodes, nodeIndex);
     const node = nodeIndex * NODE_WORDS;
-    nodeWords[node + 14] = 0;
+    nodeWords[node + 14] = lastTriangle;
     nodeWords[node + 15] = 0;
     let pending = taskCount;
     const leftCount = middle - first;
@@ -326,7 +335,7 @@ export function build(hierarchy, triangleCount) {
     hierarchy.triangleCount = triangleCount;
     hierarchy.nodeCount = 1;
     hierarchy.deepestLevel = 0;
-    computeBounds(hierarchy);
+    computeBounds(hierarchy, 0, hierarchy.packed);
     const { order, nodes, nodeWords } = hierarchy;
     for (let index = 0; index < triangleCount; index += 1) {
         order[index] = index;
@@ -366,8 +375,9 @@ export function refit(hierarchy, staticCount = 0) {
     packTriangles(hierarchy, staticCount);
     const { triangleCount, nodeCount, nodes, nodeWords } = hierarchy;
     if (triangleCount <= LEAF_TRIANGLES) return;
-    computeBounds(hierarchy, staticCount);
+    computeBounds(hierarchy, staticCount, null);
     for (let index = nodeCount - 1; index >= 0; index -= 1) {
+        if (nodeWords[index * NODE_WORDS + 14] < staticCount) continue;
         for (let side = 0; side < 2; side += 1) {
             const child = nodeWords[index * NODE_WORDS + 12 + side];
             const target = side * 6;

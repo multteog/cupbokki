@@ -1,6 +1,30 @@
 # 3D ray casting with moving geometry
 
-## Initial build and traversal
+## Reusing bin assignments and static bounds
+
+Compared with [9dd5bac](https://github.com/multteog/cupbokki/tree/9dd5bac), the builder avoids a second lookup and rescaling of each triangle center during partitioning. It saves all three bin IDs by slot while filling the bins. When a swap brings a triangle in from the end, the next test reads that slot's saved bin. The centers and bin IDs fit in eight of the nine floats per triangle reserved for ray traversal. Packing overwrites them once splitting is complete. This removes a separate allocation of 16 bytes per triangle of capacity plus 16 bytes of padding.
+
+The fourth SIMD lane of the center reduction tracks the largest original triangle ID below each internal node. A spare node word stores the result. During a refit the builder can keep the previous bounds when every ID in the subtree falls within the unchanged prefix. The initial build still computes all bounds.
+
+| Preset | First build ms | Update ms | Trace ms | Full step ms |
+| --- | ---: | ---: | ---: | ---: |
+| moving-256k | 32.264 → 31.358 | 2.185 → 1.400 | 5.735 → 5.770 | 8.068 → 7.220 |
+| moving-64k | 7.174 → 6.926 | 0.340 → 0.280 | 3.865 → 3.875 | 4.207 → 4.154 |
+| moving (16k) | 1.596 → 1.520 | 0.080 → 0.070 | 3.220 → 3.230 | 3.305 → 3.294 |
+| moving-4k | 0.452 → 0.315 | 0.020 → 0.020 | 2.510 → 2.510 | 2.531 → 2.527 |
+| still-256k | 32.527 → 31.404 | — | 5.260 → 5.170 | 5.262 → 5.175 |
+| still (16k) | 1.910 → 1.539 | — | 3.140 → 3.130 | 3.141 → 3.130 |
+
+Windows x64, Ryzen AI Max+ 395, Node.js 26.12.1, `--shrink`, seed 1, 32,400 pixels. First builds use 11 fresh instances after two warm-ups. Frame medians use five trials with 24 warm-up and 80 timed steps each. Each column is measured independently. All 20,217,600 pixel colors and hit IDs matched. The traversal code is unchanged. The small trace differences go in both directions. Initial times vary even for identical geometry, as the two 16k results illustrate.
+
+| Flags | Bytes before → after | gzip -9 bytes before → after |
+| --- | ---: | ---: |
+| Default | 10,839 → 10,875 | 5,515 → 5,544 |
+| `--shrink` | 10,691 → 10,652 | 5,543 → 5,554 |
+| `--optimize 2` | 10,915 → 10,951 | 5,589 → 5,617 |
+| `--safe --optimize 2` | 18,338 → 18,139 | 6,391 → 6,400 |
+
+## Initial build and traversal at `da05bc4`
 
 This comparison starts at [0a51952](https://github.com/multteog/cupbokki/tree/0a51952), which already refits moving geometry. The Wasm builder now groups the two corners of each bin, skips collapsed axes, stores the weighted suffix cost once and compares the scaled center directly with the split threshold. A single bottom-up pass computes the child boxes for both initial construction and later updates. This removes separate box-merging paths for regular and fallback splits.
 
@@ -62,11 +86,11 @@ The first trial compared all 104 frames per preset including warm-up. State and 
 
 ## Reproduce
 
-For the initial build and traversal comparison, run from `da05bc4` and use its compiler for both example revisions. To repeat the earlier full rebuild comparison, run from `0a51952` and use `906f18e` as the reference. On Windows use the corresponding executable path.
+The commands below compare bin and bounds reuse with `9dd5bac`. For the previous traversal comparison, run from `da05bc4` with `0a51952` as the reference. To repeat the earlier full rebuild comparison, run from `0a51952` and use `906f18e` as the reference. On Windows use the corresponding executable path.
 
 ```sh
 export CGO_ENABLED=0
-git worktree add --detach ../cupbokki-reference 0a51952
+git worktree add --detach ../cupbokki-reference 9dd5bac
 go build -trimpath -buildvcs=false ./command/cupbokki
 old=../cupbokki-reference/examples
 ./cupbokki "$old/example-raycasting-3d/scene.bokki" --library "$old/common" --library "$old/engine" --validate --shrink --output before.wasm
