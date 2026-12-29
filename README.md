@@ -227,6 +227,8 @@ One local run on an AMD Ryzen AI Max+ 395, Windows x64, Node.js 26.12.1. Seed 1,
 
 The fluid solver now records neighboring particle ranges once per substep. With 16,000 particles, a separate comparison against `3b24ea7` measured 4.140 → 4.034 ms per Wasm step (median of five run averages). The module shrank by 90 bytes and the grid used 213 KiB more scratch space at this size.
 
+The [software rasterizer](examples/example-rasterizer/scene.bokki) clips bounds once per triangle and skips normal interpolation and specular lighting in shadow. At 512 × 512, Wasm time per frame fell from 10.586 to 8.765 ms compared with `d0885bd` (median of five run averages, excluding display). The default module went from 2,770 to 2,522 bytes, or 1,315 to 1,395 bytes with gzip level 9.
+
 The 2D and 3D navigation meshes now calculate clearance at each passage once when first queried. A* and path smoothing share the result. In a separate comparison against `06a2dd4` with 512 queries per step, Wasm time fell from 10.09 to 9.08 ms in 2D and from 3.52 to 3.08 ms in 3D (median of five run averages). Each default module grew by 152 bytes. The cache uses eight bytes per directed link.
 
 The physics examples now place bodies directly into grid cells. The 3D solver shares SIMD code for loading and storing velocities. In a separate comparison with `6fc5aed`, median step time for 10,000 bodies in 2D fell from 1.912 to 1.858 ms and Wasm size from 15,271 to 14,709 bytes. For 4,000 bodies in 3D the corresponding figures were 2.151 → 2.096 ms and 21,004 → 19,667 bytes. These are medians of five trials with the same settings as above.
