@@ -120,6 +120,10 @@ export void buildHierarchy() {
     hierarchy3.build(&hierarchy, triangleCount);
 }
 
+export void refitHierarchy() {
+    hierarchy3.refit(&hierarchy, terrainTriangleCount);
+}
+
 export void advance(f32 deltaSeconds, i32 moving) {
     orbitAngle = orbitAngle + deltaSeconds * ORBIT_SPEED;
     if (moving != 0) {

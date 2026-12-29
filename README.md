@@ -140,11 +140,23 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 Run `cupbokki kernel.bokki --optimize 2 --validate` to move invariant calculations out of loops and vectorize eligible array operations. Generated SIMD requires a compatible runtime. The default remains level 1.
 
-### Wasm optimizations in the current source
+### 3D ray casting with moving objects
+
+Both Wasm and JS build the bounding volume hierarchy (BVH) once. Each frame updates the bounds and reuses the triangle order. Fixed terrain stays packed.
+
+| moving-256k · `--shrink` | Before | After |
+| --- | ---: | ---: |
+| Object placement and BVH update | 37.050 ms | 2.325 ms |
+| Full step including tracing | 44.825 ms | 8.806 ms |
+| Wasm bytes | 10,738 | 11,198 |
+
+Compared with `906f18e` on Windows x64, Node.js 26.12.1, `moving-256k`, `--shrink`, 32,400 pixels. The ratio of median step times across five trials was **5.09×** (before ÷ after). Initial construction and display are excluded. Smaller moving scenes spent slightly longer tracing. [All six presets, image differences and reproduction steps](docs/raycast-refit.md)
+
+### Wasm optimization results · `f47c3e7` → `a4c9528`
 
 `--shrink` limits estimated growth from inlining. Level 2 can also vectorize compound assignments such as `d[i] *= a`. With `--safe`, it checks the range first and falls back to checking each element in the original order when needed.
 
-We built the compiler and examples from `f47c3e7` and from the updated source, using matching flags for each pair. Source builds support `--shrink`. The `v0.1.0-rc.2` downloads do not include it.
+We built the compiler and examples from `f47c3e7` and from `a4c9528`, using matching flags for each pair. Source builds support `--shrink`. The `v0.1.0-rc.2` downloads do not include it.
 
 | Build | Previous bytes | Current bytes | Time ratio |
 | --- | ---: | ---: | ---: |

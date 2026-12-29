@@ -45,9 +45,9 @@ export function createHierarchy(triangleCapacity) {
     };
 }
 
-function computeBounds(hierarchy) {
+function computeBounds(hierarchy, staticCount = 0) {
     const { vertices, bounds, centers, triangleCount } = hierarchy;
-    for (let triangle = 0; triangle < triangleCount; triangle += 1) {
+    for (let triangle = staticCount; triangle < triangleCount; triangle += 1) {
         const vertex = triangle * TRIANGLE_FLOATS;
         const box = triangle * BOUNDS_FLOATS;
         const center = triangle * CENTER_FLOATS;
@@ -270,13 +270,8 @@ function splitNode(hierarchy, taskCount, nodeIndex, first, count, level) {
         mergeTriangleBoxes(hierarchy, first, middle, 0);
         mergeTriangleBoxes(hierarchy, middle, end, 6);
     }
+    writeChildBounds(nodes, nodeIndex);
     const node = nodeIndex * NODE_WORDS;
-    for (let axis = 0; axis < 3; axis += 1) {
-        nodes[node + axis * 4] = sideBounds[axis];
-        nodes[node + axis * 4 + 1] = sideBounds[6 + axis];
-        nodes[node + axis * 4 + 2] = sideBounds[3 + axis];
-        nodes[node + axis * 4 + 3] = sideBounds[9 + axis];
-    }
     nodeWords[node + 14] = 0;
     nodeWords[node + 15] = 0;
     let pending = taskCount;
@@ -304,9 +299,10 @@ function splitNode(hierarchy, taskCount, nodeIndex, first, count, level) {
     return pending;
 }
 
-function packTriangles(hierarchy) {
+function packTriangles(hierarchy, staticCount = 0) {
     const { vertices, order, packed, packedStride: stride, triangleCount } = hierarchy;
     for (let slot = 0; slot < triangleCount; slot += 1) {
+        if (order[slot] < staticCount) continue;
         const vertex = order[slot] * TRIANGLE_FLOATS;
         const cornerX = vertices[vertex];
         const cornerY = vertices[vertex + 1];
@@ -353,4 +349,41 @@ export function build(hierarchy, triangleCount) {
         }
     }
     packTriangles(hierarchy);
+}
+
+function writeChildBounds(nodes, nodeIndex) {
+    const node = nodeIndex * NODE_WORDS;
+    for (let axis = 0; axis < 3; axis += 1) {
+        nodes[node + axis * 4] = sideBounds[axis];
+        nodes[node + axis * 4 + 1] = sideBounds[6 + axis];
+        nodes[node + axis * 4 + 2] = sideBounds[3 + axis];
+        nodes[node + axis * 4 + 3] = sideBounds[9 + axis];
+    }
+}
+
+// The build allocates parents first, so a reverse walk sees updated children.
+export function refit(hierarchy, staticCount = 0) {
+    packTriangles(hierarchy, staticCount);
+    const { triangleCount, nodeCount, nodes, nodeWords } = hierarchy;
+    if (triangleCount <= LEAF_TRIANGLES) return;
+    computeBounds(hierarchy, staticCount);
+    for (let index = nodeCount - 1; index >= 0; index -= 1) {
+        for (let side = 0; side < 2; side += 1) {
+            const child = nodeWords[index * NODE_WORDS + 12 + side];
+            const target = side * 6;
+            if (child >= 0) {
+                for (let axis = 0; axis < 3; axis += 1) {
+                    const offset = child * NODE_WORDS + axis * 4;
+                    sideBounds[target + axis] = Math.min(nodes[offset], nodes[offset + 1]);
+                    sideBounds[target + 3 + axis] = Math.max(nodes[offset + 2], nodes[offset + 3]);
+                }
+            } else {
+                const first = ~child >>> 3;
+                sideBounds.fill(Infinity, target, target + 3);
+                sideBounds.fill(-Infinity, target + 3, target + 6);
+                mergeTriangleBoxes(hierarchy, first, first + (~child & 7), target);
+            }
+        }
+        writeChildBounds(nodes, index);
+    }
 }

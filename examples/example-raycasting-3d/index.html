@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ray casting 3D · CPU ray tracer</title>
-<meta name="description" content="A real-time CPU ray tracer: a bounding volume hierarchy rebuilt every step over moving triangles, one primary and one shadow ray per pixel, SIMD box and triangle tests in WASM.">
-<meta name="computation" content="Every step: rebuild a bounding volume hierarchy, then one primary and one shadow ray per pixel.">
+<meta name="description" content="A real-time CPU ray tracer: moving triangles with refitted bounds, one primary ray per pixel and a shadow ray for each lit hit, SIMD box and triangle tests in WASM.">
+<meta name="computation" content="Update the bounds of moving geometry, then trace primary and shadow rays.">
 <link rel="stylesheet" href="../engine/status/page.css">
 </head>
 <body>

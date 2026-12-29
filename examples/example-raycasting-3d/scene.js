@@ -1,7 +1,7 @@
 // scene.js: the scene definition of the 3D ray casting example — the scene generator both backends share, the
 // JavaScript backend, the wrapper around scene.wasm, and the agreement check. No DOM use.
 //
-// One step = move the objects, rebuild the bounding volume hierarchy over every triangle (both only when the scene is
+// One step = move the objects, refit the bounding volume hierarchy (both only when the scene is
 // dynamic), then trace width × height primary rays and one shadow ray for every lit hit. The entity count is the
 // number of pixels; the triangle budget is a configuration field.
 //
@@ -12,7 +12,7 @@
 import { BACKEND_JS, createWasmBackend } from '../engine/core/backend.js';
 import { createRandom } from '../engine/core/random.js';
 import { cos, sin } from '../common/math/trigonometry.js';
-import { TRIANGLE_FLOATS, build, createHierarchy } from '../engine/raycast/hierarchy3.js';
+import { TRIANGLE_FLOATS, build, createHierarchy, refit } from '../engine/raycast/hierarchy3.js';
 import { getVisitedNodes, resetCounters } from '../engine/raycast/traversal3.js';
 import { setLookAt } from '../engine/raycast/camera_rays.js';
 import { createTracer, render, setLight } from '../engine/raycast/tracer.js';
@@ -320,7 +320,7 @@ function createJsBackend() {
       if (dynamic) {
         sceneTime = fround(sceneTime + delta);
         placeObjects();
-        rebuild();
+        refit(hierarchy, scene.terrainTriangleCount);
       }
       const built = performance.now();
       renderImage();
@@ -346,7 +346,7 @@ function createJsBackend() {
       orbitAngle = fround(angle);
       backend.setView(importedView);
       placeObjects();
-      rebuild();
+      refit(hierarchy, scene.terrainTriangleCount);
       renderImage();
     },
 
@@ -382,6 +382,14 @@ function createWasmSceneBackend(module) {
     counters.nodes = exports.getNodeCount() >>> 0;
   };
 
+  // State contains only time and the camera. Keep the original topology even
+  // on import so resuming a frame preserves triangle order at shared edges.
+  const update = () => {
+    exports.placeObjects();
+    if (exports.refitHierarchy) exports.refitHierarchy();
+    else rebuild(); // Older comparison modules only export the full build.
+  };
+
   const backend = createWasmBackend({
     module,
     buffers: {
@@ -414,8 +422,7 @@ function createWasmSceneBackend(module) {
       exports.advance(deltaSeconds, dynamic ? 1 : 0);
       const start = performance.now();
       if (dynamic) {
-        exports.placeObjects();
-        rebuild();
+        update();
       }
       const built = performance.now();
       renderImage();
@@ -430,8 +437,7 @@ function createWasmSceneBackend(module) {
       applyView();
     },
     afterImport() {
-      exports.placeObjects();
-      rebuild();
+      update();
       renderImage();
     },
   });
@@ -509,7 +515,7 @@ export const sceneDefinition = {
     const { width, height } = resolutionFor(count);
     return width * height;
   },
-  // Moving: the hierarchy is rebuilt every step. Still: it is built once and a step is tracing alone.
+  // Moving: the hierarchy is refitted every step. Still: it is built once and a step is tracing alone.
   variants: {
     moving: { label: 'moving · 16k', configuration: { dynamic: 1, triangles: 16000 } },
     still: { label: 'still · 16k', configuration: { dynamic: 0, triangles: 16000 } },

@@ -177,7 +177,7 @@ The default output totaled 180,929 bytes before the previous [optimization round
 
 ## Reproduction
 
-Run from the repository root. Use a separate directory for the reference compiler. On Windows use the corresponding .exe paths. Add `--smoke` to the final command to check both input sizes with one warm-up and three measured steps.
+Run from the repository root at `a4c9528` to reproduce the historical comparison. Later versions [refit the ray casting hierarchy](raycast-refit.md) and may select a different triangle on a shared edge. Use a separate directory for the reference compiler. On Windows use the corresponding .exe paths. Add `--smoke` to the final command to check both input sizes with one warm-up and three measured steps.
 
 ```sh
 export CGO_ENABLED=0

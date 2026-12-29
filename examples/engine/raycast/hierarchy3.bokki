@@ -2,7 +2,8 @@
 //
 // struct    Hierarchy3 — the triangles it is built over, the scratch of the build, the nodes and the packed triangles
 // allocate  reserves every array for up to triangleCapacity triangles from the standard heap
-// build     builds the hierarchy over the first triangleCount triangles of hierarchy.vertices; may be called every frame
+// build     builds the hierarchy over the first triangleCount triangles of hierarchy.vertices; call when topology changes
+// refit     refreshes bounds and packed triangles after vertex motion with an unchanged static prefix
 //
 // vertices  9 floats per triangle: first corner xyz, second corner xyz, third corner xyz (one float of padding at the end)
 // node      16 words: bounds of both children as [minimum0, minimum1, maximum0, maximum1] for x, then y, then z — three
@@ -328,7 +329,7 @@ u32 splitNode(Hierarchy3* hierarchy, u32 taskCount, u32 nodeIndex, u32 first, u3
 }
 
 // Copies the triangles into the nine packed arrays in leaf order and clears the four slots after the last one.
-void packTriangles(Hierarchy3* hierarchy) {
+void packTriangles(Hierarchy3* hierarchy, u32 staticCount) {
     f32* vertices = hierarchy.vertices;
     u32* order = hierarchy.order;
     u32 stride = hierarchy.packedStride;
@@ -344,6 +345,10 @@ void packTriangles(Hierarchy3* hierarchy) {
     u32 count = hierarchy.triangleCount;
     u32 slot = 0;
     while (slot < count) {
+        if (order[slot] < staticCount) {
+            slot += 1;
+            continue;
+        }
         f32* vertex = vertices + order[slot] * TRIANGLE_FLOATS;
         f32 cornerX = vertex[0];
         f32 cornerY = vertex[1];
@@ -394,5 +399,57 @@ export void build(Hierarchy3* hierarchy, u32 triangleCount) {
             taskCount = splitNode(hierarchy, taskCount, task[0], task[1], task[2], task[3]);
         }
     }
-    packTriangles(hierarchy);
+    packTriangles(hierarchy, 0);
+}
+
+// Child indices always exceed their parent. Reuse the build scratch for one
+// aggregate box per internal node. Each leaf reads original vertex positions
+// because reconstructing endpoints from rounded packed edges can shrink bounds.
+export void refit(Hierarchy3* hierarchy, u32 staticCount) {
+    packTriangles(hierarchy, staticCount);
+    if (hierarchy.triangleCount <= LEAF_TRIANGLES) {
+        return;
+    }
+    u32 index = hierarchy.nodeCount;
+    while (index > 0) {
+        index -= 1;
+        f32* node = hierarchy.nodes + index * NODE_WORDS;
+        i32* children = cast(i32*, node + 12);
+        f32x4 leftLow = f32x4.splat(0.0);
+        f32x4 leftHigh = leftLow;
+        u32 side = 0;
+        while (side < 2) {
+            i32 child = children[side];
+            f32x4 low = f32x4.splat(INFINITE);
+            f32x4 high = -low;
+            if (child >= 0) {
+                f32* box = hierarchy.bounds + cast(u32, child) * BOUNDS_FLOATS;
+                low = f32x4.load(box);
+                high = f32x4.load(box + 4);
+            } else {
+                u32 leaf = cast(u32, ~child);
+                u32 slot = leaf >> 3;
+                u32 end = slot + (leaf & 7);
+                while (slot < end) {
+                    f32* vertex = hierarchy.vertices + hierarchy.order[slot] * TRIANGLE_FLOATS;
+                    f32x4 a = f32x4.load(vertex);
+                    f32x4 b = f32x4.load(vertex + 3);
+                    f32x4 c = f32x4.load(vertex + 6);
+                    low = f32x4.pmin(low, f32x4.pmin(a, f32x4.pmin(b, c)));
+                    high = f32x4.pmax(high, f32x4.pmax(a, f32x4.pmax(b, c)));
+                    slot += 1;
+                }
+            }
+            if (side == 0) {
+                leftLow = low;
+                leftHigh = high;
+            } else {
+                writeChildBounds(node, leftLow, leftHigh, low, high);
+                f32* aggregate = hierarchy.bounds + index * BOUNDS_FLOATS;
+                f32x4.store(aggregate, f32x4.pmin(leftLow, low));
+                f32x4.store(aggregate + 4, f32x4.pmax(leftHigh, high));
+            }
+            side += 1;
+        }
+    }
 }
