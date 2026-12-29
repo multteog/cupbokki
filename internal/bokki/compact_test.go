@@ -2,11 +2,56 @@ package bokki
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/multteog/cupbokki/internal/wasm"
 )
+
+func TestCompactLocalOrder(t *testing.T) {
+	for _, params := range []int{0, 126, 127} {
+		f := generatedFunction{locals: []wasm.ValueType{wasm.I32, wasm.F64}, localNames: make([]string, params)}
+		f.localNames = append(f.localNames, "count", "sum")
+		var b wasm.Body
+		for _, i := range []int{1, 0} {
+			b.OpIndex(wasm.OpLocalGet, uint32(params+i))
+			b.Op(wasm.OpDrop)
+		}
+		code := compactLocals(b.Bytes(), &f, params)
+		if params == 127 {
+			if !bytes.Equal(code, b.Bytes()) || f.localNames[params] != "count" {
+				t.Fatal("moved local across the one-byte index boundary")
+			}
+		} else {
+			first, _, ok := wasm.Decode(code, 0)
+			if !ok || first.Index != uint32(params) ||
+				!slices.Equal(f.locals, []wasm.ValueType{wasm.F64, wasm.I32}) ||
+				!slices.Equal(f.localNames[params:], []string{"sum", "count"}) {
+				t.Fatal("inconsistent local order", listing(t, code), f.locals, f.localNames)
+			}
+		}
+		// The next pass has nothing to remove, share or reorder.
+		if again := compactLocals(code, &f, params); &again[0] != &code[0] {
+			t.Fatal("rebuilt an unchanged body")
+		}
+	}
+}
+
+func TestCompactUnreadLocals(t *testing.T) {
+	f := generatedFunction{locals: []wasm.ValueType{wasm.I32, wasm.I32, wasm.I32}, localNames: []string{"a", "b", ""}}
+	var b wasm.Body
+	b.OpIndex(wasm.OpCall, 0)
+	b.OpIndex(wasm.OpLocalSet, 0)
+	b.OpIndex(wasm.OpCall, 1)
+	b.OpIndex(wasm.OpLocalTee, 1)
+	b.OpIndex(wasm.OpLocalSet, 2)
+	b.OpIndex(wasm.OpLocalGet, 2)
+	code := compactLocals(b.Bytes(), &f, 0)
+	if len(f.locals) != 1 || listing(t, code) != "call 0; drop; call 1; local.set 0; local.get 0" {
+		t.Fatal(listing(t, code), f.locals)
+	}
+}
 
 func TestTemporaryReuse(t *testing.T) {
 	for _, tc := range []struct {

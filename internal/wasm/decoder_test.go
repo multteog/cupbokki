@@ -3,6 +3,7 @@ package wasm
 import (
 	"math"
 	"math/rand"
+	"reflect"
 	"slices"
 	"testing"
 )
@@ -137,13 +138,18 @@ func TestDecodeRejectsMalformedBytes(test *testing.T) {
 		"select with huge count":       {0x1C, 0xFF, 0xFF, 0xFF, 0xFF, 0x0F, 0x7F},
 		"br_table with huge count":     {0x0E, 0xFF, 0xFF, 0xFF, 0xFF, 0x0F, 0x00, 0x00},
 		"br_table without default":     {0x0E, 0x02, 0x00, 0x00},
+		"br_table truncated default":   {0x0E, 0x01, 0x02, 0x80},
+		"select invalid second type":   {0x1C, 0x02, 0x7F, 0x00},
+		"call_indirect missing table":  {0x11, 0x03},
 		"short f32":                    {0x43, 0x00, 0x00, 0x00},
 		"short v128":                   {0xFD, 0x0C, 0x00, 0x00},
 	}
 	for description, code := range malformed {
-		_, next, wellFormed := Decode(code, 0)
-		if wellFormed || next != 0 {
-			test.Errorf("%s: accepted (next %d)", description, next)
+		for _, prefix := range [][]byte{nil, {0x41, 0x00}} {
+			decoded, next, wellFormed := Decode(append(prefix, code...), len(prefix))
+			if wellFormed || next != len(prefix) || !reflect.DeepEqual(decoded, Decoded{}) {
+				test.Errorf("%s at %d: got %+v, next %d, ok %t", description, len(prefix), decoded, next, wellFormed)
+			}
 		}
 	}
 	for _, offset := range []int{-1, 1, 2, 100} {

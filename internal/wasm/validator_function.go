@@ -128,7 +128,7 @@ func (validator *functionValidator) checkCode(code []byte) bool {
 				validator.values = append(validator.values, plain.Results...)
 				break
 			}
-			decoded, after, wellFormed := decodeInstruction(code, offset)
+			decoded, after, wellFormed := Decode(code, offset)
 			if !wellFormed {
 				return validator.failMalformed(code, offset)
 			}

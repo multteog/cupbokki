@@ -140,7 +140,11 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 Run `cupbokki kernel.bokki --optimize 2 --validate` to move invariant calculations out of loops and vectorize eligible array operations. Generated SIMD requires a compatible runtime. The default remains level 1.
 
-### Generated Wasm size
+### Compilation time and Wasm size
+
+The compiler skips extra passes when local variables already have their final indices. In the [CLI benchmark](tests/quality/compare.mjs), compiling and validating 1,200 small functions took 17.793 → 16.199 ms by default and 21.277 → 19.117 ms at level 2, compared with `994afd8`. These are medians of 11 runs on Windows x64 with `--jobs 1`, including process startup. All 25 default example modules remained byte-identical.
+
+#### Integer comparisons at `3b24ea7`
 
 The compiler can branch directly on an unsigned 32-bit value for `x > 0`. When a comparison produces a value, the result remains 0 or 1. Compared with `51401bb`, the default build reduced 15 of 25 modules and left 10 byte-identical. Total size went from 170,219 to 169,978 bytes (78,361 to 78,280 with gzip level 9). With `--shrink`, the total went from 160,386 to 160,173 bytes. The median time ratio was 1.000× across 31 affected workloads in each mode.
 

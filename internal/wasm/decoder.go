@@ -121,16 +121,7 @@ func readFixed64(code []byte, offset int) (uint64, int, bool) {
 // When the bytes are malformed the returned offset is the one that was passed in.
 // Index holds a single index immediate (for br_table the default label); Index and SecondIndex
 // hold two indices in binary order; ReferenceType holds the type of ref.null.
-func Decode(code []byte, offset int) (Decoded, int, bool) {
-	decoded, next, wellFormed := decodeInstruction(code, offset)
-	if !wellFormed {
-		return Decoded{}, offset, false
-	}
-	return decoded, next, true
-}
-
-func decodeInstruction(code []byte, offset int) (Decoded, int, bool) {
-	var decoded Decoded
+func Decode(code []byte, offset int) (decoded Decoded, next int, wellFormed bool) {
 	opcode, next, wellFormed := readOpcode(code, offset)
 	if !wellFormed {
 		return decoded, offset, false
@@ -155,7 +146,7 @@ func decodeInstruction(code []byte, offset int) (Decoded, int, bool) {
 			decoded.SecondIndex, next, wellFormed = readUnsigned32(code, next)
 		}
 	case ImmediateBranchTable:
-		return decodeBranchTable(code, next, decoded)
+		next, wellFormed = decodeBranchTable(code, next, &decoded)
 	case ImmediateMemoryAccess, ImmediateMemoryAccessLane:
 		decoded.Alignment, next, wellFormed = readUnsigned32(code, next)
 		if wellFormed {
@@ -182,7 +173,7 @@ func decodeInstruction(code []byte, offset int) (Decoded, int, bool) {
 			next += 16
 		}
 	case ImmediateSelectTypes:
-		return decodeSelectTypes(code, next, decoded)
+		next, wellFormed = decodeSelectTypes(code, next, &decoded)
 	case ImmediateReferenceType:
 		var referenceType byte
 		referenceType, next, wellFormed = readByte(code, next)
@@ -191,40 +182,43 @@ func decodeInstruction(code []byte, offset int) (Decoded, int, bool) {
 	default:
 		wellFormed = false
 	}
-	return decoded, next, wellFormed
+	if !wellFormed {
+		return Decoded{}, offset, false
+	}
+	return decoded, next, true
 }
 
-func decodeBranchTable(code []byte, offset int, decoded Decoded) (Decoded, int, bool) {
+func decodeBranchTable(code []byte, offset int, decoded *Decoded) (int, bool) {
 	count, next, wellFormed := readUnsigned32(code, offset)
 	// Every label takes at least one byte, so a larger count cannot be honest.
 	plausible := wellFormed && uint64(count) < uint64(len(code)-next)
 	if !plausible {
-		return decoded, offset, false
+		return offset, false
 	}
 	decoded.Labels = make([]uint32, count)
 	for position := range decoded.Labels {
 		decoded.Labels[position], next, wellFormed = readUnsigned32(code, next)
 		if !wellFormed {
-			return decoded, offset, false
+			return offset, false
 		}
 	}
 	decoded.Index, next, wellFormed = readUnsigned32(code, next)
-	return decoded, next, wellFormed
+	return next, wellFormed
 }
 
-func decodeSelectTypes(code []byte, offset int, decoded Decoded) (Decoded, int, bool) {
+func decodeSelectTypes(code []byte, offset int, decoded *Decoded) (int, bool) {
 	count, next, wellFormed := readUnsigned32(code, offset)
 	plausible := wellFormed && uint64(count) <= uint64(len(code)-next)
 	if !plausible {
-		return decoded, offset, false
+		return offset, false
 	}
 	decoded.Types = make([]ValueType, count)
 	for position := range decoded.Types {
 		if !isValueType(code[next]) {
-			return decoded, offset, false
+			return offset, false
 		}
 		decoded.Types[position] = ValueType(code[next])
 		next++
 	}
-	return decoded, next, true
+	return next, true
 }
