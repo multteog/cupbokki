@@ -150,22 +150,7 @@ At `0c4365f`, the compiler began estimating inlining cost while combining local 
 go test ./tests -run '^$' -bench BenchmarkCompileExamples -benchtime 10x -count 11
 ```
 
-In source builds, `--shrink` can shorten exact `f64` constants and encode repeated SIMD bits outside loops with a scalar and a splat. The SIMD change reduced 11 of 25 modules compared with `37d8413`. The other 14 were byte-identical. Total size went from 157,965 to 156,835 bytes (77,385 to 77,370 with gzip level 9), including 10,351 to 10,186 bytes for 3D ray casting. Across 25 affected workloads, the median time ratio was 1.000× (before ÷ after, range 0.990–1.015×, 50 warm-up steps, 200 timed steps, five trials). Default builds were byte-identical.
-
-#### Integer comparisons at `3b24ea7`
-
-The compiler can branch directly on an unsigned 32-bit value for `x > 0`. When a comparison produces a value, the result remains 0 or 1. Compared with `51401bb`, the default build reduced 15 of 25 modules and left 10 byte-identical. Total size went from 170,219 to 169,978 bytes (78,361 to 78,280 with gzip level 9). With `--shrink`, the total went from 160,386 to 160,173 bytes. The median time ratio was 1.000× across 31 affected workloads in each mode.
-
-#### Array index reuse at `6fc5aed`
-
-When several arrays use the same index, the compiler can calculate its byte offset once. With `--shrink` on both builds, 13 of 25 modules became smaller than at `da05bc4`. The other 12 were byte-identical.
-
-| Total across 25 examples | Before | After |
-| --- | ---: | ---: |
-| Wasm bytes | 163,631 | 162,040 |
-| gzip level 9, bytes | 77,677 | 78,023 |
-
-The median time ratio across the 28 affected workloads was 1.000×. Windows x64, Node.js 26.12.1, seed 1, 16 warm-up and 45 measured steps per trial, three trials.
+Source builds support `--shrink`. The `v0.1.0-rc.2` download does not include it. This mode limits inlining, reuses scaled array indices and can encode repeated SIMD constants outside loops with a scalar and a splat.
 
 ### 2D light · BVH traversal
 
@@ -173,56 +158,32 @@ The [2D ray caster](examples/engine/raycast/hierarchy2.bokki) chooses the near a
 
 ### 3D ray casting · BVH construction and updates
 
-The builder saves each triangle’s bin during the first pass and reuses it when splitting a node. It borrows space from the packed triangle buffer until traversal starts. On moving frames, subtrees containing only fixed triangles keep their bounds.
+The builder reuses triangle bins during partitioning. Moving frames skip refitting static subtrees. Shading reuses triangle edges stored for traversal.
 
-Trace time changed little. The default module grew by 36 bytes, while `--shrink` saved 39 bytes.
-
-| `--shrink` | Before | After |
+| Metric · `0a51952` → `815b798` | Default | `--shrink` |
 | --- | ---: | ---: |
-| First BVH build · moving-256k | 32.264 ms | 31.358 ms |
-| BVH update · moving-256k | 2.185 ms | 1.400 ms |
-| Trace · moving-4k | 2.510 ms | 2.510 ms |
-| Trace · moving (16k) | 3.220 ms | 3.230 ms |
-| Trace · moving-64k | 3.865 ms | 3.875 ms |
-| Full step · moving-256k | 8.068 ms | 7.220 ms |
-| Wasm bytes | 10,691 | 10,652 |
+| First BVH build · moving-256k | 35.877 → 31.143 ms | 36.265 → 32.359 ms |
+| BVH update · moving-256k | 2.250 → 1.385 ms | 2.250 → 1.415 ms |
+| Trace · moving-4k | 2.660 → 2.480 ms | 2.650 → 2.510 ms |
+| Trace · moving (16k) | 3.400 → 3.150 ms | 3.390 → 3.210 ms |
+| Trace · moving-64k | 4.070 → 3.790 ms | 4.080 → 3.850 ms |
+| Full step · moving-256k | 8.218 → 6.797 ms | 8.407 → 6.931 ms |
+| Wasm bytes | 11,249 → 10,564 | 11,198 → 10,186 |
 
-Compared with `9dd5bac` on Windows x64, Node.js 26.12.1, `--shrink`, 32,400 pixels. First build is the median of 11 fresh instances. Frame times use five trials. Hit IDs and colors matched for all 20,217,600 pixels checked. [All six presets and reproduction steps](docs/raycast-refit.md)
+Each compiler built the scene from its own revision. We used Windows x64, Node.js 26.12.1 and 32,400 pixels. The first build uses 11 fresh instances at 256k. At 4k, first-build times varied widely across 101 instances. Frame times are medians of five trials. Hit IDs and colors matched across 20,217,600 frame pixels per build mode. [Six presets, spread and reproduction steps](docs/raycast-refit.md)
 
-The renderer now reuses triangle edges from the BVH and needs half the scratch space per row. In a separate `--shrink` comparison with `f0c5b0e`, trace time went from 5.795 to 5.420 ms on `moving-256k` and from 2.510 to 2.490 ms on `moving-4k`. The module shrank from 10,635 to 10,351 bytes. The initial 4k build varied considerably (median 0.387 → 0.424 ms across 101 instances).
+### Wasm optimization results · `0a51952` → `815b798`
 
-### Wasm optimization results · `f47c3e7` → `a4c9528`
-
-`--shrink` limits estimated growth from inlining. Level 2 can also vectorize compound assignments such as `d[i] *= a`. With `--safe`, it checks the range first and falls back to checking each element in the original order when needed.
-
-We built the compiler and examples from `f47c3e7` and from `a4c9528`, using matching flags for each pair. Source builds support `--shrink`. The `v0.1.0-rc.2` downloads do not include it.
+Sizes sum 25 modules. Time ratios divide the previous time by the current time for each of 43 workloads, then take the median. These measurements include both compiler and example changes.
 
 | Build | Previous bytes | Current bytes | Time ratio |
 | --- | ---: | ---: | ---: |
-| Default | 172,142 | 171,728 | 1.000× |
-| `--shrink` | 164,059 | 163,581 | 1.022× |
-| `--optimize 2` | 172,954 | 172,528 | 1.013× |
-| `--safe --optimize 2` | 315,570 | 311,842 | 1.005× |
+| Default | 172,188 | 168,812 | 1.004× |
+| `--shrink` | 164,041 | 156,835 | 1.007× |
+| `--optimize 2` | 172,988 | 169,617 | 1.007× |
+| `--safe --optimize 2` | 312,517 | 306,139 | 1.004× |
 
-Sizes sum 25 modules. The time ratio is the median of **previous time ÷ current time** across 43 workloads. Values above 1 favor the current build. The default binaries for 18 examples stayed byte-identical.
-
-The 2D crowd shares calculations between the two jitter axes. The 3D ray caster reuses the reciprocal light direction across each row of shadow rays. The following timings cover one step per example.
-
-| Example and settings | Previous ms | Current ms | Time ratio |
-| --- | ---: | ---: | ---: |
-| 2D crowd · flocking · Default | 0.54620 | 0.54770 | 0.997× |
-| 2D crowd · flocking · `--shrink` | 0.61930 | 0.57350 | 1.080× |
-| 3D ray casting · still-256k · Default | 9.27720 | 9.15070 | 1.014× |
-| 3D ray casting · still-256k · `--optimize 2` | 10.64050 | 10.53925 | 1.010× |
-| Reaction diffusion · Default | 0.24735 | 0.16515 | 1.498× |
-| 3D template · Default | 0.02890 | 0.02605 | 1.109× |
-| FFT · `--safe --optimize 2` | 0.04100 | 0.03220 | 1.273× |
-| Image filters · scalar · `--optimize 2` | 17.80000 | 14.68950 | 1.212× |
-| Image filters · simd · Default | 3.51005 | 2.88755 | 1.216× |
-
-The default 2D crowd `crossing-2` ratio was 0.919×. With `--shrink`, 3D ray casting `moving-256k` measured 0.924×. Even identical binaries showed timing differences. Results can vary with the environment and run order.
-
-[Full results and reproduction steps](docs/loop-benchmarks.md)
+In the default build, the ratios ranged from 0.992× for `crossing-2` in 2D crowds to 1.446× for SIMD image filtering. Small differences can reflect timing variation. We checked exported state at two input sizes per workload. [Full measurements and reproduction steps](docs/loop-benchmarks.md)
 
 ### Default build timings
 

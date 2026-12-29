@@ -16,10 +16,10 @@
           "vectorized": 0
         },
         "after": {
-          "bytes": 9124,
-          "gzip": 4201,
+          "bytes": 8766,
+          "gzip": 4151,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "shrinkBefore": {
           "bytes": 9114,
@@ -27,10 +27,10 @@
           "vectorized": 0
         },
         "shrink": {
-          "bytes": 9114,
-          "gzip": 4190,
+          "bytes": 8459,
+          "gzip": 4178,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "loopsBefore": {
           "bytes": 9166,
@@ -38,10 +38,10 @@
           "vectorized": 0
         },
         "loops": {
-          "bytes": 9166,
-          "gzip": 4236,
+          "bytes": 8820,
+          "gzip": 4198,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "safeBefore": {
           "bytes": 14027,
@@ -49,10 +49,10 @@
           "vectorized": 0
         },
         "safe": {
-          "bytes": 14027,
-          "gzip": 4748,
+          "bytes": 13175,
+          "gzip": 4705,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         }
       }
     },
@@ -65,10 +65,10 @@
           "vectorized": 0
         },
         "after": {
-          "bytes": 1091,
-          "gzip": 571,
+          "bytes": 1081,
+          "gzip": 566,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "shrinkBefore": {
           "bytes": 1089,
@@ -76,10 +76,10 @@
           "vectorized": 0
         },
         "shrink": {
-          "bytes": 1089,
-          "gzip": 576,
+          "bytes": 1079,
+          "gzip": 571,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "loopsBefore": {
           "bytes": 1095,
@@ -87,10 +87,10 @@
           "vectorized": 0
         },
         "loops": {
-          "bytes": 1095,
-          "gzip": 581,
+          "bytes": 1085,
+          "gzip": 577,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "safeBefore": {
           "bytes": 2003,
@@ -98,10 +98,10 @@
           "vectorized": 0
         },
         "safe": {
-          "bytes": 2003,
-          "gzip": 634,
+          "bytes": 1993,
+          "gzip": 630,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         }
       }
     },
@@ -109,46 +109,46 @@
       "name": "example-crowd-2d",
       "sizes": {
         "before": {
-          "bytes": 17405,
-          "gzip": 7262,
+          "bytes": 17389,
+          "gzip": 7255,
           "vectorized": 0
         },
         "after": {
-          "bytes": 17389,
-          "gzip": 7255,
+          "bytes": 17358,
+          "gzip": 7249,
           "vectorized": 0,
           "unchanged": false
         },
         "shrinkBefore": {
-          "bytes": 14426,
-          "gzip": 6887,
+          "bytes": 14399,
+          "gzip": 6871,
           "vectorized": 0
         },
         "shrink": {
-          "bytes": 14399,
-          "gzip": 6871,
+          "bytes": 14073,
+          "gzip": 6934,
           "vectorized": 0,
           "unchanged": false
         },
         "loopsBefore": {
-          "bytes": 17533,
-          "gzip": 7343,
+          "bytes": 17517,
+          "gzip": 7335,
           "vectorized": 1
         },
         "loops": {
-          "bytes": 17517,
-          "gzip": 7335,
+          "bytes": 17486,
+          "gzip": 7330,
           "vectorized": 1,
           "unchanged": false
         },
         "safeBefore": {
-          "bytes": 29121,
-          "gzip": 8327,
+          "bytes": 29105,
+          "gzip": 8323,
           "vectorized": 1
         },
         "safe": {
-          "bytes": 29105,
-          "gzip": 8323,
+          "bytes": 29074,
+          "gzip": 8316,
           "vectorized": 1,
           "unchanged": false
         }
@@ -158,46 +158,46 @@
       "name": "example-crowd-3d",
       "sizes": {
         "before": {
-          "bytes": 25211,
-          "gzip": 10359,
+          "bytes": 25261,
+          "gzip": 10367,
           "vectorized": 0
         },
         "after": {
-          "bytes": 25261,
-          "gzip": 10367,
+          "bytes": 25227,
+          "gzip": 10359,
           "vectorized": 0,
           "unchanged": false
         },
         "shrinkBefore": {
-          "bytes": 22650,
-          "gzip": 10098,
+          "bytes": 22647,
+          "gzip": 10080,
           "vectorized": 0
         },
         "shrink": {
-          "bytes": 22647,
-          "gzip": 10080,
+          "bytes": 21973,
+          "gzip": 10146,
           "vectorized": 0,
           "unchanged": false
         },
         "loopsBefore": {
-          "bytes": 25335,
-          "gzip": 10445,
+          "bytes": 25385,
+          "gzip": 10453,
           "vectorized": 1
         },
         "loops": {
-          "bytes": 25385,
-          "gzip": 10453,
+          "bytes": 25351,
+          "gzip": 10446,
           "vectorized": 1,
           "unchanged": false
         },
         "safeBefore": {
-          "bytes": 39235,
-          "gzip": 11861,
+          "bytes": 39285,
+          "gzip": 11866,
           "vectorized": 1
         },
         "safe": {
-          "bytes": 39285,
-          "gzip": 11866,
+          "bytes": 39265,
+          "gzip": 11859,
           "vectorized": 1,
           "unchanged": false
         }
@@ -207,48 +207,48 @@
       "name": "example-fft",
       "sizes": {
         "before": {
-          "bytes": 811,
-          "gzip": 481,
+          "bytes": 766,
+          "gzip": 494,
           "vectorized": 0
         },
         "after": {
           "bytes": 766,
           "gzip": 494,
           "vectorized": 0,
-          "unchanged": false
+          "unchanged": true
         },
         "shrinkBefore": {
-          "bytes": 809,
-          "gzip": 485,
+          "bytes": 764,
+          "gzip": 497,
           "vectorized": 0
         },
         "shrink": {
-          "bytes": 764,
-          "gzip": 497,
+          "bytes": 758,
+          "gzip": 496,
           "vectorized": 0,
           "unchanged": false
         },
         "loopsBefore": {
-          "bytes": 811,
-          "gzip": 481,
+          "bytes": 766,
+          "gzip": 494,
           "vectorized": 0
         },
         "loops": {
           "bytes": 766,
           "gzip": 494,
           "vectorized": 0,
-          "unchanged": false
+          "unchanged": true
         },
         "safeBefore": {
-          "bytes": 1306,
-          "gzip": 525,
+          "bytes": 1145,
+          "gzip": 543,
           "vectorized": 0
         },
         "safe": {
           "bytes": 1145,
           "gzip": 543,
           "vectorized": 0,
-          "unchanged": false
+          "unchanged": true
         }
       }
     },
@@ -261,10 +261,10 @@
           "vectorized": 0
         },
         "after": {
-          "bytes": 6679,
-          "gzip": 3294,
+          "bytes": 6568,
+          "gzip": 3242,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "shrinkBefore": {
           "bytes": 6633,
@@ -272,10 +272,10 @@
           "vectorized": 0
         },
         "shrink": {
-          "bytes": 6633,
-          "gzip": 3272,
+          "bytes": 6317,
+          "gzip": 3222,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "loopsBefore": {
           "bytes": 6679,
@@ -283,10 +283,10 @@
           "vectorized": 0
         },
         "loops": {
-          "bytes": 6679,
-          "gzip": 3294,
-          "vectorized": 0,
-          "unchanged": true
+          "bytes": 6633,
+          "gzip": 3278,
+          "vectorized": 1,
+          "unchanged": false
         },
         "safeBefore": {
           "bytes": 10528,
@@ -294,10 +294,10 @@
           "vectorized": 0
         },
         "safe": {
-          "bytes": 10528,
-          "gzip": 3800,
-          "vectorized": 0,
-          "unchanged": true
+          "bytes": 10571,
+          "gzip": 3823,
+          "vectorized": 1,
+          "unchanged": false
         }
       }
     },
@@ -321,10 +321,10 @@
           "vectorized": 0
         },
         "shrink": {
-          "bytes": 1159,
-          "gzip": 749,
+          "bytes": 1132,
+          "gzip": 753,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "loopsBefore": {
           "bytes": 1161,
@@ -354,46 +354,46 @@
       "name": "example-image",
       "sizes": {
         "before": {
-          "bytes": 1539,
-          "gzip": 771,
+          "bytes": 1506,
+          "gzip": 795,
           "vectorized": 0
         },
         "after": {
-          "bytes": 1506,
-          "gzip": 795,
+          "bytes": 1369,
+          "gzip": 826,
           "vectorized": 0,
           "unchanged": false
         },
         "shrinkBefore": {
-          "bytes": 1537,
-          "gzip": 776,
+          "bytes": 1504,
+          "gzip": 797,
           "vectorized": 0
         },
         "shrink": {
-          "bytes": 1504,
-          "gzip": 797,
+          "bytes": 1357,
+          "gzip": 831,
           "vectorized": 0,
           "unchanged": false
         },
         "loopsBefore": {
-          "bytes": 1547,
-          "gzip": 779,
+          "bytes": 1506,
+          "gzip": 795,
           "vectorized": 0
         },
         "loops": {
-          "bytes": 1506,
-          "gzip": 795,
+          "bytes": 1369,
+          "gzip": 826,
           "vectorized": 0,
           "unchanged": false
         },
         "safeBefore": {
-          "bytes": 2347,
-          "gzip": 874,
+          "bytes": 2014,
+          "gzip": 851,
           "vectorized": 0
         },
         "safe": {
-          "bytes": 2014,
-          "gzip": 851,
+          "bytes": 2009,
+          "gzip": 891,
           "vectorized": 0,
           "unchanged": false
         }
@@ -408,10 +408,10 @@
           "vectorized": 0
         },
         "after": {
-          "bytes": 1385,
-          "gzip": 704,
+          "bytes": 1382,
+          "gzip": 702,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "shrinkBefore": {
           "bytes": 1383,
@@ -419,10 +419,10 @@
           "vectorized": 0
         },
         "shrink": {
-          "bytes": 1383,
-          "gzip": 708,
+          "bytes": 1356,
+          "gzip": 697,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "loopsBefore": {
           "bytes": 1393,
@@ -430,10 +430,10 @@
           "vectorized": 0
         },
         "loops": {
-          "bytes": 1393,
-          "gzip": 715,
+          "bytes": 1390,
+          "gzip": 713,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "safeBefore": {
           "bytes": 2550,
@@ -441,10 +441,10 @@
           "vectorized": 0
         },
         "safe": {
-          "bytes": 2550,
-          "gzip": 802,
+          "bytes": 2547,
+          "gzip": 800,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         }
       }
     },
@@ -457,10 +457,10 @@
           "vectorized": 0
         },
         "after": {
-          "bytes": 17958,
-          "gzip": 7688,
+          "bytes": 18035,
+          "gzip": 7752,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "shrinkBefore": {
           "bytes": 17568,
@@ -468,10 +468,10 @@
           "vectorized": 0
         },
         "shrink": {
-          "bytes": 17568,
-          "gzip": 7582,
+          "bytes": 17479,
+          "gzip": 7664,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "loopsBefore": {
           "bytes": 17998,
@@ -479,10 +479,10 @@
           "vectorized": 0
         },
         "loops": {
-          "bytes": 17998,
-          "gzip": 7731,
+          "bytes": 18075,
+          "gzip": 7795,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "safeBefore": {
           "bytes": 36461,
@@ -490,10 +490,10 @@
           "vectorized": 0
         },
         "safe": {
-          "bytes": 36461,
-          "gzip": 9736,
+          "bytes": 36906,
+          "gzip": 9810,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         }
       }
     },
@@ -506,10 +506,10 @@
           "vectorized": 0
         },
         "after": {
-          "bytes": 9114,
-          "gzip": 4529,
+          "bytes": 9248,
+          "gzip": 4600,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "shrinkBefore": {
           "bytes": 8820,
@@ -517,10 +517,10 @@
           "vectorized": 0
         },
         "shrink": {
-          "bytes": 8820,
-          "gzip": 4431,
+          "bytes": 8794,
+          "gzip": 4512,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "loopsBefore": {
           "bytes": 9142,
@@ -528,10 +528,10 @@
           "vectorized": 0
         },
         "loops": {
-          "bytes": 9142,
-          "gzip": 4564,
+          "bytes": 9276,
+          "gzip": 4635,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "safeBefore": {
           "bytes": 18883,
@@ -539,10 +539,10 @@
           "vectorized": 0
         },
         "safe": {
-          "bytes": 18883,
-          "gzip": 5620,
+          "bytes": 19386,
+          "gzip": 5707,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         }
       }
     },
@@ -566,10 +566,10 @@
           "vectorized": 0
         },
         "shrink": {
-          "bytes": 3100,
-          "gzip": 1649,
+          "bytes": 2948,
+          "gzip": 1643,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "loopsBefore": {
           "bytes": 3294,
@@ -604,10 +604,10 @@
           "vectorized": 0
         },
         "after": {
-          "bytes": 15271,
-          "gzip": 7225,
+          "bytes": 14705,
+          "gzip": 7004,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "shrinkBefore": {
           "bytes": 15073,
@@ -615,10 +615,10 @@
           "vectorized": 0
         },
         "shrink": {
-          "bytes": 15073,
-          "gzip": 7221,
+          "bytes": 14364,
+          "gzip": 7017,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "loopsBefore": {
           "bytes": 15295,
@@ -626,10 +626,10 @@
           "vectorized": 0
         },
         "loops": {
-          "bytes": 15295,
-          "gzip": 7259,
+          "bytes": 14729,
+          "gzip": 7024,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "safeBefore": {
           "bytes": 31351,
@@ -637,10 +637,10 @@
           "vectorized": 0
         },
         "safe": {
-          "bytes": 31351,
-          "gzip": 8609,
+          "bytes": 30413,
+          "gzip": 8311,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         }
       }
     },
@@ -653,10 +653,10 @@
           "vectorized": 0
         },
         "after": {
-          "bytes": 21004,
-          "gzip": 8785,
+          "bytes": 19664,
+          "gzip": 8501,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "shrinkBefore": {
           "bytes": 20868,
@@ -664,10 +664,10 @@
           "vectorized": 0
         },
         "shrink": {
-          "bytes": 20868,
-          "gzip": 8769,
+          "bytes": 19076,
+          "gzip": 8511,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "loopsBefore": {
           "bytes": 21108,
@@ -675,10 +675,10 @@
           "vectorized": 0
         },
         "loops": {
-          "bytes": 21108,
-          "gzip": 8888,
+          "bytes": 19712,
+          "gzip": 8568,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "safeBefore": {
           "bytes": 51480,
@@ -686,10 +686,10 @@
           "vectorized": 0
         },
         "safe": {
-          "bytes": 51480,
-          "gzip": 10709,
+          "bytes": 48763,
+          "gzip": 10324,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         }
       }
     },
@@ -702,10 +702,10 @@
           "vectorized": 0
         },
         "after": {
-          "bytes": 2770,
-          "gzip": 1315,
+          "bytes": 2522,
+          "gzip": 1395,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "shrinkBefore": {
           "bytes": 2768,
@@ -713,10 +713,10 @@
           "vectorized": 0
         },
         "shrink": {
-          "bytes": 2768,
-          "gzip": 1320,
+          "bytes": 2249,
+          "gzip": 1376,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "loopsBefore": {
           "bytes": 2782,
@@ -724,10 +724,10 @@
           "vectorized": 0
         },
         "loops": {
-          "bytes": 2782,
-          "gzip": 1329,
+          "bytes": 2526,
+          "gzip": 1400,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "safeBefore": {
           "bytes": 5983,
@@ -735,10 +735,10 @@
           "vectorized": 0
         },
         "safe": {
-          "bytes": 5983,
-          "gzip": 1449,
+          "bytes": 4548,
+          "gzip": 1488,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         }
       }
     },
@@ -751,10 +751,10 @@
           "vectorized": 0
         },
         "after": {
-          "bytes": 9515,
-          "gzip": 4556,
+          "bytes": 9463,
+          "gzip": 4524,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "shrinkBefore": {
           "bytes": 9186,
@@ -762,10 +762,10 @@
           "vectorized": 0
         },
         "shrink": {
-          "bytes": 9186,
-          "gzip": 4454,
+          "bytes": 8947,
+          "gzip": 4442,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "loopsBefore": {
           "bytes": 9555,
@@ -773,10 +773,10 @@
           "vectorized": 0
         },
         "loops": {
-          "bytes": 9555,
-          "gzip": 4597,
+          "bytes": 9503,
+          "gzip": 4563,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "safeBefore": {
           "bytes": 16531,
@@ -784,10 +784,10 @@
           "vectorized": 0
         },
         "safe": {
-          "bytes": 16531,
-          "gzip": 5303,
+          "bytes": 16334,
+          "gzip": 5282,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         }
       }
     },
@@ -795,45 +795,45 @@
       "name": "example-raycasting-3d",
       "sizes": {
         "before": {
-          "bytes": 10854,
-          "gzip": 5341,
+          "bytes": 11249,
+          "gzip": 5639,
           "vectorized": 0
         },
         "after": {
-          "bytes": 10789,
-          "gzip": 5441,
+          "bytes": 10564,
+          "gzip": 5421,
           "vectorized": 0,
           "unchanged": false
         },
         "shrinkBefore": {
-          "bytes": 10803,
-          "gzip": 5354,
+          "bytes": 11198,
+          "gzip": 5666,
           "vectorized": 0
         },
         "shrink": {
-          "bytes": 10738,
-          "gzip": 5457,
+          "bytes": 10186,
+          "gzip": 5424,
           "vectorized": 0,
           "unchanged": false
         },
         "loopsBefore": {
-          "bytes": 10930,
-          "gzip": 5417,
+          "bytes": 11325,
+          "gzip": 5713,
           "vectorized": 0
         },
         "loops": {
-          "bytes": 10865,
-          "gzip": 5513,
+          "bytes": 10632,
+          "gzip": 5488,
           "vectorized": 0,
           "unchanged": false
         },
         "safeBefore": {
-          "bytes": 18698,
-          "gzip": 6122,
+          "bytes": 18727,
+          "gzip": 6465,
           "vectorized": 0
         },
         "safe": {
-          "bytes": 18052,
+          "bytes": 17578,
           "gzip": 6223,
           "vectorized": 0,
           "unchanged": false
@@ -860,10 +860,10 @@
           "vectorized": 0
         },
         "shrink": {
-          "bytes": 3100,
-          "gzip": 1649,
+          "bytes": 2948,
+          "gzip": 1643,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "loopsBefore": {
           "bytes": 3294,
@@ -893,46 +893,46 @@
       "name": "example-reaction",
       "sizes": {
         "before": {
-          "bytes": 804,
-          "gzip": 514,
+          "bytes": 753,
+          "gzip": 527,
           "vectorized": 0
         },
         "after": {
-          "bytes": 753,
-          "gzip": 527,
+          "bytes": 750,
+          "gzip": 525,
           "vectorized": 0,
           "unchanged": false
         },
         "shrinkBefore": {
-          "bytes": 802,
-          "gzip": 517,
+          "bytes": 751,
+          "gzip": 529,
           "vectorized": 0
         },
         "shrink": {
-          "bytes": 751,
-          "gzip": 529,
+          "bytes": 730,
+          "gzip": 521,
           "vectorized": 0,
           "unchanged": false
         },
         "loopsBefore": {
-          "bytes": 824,
-          "gzip": 531,
+          "bytes": 765,
+          "gzip": 537,
           "vectorized": 0
         },
         "loops": {
-          "bytes": 765,
-          "gzip": 537,
+          "bytes": 762,
+          "gzip": 533,
           "vectorized": 0,
           "unchanged": false
         },
         "safeBefore": {
-          "bytes": 1321,
-          "gzip": 569,
+          "bytes": 1041,
+          "gzip": 587,
           "vectorized": 0
         },
         "safe": {
-          "bytes": 1041,
-          "gzip": 587,
+          "bytes": 1038,
+          "gzip": 585,
           "vectorized": 0,
           "unchanged": false
         }
@@ -947,10 +947,10 @@
           "vectorized": 0
         },
         "after": {
-          "bytes": 1948,
-          "gzip": 924,
+          "bytes": 1945,
+          "gzip": 921,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "shrinkBefore": {
           "bytes": 1946,
@@ -958,10 +958,10 @@
           "vectorized": 0
         },
         "shrink": {
-          "bytes": 1946,
-          "gzip": 929,
+          "bytes": 1837,
+          "gzip": 926,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "loopsBefore": {
           "bytes": 2024,
@@ -969,10 +969,10 @@
           "vectorized": 0
         },
         "loops": {
-          "bytes": 2024,
-          "gzip": 993,
+          "bytes": 2021,
+          "gzip": 989,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "safeBefore": {
           "bytes": 3924,
@@ -980,10 +980,10 @@
           "vectorized": 0
         },
         "safe": {
-          "bytes": 3924,
-          "gzip": 1071,
+          "bytes": 3921,
+          "gzip": 1068,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         }
       }
     },
@@ -1056,10 +1056,10 @@
           "vectorized": 0
         },
         "shrink": {
-          "bytes": 1408,
-          "gzip": 772,
+          "bytes": 1365,
+          "gzip": 777,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "loopsBefore": {
           "bytes": 1414,
@@ -1089,48 +1089,48 @@
       "name": "example-template-3d",
       "sizes": {
         "before": {
-          "bytes": 2433,
-          "gzip": 1261,
+          "bytes": 2179,
+          "gzip": 1219,
           "vectorized": 0
         },
         "after": {
           "bytes": 2179,
           "gzip": 1219,
           "vectorized": 0,
-          "unchanged": false
+          "unchanged": true
         },
         "shrinkBefore": {
-          "bytes": 2206,
-          "gzip": 1254,
+          "bytes": 1952,
+          "gzip": 1207,
           "vectorized": 0
         },
         "shrink": {
           "bytes": 1952,
           "gzip": 1207,
           "vectorized": 0,
-          "unchanged": false
+          "unchanged": true
         },
         "loopsBefore": {
-          "bytes": 2437,
-          "gzip": 1263,
+          "bytes": 2187,
+          "gzip": 1225,
           "vectorized": 0
         },
         "loops": {
           "bytes": 2187,
           "gzip": 1225,
           "vectorized": 0,
-          "unchanged": false
+          "unchanged": true
         },
         "safeBefore": {
-          "bytes": 5317,
-          "gzip": 1440,
+          "bytes": 2975,
+          "gzip": 1314,
           "vectorized": 0
         },
         "safe": {
           "bytes": 2975,
           "gzip": 1314,
           "vectorized": 0,
-          "unchanged": false
+          "unchanged": true
         }
       }
     },
@@ -1143,10 +1143,10 @@
           "vectorized": 0
         },
         "after": {
-          "bytes": 5933,
-          "gzip": 2777,
+          "bytes": 5927,
+          "gzip": 2780,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "shrinkBefore": {
           "bytes": 5477,
@@ -1154,10 +1154,10 @@
           "vectorized": 0
         },
         "shrink": {
-          "bytes": 5477,
-          "gzip": 2741,
+          "bytes": 5406,
+          "gzip": 2739,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "loopsBefore": {
           "bytes": 5999,
@@ -1165,10 +1165,10 @@
           "vectorized": 1
         },
         "loops": {
-          "bytes": 5999,
-          "gzip": 2810,
+          "bytes": 5993,
+          "gzip": 2814,
           "vectorized": 1,
-          "unchanged": true
+          "unchanged": false
         },
         "safeBefore": {
           "bytes": 7346,
@@ -1176,10 +1176,10 @@
           "vectorized": 1
         },
         "safe": {
-          "bytes": 7346,
-          "gzip": 3010,
+          "bytes": 7340,
+          "gzip": 3014,
           "vectorized": 1,
-          "unchanged": true
+          "unchanged": false
         }
       }
     },
@@ -1203,10 +1203,10 @@
           "vectorized": 0
         },
         "shrink": {
-          "bytes": 1187,
-          "gzip": 625,
+          "bytes": 1103,
+          "gzip": 617,
           "vectorized": 0,
-          "unchanged": true
+          "unchanged": false
         },
         "loopsBefore": {
           "bytes": 1189,
@@ -1240,44 +1240,44 @@
       "count": 4096,
       "samples": {
         "before": [
-          0.43139999999999645,
-          0.6133000000000948,
-          0.49660000000005766
+          0.25540000000000873,
+          0.25524999999998954,
+          0.2534500000000435
         ],
         "after": [
-          0.4305500000000393,
-          0.6269499999999653,
-          0.5308999999999742
+          0.23829999999998108,
+          0.24149999999997362,
+          0.23689999999999145
         ],
         "shrinkBefore": [
-          0.4412999999999556,
-          0.6154000000000224,
-          0.6022500000000264
+          0.2582999999999913,
+          0.25579999999996517,
+          0.25490000000002055
         ],
         "shrink": [
-          0.4646999999999366,
-          0.6335999999998876,
-          0.6100000000000136
+          0.23995000000002165,
+          0.23919999999998254,
+          0.23699999999996635
         ],
         "loopsBefore": [
-          0.48479999999995016,
-          0.637299999999982,
-          0.600550000000112
+          0.25549999999998363,
+          0.254950000000008,
+          0.2533999999999992
         ],
         "loops": [
-          0.43155000000001564,
-          0.6336000000000013,
-          0.43630000000007385
+          0.23894999999998845,
+          0.23904999999996335,
+          0.23680000000001655
         ],
         "safeBefore": [
-          0.47950000000003,
-          0.7014499999999089,
-          0.4524499999999989
+          0.2741500000000201,
+          0.27464999999995143,
+          0.27445000000000164
         ],
         "safe": [
-          0.4615999999999758,
-          0.6925499999999829,
-          0.4498999999999569
+          0.2568499999999858,
+          0.2562000000000353,
+          0.2545000000000073
         ]
       }
     },
@@ -1287,44 +1287,44 @@
       "count": 16384,
       "samples": {
         "before": [
-          0.018149999999877764,
-          0.019800000000032014,
-          0.027350000000069485
+          0.011300000000005639,
+          0.011300000000005639,
+          0.011299999999891952
         ],
         "after": [
-          0.017399999999952342,
-          0.025150000000166983,
-          0.028349999999818465
+          0.01105000000001155,
+          0.010999999999967258,
+          0.010999999999967258
         ],
         "shrinkBefore": [
-          0.017399999999952342,
-          0.025949999999966167,
-          0.02779999999984284
+          0.011300000000005639,
+          0.011300000000005639,
+          0.011300000000005639
         ],
         "shrink": [
-          0.017800000000079308,
-          0.026350000000093132,
-          0.02450000000021646
+          0.011099999999942156,
+          0.010999999999967258,
+          0.010999999999967258
         ],
         "loopsBefore": [
-          0.01890000000003056,
-          0.02605000000016844,
-          0.027450000000044383
+          0.011200000000030741,
+          0.011200000000030741,
+          0.011200000000030741
         ],
         "loops": [
-          0.018600000000105865,
-          0.024499999999989086,
-          0.02260000000023865
+          0.010999999999967258,
+          0.01089999999999236,
+          0.01089999999999236
         ],
         "safeBefore": [
-          0.02980000000002292,
-          0.031449999999949796,
-          0.029150000000072396
+          0.01310000000000855,
+          0.013000000000033651,
+          0.013000000000033651
         ],
         "safe": [
-          0.027700000000095315,
-          0.022249999999758074,
-          0.03305000000000291
+          0.012799999999970169,
+          0.012750000000039563,
+          0.012799999999970169
         ]
       }
     },
@@ -1334,44 +1334,44 @@
       "count": 16384,
       "samples": {
         "before": [
-          0.07724999999982174,
-          0.07005000000003747,
-          0.05980000000022301
+          0.03300000000012915,
+          0.03314999999997781,
+          0.03290000000015425
         ],
         "after": [
-          0.08075000000008004,
-          0.07549999999991996,
-          0.06854999999995925
+          0.03260000000000218,
+          0.03269999999997708,
+          0.03260000000000218
         ],
         "shrinkBefore": [
-          0.07174999999983811,
-          0.07079999999996289,
-          0.07095000000003893
+          0.03300000000012915,
+          0.03309999999987667,
+          0.03300000000012915
         ],
         "shrink": [
-          0.05559999999991305,
-          0.07105000000001382,
-          0.06539999999995416
+          0.03269999999997708,
+          0.03279999999995198,
+          0.03260000000000218
         ],
         "loopsBefore": [
-          0.055200000000240834,
-          0.06950000000006185,
-          0.06475000000000364
+          0.032999999999901775,
+          0.033100000000104046,
+          0.03279999999995198
         ],
         "loops": [
-          0.06065000000012333,
-          0.07025000000021464,
-          0.06570000000010623
+          0.03269999999997708,
+          0.03275000000007822,
+          0.03260000000000218
         ],
         "safeBefore": [
-          0.07849999999984902,
-          0.08409999999980755,
-          0.08909999999991669
+          0.03850000000011278,
+          0.038600000000087675,
+          0.03840000000013788
         ],
         "safe": [
-          0.09575000000018008,
-          0.08214999999995598,
-          0.0775499999999738
+          0.03809999999998581,
+          0.03819999999996071,
+          0.038000000000010914
         ]
       }
     },
@@ -1381,44 +1381,44 @@
       "count": 5000,
       "samples": {
         "before": [
-          2.3147500000000036,
-          2.5126499999996668,
-          2.4319500000001426
+          1.1794999999999618,
+          1.176200000000108,
+          1.1749500000000808
         ],
         "after": [
-          2.2095500000000357,
-          2.4603000000001884,
-          2.438850000000457
+          1.181600000000003,
+          1.182549999999992,
+          1.1806000000001404
         ],
         "shrinkBefore": [
-          2.3992000000000644,
-          2.5646999999999025,
-          2.497099999999591
+          1.1769500000000335,
+          1.176300000000083,
+          1.1725000000001273
         ],
         "shrink": [
-          2.263900000000149,
-          2.4476999999997133,
-          2.444050000000061
+          1.1825000000003456,
+          1.182549999999992,
+          1.1818499999999403
         ],
         "loopsBefore": [
-          2.4794999999999163,
-          2.512600000000475,
-          2.568399999999201
+          1.2029500000001008,
+          1.2019500000001244,
+          1.2031000000001768
         ],
         "loops": [
-          2.3613499999996748,
-          2.5347500000002583,
-          2.5541999999995824
+          1.2095000000000482,
+          1.2034499999999753,
+          1.2045000000002801
         ],
         "safeBefore": [
-          2.5097000000002936,
-          3.016399999999976,
-          2.9642499999999927
+          1.350849999999923,
+          1.3502000000000862,
+          1.3496000000000095
         ],
         "safe": [
-          2.6454499999999825,
-          2.9118499999999585,
-          2.974300000000767
+          1.3538999999998396,
+          1.3519999999996344,
+          1.3498999999997068
         ]
       }
     },
@@ -1428,44 +1428,44 @@
       "count": 5000,
       "samples": {
         "before": [
-          2.649199999999837,
-          2.633950000000368,
-          3.040899999999965
+          1.2835000000000036,
+          1.2817000000004555,
+          1.2819500000005064
         ],
         "after": [
-          2.713900000000649,
-          2.8834500000002663,
-          3.0593000000008033
+          1.2916499999996631,
+          1.2938999999996668,
+          1.288050000000112
         ],
         "shrinkBefore": [
-          2.74330000000009,
-          2.9096999999992477,
-          3.7916500000010274
+          1.281500000000051,
+          1.284349999999904,
+          1.2824000000009619
         ],
         "shrink": [
-          2.669300000000476,
-          2.7953999999999724,
-          2.910149999999703
+          1.2902000000003682,
+          1.2901999999999134,
+          1.286050000000614
         ],
         "loopsBefore": [
-          2.9247999999997774,
-          2.8895000000002256,
-          3.105100000000675
+          1.313499999999749,
+          1.3165500000000065,
+          1.313799999999901
         ],
         "loops": [
-          2.795199999999568,
-          2.7914000000009764,
-          3.1305499999998574
+          1.3141000000000531,
+          1.3272000000001754,
+          1.3212000000003172
         ],
         "safeBefore": [
-          3.200650000000678,
-          3.3599499999991167,
-          3.9941499999986263
+          1.4677999999998974,
+          1.4664000000002488,
+          1.4665500000000975
         ],
         "safe": [
-          3.1902500000005602,
-          3.4778000000005704,
-          3.6662000000014814
+          1.4678500000004533,
+          1.4712500000000546,
+          1.4588000000003376
         ]
       }
     },
@@ -1475,44 +1475,44 @@
       "count": 5000,
       "samples": {
         "before": [
-          2.761099999999715,
-          2.5015000000003056,
-          2.567800000000716
+          1.2103500000002896,
+          1.2101500000007945,
+          1.214350000000195
         ],
         "after": [
-          2.721849999999904,
-          2.5090500000005704,
-          2.511050000000978
+          1.2181000000000495,
+          1.2186000000001513,
+          1.2204499999998006
         ],
         "shrinkBefore": [
-          2.8880000000008295,
-          2.579249999998865,
-          2.6177500000012515
+          1.2210999999997512,
+          1.2236000000002605,
+          1.226449999999204
         ],
         "shrink": [
-          2.7388499999997293,
-          2.5314500000004045,
-          2.5178500000001804
+          1.2307500000006257,
+          1.2300500000001193,
+          1.2343500000006316
         ],
         "loopsBefore": [
-          2.736300000000483,
-          2.622300000000905,
-          2.742150000000038
+          1.2444000000004962,
+          1.2401500000005399,
+          1.2466000000003987
         ],
         "loops": [
-          2.785249999998996,
-          2.6372000000010303,
-          2.646050000001196
+          1.2523499999997512,
+          1.2492999999994936,
+          1.2538499999991473
         ],
         "safeBefore": [
-          3.3066500000004453,
-          3.0354499999975815,
-          3.17345000000023
+          1.3916999999992186,
+          1.3861500000002707,
+          1.3917499999997744
         ],
         "safe": [
-          3.331850000000486,
-          2.982750000001033,
-          3.027749999999287
+          1.38274999999976,
+          1.3907500000004802,
+          1.3875499999994645
         ]
       }
     },
@@ -1522,44 +1522,44 @@
       "count": 5000,
       "samples": {
         "before": [
-          1.6764000000002852,
-          1.9928499999987253,
-          1.8020999999989726
+          0.9467000000004191,
+          0.9533000000001266,
+          0.9573500000005879
         ],
         "after": [
-          1.7166499999984808,
-          1.9368500000000495,
-          1.9007999999994354
+          0.9541499999995722,
+          0.9548500000000786,
+          0.9551999999994223
         ],
         "shrinkBefore": [
-          1.7008500000010827,
-          2.0758999999998196,
-          1.9063500000011118
+          0.9511000000011336,
+          0.9466000000002168,
+          0.9531999999999243
         ],
         "shrink": [
-          1.643500000000131,
-          2.001800000000003,
-          1.8091500000009546
+          0.9555000000000291,
+          0.9577500000004875,
+          0.9612999999999374
         ],
         "loopsBefore": [
-          1.7942999999995664,
-          2.134700000000521,
-          1.8723000000009051
+          0.9686000000001513,
+          1.0015999999995984,
+          1.0008000000007087
         ],
         "loops": [
-          1.7993499999993219,
-          2.102100000000064,
-          1.810749999998734
+          0.9734500000004118,
+          0.9730499999996027,
+          0.9787499999993088
         ],
         "safeBefore": [
-          2.194950000000972,
-          2.5798500000000786,
-          2.06644999999844
+          1.1001500000002125,
+          1.1046999999998661,
+          1.1014000000004671
         ],
         "safe": [
-          2.1718500000006316,
-          2.4723999999987427,
-          2.1015000000006694
+          1.0960500000001048,
+          1.1059500000010303,
+          1.1040499999999156
         ]
       }
     },
@@ -1569,44 +1569,44 @@
       "count": 5000,
       "samples": {
         "before": [
-          0.5476999999991676,
-          0.5458999999973457,
-          0.546200000000681
+          0.3180499999998574,
+          0.31889999999930296,
+          0.31970000000001164
         ],
         "after": [
-          0.5516999999999825,
-          0.5476999999955297,
-          0.5425000000032014
+          0.3176000000003114,
+          0.3180499999998574,
+          0.31964999999945576
         ],
         "shrinkBefore": [
-          0.6261000000013155,
-          0.619299999994837,
-          0.6145499999984168
+          0.3396000000011554,
+          0.3397500000000946,
+          0.3400999999994383
         ],
         "shrink": [
-          0.577899999996589,
-          0.5728999999992084,
-          0.573500000002241
+          0.3392999999996391,
+          0.3392499999999927,
+          0.3407500000002983
         ],
         "loopsBefore": [
-          0.5489000000015949,
-          0.5430499999965832,
-          0.5403000000005704
+          0.31854999999904976,
+          0.3192000000008193,
+          0.32004999999935535
         ],
         "loops": [
-          0.5456000000012864,
-          0.5415500000017346,
-          0.5412000000033004
+          0.3191500000002634,
+          0.3179500000005646,
+          0.3194499999999607
         ],
         "safeBefore": [
-          0.57875000000422,
-          0.5792500000025029,
-          0.5762000000031549
+          0.3386499999996886,
+          0.3392499999999927,
+          0.33984999999938736
         ],
         "safe": [
-          0.5760000000045693,
-          0.5754999999990105,
-          0.5715999999993073
+          0.338900000000649,
+          0.3385499999994863,
+          0.3397000000004482
         ]
       }
     },
@@ -1616,44 +1616,44 @@
       "count": 4000,
       "samples": {
         "before": [
-          0.6955999999991036,
-          0.6892000000007101,
-          0.7002999999967869
+          0.40684999999939464,
+          0.40719999999964784,
+          0.4063000000023749
         ],
         "after": [
-          0.6927499999983411,
-          0.6875,
-          0.7098000000041793
+          0.4073000000007596,
+          0.40895000000091386,
+          0.40759999999863794
         ],
         "shrinkBefore": [
-          0.6884500000014668,
-          0.6895999999978812,
-          0.7289999999993597
+          0.4062000000003536,
+          0.4081500000011147,
+          0.40684999999939464
         ],
         "shrink": [
-          0.6917500000017753,
-          0.6893999999992957,
-          0.7663999999967928
+          0.4092499999997017,
+          0.4085500000001048,
+          0.40824999999858846
         ],
         "loopsBefore": [
-          0.6935000000012224,
-          0.6883500000003551,
-          0.6860999999989872
+          0.4080500000000029,
+          0.40940000000045984,
+          0.4080499999981839
         ],
         "loops": [
-          0.6929000000018277,
-          0.6859499999991385,
-          0.7139999999999418
+          0.40715000000000146,
+          0.4077000000015687,
+          0.40795000000071013
         ],
         "safeBefore": [
-          0.6942000000017288,
-          0.6896500000002561,
-          0.7441500000022643
+          0.4109499999995023,
+          0.4118500000004133,
+          0.4110000000000582
         ],
         "safe": [
-          0.6915499999959138,
-          0.6899499999999534,
-          0.7270000000025902
+          0.41014999999970314,
+          0.4116999999987456,
+          0.41165000000000873
         ]
       }
     },
@@ -1663,44 +1663,44 @@
       "count": 4000,
       "samples": {
         "before": [
-          2.7898999999997613,
-          3.1107999999985623,
-          3.0464500000016415
+          1.4909000000025117,
+          1.5167999999994208,
+          1.4954000000016094
         ],
         "after": [
-          2.9029999999984284,
-          3.078250000002299,
-          3.0099499999996624
+          1.5006499999999505,
+          1.5329499999988911,
+          1.5041999999975815
         ],
         "shrinkBefore": [
-          2.746500000001106,
-          3.0626000000047497,
-          3.0168500000036147
+          1.4968499999995402,
+          1.5103999999992084,
+          1.4967999999989843
         ],
         "shrink": [
-          2.6383500000010827,
-          2.942699999999604,
-          2.9526500000029046
+          1.5065500000000611,
+          1.537450000001627,
+          1.5119500000000698
         ],
         "loopsBefore": [
-          2.771950000002107,
-          2.9954999999972642,
-          3.0817499999975553
+          1.4917499999992287,
+          1.5077500000006694,
+          1.4936999999990803
         ],
         "loops": [
-          2.661050000002433,
-          3.153249999995751,
-          3.051899999998568
+          1.501749999999447,
+          1.5060499999999593,
+          1.502249999999549
         ],
         "safeBefore": [
-          3.033849999999802,
-          3.7122500000004948,
-          3.574799999998504
+          1.6498499999997875,
+          1.6778999999987718,
+          1.6490000000012515
         ],
         "safe": [
-          3.0776000000005297,
-          3.5275499999988824,
-          3.580150000001595
+          1.6485999999986234,
+          1.6664999999993597,
+          1.6474999999991269
         ]
       }
     },
@@ -1710,44 +1710,44 @@
       "count": 2048,
       "samples": {
         "before": [
-          0.038800000002083834,
-          0.05190000000220607,
-          0.0385999999998603
+          0.01629999999931897,
+          0.016400000000430737,
+          0.01629999999931897
         ],
         "after": [
-          0.027500000003783498,
-          0.035650000001623994,
-          0.02870000000257278
+          0.01629999999931897,
+          0.016399999996792758,
+          0.01629999999931897
         ],
         "shrinkBefore": [
-          0.0393499999991036,
-          0.041050000003451714,
-          0.0385999999998603
+          0.01630000000295695,
+          0.016400000000430737,
+          0.01630000000295695
         ],
         "shrink": [
-          0.027699999998731073,
-          0.039549999997689156,
-          0.027600000001257285
+          0.01629999999931897,
+          0.016400000000430737,
+          0.016999999999825377
         ],
         "loopsBefore": [
-          0.03870000000097207,
-          0.054800000001705484,
-          0.0385999999998603
+          0.016200000001845183,
+          0.016400000000430737,
+          0.016200000001845183
         ],
         "loops": [
-          0.027500000003783498,
-          0.039700000001175795,
-          0.028949999999895226
+          0.016200000001845183,
+          0.016400000000430737,
+          0.01629999999931897
         ],
         "safeBefore": [
-          0.040899999999965075,
-          0.06294999999954598,
-          0.04100000000107684
+          0.01900000000023283,
+          0.01900000000023283,
+          0.01900000000023283
         ],
         "safe": [
-          0.03220000000146683,
-          0.05174999999871943,
-          0.03220000000146683
+          0.01900000000023283,
+          0.01900000000023283,
+          0.01900000000023283
         ]
       }
     },
@@ -1757,44 +1757,44 @@
       "count": 4000,
       "samples": {
         "before": [
-          2.1141499999976077,
-          2.2334500000033586,
-          2.3233499999987544
+          1.0041999999994005,
+          1.002200000000812,
+          1.009200000002238
         ],
         "after": [
-          2.2943000000013853,
-          2.176849999999831,
-          2.3175000000010186
+          0.9799500000008265,
+          0.9793499999996129,
+          0.983700000000681
         ],
         "shrinkBefore": [
-          2.1248000000014144,
-          2.297150000002148,
-          2.321200000002136
+          1.00354999999945,
+          1.0019499999998516,
+          1.009250000000975
         ],
         "shrink": [
-          1.7608000000000175,
-          2.2835500000001048,
-          2.2955500000025495
+          0.9772000000011758,
+          0.9777000000030966,
+          0.9840500000009342
         ],
         "loopsBefore": [
-          2.1304999999993015,
-          2.261500000000524,
-          2.1709999999984575
+          1.0038000000004104,
+          1.0037999999985914,
+          1.010599999997794
         ],
         "loops": [
-          1.771600000003673,
-          2.1096999999972468,
-          1.8061500000003434
+          0.9791499999992084,
+          0.9780499999997119,
+          0.9838500000005297
         ],
         "safeBefore": [
-          1.8007500000021537,
-          2.4588000000003376,
-          2.5899999999965075
+          1.0372499999994034,
+          1.0410499999998137,
+          1.0449499999995169
         ],
         "safe": [
-          1.8097500000003492,
-          2.4811999999983527,
-          2.462550000000192
+          1.0056000000004133,
+          1.00525000000016,
+          1.0095500000006723
         ]
       }
     },
@@ -1804,44 +1804,44 @@
       "count": 14400,
       "samples": {
         "before": [
-          0.22224999999889405,
-          0.22825000000011642,
-          0.22969999999986612
+          0.12479999999777647,
+          0.12450000000171713,
+          0.1238999999986845
         ],
         "after": [
-          0.2180000000007567,
-          0.23110000000087894,
-          0.22744999999849824
+          0.12470000000030268,
+          0.1246000000010099,
+          0.12379999999939173
         ],
         "shrinkBefore": [
-          0.21774999999979627,
-          0.23100000000340515,
-          0.22964999999749125
+          0.12489999999888823,
+          0.12510000000111177,
+          0.12390000000232249
         ],
         "shrink": [
-          0.21750000000247383,
-          0.23029999999926076,
-          0.2286999999996624
+          0.125,
+          0.125,
+          0.12410000000090804
         ],
         "loopsBefore": [
-          0.21814999999696738,
-          0.2286999999996624,
-          0.22884999999951106
+          0.12470000000030268,
+          0.12479999999959546,
+          0.12380000000121072
         ],
         "loops": [
-          0.21634999999878346,
-          0.22805000000153086,
-          0.22789999999804422
+          0.12459999999919091,
+          0.12460000000282889,
+          0.12370000000009895
         ],
         "safeBefore": [
-          0.21299999999973807,
-          0.23035000000163564,
-          0.23065000000133296
+          0.12529999999969732,
+          0.12510000000111177,
+          0.12450000000171713
         ],
         "safe": [
-          0.2201999999997497,
-          0.23150000000168802,
-          0.2294000000001688
+          0.12529999999969732,
+          0.12519999999858555,
+          0.12444999999934225
         ]
       }
     },
@@ -1851,44 +1851,44 @@
       "count": 921600,
       "samples": {
         "before": [
-          19.884000000001834,
-          20.649200000007113,
-          13.366949999995995
+          5.909249999998792,
+          5.878999999997177,
+          5.961549999999988
         ],
         "after": [
-          15.682499999995343,
-          16.23750000000291,
-          10.015750000005937
+          5.580200000000332,
+          5.570850000000064,
+          5.568849999999657
         ],
         "shrinkBefore": [
-          21.438849999998638,
-          20.277600000001257,
-          13.515700000003562
+          5.908700000001772,
+          5.918100000002596,
+          5.95679999999993
         ],
         "shrink": [
-          15.2557500000039,
-          16.13300000000163,
-          10.065449999994598
+          5.578799999999319,
+          5.567949999996927,
+          5.564849999998842
         ],
         "loopsBefore": [
-          17.799999999999272,
-          20.10515000000305,
-          13.379249999998137
+          5.904449999998178,
+          5.883750000000873,
+          5.8787499999998545
         ],
         "loops": [
-          14.689500000000407,
-          15.995699999999488,
-          10.0170999999973
+          5.587750000000597,
+          5.572150000003603,
+          5.596549999998388
         ],
         "safeBefore": [
-          24.757149999997637,
-          25.403549999995448,
-          16.221999999994296
+          7.4002999999993335,
+          7.439450000001671,
+          7.418399999998655
         ],
         "safe": [
-          18.351650000004156,
-          19.572599999992235,
-          12.459549999999581
+          6.3246000000017375,
+          6.3519000000014785,
+          6.338149999999587
         ]
       }
     },
@@ -1898,44 +1898,44 @@
       "count": 921600,
       "samples": {
         "before": [
-          3.502999999996973,
-          3.510050000004412,
-          3.546249999999418
+          1.802850000000035,
+          1.805449999999837,
+          1.8036000000029162
         ],
         "after": [
-          2.8875500000067404,
-          2.8836500000033993,
-          2.9179999999978463
+          1.2796000000016647,
+          1.246949999997014,
+          1.2180500000031316
         ],
         "shrinkBefore": [
-          3.5050000000046566,
-          3.5165500000075554,
-          3.5305000000007567
+          1.8123999999988882,
+          1.7797500000015134,
+          1.7941500000015367
         ],
         "shrink": [
-          2.8844000000026426,
-          2.9121499999964726,
-          2.883700000005774
+          1.2237999999997555,
+          1.2170499999992899,
+          1.1935499999999593
         ],
         "loopsBefore": [
-          3.514999999992142,
-          3.5226499999989755,
-          3.517249999997148
+          1.8014499999990221,
+          1.8047999999980675,
+          1.7996000000021013
         ],
         "loops": [
-          2.89835000000312,
-          2.908799999997427,
-          2.9204499999977998
+          1.2536499999987427,
+          1.2485999999989872,
+          1.2469999999993888
         ],
         "safeBefore": [
-          4.451500000002852,
-          4.445849999996426,
-          4.5028499999971245
+          1.9953500000010536,
+          2.020649999998568,
+          2.004899999999907
         ],
         "safe": [
-          3.3066500000059023,
-          3.3394499999994878,
-          3.3493500000040513
+          1.2669500000010885,
+          1.2439500000000407,
+          1.2210000000013679
         ]
       }
     },
@@ -1945,44 +1945,44 @@
       "count": 128,
       "samples": {
         "before": [
-          0.013999999995576218,
-          0.014699999999720603,
-          0.013999999995576218
+          0.008300000001327135,
+          0.008300000001327135,
+          0.008300000001327135
         ],
         "after": [
-          0.013999999995576218,
-          0.014100000000325963,
-          0.01849999999103602
+          0.008300000001327135,
+          0.008300000001327135,
+          0.008300000001327135
         ],
         "shrinkBefore": [
-          0.013999999995576218,
-          0.014000000010128133,
-          0.013999999995576218
+          0.008300000001327135,
+          0.008300000001327135,
+          0.008300000001327135
         ],
         "shrink": [
-          0.013999999995576218,
-          0.013999999995576218,
-          0.013900000005378388
+          0.008300000001327135,
+          0.008300000001327135,
+          0.008300000001327135
         ],
         "loopsBefore": [
-          0.013999999995576218,
-          0.013999999995576218,
-          0.013900000005378388
+          0.008300000001327135,
+          0.008300000001327135,
+          0.008300000001327135
         ],
         "loops": [
-          0.013999999995576218,
-          0.013999999995576218,
-          0.013900000005378388
+          0.008300000001327135,
+          0.008300000001327135,
+          0.008300000001327135
         ],
         "safeBefore": [
-          0.015499999994062819,
-          0.015499999994062819,
-          0.015499999994062819
+          0.009299999997892883,
+          0.009200000000419095,
+          0.009200000000419095
         ],
         "safe": [
-          0.015500000008614734,
-          0.01590000000578584,
-          0.015499999994062819
+          0.009299999997892883,
+          0.009200000000419095,
+          0.009200000000419095
         ]
       }
     },
@@ -1992,44 +1992,44 @@
       "count": 16,
       "samples": {
         "before": [
-          9.422100000010687,
-          9.754300000000512,
-          11.411349999994854
+          5.4887999999991735,
+          5.5077000000019325,
+          5.511750000001484
         ],
         "after": [
-          9.277649999996356,
-          9.799650000008114,
-          11.375499999994645
+          5.505199999999604,
+          5.4989000000023225,
+          5.502699999997276
         ],
         "shrinkBefore": [
-          9.250550000004296,
-          9.647100000001956,
-          10.868750000001455
+          5.475900000001275,
+          5.542150000004767,
+          5.456300000001647
         ],
         "shrink": [
-          9.260849999998754,
-          9.808100000002014,
-          11.20384999999078
+          5.496299999998882,
+          5.515800000001036,
+          5.4786500000009255
         ],
         "loopsBefore": [
-          9.389349999997648,
-          9.774400000009337,
-          11.634900000004563
+          5.529350000000704,
+          5.506499999999505,
+          5.508050000000367
         ],
         "loops": [
-          9.399250000002212,
-          9.86200000000099,
-          11.908749999987776
+          5.482749999999214,
+          5.484700000000885,
+          5.513499999997293
         ],
         "safeBefore": [
-          10.061449999993783,
-          9.858500000002095,
-          13.716450000007171
+          5.793549999998504,
+          5.760549999999057,
+          5.767250000000786
         ],
         "safe": [
-          9.841800000001967,
-          10.055499999994936,
-          13.150049999996554
+          5.741350000000239,
+          5.769049999995332,
+          5.759250000002794
         ]
       }
     },
@@ -2039,44 +2039,44 @@
       "count": 64,
       "samples": {
         "before": [
-          16.166250000009313,
-          16.31184999999823,
-          15.467250000016065
+          9.060349999999744,
+          9.103499999997439,
+          9.104750000005879
         ],
         "after": [
-          16.624199999991106,
-          16.26469999999972,
-          15.600049999993644
+          9.077149999997346,
+          9.076199999995879,
+          9.086349999997765
         ],
         "shrinkBefore": [
-          17.269499999994878,
-          16.608800000001793,
-          15.856050000016694
+          9.3721000000005,
+          9.35844999999972,
+          9.37445000000298
         ],
         "shrink": [
-          16.75370000001567,
-          16.48639999999432,
-          16.144000000000233
+          9.34475000000748,
+          9.365000000005239,
+          9.319000000003143
         ],
         "loopsBefore": [
-          16.023499999995693,
-          15.8550499999983,
-          15.34299999999348
+          9.210450000005949,
+          9.099450000001525,
+          9.04320000000007
         ],
         "loops": [
-          16.08564999999362,
-          15.774449999982608,
-          15.880050000007031
+          9.040200000003097,
+          9.093600000000151,
+          8.995849999999336
         ],
         "safeBefore": [
-          17.617849999995087,
-          18.133250000013504,
-          17.671849999998813
+          10.198100000001432,
+          10.023150000000896,
+          9.932850000004692
         ],
         "safe": [
-          18.40744999999879,
-          18.201500000010128,
-          17.050400000007357
+          10.106800000001385,
+          9.968400000005204,
+          9.979599999998754
         ]
       }
     },
@@ -2086,44 +2086,44 @@
       "count": 256,
       "samples": {
         "before": [
-          9.112499999988358,
-          8.98475000000326,
-          9.737349999995786
+          5.389100000000326,
+          5.401050000000396,
+          5.395100000008824
         ],
         "after": [
-          9.038950000001932,
-          8.918899999989662,
-          9.642399999996996
+          4.8182500000039,
+          4.7770500000042375,
+          4.786499999994703
         ],
         "shrinkBefore": [
-          8.924950000015087,
-          8.985249999997905,
-          9.761299999983748
+          5.312400000002526,
+          5.2972999999983585,
+          5.3113999999986845
         ],
         "shrink": [
-          9.012350000004517,
-          8.970849999997881,
-          9.718600000007427
+          4.790500000002794,
+          4.770300000003772,
+          4.806399999994028
         ],
         "loopsBefore": [
-          9.05920000000333,
-          9.196949999997742,
-          9.856599999999162
+          5.378199999999197,
+          5.441149999998743,
+          5.3870999999926426
         ],
         "loops": [
-          9.01459999999497,
-          9.082949999996345,
-          9.637700000006589
+          4.7920499999963795,
+          4.803800000001502,
+          4.789349999999104
         ],
         "safeBefore": [
-          9.48574999999255,
-          9.365500000014435,
-          9.847650000010617
+          5.491950000003271,
+          5.489199999996345,
+          5.472400000006019
         ],
         "safe": [
-          9.399649999992107,
-          9.43825000000652,
-          9.910050000005867
+          5.124550000000454,
+          5.128700000001118,
+          5.112850000004983
         ]
       }
     },
@@ -2133,44 +2133,44 @@
       "count": 256,
       "samples": {
         "before": [
-          3.5179000000061933,
-          3.5143500000122003,
-          3.4838999999919906
+          1.9225999999980559,
+          1.9157499999928405,
+          1.9266499999939697
         ],
         "after": [
-          3.534849999996368,
-          3.584599999987404,
-          3.5451499999908265
+          1.6781499999924563,
+          1.675649999997404,
+          1.6770000000033178
         ],
         "shrinkBefore": [
-          3.452399999994668,
-          3.4039000000047963,
-          3.392200000002049
+          1.878050000006624,
+          1.8764999999984866,
+          1.8660999999992782
         ],
         "shrink": [
-          3.430050000009942,
-          3.494200000001001,
-          3.4495000000024447
+          1.6805999999996857,
+          1.6774500000028638,
+          1.6794500000032713
         ],
         "loopsBefore": [
-          3.5553499999950873,
-          3.5975500000058673,
-          3.4952500000072177
+          1.923850000006496,
+          1.9157500000001164,
+          1.9179500000027474
         ],
         "loops": [
-          3.467499999998836,
-          3.5104000000137603,
-          3.5049999999901047
+          1.688849999991362,
+          1.6828499999974156,
+          1.684000000001106
         ],
         "safeBefore": [
-          3.6556999999884283,
-          3.6339000000007218,
-          3.614900000000489
+          1.958649999993213,
+          1.9512000000031549,
+          1.9541499999977532
         ],
         "safe": [
-          3.6771999999909895,
-          3.7158000000054017,
-          3.5908000000054017
+          1.805449999999837,
+          1.8070000000006985,
+          1.8018500000034692
         ]
       }
     },
@@ -2180,44 +2180,44 @@
       "count": 9216,
       "samples": {
         "before": [
-          1.60515000000305,
-          1.5837999999930616,
-          1.5993500000040513
+          0.8690000000060536,
+          0.8625499999907333,
+          0.8707000000067637
         ],
         "after": [
-          1.6066999999893596,
-          1.5782000000035623,
-          1.5441999999893596
+          0.8639499999990221,
+          0.8684999999968568,
+          0.8642499999987194
         ],
         "shrinkBefore": [
-          1.6318000000028405,
-          1.5974000000132946,
-          1.5874500000063563
+          0.8680499999973108,
+          0.8679000000047381,
+          0.8685499999992317
         ],
         "shrink": [
-          1.632900000011432,
-          1.5777499999967404,
-          1.5850999999966007
+          0.8695000000006985,
+          0.8683000000019092,
+          0.8681499999947846
         ],
         "loopsBefore": [
-          1.6176500000001397,
-          1.5797999999922467,
-          1.610449999992852
+          0.870150000002468,
+          0.8629000000000815,
+          0.8693999999959487
         ],
         "loops": [
-          1.6138499999942724,
-          1.5882999999885214,
-          1.5749000000068918
+          0.8642500000059954,
+          0.8688500000062049,
+          0.8634999999922002
         ],
         "safeBefore": [
-          1.637300000002142,
-          1.640849999981583,
-          1.6272999999928288
+          0.864400000005844,
+          0.8577500000028522,
+          0.8637500000040745
         ],
         "safe": [
-          1.6853499999997439,
-          1.5908000000054017,
-          1.6374000000068918
+          0.8590500000063912,
+          0.8645999999935157,
+          0.8586499999946682
         ]
       }
     },
@@ -2227,44 +2227,44 @@
       "count": 2500,
       "samples": {
         "before": [
-          0.6076500000053784,
-          0.6257999999943422,
-          0.6485000000102445
+          0.3360499999980675,
+          0.332750000001397,
+          0.33005000001139706
         ],
         "after": [
-          0.6271000000124332,
-          0.669450000001234,
-          0.6897499999904539
+          0.33000000000174623,
+          0.32159999999566935,
+          0.3173000000024331
         ],
         "shrinkBefore": [
-          0.6783500000019558,
-          0.6203499999974156,
-          0.6922000000049593
+          0.3385999999954947,
+          0.3308499999984633,
+          0.32695000000239816
         ],
         "shrink": [
-          0.6089499999943655,
-          0.6329999999870779,
-          0.6608500000002095
+          0.32609999999112915,
+          0.3210499999986496,
+          0.3173000000024331
         ],
         "loopsBefore": [
-          0.6440500000026077,
-          0.6115500000014435,
-          0.6623000000108732
+          0.33645000000251457,
+          0.3304500000012922,
+          0.3378500000035274
         ],
         "loops": [
-          0.699399999997695,
-          0.642199999987497,
-          0.6814999999915017
+          0.32850000000325963,
+          0.33020000000396976,
+          0.33014999999431893
         ],
         "safeBefore": [
-          0.7052499999845168,
-          0.6656999999977415,
-          0.7866999999969266
+          0.3530999999929918,
+          0.34699999999429565,
+          0.3485499999951571
         ],
         "safe": [
-          0.6300500000070315,
-          0.7618999999831431,
-          0.7089499999856343
+          0.3503999999957159,
+          0.3435000000099535,
+          0.3432500000053551
         ]
       }
     },
@@ -2274,44 +2274,44 @@
       "count": 2000,
       "samples": {
         "before": [
-          0.5565999999962514,
-          0.4871500000008382,
-          0.525500000003376
+          0.2558500000013737,
+          0.24835000000166474,
+          0.24729999999544816
         ],
         "after": [
-          0.5241000000096392,
-          0.5062499999912689,
-          0.5200499999918975
+          0.24175000000104774,
+          0.22940000000380678,
+          0.22925000000395812
         ],
         "shrinkBefore": [
-          0.46875,
-          0.5216999999975087,
-          0.4860000000044238
+          0.25410000000556465,
+          0.2511000000013155,
+          0.2537499999962165
         ],
         "shrink": [
-          0.4732999999978347,
-          0.543100000009872,
-          0.48634999999194406
+          0.2393000000010943,
+          0.23290000000270084,
+          0.22539999999571592
         ],
         "loopsBefore": [
-          0.4651000000012573,
-          0.5143999999854714,
-          0.4842999999964377
+          0.25749999999970896,
+          0.2500499999950989,
+          0.2497499999954016
         ],
         "loops": [
-          0.4570499999972526,
-          0.5087499999935972,
-          0.44759999999951106
+          0.2349499999982072,
+          0.22744999999122228,
+          0.2270500000086031
         ],
         "safeBefore": [
-          0.5681499999918742,
-          0.6537500000122236,
-          0.5948000000062166
+          0.2869000000064261,
+          0.27950000000419095,
+          0.2791499999948428
         ],
         "safe": [
-          0.5177499999990687,
-          0.6701499999908265,
-          0.5587999999988824
+          0.27485000000160653,
+          0.2628499999991618,
+          0.2612500000032014
         ]
       }
     },
@@ -2321,44 +2321,44 @@
       "count": 16384,
       "samples": {
         "before": [
-          1.9851999999955297,
-          1.990750000011758,
-          1.9553999999916414
+          0.9963999999963562,
+          0.9940499999938766,
+          0.9950999999928172
         ],
         "after": [
-          2.0121499999950174,
-          2.0214500000001863,
-          1.9356000000116182
+          0.8531500000026426,
+          0.8508499999952619,
+          0.857399999993504
         ],
         "shrinkBefore": [
-          2.010500000003958,
-          1.968250000005355,
-          2.0051999999850523
+          0.9976999999926193,
+          1.0094499999977415,
+          1.0060500000035972
         ],
         "shrink": [
-          1.9464499999885447,
-          1.965700000000652,
-          1.9825499999860767
+          0.8695499999957974,
+          0.877200000002631,
+          0.8649999999979627
         ],
         "loopsBefore": [
-          1.9562500000029104,
-          2.019449999992503,
-          1.9895499999984168
+          0.9891000000061467,
+          0.9971500000028755,
+          0.9939000000013039
         ],
         "loops": [
-          2.0711000000010245,
-          2.0135000000009313,
-          1.9553500000038184
+          0.8407999999981257,
+          0.8430999999982305,
+          0.8453000000008615
         ],
         "safeBefore": [
-          2.0632500000065193,
-          2.0477499999833526,
-          1.953300000008312
+          1.0172500000044238,
+          1.0262999999977183,
+          1.0261499999978696
         ],
         "safe": [
-          2.123150000013993,
-          2.0520499999984168,
-          1.9807500000024447
+          0.8870500000048196,
+          0.8898000000044703,
+          0.8814000000056694
         ]
       }
     },
@@ -2368,44 +2368,44 @@
       "count": 8192,
       "samples": {
         "before": [
-          23.512900000001537,
-          23.46990000002552,
-          23.571999999985565
+          13.844850000001315,
+          13.83480000000418,
+          13.827800000013667
         ],
         "after": [
-          23.51085000000603,
-          23.482549999986077,
-          23.520999999978812
+          13.790899999999965,
+          13.77695000001404,
+          13.767950000008568
         ],
         "shrinkBefore": [
-          23.489449999993667,
-          23.475450000027195,
-          23.52040000000852
+          13.842900000003283,
+          13.830199999989418,
+          13.823649999991176
         ],
         "shrink": [
-          23.539400000008754,
-          23.48870000001625,
-          23.49859999999171
+          13.792699999998149,
+          13.784599999999045,
+          13.771250000005239
         ],
         "loopsBefore": [
-          23.50239999999758,
-          23.470999999990454,
-          23.574200000002747
+          13.84994999999617,
+          13.83629999999539,
+          13.818399999989197
         ],
         "loops": [
-          23.509700000009616,
-          23.504499999980908,
-          23.559549999976298
+          13.792849999997998,
+          13.78595000000496,
+          13.766250000000582
         ],
         "safeBefore": [
-          23.49059999999008,
-          23.474600000001374,
-          23.537650000012945
+          13.8550499999983,
+          13.848350000014761,
+          13.83640000000014
         ],
         "safe": [
-          23.525500000003376,
-          23.486450000025798,
-          23.55319999999483
+          13.805350000002363,
+          13.7954000000027,
+          13.784749999991618
         ]
       }
     },
@@ -2415,44 +2415,44 @@
       "count": 32768,
       "samples": {
         "before": [
-          1.79570000001695,
-          1.4910499999823514,
-          2.026799999992363
+          0.8753500000020722,
+          0.8854500000015832,
+          0.8771500000002561
         ],
         "after": [
-          1.6859999999869615,
-          1.5020500000100583,
-          2.1353500000259373
+          0.8837499999935972,
+          0.8846499999926891,
+          0.8810500000108732
         ],
         "shrinkBefore": [
-          1.6574499999987893,
-          1.4998999999952503,
-          2.1198499999882188
+          0.8781999999919208,
+          0.8751000000047497,
+          0.8739999999961583
         ],
         "shrink": [
-          1.7656000000133645,
-          1.5143499999830965,
-          2.1044000000110827
+          0.8670500000007451,
+          0.8664500000013504,
+          0.8667499999864958
         ],
         "loopsBefore": [
-          1.532550000003539,
-          1.5116500000294764,
-          2.146649999980582
+          0.8738499999890337,
+          0.8752500000118744,
+          0.8726000000024214
         ],
         "loops": [
-          1.5419500000134576,
-          2.0794999999925494,
-          2.0935000000172295
+          0.8843000000051688,
+          0.8840499999932945,
+          0.8825499999948079
         ],
         "safeBefore": [
-          1.7409499999776017,
-          2.4812999999849126,
-          2.4170999999914784
+          0.9508999999961816,
+          0.9526999999943655,
+          0.9499499999947147
         ],
         "safe": [
-          1.6429500000085682,
-          1.746500000008382,
-          2.360900000028778
+          0.953349999996135,
+          0.9486999999935506,
+          0.9540500000148313
         ]
       }
     },
@@ -2462,44 +2462,44 @@
       "count": 32768,
       "samples": {
         "before": [
-          4.463349999976344,
-          4.743450000009034,
-          4.321800000034273
+          2.1137000000016997,
+          2.0922000000136904,
+          2.0947500000038417
         ],
         "after": [
-          4.184749999985797,
-          4.595899999985704,
-          4.751250000001164
+          1.7686999999859836,
+          1.773300000000745,
+          1.7644500000023982
         ],
         "shrinkBefore": [
-          3.691999999980908,
-          4.53224999998929,
-          4.5548999999591615
+          2.0927000000083353,
+          2.097300000008545,
+          2.092049999992014
         ],
         "shrink": [
-          3.637349999975413,
-          4.802450000017416,
-          4.560850000008941
+          1.7713999999978114,
+          1.766699999992852,
+          1.7656500000011874
         ],
         "loopsBefore": [
-          3.8466499999922235,
-          4.6854500000190455,
-          4.271949999994831
+          2.103350000004866,
+          2.094599999996717,
+          2.1032500000146683
         ],
         "loops": [
-          4.602699999988545,
-          4.534500000008848,
-          4.511349999986123
+          1.7701500000111992,
+          1.7807499999908032,
+          1.7780999999959022
         ],
         "safeBefore": [
-          4.572599999984959,
-          4.992300000012619,
-          4.698300000018207
+          2.182600000000093,
+          2.181850000008126,
+          2.1850500000000466
         ],
         "safe": [
-          4.110400000034133,
-          5.003200000006473,
-          5.174650000000838
+          1.8264499999932013,
+          1.8285500000056345,
+          1.8271000000095228
         ]
       }
     },
@@ -2509,44 +2509,44 @@
       "count": 32768,
       "samples": {
         "before": [
-          2.1031000000075437,
-          1.962549999996554,
-          1.9792000000015832
+          0.920799999992596,
+          0.9124500000034459,
+          0.9133500000025379
         ],
         "after": [
-          2.1313999999838416,
-          1.9481999999843538,
-          1.9948499999882188
+          0.9023999999917578,
+          0.9017499999899883,
+          0.9023499999893829
         ],
         "shrinkBefore": [
-          2.0921999999845866,
-          2.0046999999613035,
-          1.9856500000169035
+          0.9058999999979278,
+          0.916800000006333,
+          0.9143500000063796
         ],
         "shrink": [
-          2.051949999993667,
-          1.9666499999875668,
-          1.9586500000150409
+          0.9016499999997905,
+          0.9024999999965075,
+          0.9059499999857508
         ],
         "loopsBefore": [
-          2.099049999989802,
-          2.0038499999791384,
-          1.8377000000036787
+          0.9186999999947147,
+          0.9078999999910593,
+          0.9104999999981374
         ],
         "loops": [
-          2.0768000000098255,
-          1.9958500000066124,
-          1.971850000001723
+          0.9078500000032363,
+          0.9030499999789754,
+          0.9025999999867054
         ],
         "safeBefore": [
-          2.4522500000020955,
-          2.2635000000009313,
-          1.8031999999948312
+          0.953750000015134,
+          0.9599999999918509,
+          0.9477000000042608
         ],
         "safe": [
-          2.4588499999954365,
-          2.2730999999912456,
-          2.1585000000195578
+          0.9510500000033062,
+          0.9596000000019558,
+          0.9609000000054948
         ]
       }
     },
@@ -2556,44 +2556,44 @@
       "count": 32400,
       "samples": {
         "before": [
-          11.061149999994086,
-          11.30449999999837,
-          9.10010000001057
+          3.4446999999927357,
+          3.444100000007893,
+          3.46119999999064
         ],
         "after": [
-          10.60339999999269,
-          10.721399999980349,
-          8.67070000001695
+          3.2401499999978114,
+          3.235499999995227,
+          3.23509999999078
         ],
         "shrinkBefore": [
-          11.01459999999497,
-          11.512599999987287,
-          9.0565999999817
+          3.45645000001241,
+          3.45734999999695,
+          3.482900000002701
         ],
         "shrink": [
-          10.645499999984168,
-          10.705400000006193,
-          8.670000000012806
+          3.282599999991362,
+          3.2771000000066124,
+          3.277650000003632
         ],
         "loopsBefore": [
-          10.744050000008428,
-          11.128900000010617,
-          9.079850000009174
+          3.4853999999904772,
+          3.4738999999972293,
+          3.475749999997788
         ],
         "loops": [
-          9.74880000000121,
-          10.720850000012433,
-          8.690899999986868
+          3.2648499999922933,
+          3.2666000000026543,
+          3.2608500000060303
         ],
         "safeBefore": [
-          12.037599999981467,
-          12.176050000009127,
-          9.357199999998556
+          3.506500000003143,
+          3.5077000000019325,
+          3.5090500000078464
         ],
         "safe": [
-          11.684849999990547,
-          11.811249999998836,
-          8.902449999994133
+          3.311100000006263,
+          3.3008499999996275,
+          3.3009499999898253
         ]
       }
     },
@@ -2603,44 +2603,44 @@
       "count": 32400,
       "samples": {
         "before": [
-          6.005150000011781,
-          6.018699999985984,
-          6.005749999982072
+          3.3038999999989755,
+          3.30109999999695,
+          3.302349999998114
         ],
         "after": [
-          5.613050000014482,
-          5.6129000000073574,
-          5.610600000014529
+          3.091050000002724,
+          3.0931500000006054,
+          3.105299999995623
         ],
         "shrinkBefore": [
-          6.031699999963166,
-          6.027250000013737,
-          6.042900000029476
+          3.312850000016624,
+          3.3188000000081956,
+          3.3180499999871245
         ],
         "shrink": [
-          5.665250000020023,
-          5.6613000000070315,
-          5.669800000003306
+          3.1296500000025844,
+          3.1326499999995576,
+          3.1194000000105007
         ],
         "loopsBefore": [
-          5.999700000014855,
-          6.000099999975646,
-          6.006099999969592
+          3.306800000005751,
+          3.3034499999921536,
+          3.310750000004191
         ],
         "loops": [
-          5.598499999992782,
-          5.601599999994505,
-          5.613450000004377
+          3.113549999994575,
+          3.119249999988824,
+          3.121899999998277
         ],
         "safeBefore": [
-          6.092349999991711,
-          6.109050000028219,
-          6.112649999995483
+          3.314150000005611,
+          3.3171500000171363,
+          3.3202500000043074
         ],
         "safe": [
-          5.624949999997625,
-          5.642299999977695,
-          5.635549999977229
+          3.1230499999946915,
+          3.1264000000082888,
+          3.1264999999984866
         ]
       }
     },
@@ -2650,44 +2650,44 @@
       "count": 32400,
       "samples": {
         "before": [
-          5.3681999999971595,
-          5.378800000005867,
-          5.367549999966286
+          2.6605500000005122,
+          2.6631999999954132,
+          2.661500000001979
         ],
         "after": [
-          5.06984999999986,
-          5.075050000014016,
-          5.069099999993341
+          2.5038499999791384,
+          2.506050000010873,
+          2.496500000008382
         ],
         "shrinkBefore": [
-          5.3720500000345055,
-          5.382150000019465,
-          5.374199999991106
+          2.6674999999959255,
+          2.668550000002142,
+          2.6653000000078464
         ],
         "shrink": [
-          5.090449999959674,
-          5.099900000001071,
-          5.088749999995343
+          2.509749999997439,
+          2.5138500000030035,
+          2.5080999999918276
         ],
         "loopsBefore": [
-          5.349500000011176,
-          5.362850000004983,
-          5.357250000000931
+          2.6608499999856576,
+          2.658100000000559,
+          2.65230000000156
         ],
         "loops": [
-          5.050350000004983,
-          5.058199999999488,
-          5.070550000004005
+          2.499050000013085,
+          2.4998499999928754,
+          2.4966500000009546
         ],
         "safeBefore": [
-          5.490850000001956,
-          5.520799999998417,
-          5.494449999998324
+          2.6860500000038883,
+          2.682199999995646,
+          2.682150000007823
         ],
         "safe": [
-          5.123999999981606,
-          5.137849999999162,
-          5.126200000027893
+          2.5234999999956926,
+          2.524149999997462,
+          2.5216999999975087
         ]
       }
     },
@@ -2697,44 +2697,44 @@
       "count": 32400,
       "samples": {
         "before": [
-          27.254399999976158,
-          28.685499999992317,
-          21.068350000015926
+          4.422800000014831,
+          4.418699999980163,
+          4.419049999996787
         ],
         "after": [
-          27.7329000000027,
-          26.337249999982305,
-          20.573600000003353
+          4.103649999990012,
+          4.102050000001327,
+          4.101699999999255
         ],
         "shrinkBefore": [
-          26.472300000023097,
-          28.574350000009872,
-          20.84124999999767
+          4.428549999996903,
+          4.437100000010105,
+          4.423299999994924
         ],
         "shrink": [
-          28.43784999998752,
-          27.375399999989895,
-          20.37709999998333
+          4.114749999993364,
+          4.103700000006938,
+          4.114300000001094
         ],
         "loopsBefore": [
-          29.644999999989523,
-          27.55655000000843,
-          21.194949999975506
+          4.419800000003306,
+          4.416700000001583,
+          4.42510000000766
         ],
         "loops": [
-          26.481899999984307,
-          27.406099999992875,
-          20.596450000011828
+          4.120749999987311,
+          4.1212499999965075,
+          4.1243999999860534
         ],
         "safeBefore": [
-          28.153449999983422,
-          32.21710000000894,
-          22.092399999994086
+          4.571899999995367,
+          4.580250000013621,
+          4.576449999993201
         ],
         "safe": [
-          30.495549999992363,
-          31.24065000002156,
-          21.436000000016065
+          4.276100000017323,
+          4.272300000011455,
+          4.267999999996391
         ]
       }
     },
@@ -2744,44 +2744,44 @@
       "count": 32400,
       "samples": {
         "before": [
-          70.19120000000112,
-          78.07919999992009,
-          69.93280000000959
+          7.041349999999511,
+          6.996099999989383,
+          7.014599999980419
         ],
         "after": [
-          69.36580000002868,
-          88.11934999999357,
-          72.25615000003017
+          5.941999999980908,
+          6.005700000008801,
+          6.043600000004517
         ],
         "shrinkBefore": [
-          69.50174999999581,
-          85.97019999998156,
-          71.14645000000019
+          6.898700000005192,
+          7.055250000004889,
+          7.070749999998952
         ],
         "shrink": [
-          68.58325000002515,
-          86.6600000000326,
-          76.98790000000736
+          5.919349999996484,
+          5.968800000002375,
+          5.8980000000156
         ],
         "loopsBefore": [
-          70.10349999999744,
-          87.96714999998221,
-          85.40570000006119
+          6.971950000021025,
+          6.994249999988824,
+          6.993050000004587
         ],
         "loops": [
-          68.95269999999437,
-          83.78085000003921,
-          76.39500000001863
+          5.931850000008126,
+          5.990749999997206,
+          5.953049999996438
         ],
         "safeBefore": [
-          74.62960000001476,
-          77.8504500000272,
-          83.88449999998556
+          7.568750000005821,
+          7.617949999999837,
+          7.608399999982794
         ],
         "safe": [
-          73.2896999999939,
-          81.54220000002533,
-          78.21684999996796
+          6.504700000004959,
+          6.513000000006286,
+          6.504650000002584
         ]
       }
     },
@@ -2791,44 +2791,44 @@
       "count": 32400,
       "samples": {
         "before": [
-          8.99975000001723,
-          10.672649999964051,
-          9.277200000011362
+          4.871950000000652,
+          4.8947499999922,
+          4.869349999993574
         ],
         "after": [
-          9.150699999998324,
-          10.526450000004843,
-          8.314350000000559
+          4.4654000000155065,
+          4.477599999998347,
+          4.493400000006659
         ],
         "shrinkBefore": [
-          11.20274999999674,
-          10.181149999960326,
-          9.096450000011828
+          4.902499999981956,
+          4.903749999997672,
+          4.937200000000303
         ],
         "shrink": [
-          9.170649999985471,
-          9.666949999926146,
-          8.740050000080373
+          4.514699999999721,
+          4.500299999999697,
+          4.507800000006682
         ],
         "loopsBefore": [
-          10.640500000037719,
-          10.468900000036228,
-          10.663349999987986
+          4.87149999999383,
+          4.882600000011735,
+          4.888999999995576
         ],
         "loops": [
-          11.464600000006612,
-          9.041450000018813,
-          10.539249999972526
+          4.513149999998859,
+          4.50690000000759,
+          4.497449999995297
         ],
         "safeBefore": [
-          9.996849999995902,
-          12.01839999994263,
-          9.84450000000652
+          4.890700000003562,
+          4.881250000005821,
+          4.884949999992386
         ],
         "safe": [
-          10.213799999968614,
-          9.807299999985844,
-          8.56219999998575
+          4.531950000004144,
+          4.537050000013551,
+          4.532600000005914
         ]
       }
     },
@@ -2838,44 +2838,44 @@
       "count": 9216,
       "samples": {
         "before": [
-          0.3513999999850057,
-          0.34874999994644895,
-          0.35599999997066334
+          0.3314500000124099,
+          0.3298499999946216,
+          0.3313999999954831
         ],
         "after": [
-          0.34990000003017485,
-          0.351749999972526,
-          0.3604499999783002
+          0.3302499999990687,
+          0.33114999999816064,
+          0.33060000000114087
         ],
         "shrinkBefore": [
-          0.3541500000283122,
-          0.35379999998258427,
-          0.35875000001396984
+          0.33465000000433065,
+          0.33450000001175795,
+          0.3346999999776017
         ],
         "shrink": [
-          0.35374999995110556,
-          0.35599999997066334,
-          0.35814999998547137
+          0.3349999999918509,
+          0.3347000000067055,
+          0.3347000000067055
         ],
         "loopsBefore": [
-          0.35224999993806705,
-          0.3509000000776723,
-          0.3562999999849126
+          0.3317499999975553,
+          0.33059999998658895,
+          0.33164999999280553
         ],
         "loops": [
-          0.34970000002067536,
-          0.352199999964796,
-          0.35740000003715977
+          0.33050000001094304,
+          0.3316000000049826,
+          0.33030000000144355
         ],
         "safeBefore": [
-          0.35840000002644956,
-          0.3563499999581836,
-          0.3693999999668449
+          0.3393999999971129,
+          0.3405999999959022,
+          0.3388000000122702
         ],
         "safe": [
-          0.3571499999961816,
-          0.35814999998547137,
-          0.36310000001685694
+          0.3385500000003958,
+          0.33914999999979045,
+          0.33800000001792796
         ]
       }
     },
@@ -2885,44 +2885,44 @@
       "count": 16384,
       "samples": {
         "before": [
-          0.24734999996144325,
-          0.2796500000404194,
-          0.17250000004423782
+          0.06949999999778811,
+          0.06960000001708977,
+          0.06919999999809079
         ],
         "after": [
-          0.1651500000152737,
-          0.18004999996628612,
-          0.10935000004246831
+          0.0694999999832362,
+          0.06919999999809079,
+          0.06919999999809079
         ],
         "shrinkBefore": [
-          0.2268500000354834,
-          0.26230000000214204,
-          0.1423499999800697
+          0.0694999999832362,
+          0.06915000001026783,
+          0.06919999999809079
         ],
         "shrink": [
-          0.1534999999566935,
-          0.18025000003399327,
-          0.11590000003343448
+          0.06959999998798594,
+          0.06919999999809079,
+          0.06930000000284053
         ],
         "loopsBefore": [
-          0.24119999998947605,
-          0.26855000003706664,
-          0.16749999998137355
+          0.06979999999748543,
+          0.06990000000223517,
+          0.06959999998798594
         ],
         "loops": [
-          0.16124999994644895,
-          0.18455000000540167,
-          0.12619999999878928
+          0.06979999999748543,
+          0.06990000000223517,
+          0.06969999999273568
         ],
         "safeBefore": [
-          0.31030000001192093,
-          0.3502000000444241,
-          0.21799999999348074
+          0.07029999999213032,
+          0.07040000001143198,
+          0.0697000000072876
         ],
         "safe": [
-          0.19664999999804422,
-          0.21424999996088445,
-          0.12010000000009313
+          0.07029999999213032,
+          0.07029999999213032,
+          0.06979999999748543
         ]
       }
     },
@@ -2932,44 +2932,44 @@
       "count": 4096,
       "samples": {
         "before": [
-          0.1841499999864027,
-          0.21370000002207235,
-          0.1958999999333173
+          0.12760000000707805,
+          0.12754999999015126,
+          0.12740000001213048
         ],
         "after": [
-          0.17440000001806766,
-          0.20394999999552965,
-          0.20329999999376014
+          0.1277000000118278,
+          0.12754999999015126,
+          0.12739999999757856
         ],
         "shrinkBefore": [
-          0.18284999998286366,
-          0.20485000003827736,
-          0.2024500000406988
+          0.12859999999636784,
+          0.1284999999916181,
+          0.1283499999990454
         ],
         "shrink": [
-          0.17505000001983717,
-          0.20585000002756715,
-          0.19770000001881272
+          0.12769999998272397,
+          0.12760000000707805,
+          0.12739999999757856
         ],
         "loopsBefore": [
-          0.16920000006211922,
-          0.20169999997597188,
-          0.1917000000248663
+          0.12429999999585561,
+          0.12429999999585561,
+          0.12409999998635612
         ],
         "loops": [
-          0.16604999999981374,
-          0.20394999999552965,
-          0.20150000002468005
+          0.12429999999585561,
+          0.12440000000060536,
+          0.12409999998635612
         ],
         "safeBefore": [
-          0.21744999999646097,
-          0.22905000002356246,
-          0.21894999995129183
+          0.1344999999855645,
+          0.1343499999929918,
+          0.1342000000004191
         ],
         "safe": [
-          0.20444999996107072,
-          0.22044999996433035,
-          0.22314999997615814
+          0.13459999999031425,
+          0.13430000000516884,
+          0.134299999976065
         ]
       }
     },
@@ -2979,44 +2979,44 @@
       "count": 4096,
       "samples": {
         "before": [
-          0.0380499999737367,
-          0.027999999991152436,
-          0.037499999976716936
+          0.021000000007916242,
+          0.02099999997881241,
+          0.021099999983562157
         ],
         "after": [
-          0.026950000028591603,
-          0.03800000000046566,
-          0.02670000004582107
+          0.021000000007916242,
+          0.02099999997881241,
+          0.021399999997811392
         ],
         "shrinkBefore": [
-          0.036299999919719994,
-          0.037699999986216426,
-          0.026599999982863665
+          0.021000000007916242,
+          0.0211999999883119,
+          0.021099999983562157
         ],
         "shrink": [
-          0.030599999940022826,
-          0.035299999930430204,
-          0.0399500000057742
+          0.021000000007916242,
+          0.021000000007916242,
+          0.021099999983562157
         ],
         "loopsBefore": [
-          0.03940000000875443,
-          0.038850000069942325,
-          0.031549999956041574
+          0.020900000003166497,
+          0.021000000007916242,
+          0.021000000007916242
         ],
         "loops": [
-          0.03914999996777624,
-          0.026399999973364174,
-          0.029800000018440187
+          0.022300000011455268,
+          0.021000000007916242,
+          0.021099999983562157
         ],
         "safeBefore": [
-          0.05319999996572733,
-          0.04670000000623986,
-          0.051700000010896474
+          0.02710000000661239,
+          0.027199999982258305,
+          0.02710000000661239
         ],
         "safe": [
-          0.0538500000257045,
-          0.05005000001983717,
-          0.04984999995213002
+          0.027000000001862645,
+          0.02710000000661239,
+          0.02710000000661239
         ]
       }
     },
@@ -3026,44 +3026,44 @@
       "count": 4096,
       "samples": {
         "before": [
-          0.17699999996693805,
-          0.17059999995399266,
-          0.1807000000262633
+          0.16155000000435393,
+          0.14459999999962747,
+          0.16255000000819564
         ],
         "after": [
-          0.15909999998984858,
-          0.18164999998407438,
-          0.15765000000828877
+          0.1448999999993248,
+          0.15654999999969732,
+          0.14515000001119915
         ],
         "shrinkBefore": [
-          0.1721000000834465,
-          0.16214999998919666,
-          0.1737000000430271
+          0.1600999999936903,
+          0.1413499999907799,
+          0.1579500000079861
         ],
         "shrink": [
-          0.1504500000155531,
-          0.18550000002142042,
-          0.15444999997271225
+          0.14114999999583233,
+          0.15794999999343418,
+          0.14139999999315478
         ],
         "loopsBefore": [
-          0.17145000002346933,
-          0.157950000022538,
-          0.1718999999575317
+          0.15600000000267755,
+          0.14615000001504086,
+          0.15565000000060536
         ],
         "loops": [
-          0.15990000002784654,
-          0.1833500000066124,
-          0.15554999996675178
+          0.14420000000973232,
+          0.16364999998768326,
+          0.14400000000023283
         ],
         "safeBefore": [
-          0.1846999999252148,
-          0.17099999997299165,
-          0.1868499999982305
+          0.1686500000068918,
+          0.14830000000074506,
+          0.16675000000395812
         ],
         "safe": [
-          0.16190000000642613,
-          0.19865000003483146,
-          0.1594999999506399
+          0.14900000000488944,
+          0.16949999998905696,
+          0.14805000001797453
         ]
       }
     },
@@ -3073,44 +3073,44 @@
       "count": 1000,
       "samples": {
         "before": [
-          0.5377999999909662,
-          0.4414499999838881,
-          0.4317000000155531
+          0.3991000000096392,
+          0.3989000000001397,
+          0.39970000000903383
         ],
         "after": [
-          0.5401999999885447,
-          0.4490499999956228,
-          0.4324999999953434
+          0.39930000000458676,
+          0.3989000000001397,
+          0.39985000000160653
         ],
         "shrinkBefore": [
-          0.5899499999941327,
-          0.45104999997420236,
-          0.4305499999318272
+          0.40030000000842847,
+          0.39929999999003485,
+          0.3998999999894295
         ],
         "shrink": [
-          0.5601499999174848,
-          0.43534999998519197,
-          0.4305999999633059
+          0.400099999998929,
+          0.39920000001438893,
+          0.3999000000039814
         ],
         "loopsBefore": [
-          0.5505499999853782,
-          0.43549999996321276,
-          0.4315500000375323
+          0.39914999999746215,
+          0.39879999999538995,
+          0.39970000000903383
         ],
         "loops": [
-          0.5536499999579974,
-          0.4285999999847263,
-          0.43105000007199124
+          0.3991000000096392,
+          0.39899999999033753,
+          0.3998000000137836
         ],
         "safeBefore": [
-          0.5621999999857508,
-          0.4405499999993481,
-          0.43239999999059364
+          0.39949999999953434,
+          0.39899999999033753,
+          0.39979999998467974
         ],
         "safe": [
-          0.5657999999821186,
-          0.44240000005811453,
-          0.43160000001080334
+          0.39949999999953434,
+          0.3989000000001397,
+          0.39970000000903383
         ]
       }
     },
@@ -3120,44 +3120,44 @@
       "count": 4000,
       "samples": {
         "before": [
-          0.028199999942444265,
-          0.02890000003390014,
-          0.028999999980442226
+          0.023799999995389953,
+          0.023799999995389953,
+          0.023800000024493784
         ],
         "after": [
-          0.025399999984074384,
-          0.026049999985843897,
-          0.026199999963864684
+          0.023799999995389953,
+          0.0239000000001397,
+          0.0239000000001397
         ],
         "shrinkBefore": [
-          0.02809999999590218,
-          0.028950000007171184,
-          0.02890000003390014
+          0.023799999995389953,
+          0.023800000024493784,
+          0.0239000000001397
         ],
         "shrink": [
-          0.02529999997932464,
-          0.026049999985843897,
-          0.026049999985843897
+          0.023799999995389953,
+          0.023800000024493784,
+          0.023800000024493784
         ],
         "loopsBefore": [
-          0.028000000049360096,
-          0.028799999970942736,
-          0.028799999970942736
+          0.022999999986495823,
+          0.023099999991245568,
+          0.022999999986495823
         ],
         "loops": [
-          0.024499999941326678,
-          0.02510000002803281,
-          0.025200000032782555
+          0.022899999981746078,
+          0.023000000015599653,
+          0.023000000015599653
         ],
         "safeBefore": [
-          0.034699999960139394,
-          0.036899999948218465,
-          0.03580000007059425
+          0.024099999980535358,
+          0.024199999985285103,
+          0.02410000000963919
         ],
         "safe": [
-          0.025600000051781535,
-          0.02630000002682209,
-          0.026400000031571835
+          0.024000000004889444,
+          0.02410000000963919,
+          0.024199999985285103
         ]
       }
     },
@@ -3167,44 +3167,44 @@
       "count": 131072,
       "samples": {
         "before": [
-          3.440699999977369,
-          3.6566999999340624,
-          3.176450000028126
+          2.5969500000064727,
+          2.6015000000043074,
+          2.596849999987171
         ],
         "after": [
-          3.063250000064727,
-          3.386850000009872,
-          3.9360499999602325
+          2.600749999997788,
+          2.59814999999071,
+          2.5988000000070315
         ],
         "shrinkBefore": [
-          3.3720999999786727,
-          2.9472500000265427,
-          3.9071500000427477
+          2.6010999999998603,
+          2.596899999989546,
+          2.5996999999915715
         ],
         "shrink": [
-          3.6520500000333413,
-          2.928449999948498,
-          3.9738500000094064
+          2.6014000000141095,
+          2.6023500000010245,
+          2.6014999999897555
         ],
         "loopsBefore": [
-          3.08164999994915,
-          3.0287499999976717,
-          3.769700000004377
+          2.5991999999969266,
+          2.59769999999844,
+          2.5978999999933876
         ],
         "loops": [
-          3.0211500000441447,
-          3.2098499999265186,
-          3.917799999995623
+          2.603849999999511,
+          2.607000000003609,
+          2.6004500000126427
         ],
         "safeBefore": [
-          3.1023500000010245,
-          3.387449999980163,
-          4.099899999971967
+          2.6940499999764143,
+          2.6942000000126427,
+          2.6895499999955064
         ],
         "safe": [
-          3.106499999994412,
-          4.369550000003073,
-          3.6435500000370666
+          2.6956999999965774,
+          2.702049999992596,
+          2.6943500000052154
         ]
       }
     },
@@ -3214,44 +3214,44 @@
       "count": 8192,
       "samples": {
         "before": [
-          0.019700000062584877,
-          0.021600000094622374,
-          0.021300000022165477
+          0.0181999999913387,
+          0.0181999999913387,
+          0.01820000002044253
         ],
         "after": [
-          0.019699999946169555,
-          0.021599999978207052,
-          0.02139999996870756
+          0.0181999999913387,
+          0.018299999996088445,
+          0.01820000002044253
         ],
         "shrinkBefore": [
-          0.02019999991171062,
-          0.021600000094622374,
-          0.021450000000186265
+          0.018299999996088445,
+          0.01830000001064036,
+          0.018299999996088445
         ],
         "shrink": [
-          0.0205999999307096,
-          0.021699999924749136,
-          0.021499999915249646
+          0.018250000008265488,
+          0.018299999996088445,
+          0.01879999999073334
         ],
         "loopsBefore": [
-          0.019899999955669045,
-          0.021700000041164458,
-          0.021400000026915222
+          0.0181999999913387,
+          0.0181999999913387,
+          0.018250000008265488
         ],
         "loops": [
-          0.01980000000912696,
-          0.021699999924749136,
-          0.02139999996870756
+          0.0181999999913387,
+          0.0181999999913387,
+          0.0181999999913387
         ],
         "safeBefore": [
-          0.02250000007916242,
-          0.025000000023283064,
-          0.024399999994784594
+          0.02079999999841675,
+          0.020550000001094304,
+          0.02079999999841675
         ],
         "safe": [
-          0.02250000007916242,
-          0.024999999906867743,
-          0.02430000004824251
+          0.020699999993667006,
+          0.02059999998891726,
+          0.020900000003166497
         ]
       }
     }

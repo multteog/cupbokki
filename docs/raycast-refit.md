@@ -1,5 +1,40 @@
 # 3D ray casting with moving geometry
 
+## Combined compiler and scene changes
+
+Both [0a51952](https://github.com/multteog/cupbokki/tree/0a51952) and [815b798](https://github.com/multteog/cupbokki/tree/815b798) refit the BVH after initial construction. Each compiler built its own revision of the scene. The comparison includes changes to partitioning, static subtree reuse, traversal, shading and Wasm generation. The sections below isolate individual changes.
+
+### Default build
+
+| Preset | First build ms | Update ms | Trace ms | Full step ms |
+| --- | ---: | ---: | ---: | ---: |
+| moving-256k | 35.877 → 31.143 | 2.250 → 1.385 | 5.950 → 5.355 | 8.218 → 6.797 |
+| moving-64k | 8.124 → 6.907 | 0.350 → 0.280 | 4.070 → 3.790 | 4.419 → 4.072 |
+| moving (16k) | 1.920 → 1.908 | 0.080 → 0.070 | 3.400 → 3.150 | 3.487 → 3.217 |
+| moving-4k | 0.376 → 0.324 | 0.020 → 0.020 | 2.660 → 2.480 | 2.685 → 2.493 |
+| still-256k | 36.586 → 31.993 | — | 5.290 → 4.770 | 5.291 → 4.767 |
+| still (16k) | 2.110 → 1.546 | — | 3.320 → 3.090 | 3.323 → 3.087 |
+
+### Size-oriented build (`--shrink`)
+
+| Preset | First build ms | Update ms | Trace ms | Full step ms |
+| --- | ---: | ---: | ---: | ---: |
+| moving-256k | 36.265 → 32.359 | 2.250 → 1.415 | 5.965 → 5.420 | 8.407 → 6.931 |
+| moving-64k | 8.221 → 6.934 | 0.340 → 0.280 | 4.080 → 3.850 | 4.425 → 4.132 |
+| moving (16k) | 1.859 → 1.538 | 0.080 → 0.070 | 3.390 → 3.210 | 3.467 → 3.281 |
+| moving-4k | 0.519 → 0.437 | 0.020 → 0.020 | 2.650 → 2.510 | 2.673 → 2.525 |
+| still-256k | 36.135 → 31.499 | — | 5.335 → 4.865 | 5.336 → 4.865 |
+| still (16k) | 1.826 → 1.546 | — | 3.320 → 3.130 | 3.324 → 3.133 |
+
+| Module | Wasm bytes | gzip level 9 bytes |
+| --- | ---: | ---: |
+| Default | 11,249 → 10,564 | 5,639 → 5,421 |
+| `--shrink` | 11,198 → 10,186 | 5,666 → 5,424 |
+
+Windows x64, Ryzen AI Max+ 395, Node.js 26.12.1, seed 1, 32,400 pixels. The first build measures only `buildHierarchy` on fresh instances after two warm-ups per version. The table shows medians of 101 instances for moving-4k and 11 for other presets. The middle 50% of moving-4k times overlapped substantially (default 0.373–0.514 → 0.319–0.532 ms, `--shrink` 0.371–0.623 → 0.314–0.538 ms). The first-build improvement is clearer at 256k.
+
+Frame times are medians of five trial medians, each with 24 warm-up and 80 timed steps, alternating run order. Each column is measured separately. In each build mode, triangle IDs and colors matched for 20,217,600 pixels across the first trial's 104 frames per preset and another 972,000 pixels at initialization across all trials. Vertices and exported state matched too.
+
 ## Reusing triangle edges for shading
 
 Compared with [f0c5b0e](https://github.com/multteog/cupbokki/tree/f0c5b0e), the renderer reads the two edge vectors that traversal already used for the hit. Their packed values use the same single-precision subtractions as the original shader. The JavaScript reference keeps its double-precision subtractions.
@@ -112,15 +147,17 @@ The first trial compared all 104 frames per preset including warm-up. State and 
 
 ## Reproduce
 
-The commands below compare shading with `f0c5b0e`. For bin and bounds reuse, run from `06a2dd4` with `9dd5bac` as the reference. For the previous traversal comparison, run from `da05bc4` with `0a51952` as the reference. To repeat the earlier full rebuild comparison, run from `0a51952` and use `906f18e` as the reference. On Windows use the corresponding executable path.
+Run the current benchmark harness with the two revisions below. Omit `--shrink` from both compile commands for the default comparison. On Windows use the corresponding executable paths. For individual comparisons substitute the corresponding revision pair, for example `f0c5b0e` and `1270151` for shading, or `9dd5bac` and `06a2dd4` for bin and bounds reuse.
 
 ```sh
 export CGO_ENABLED=0
-git worktree add --detach ../cupbokki-reference f0c5b0e
-go build -trimpath -buildvcs=false ./command/cupbokki
+git worktree add --detach ../cupbokki-reference 0a51952
+git worktree add --detach ../cupbokki-current 815b798
+(cd ../cupbokki-reference && go build -trimpath -buildvcs=false ./command/cupbokki)
+(cd ../cupbokki-current && go build -trimpath -buildvcs=false ./command/cupbokki)
 old=../cupbokki-reference/examples
-./cupbokki "$old/example-raycasting-3d/scene.bokki" --library "$old/common" --library "$old/engine" --validate --shrink --output before.wasm
-./cupbokki examples/example-raycasting-3d/scene.bokki --library examples/common --library examples/engine --validate --shrink --output after.wasm
+new=../cupbokki-current/examples
+../cupbokki-reference/cupbokki "$old/example-raycasting-3d/scene.bokki" --library "$old/common" --library "$old/engine" --validate --shrink --output before.wasm
+../cupbokki-current/cupbokki "$new/example-raycasting-3d/scene.bokki" --library "$new/common" --library "$new/engine" --validate --shrink --output after.wasm
 node examples/tools/benchmark_refit.mjs before.wasm after.wasm
-node tests/quality/examples.mjs ./cupbokki ./cupbokki ../cupbokki-reference --smoke
 ```

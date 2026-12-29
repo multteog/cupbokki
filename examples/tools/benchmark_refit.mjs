@@ -1,6 +1,8 @@
 // node examples/tools/benchmark_refit.mjs previous.wasm current.wasm
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { cpus } from 'node:os';
+import { gzipSync } from 'node:zlib';
 import { createConfiguration, resolveVariant } from '../engine/core/backend.js';
 import { loadWasmModule } from '../engine/core/wasm_loader.js';
 import { loadSceneDefinition } from './benchmark_runner.js';
@@ -9,7 +11,7 @@ const files = process.argv.slice(2);
 assert.equal(files.length, 2, 'provide previous and current ray casting modules');
 const programs = files.map(file => readFileSync(file));
 const scene = await loadSceneDefinition('example-raycasting-3d');
-const warmup = 24, steps = 80, trials = 5;
+const warmup = 24, steps = 80, trials = 5, count = 32400, seed = 1;
 
 function median(values) {
   const sorted = values.toSorted((a, b) => a - b);
@@ -18,6 +20,16 @@ function median(values) {
 
 function summarize(rows) {
   return Object.fromEntries(Object.keys(rows[0]).map(key => [key, median(rows.map(row => row[key]))]));
+}
+
+// The median alone can hide first-build variance on small scenes.
+function middleHalf(samples) {
+  const sorted = samples.toSorted((a, b) => a - b);
+  return [0.25, 0.75].map(q => {
+    const rank = (sorted.length - 1) * q;
+    const left = Math.floor(rank);
+    return sorted[left] + (rank - left) * (sorted[Math.ceil(rank)] - sorted[left]);
+  });
 }
 
 function shareEdge(vertices, a, b) {
@@ -38,6 +50,10 @@ function compare(first, second, differences) {
   assert.deepEqual(first.exportState(), second.exportState());
   const a = first.buffers, b = second.buffers;
   assert.deepEqual(a.vertices, b.vertices);
+  for (const buffers of [a, b]) {
+    assert.equal(buffers.pixels.length, count);
+    assert.equal(buffers.pixelTriangle.length, count);
+  }
   for (let i = 0; i < a.pixels.length; i++) {
     const left = a.pixelTriangle[i], right = b.pixelTriangle[i];
     if (left !== right) {
@@ -49,6 +65,7 @@ function compare(first, second, differences) {
       differences.colors++;
     }
   }
+  return a.pixels.length;
 }
 
 // Measure the first build on freshly placed vertices. Module loading, allocation,
@@ -77,13 +94,14 @@ async function firstBuilds(config, count) {
 
 async function run(variant) {
   const def = resolveVariant(scene, variant);
-  const config = createConfiguration(def, { count: 32400, seed: 1 });
+  const config = createConfiguration(def, { count, seed });
   // Sub-millisecond builds can vary substantially across fresh instances.
   // Retain the paired samples so the spread is visible alongside the median.
   const initialSamples = await firstBuilds(config, variant === 'moving-4k' ? 101 : 11);
   const initial = initialSamples.map(median);
   const results = [[], []];
   const differences = { edgeHits: 0, colors: 0 };
+  let initialPixels = 0, framePixels = 0;
   for (let trial = 0; trial < trials; trial++) {
     const modules = await Promise.all(programs.map(bytes => loadWasmModule(bytes)));
     const sameTopology = typeof modules[0].exports.refitHierarchy === 'function';
@@ -91,7 +109,7 @@ async function run(variant) {
     const engines = modules.map(module => scene.createWasmBackend(module));
     const samples = [[], []];
     for (const engine of engines) engine.initialize(config);
-    if (sameTopology) compare(...engines, differences);
+    if (sameTopology) initialPixels += compare(...engines, differences);
     for (let step = -warmup; step < steps; step++) {
       for (let j = 0; j < 2; j++) {
         const i = (trial + step + warmup + j) % 2;
@@ -103,7 +121,7 @@ async function run(variant) {
         const values = engine.values;
         samples[i].push({ build: values['build ms'], trace: values['trace ms'], total, nodes: values['nodes / ray'] });
       }
-      if (trial === 0) compare(...engines, differences);
+      if (trial === 0) framePixels += compare(...engines, differences);
     }
     if (sameTopology) assert.deepEqual(differences, { edgeHits: 0, colors: 0 });
     for (const [i, engine] of engines.entries()) {
@@ -111,7 +129,8 @@ async function run(variant) {
       engine.dispose?.();
     }
   }
-  return { variant, initial, initialSamples, differences, medians: results.map(summarize), results };
+  return { variant, initial, initialMiddleHalf: initialSamples.map(middleHalf), initialSamples,
+    initialPixels, framePixels, differences, medians: results.map(summarize), results };
 }
 
 const measurements = [];
@@ -119,5 +138,7 @@ for (const variant of ['moving-256k', 'moving-64k', 'moving', 'moving-4k', 'stil
   measurements.push(await run(variant));
   console.error(variant, measurements.at(-1).initial, measurements.at(-1).medians);
 }
-console.log(JSON.stringify({ node: process.version, bytes: programs.map(p => p.length),
-  warmup, steps, trials, measurements }, null, 2));
+console.log(JSON.stringify({ node: process.version, platform: process.platform, arch: process.arch,
+  cpu: cpus()[0]?.model.trim(), bytes: programs.map(p => p.length),
+  gzip: programs.map(p => gzipSync(p, { level: 9 }).length),
+  count, seed, warmup, steps, trials, measurements }, null, 2));
