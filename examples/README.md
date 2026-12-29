@@ -226,8 +226,16 @@ a `values` getter may read from WASM memory without costing step time.
 Step time is `performance.now()` around `backend.step()` only. Browsers coarsen that
 clock (Chrome 100 µs, Firefox 1 ms) unless the page is cross-origin isolated;
 `tools/serve.js` sends the isolation headers, which gives 5 µs in Chrome. The benchmark
-takes the mean from one timer pair around all timed steps; median, p95 and p99 come from
-per-step samples and are only as fine as the clock.
+alternates which backend runs first in batches of 10 steps (one step for runs below 20).
+It times each backend separately and sums batch times for the mean. Median, p95 and
+p99 use individual steps. When either median is zero, the ratio is unavailable.
+The `batchSteps` field in results.json identifies measurements using this schedule.
+
+To reproduce the two grid measurements, build both modules and run
+`node examples/tools/bench.js fractal voxels --warmup 50 --steps 200`.
+The initial Mandelbrot view uses 96 iterations. Julia views skip the interior and symmetry
+shortcuts. The voxel benchmark fills the entire grid and emits all six face directions
+in cell order, including the exposed edges of a partial final layer.
 
 ## Tools
 

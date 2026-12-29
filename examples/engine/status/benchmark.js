@@ -5,10 +5,9 @@
 // Timer resolution. performance.now() is deliberately coarse in browsers: 100 µs
 // in Chrome and 1 ms in Firefox unless the page is cross-origin isolated (then
 // 5 µs / 20 µs). tools/serve.js sends the isolation headers. Because of this the
-// mean is taken from ONE timer pair around all timed steps (exact to the
-// resolution divided by the step count), while median, p95, minimum and maximum
-// come from per-step samples and are only as fine as the timer. Trust the mean
-// for steps shorter than about a millisecond.
+// mean uses elapsed time across short batches. Individual quantiles remain
+// limited by the timer resolution. Alternate which engine runs first to
+// reduce bias from CPU frequency changes and background activity.
 
 import { BACKEND_JS, BACKEND_WASM, DEFAULT_VARIANT_NAME, createConfiguration, resolveVariant } from '../core/backend.js';
 
@@ -60,25 +59,51 @@ export function summarizeSamples(samples, totalMilliseconds) {
  * @returns {{ steps: number, mean: number, median: number, p95: number, p99: number, minimum: number, maximum: number, total: number, unitsPerSecond: number|null, memoryBytes: number|null }}
  */
 export function measureBackend(backend, configuration, options) {
-  backend.initialize(configuration);
-  for (let index = 0; index < options.warmup; index += 1) {
-    backend.step(options.deltaSeconds);
-  }
-  const samples = new Float64Array(options.steps);
-  const start = performance.now();
-  let before = start;
-  for (let index = 0; index < options.steps; index += 1) {
-    backend.step(options.deltaSeconds);
-    const after = performance.now();
-    samples[index] = after - before;
-    before = after;
-  }
-  const result = summarizeSamples(samples, before - start);
-  return {
-    ...result,
-    unitsPerSecond: result.median > 0 ? Math.round(configuration.count * 1000 / result.median) : null,
-    memoryBytes: backend.module?.memoryBytes?.() ?? null,
+  return measureGroup([backend], configuration, options)[0];
+}
+
+const batchSize = steps => steps >= 20 ? 10 : 1;
+
+// Keep the clocks outside the engine switch. Both engines see the same step
+// indices within each batch and retain their own state throughout the run.
+function measureGroup(engines, configuration, options) {
+  const samples = engines.map(() => new Float64Array(options.steps));
+  const totals = engines.map(() => 0);
+  for (const backend of engines) { backend.initialize(configuration); }
+  const batch = batchSize(options.steps);
+  const run = (steps, timed) => {
+    for (let first = 0, round = 0; first < steps; first += batch, round++) {
+      const end = Math.min(first + batch, steps);
+      for (let j = 0; j < engines.length; j++) {
+        const index = (round + j) % engines.length;
+        const backend = engines[index];
+        if (!timed) {
+          for (let i = first; i < end; i++) { backend.step(options.deltaSeconds); }
+          continue;
+        }
+        const times = samples[index];
+        const start = performance.now();
+        let before = start;
+        for (let i = first; i < end; i++) {
+          backend.step(options.deltaSeconds);
+          const after = performance.now();
+          times[i] = after - before;
+          before = after;
+        }
+        totals[index] += before - start;
+      }
+    }
   };
+  run(options.warmup, false);
+  run(options.steps, true);
+  return engines.map((backend, index) => {
+    const result = summarizeSamples(samples[index], totals[index]);
+    return {
+      ...result,
+      unitsPerSecond: result.median > 0 ? Math.round(configuration.count * 1000 / result.median) : null,
+      memoryBytes: backend.module?.memoryBytes?.() ?? null,
+    };
+  });
 }
 
 /**
@@ -245,6 +270,7 @@ export async function runBenchmark(baseDefinition, backends, options = {}, onPro
     seed: options.seed ?? 1,
     warmup: measureOptions.warmup,
     steps: measureOptions.steps,
+    batchSteps: batchSize(measureOptions.steps),
     deltaSeconds,
     timerResolution: estimateTimerResolution(),
     backends: names,
@@ -259,12 +285,15 @@ export async function runBenchmark(baseDefinition, backends, options = {}, onPro
     const { count: builtCount, ...fields } = configuration;
     result.configuration = fields;
     const row = { count: builtCount };
-    for (const name of names) {
-      await onProgress(`${definition.name} [${result.variant}]: ${builtCount} ${result.entityLabel}, ${name}`, { count: builtCount, name });
-      row[name] = measureBackend(backends[name], configuration, measureOptions);
-    }
+    const label = names.join(' / ');
+    await onProgress(`${definition.name} [${result.variant}]: ${builtCount} ${result.entityLabel}, ${label}`,
+      { count: builtCount, name: label });
+    const measurements = measureGroup(names.map(name => backends[name]), configuration, measureOptions);
+    names.forEach((name, i) => { row[name] = measurements[i]; });
     if (row[BACKEND_WASM] && row[BACKEND_JS]) {
-      row.speedup = row[BACKEND_WASM].median > 0 ? row[BACKEND_JS].median / row[BACKEND_WASM].median : 0;
+      // A short voxel step can fit inside a browser timer tick.
+      row.speedup = Math.min(row[BACKEND_JS].median, row[BACKEND_WASM].median) > 0
+        ? row[BACKEND_JS].median / row[BACKEND_WASM].median : null;
       row.speedupOfMeans = row[BACKEND_WASM].mean > 0 ? row[BACKEND_JS].mean / row[BACKEND_WASM].mean : 0;
     }
     result.measurements.push(row);
@@ -335,7 +364,7 @@ export function formatBenchmarkTable(result) {
       if (name === BACKEND_WASM) { cells.push(row[name].memoryBytes ? String(row[name].memoryBytes / 1024) : '—'); }
     }
     if (result.backends.length === 2) {
-      cells.push(`${row.speedup.toFixed(2)}×`);
+      cells.push(row.speedup == null ? '—' : `${row.speedup.toFixed(2)}×`);
     }
     return cells;
   });

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { loadWasmModule } from '../engine/core/wasm_loader.js';
 import { createConfiguration, resolveVariant } from '../engine/core/backend.js';
-import { measureBackend } from '../engine/status/benchmark.js';
+import { measureBackend, runBenchmark } from '../engine/status/benchmark.js';
 
 async function pair(key, variant, extra = {}) {
   const path = new URL('../example-' + key + '/', import.meta.url);
@@ -138,7 +138,18 @@ test('benchmark reports tail latency, throughput and allocated Wasm pages', asyn
 test('published compute examples record comparable medians and tail latency', () => {
   const { entries } = JSON.parse(readFileSync(new URL('../results.json', import.meta.url)));
   const rows = entries.filter((entry) =>
-    ["image","fractal","reaction","rasterizer","neural","fft","compression","sorting","voxels","smoke"].includes(entry.example.slice(8)),
+    [
+      'image',
+      'fractal',
+      'reaction',
+      'rasterizer',
+      'neural',
+      'fft',
+      'compression',
+      'sorting',
+      'voxels',
+      'smoke',
+    ].includes(entry.example.slice(8)),
   );
   assert.equal(rows.length, 13);
   const scalar = rows.find((row) => row.variant === 'scalar');
@@ -156,4 +167,111 @@ test('published compute examples record comparable medians and tail latency', ()
       }
     }
   }
+});
+
+// Independent scalar oracles catch shared errors in both accelerated implementations.
+test('fractal lanes match direct iteration at every pixel, including near boundaries', async () => {
+  const views = [
+    [-0.58, 0, 3.6, 96, 0],
+    [-0.75, 0, 1e-9, 512, 0],
+    [0.25, 1e-8, 1e-5, 128, 0],
+    [-1.25, 0, 0.025, 256, 0],
+    [-0.743643887037151, 0.13182590420533, 1e-7, 512, 0],
+    [0, 0, 3.6, 96, 1, -0.79, 0.15],
+    [0.1, -0.27, 1.4, 64, 1, 0.285, -0.01],
+  ];
+  for (const count of [14400, 57600, 129600, 230400, 518400]) {
+    const { a, b, n, advance } = await pair('fractal', undefined, { count });
+    const w = a[0];
+    assert.equal(w % 2, 0);
+    for (const view of count === 14400 ? views : views.slice(0, 1)) {
+      a.set(view, 1);
+      b.set(view, 1);
+      advance();
+      for (let i = 0; i < n; ++i) {
+        const u = a[1] + ((i % w) / w - 0.5) * a[3];
+        const v = a[2] + (Math.floor(i / w) / w - 0.28125) * a[3];
+        let x = a[5] ? u : 0;
+        let y = a[5] ? v : 0;
+        const re = a[5] ? a[6] : u;
+        const im = a[5] ? a[7] : v;
+        let k = 0;
+        while (k < a[4] && x * x + y * y < 4) {
+          const next = x * x - y * y + re;
+          y = 2 * x * y + im;
+          x = next;
+          k++;
+        }
+        if (k !== a[8 + i]) assert.fail(`pixel ${i} of ${n} at ${view}: expected ${k}, got ${a[8 + i]}`);
+      }
+    }
+  }
+});
+
+test('voxel faces follow grid boundaries, even for odd widths and clipped layers', async () => {
+  for (const count of [8192, 32768, 110592, 262144]) {
+    const { a, b, n, advance } = await pair('voxels', undefined, { count });
+    const w = a[0],
+      plane = w * w,
+      base = 8 + plane;
+    for (const terrain of ['initial', 'solid', 'edited', 'empty']) {
+      if (terrain !== 'initial') {
+        for (let i = 0; i < plane; i++) {
+          a[8 + i] = terrain === 'solid' ? w : terrain === 'empty' ? 0 : (((i * 13) % 31) * w) / 90;
+        }
+      }
+      // Poison the face buffer so a missing neighbor can never pass as an empty cell.
+      a.fill(-1, base + n);
+      b.set(a);
+      advance();
+      let faces = 0;
+      const emit = (i, side) => {
+        assert.equal(a[base + n + faces], i * 8 + side);
+        faces++;
+      };
+      for (let i = 0; i < n; ++i) {
+        const x = i % w,
+          y = Math.floor(i / w) % w,
+          z = Math.floor(i / plane);
+        const solid = z < a[8 + (i % plane)] * a[2];
+        assert.equal(a[base + i], Number(solid));
+        if (!solid) continue;
+        if (x === w - 1 || i + 1 >= n || !a[base + i + 1]) emit(i, 0);
+        if (y === w - 1 || i + w >= n || !a[base + i + w]) emit(i, 1);
+        if (i + plane >= n || !a[base + i + plane]) emit(i, 2);
+        if (x === 0 || !a[base + i - 1]) emit(i, 3);
+        if (y === 0 || !a[base + i - w]) emit(i, 4);
+        if (z === 0 || !a[base + i - plane]) emit(i, 5);
+      }
+      assert.equal(a[3], faces);
+      assert.equal(a[base + n + faces], -1);
+    }
+  }
+});
+
+test('timed batches alternate the first engine, retaining all steps and independent states', async () => {
+  const calls = [];
+  function make(id) {
+    let steps = 0;
+    return {
+      initialize() {
+        steps = 0;
+      },
+      step() {
+        calls.push(id + steps++);
+      },
+    };
+  }
+  const result = await runBenchmark(
+    { name: 'paired', counts: [1], defaultCount: 1 },
+    { js: make('j'), wasm: make('w') },
+    { warmup: 3, steps: 23 },
+  );
+  assert.equal(result.batchSteps, 10);
+  assert.equal(calls.length, 52);
+  assert.deepEqual(
+    [0, 3, 6, 16, 26, 36, 46, 49].map((i) => calls[i]),
+    ['w0', 'j0', 'w3', 'j3', 'j13', 'w13', 'w23', 'j23'],
+  );
+  for (const key of ['js', 'wasm']) assert.equal(result.measurements[0][key].steps, 23);
 });

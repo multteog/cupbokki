@@ -90,6 +90,7 @@ function summarizeResult(result, variantLabel, wasmBytes) {
     configuration: result.configuration,
     wasmBytes,
     steps: result.steps,
+    batchSteps: result.batchSteps,
     warmup: result.warmup,
     counts: result.measurements.map((row) => ({
       count: row.count,

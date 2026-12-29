@@ -14,25 +14,53 @@ export void step(u32 n) {
     u32 base = 8+plane;
     u32 outPos = base+n;
     u32 i = 0;
+    f64 elevation = d[2];
+    f64 h = 0.0;
     while (i < n) {
-        f64 h = cast(f64, i / plane);
-        d[base+i] = 0.0;
-        if (h < d[8+i%plane]*d[2]) { d[base+i] = 1.0; }
-        i += 1;
-    }
-    i = 0;
-    while (i < n) {
-        u32 p = base+i;
-        if (d[p] != 0.0) {
-            f64 face = cast(f64, i)*8.0;
-            if (i%w == w-1 || d[p+1] == 0.0) { d[outPos] = face; outPos += 1; }
-            if (i%plane >= plane-w || d[p+w] == 0.0) { d[outPos] = face+1.0; outPos += 1; }
-            if (i+plane >= n || d[p+plane] == 0.0) { d[outPos] = face+2.0; outPos += 1; }
-            if (i%w == 0 || d[p-1] == 0.0) { d[outPos] = face+3.0; outPos += 1; }
-            if (i%plane < w || d[p-w] == 0.0) { d[outPos] = face+4.0; outPos += 1; }
-            if (i < plane || d[p-plane] == 0.0) { d[outPos] = face+5.0; outPos += 1; }
+        u32 col = 0;
+        u32 stop = plane;
+        if (n-i < plane) { stop = n-i; }
+        f64x2 level = f64x2.splat(h);
+        while (col+1 < stop) {
+            f64x2 heights = f64x2.load(d + (8+col))*f64x2.splat(elevation);
+            f64x2 cells = v128.bitselect(f64x2.splat(1.0), f64x2.splat(0.0), level < heights);
+            f64x2.store(d + (base+i), cells);
+            i += 2;
+            col += 2;
         }
-        i += 1;
+        // An odd plane or a clipped slice leaves one scalar cell.
+        if (col < stop) {
+            d[base+i] = cast(f64, h < d[8+col]*elevation);
+            i += 1;
+        }
+        h += 1.0;
+    }
+    // Keep the original cell and face order, including a partial last slice.
+    i = 0;
+    u32 y = 0;
+    // Beyond these indices a neighbor would point into the face buffer.
+    u32 top = n-plane;
+    u32 edge = n-w;
+    while (i < n) {
+        u32 stop = i+w;
+        if (stop > n) { stop = n; }
+        u32 x = 0;
+        while (i < stop) {
+            u32 p = base+i;
+            if (d[p] != 0.0) {
+                f64 face = cast(f64, i)*8.0;
+                if (x == w-1 || i == n-1 || d[p+1] == 0.0) { d[outPos] = face; outPos += 1; }
+                if (y == w-1 || i >= edge || d[p+w] == 0.0) { d[outPos] = face+1.0; outPos += 1; }
+                if (i >= top || d[p+plane] == 0.0) { d[outPos] = face+2.0; outPos += 1; }
+                if (x == 0 || d[p-1] == 0.0) { d[outPos] = face+3.0; outPos += 1; }
+                if (y == 0 || d[p-w] == 0.0) { d[outPos] = face+4.0; outPos += 1; }
+                if (i < plane || d[p-plane] == 0.0) { d[outPos] = face+5.0; outPos += 1; }
+            }
+            x += 1;
+            i += 1;
+        }
+        y += 1;
+        if (y == w) { y = 0; }
     }
     d[3] = cast(f64, outPos-base-n);
 }
