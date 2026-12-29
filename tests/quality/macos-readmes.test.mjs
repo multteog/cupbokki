@@ -16,7 +16,11 @@ test('all four download tables and quick starts update exactly once', () => {
     assert.ok(rendered.includes('/download/' + tag + '/cupbokki-macos-arm64.sha256)'));
     assert.ok(rendered.includes('./cupbokki-macos-arm64 speed.bokki'));
     assert.ok(rendered.includes('shasum -a 256 -c cupbokki-macos-arm64.sha256'));
-    assert.ok(rendered.includes('./cupbokki-macos-amd64 speed.bokki'));
+    const both = update(rendered, tag, 'amd64');
+    assert.ok(both.includes('./cupbokki-macos-amd64 speed.bokki'));
+    assert.ok(both.includes('./cupbokki-macos-arm64 speed.bokki'));
+    assert.equal(update(both, tag, 'amd64'), both);
+    assert.equal(update(both, tag, 'arm64'), both);
     assert.equal(update(rendered,tag),rendered);
     assert.equal(update(rendered,'v999.0.0-unrelated'),null);
     assert.throws(() => update(text, 'v1/../../other'));
@@ -59,4 +63,8 @@ test('reject missing, corrupted and Intel downloads', t => {
   assert.throws(() => verifyAssets(dir));
   save();
   assert.throws(() => verifyAssets(dir),/Apple Silicon/);
+  const intel = 'cupbokki-macos-amd64';
+  writeFileSync(join(dir,intel),bytes);
+  writeFileSync(join(dir,intel+'.sha256'),createHash('sha256').update(bytes).digest('hex')+'  '+intel+'\n');
+  verifyAssets(dir,'amd64');
 });

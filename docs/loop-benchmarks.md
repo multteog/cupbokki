@@ -142,4 +142,4 @@ For a controlled deployment, pin the compiler revision and flags. Keep a tested 
 
 The language [documents unchecked array indices, null pointers and stack recovery](language.md#14-memory). Validate lengths and pointers at the host boundary. A memory limit alone cannot protect adjacent objects. Discard a trapped instance or follow the documented stack recovery procedure. Bound compilation and execution separately when accepting external input.
 
-This is a pre-release. The current download set covers Linux x64, Windows x64 and macOS Intel. Native macOS verification is separate. An application depending on stable compiler behavior across upgrades should maintain its own compatibility tests and review changes before upgrading.
+This is a pre-release. Linux and Windows x64 executables are included. macOS executables are added after separate native verification. An application depending on stable compiler behavior across upgrades should maintain its own compatibility tests and review changes before upgrading.

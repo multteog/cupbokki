@@ -49,7 +49,7 @@ Pin the compiler revision, options and dependency sources. Preserve the previous
 
 The [macOS queue](../.github/workflows/macos.yml) checks the latest published release, including a pre-release, at 03:23, 09:23, 15:23 and 21:23 UTC. Scheduled times are requests and can be delayed. It uses standard GitHub-hosted runners and skips architectures with both assets present. A missing ARM64 build gets a new attempt at the next slot. A main-branch build cannot publish.
 
-After upload the workflow downloads the ARM64 executable and checksum again, checks the tested revision, file format and digest, and commits the download and quick-start changes for all four READMEs together. It only updates documents that point to that release. A failed documentation push can be retried without a new Mac. Existing assets are never overwritten.
+After upload the workflow downloads each available macOS executable and checksum again, checks the tested revision, file format and digest, and commits the download and quick-start changes for all four READMEs together. It only updates documents that point to that release. A failed documentation push can be retried without a new Mac. Existing assets are never overwritten.
 
 ## Performance and engine checks
 
