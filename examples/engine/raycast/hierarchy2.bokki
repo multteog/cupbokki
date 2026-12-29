@@ -232,8 +232,23 @@ export void build(Hierarchy2* hierarchy, segments2.SegmentSet* set) {
     }
 }
 
+struct Pending {
+    i32 reference;
+    f32 distance;
+}
+
+// Match the 12-word layout produced by writeChildBounds and splitNode.
+struct Node {
+    f32x4 x;
+    f32x4 y;
+    i32 left;
+    i32 right;
+    i32 spare0;
+    i32 spare1;
+}
+
 export segments2.Hit closestHit(Hierarchy2* hierarchy, f32 originX, f32 originY, f32 directionX, f32 directionY, f32 limit) {
-    f32* nodes = hierarchy.nodes;
+    Node* nodes = cast(Node*, hierarchy.nodes);
     f32* packed = hierarchy.packed;
     u32 stride = hierarchy.packedStride;
     f32x4 fromX = f32x4.splat(originX);
@@ -242,10 +257,11 @@ export segments2.Hit closestHit(Hierarchy2* hierarchy, f32 originX, f32 originY,
     f32x4 alongY = f32x4.splat(directionY);
     f32x4 inverseX = f32x4.splat(1.0 / directionX);
     f32x4 inverseY = f32x4.splat(1.0 / directionY);
+    i32 flipX = inverseX[0] < 0.0;
+    i32 flipY = inverseY[0] < 0.0;
     f32x4 zero = f32x4.splat(0.0);
     f32x4 one = f32x4.splat(1.0);
-    i32[128] pendingReference = uninitialized;
-    f32[128] pendingDistance = uninitialized;
+    Pending[128] pending = uninitialized;
     f32 best = limit;
     i32 bestSlot = -1;
     u32 depth = 0;
@@ -253,33 +269,36 @@ export segments2.Hit closestHit(Hierarchy2* hierarchy, f32 originX, f32 originY,
     i32 current = 0;
     while (true) {
         if (current >= 0) {
-            f32* node = nodes + cast(u32, current) * NODE_WORDS;
+            Node* node = nodes + cast(u32, current);
             visited += 1;
-            f32x4 slabX = (f32x4.load(node) - fromX) * inverseX;
-            f32x4 slabY = (f32x4.load(node + 4) - fromY) * inverseY;
-            f32x4 otherX = f32x4.shuffle(slabX, slabX, 2, 3, 0, 1);
-            f32x4 otherY = f32x4.shuffle(slabY, slabY, 2, 3, 0, 1);
-            f32x4 entry = f32x4.pmax(f32x4.pmax(f32x4.pmin(slabX, otherX), f32x4.pmin(slabY, otherY)), zero);
-            f32x4 leave = f32x4.pmin(f32x4.pmin(f32x4.pmax(slabX, otherX), f32x4.pmax(slabY, otherY)), f32x4.splat(best));
+            f32x4 slabX = (node.x - fromX) * inverseX;
+            f32x4 slabY = (node.y - fromY) * inverseY;
+            // Swap by reciprocal sign, including -0 directions. The low lanes
+            // enter and the high lanes leave. Start with the ray interval so
+            // pmax/pmin ignore 0 * infinity for rays parallel to a box face.
+            if (flipX) { slabX = f32x4.shuffle(slabX, slabX, 2, 3, 0, 1); }
+            if (flipY) { slabY = f32x4.shuffle(slabY, slabY, 2, 3, 0, 1); }
+            f32x4 entry = f32x4.pmax(f32x4.pmax(zero, slabX), slabY);
+            f32x4 ends = f32x4.pmin(f32x4.pmin(f32x4.splat(best), slabX), slabY);
+            f32x4 leave = f32x4.shuffle(ends, ends, 2, 3, 0, 1);
             u32 reached = i32x4.bitmask(entry <= leave) & 3;
-            i32* children = cast(i32*, node + 8);
             if (reached == 3) {
                 f32 entryLeft = entry[0];
                 f32 entryRight = entry[1];
                 if (entryLeft <= entryRight) {
-                    pendingReference[depth] = children[1];
-                    pendingDistance[depth] = entryRight;
-                    current = children[0];
+                    pending[depth].reference = node.right;
+                    pending[depth].distance = entryRight;
+                    current = node.left;
                 } else {
-                    pendingReference[depth] = children[0];
-                    pendingDistance[depth] = entryLeft;
-                    current = children[1];
+                    pending[depth].reference = node.left;
+                    pending[depth].distance = entryLeft;
+                    current = node.right;
                 }
                 depth += 1;
                 continue;
             }
             if (reached != 0) {
-                current = children[reached - 1];
+                current = i32.select(node.left, node.right, reached == 1);
                 continue;
             }
         } else {
@@ -304,8 +323,8 @@ export segments2.Hit closestHit(Hierarchy2* hierarchy, f32 originX, f32 originY,
         i32 found = 0;
         while (depth > 0) {
             depth -= 1;
-            if (pendingDistance[depth] < best) {
-                current = pendingReference[depth];
+            if (pending[depth].distance < best) {
+                current = pending[depth].reference;
                 found = 1;
                 break;
             }

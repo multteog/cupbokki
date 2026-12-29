@@ -185,12 +185,20 @@ export function closestHit(hierarchy, originX, originY, directionX, directionY, 
     const nodeWords = hierarchy.nodeWords;
     const packed = hierarchy.packed;
     const stride = hierarchy.packedStride;
-    const inverseX = 1 / directionX;
-    const inverseY = 1 / directionY;
-    const nearX = directionX < 0 ? 2 : 0;
-    const farX = 2 - nearX;
-    const nearY = directionY < 0 ? 6 : 4;
-    const farY = 10 - nearY;
+    // Start with a non-parallel axis. A parallel ray on the second
+    // axis can give 0 * Infinity, which the comparisons below ignore.
+    const vertical = directionX === 0;
+    const first = vertical ? 4 : 0;
+    const second = 4 - first;
+    const fromA = vertical ? originY : originX;
+    const fromB = vertical ? originX : originY;
+    const inverseA = 1 / (vertical ? directionY : directionX);
+    const inverseB = 1 / (vertical ? directionX : directionY);
+    // The min and max endpoints in each axis are two words apart.
+    const nearA = first + (inverseA < 0 ? 2 : 0);
+    const farA = nearA ^ 2;
+    const nearB = second + (inverseB < 0 ? 2 : 0);
+    const farB = nearB ^ 2;
     let best = limit;
     let bestSlot = -1;
     let depth = 0;
@@ -200,22 +208,22 @@ export function closestHit(hierarchy, originX, originY, directionX, directionY, 
         if (current >= 0) {
             const node = current * NODE_WORDS;
             visited += 1;
-            let entryLeft = (nodes[node + nearX] - originX) * inverseX;
-            let leaveLeft = (nodes[node + farX] - originX) * inverseX;
-            let entryRight = (nodes[node + nearX + 1] - originX) * inverseX;
-            let leaveRight = (nodes[node + farX + 1] - originX) * inverseX;
-            let near = (nodes[node + nearY] - originY) * inverseY;
-            let far = (nodes[node + farY] - originY) * inverseY;
+            let entryLeft = (nodes[node + nearA] - fromA) * inverseA;
+            let leaveLeft = (nodes[node + farA] - fromA) * inverseA;
+            let entryRight = (nodes[node + nearA + 1] - fromA) * inverseA;
+            let leaveRight = (nodes[node + farA + 1] - fromA) * inverseA;
+            let near = (nodes[node + nearB] - fromB) * inverseB;
+            let far = (nodes[node + farB] - fromB) * inverseB;
             if (near > entryLeft) { entryLeft = near; }
             if (far < leaveLeft) { leaveLeft = far; }
-            near = (nodes[node + nearY + 1] - originY) * inverseY;
-            far = (nodes[node + farY + 1] - originY) * inverseY;
+            near = (nodes[node + nearB + 1] - fromB) * inverseB;
+            far = (nodes[node + farB + 1] - fromB) * inverseB;
             if (near > entryRight) { entryRight = near; }
             if (far < leaveRight) { leaveRight = far; }
-            if (entryLeft < 0) { entryLeft = 0; }
-            if (entryRight < 0) { entryRight = 0; }
-            if (leaveLeft > best) { leaveLeft = best; }
-            if (leaveRight > best) { leaveRight = best; }
+            entryLeft = Math.max(0, entryLeft);
+            entryRight = Math.max(0, entryRight);
+            leaveLeft = Math.min(best, leaveLeft);
+            leaveRight = Math.min(best, leaveRight);
             if (entryLeft <= leaveLeft) {
                 if (entryRight <= leaveRight) {
                     if (entryLeft <= entryRight) {

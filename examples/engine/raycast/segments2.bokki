@@ -115,21 +115,11 @@ export Hit closestHit(SegmentSet* set, f32 originX, f32 originY, f32 directionX,
         index += 4;
     }
     testedSegments += count;
-    f32 nearest = best[0];
-    i32 nearestIndex = bestIndex[0];
-    if (best[1] < nearest || (best[1] == nearest && cast(u32, bestIndex[1]) < cast(u32, nearestIndex))) {
-        nearest = best[1];
-        nearestIndex = bestIndex[1];
-    }
-    if (best[2] < nearest || (best[2] == nearest && cast(u32, bestIndex[2]) < cast(u32, nearestIndex))) {
-        nearest = best[2];
-        nearestIndex = bestIndex[2];
-    }
-    if (best[3] < nearest || (best[3] == nearest && cast(u32, bestIndex[3]) < cast(u32, nearestIndex))) {
-        nearest = best[3];
-        nearestIndex = bestIndex[3];
-    }
-    return Hit.make(nearest, nearestIndex);
+    f32x4 pairs = f32x4.pmin(best, f32x4.shuffle(best, best, 2, 3, 0, 1));
+    f32x4 nearest = f32x4.pmin(pairs, f32x4.shuffle(pairs, pairs, 1, 0, 3, 2));
+    // A miss and any lane farther away sort last as unsigned indices.
+    i32x4 tied = bestIndex | (best != nearest);
+    return Hit.make(nearest[0], cast(i32, u32x4.reduce_min(cast(u32x4, tied))));
 }
 
 export void castRays(SegmentSet* set, u32 count, f32* originX, f32* originY, f32* directionX, f32* directionY,

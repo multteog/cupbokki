@@ -167,6 +167,10 @@ When several arrays use the same index, the compiler can calculate its byte offs
 
 The median time ratio across the 28 affected workloads was 1.000×. Windows x64, Node.js 26.12.1, seed 1, 16 warm-up and 45 measured steps per trial, three trials.
 
+### 2D light · BVH traversal
+
+The [2D ray caster](examples/engine/raycast/hierarchy2.bokki) chooses the near and far sides of each box from the ray direction. It now detects hits when a ray runs along a box edge, including directions with negative zero. Compared with `fd76c0b`, the default module shrank from 9,503 to 9,463 bytes. At 524,288 rays per step, Wasm time went from 34.416 to 29.257 ms and JS from 68.304 to 59.095 ms (Node.js 26.12.1, seed 1, five trial medians, 24 warm-up and 80 measured steps each).
+
 ### 3D ray casting · BVH construction and updates
 
 The builder saves each triangle’s bin during the first pass and reuses it when splitting a node. It borrows space from the packed triangle buffer until traversal starts. On moving frames, subtrees containing only fixed triangles keep their bounds.
