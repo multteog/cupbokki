@@ -327,7 +327,7 @@ function createJsBackend() {
   };
   addMapMethods(backend, (mesh) => {
     flow.mesh = mesh;
-    meshSearch.initialize(search, mesh.polygonCount, 0, PORTAL_MARGIN);
+    meshSearch.initialize(search, mesh, 0, PORTAL_MARGIN);
     funnelModule.initialize(funnel, mesh.polygonCount);
   });
   return backend;

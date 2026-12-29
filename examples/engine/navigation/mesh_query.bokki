@@ -18,7 +18,7 @@ export u32 findRoute(navigation.NavigationMesh* mesh, searches.MeshSearch* searc
     if (searches.findCorridor(search, mesh, startPolygon, startX, startY, startHeight, goalPolygon, goalX, goalY, goalHeight) == 0) {
         return 0;
     }
-    funnels.buildPortals(funnel, mesh, search.corridorLinks, search.corridorLength, startX, startY, startHeight, goalX, goalY, goalHeight, search.portalMargin);
+    funnels.buildPortals(funnel, mesh, search.corridorLinks, search.corridorLength, startX, startY, startHeight, goalX, goalY, goalHeight, search.margins);
     funnels.pullString(funnel);
     return funnels.writePoints(funnel, includeCrossings);
 }

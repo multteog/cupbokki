@@ -1,7 +1,7 @@
 // mesh_search.bokki: A* over the polygons of a navigation mesh, entering each polygon at the point of its portal nearest the straight line to the goal.
 //
 // struct   MeshSearch { capacity, costs, entryX, entryY, entryHeight, parents, parentLinks, states, corridorLinks, heap,
-//          generation, corridorLength, expandedCount, climbPenalty, portalMargin }
+//          generation, corridorLength, expandedCount, climbPenalty, portalMargin, margins }
 // cost     the length in space of the way from entry point to entry point, plus climbPenalty for every unit of height
 //          gained or lost. An entry point keeps portalMargin away from the ends of its portal where the portal is long enough.
 // states   generation * 2 for an open polygon, generation * 2 + 1 for a closed one: nothing is cleared between searches.
@@ -33,13 +33,15 @@ export struct MeshSearch {
     u32 expandedCount;
     f64 climbPenalty;
     f64 portalMargin;
+    f64* margins;
 }
 
 f64* allocateDoubles(u32 count) {
     return cast(f64*, arena.allocateZeroed(count * size(f64), 16));
 }
 
-export void initialize(MeshSearch* search, u32 polygonCapacity, f64 climbPenalty, f64 portalMargin) {
+export void initialize(MeshSearch* search, navigation.NavigationMesh* mesh, f64 climbPenalty, f64 portalMargin) {
+    u32 polygonCapacity = mesh.polygonCount;
     search.capacity = polygonCapacity;
     search.costs = allocateDoubles(polygonCapacity);
     search.entryX = allocateDoubles(polygonCapacity);
@@ -58,6 +60,7 @@ export void initialize(MeshSearch* search, u32 polygonCapacity, f64 climbPenalty
     search.expandedCount = 0;
     search.climbPenalty = climbPenalty;
     search.portalMargin = portalMargin;
+    search.margins = allocateDoubles(mesh.linkCount);
 }
 
 export i32 findCorridor(MeshSearch* search, navigation.NavigationMesh* mesh, u32 startPolygon, f64 startX, f64 startY, f64 startHeight, u32 goalPolygon, f64 goalX, f64 goalY, f64 goalHeight) {
@@ -73,7 +76,23 @@ export i32 findCorridor(MeshSearch* search, navigation.NavigationMesh* mesh, u32
     u32* states = search.states;
     indexed.IndexedHeap* heap = &search.heap;
     f64 climbPenalty = search.climbPenalty;
-    f64 portalMargin = search.portalMargin;
+    // The host writes the portals after reserveMesh. Compute their margins once
+    // on the first query. Replacing the mesh always reinitializes the search.
+    f64* margins = search.margins;
+    if (search.generation == 0) {
+        u32 edge = 0;
+        while (edge < mesh.linkCount) {
+            f32* p = linkPortals + edge * navigation.PORTAL_FLOATS;
+            f64 dx = cast(f64, p[3]) - cast(f64, p[0]);
+            f64 dy = cast(f64, p[4]) - cast(f64, p[1]);
+            f64 length = f64.sqrt(dx * dx + dy * dy);
+            margins[edge] = 0.5;
+            if (length > 0.0) {
+                margins[edge] = f64.min(0.5, search.portalMargin / length);
+            }
+            edge += 1;
+        }
+    }
     if (search.generation >= GENERATION_LIMIT) {
         memory.fill(states, 0, search.capacity * size(u32));
         search.generation = 0;
@@ -122,17 +141,13 @@ export i32 findCorridor(MeshSearch* search, navigation.NavigationMesh* mesh, u32
             f64 leftHeight = cast(f64, portal[2]);
             f64 alongX = cast(f64, portal[3]) - leftX;
             f64 alongY = cast(f64, portal[4]) - leftY;
-            f64 lengthSquared = alongX * alongX + alongY * alongY;
-            f64 margin = portalMargin / f64.sqrt(lengthSquared);
-            if (margin > 0.5) {
-                margin = 0.5;
-            }
+            f64 margin = margins[link];
             f64 denominator = towardX * alongY - towardY * alongX;
-            f64 fraction = 0.0;
+            f64 fraction = margin;
             if (f64.abs(denominator) > PARALLEL_LIMIT) {
                 fraction = ((leftX - fromX) * towardY - (leftY - fromY) * towardX) / denominator;
-            } else {
-                fraction = ((fromX - leftX) * alongX + (fromY - leftY) * alongY) / lengthSquared;
+            } else if (margin < 0.5) {
+                fraction = ((fromX - leftX) * alongX + (fromY - leftY) * alongY) / (alongX * alongX + alongY * alongY);
             }
             if (fraction < margin) {
                 fraction = margin;

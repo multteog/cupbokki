@@ -13,7 +13,7 @@ export function findRoute(mesh, search, funnel, startPolygon, startX, startY, st
     if (meshSearch.findCorridor(search, mesh, startPolygon, startX, startY, startHeight, goalPolygon, goalX, goalY, goalHeight) === 0) {
         return 0;
     }
-    funnelModule.buildPortals(funnel, mesh, search.corridorLinks, search.corridorLength, startX, startY, startHeight, goalX, goalY, goalHeight, search.portalMargin);
+    funnelModule.buildPortals(funnel, mesh, search.corridorLinks, search.corridorLength, startX, startY, startHeight, goalX, goalY, goalHeight, search.margins);
     funnelModule.pullString(funnel);
     return funnelModule.writePoints(funnel, includeCrossings);
 }

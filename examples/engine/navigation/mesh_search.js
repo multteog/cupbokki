@@ -23,10 +23,13 @@ export class MeshSearch {
         this.expandedCount = 0;
         this.climbPenalty = 0;
         this.portalMargin = 0;
+        this.margins = new Float64Array(0);
     }
 }
 
-export function initialize(search, polygonCapacity, climbPenalty, portalMargin) {
+export function initialize(search, mesh, climbPenalty, portalMargin) {
+    const polygonCapacity = mesh.polygonCount;
+    search.margins = new Float64Array(mesh.linkCount);
     search.capacity = polygonCapacity;
     search.costs = new Float64Array(polygonCapacity);
     search.entryX = new Float64Array(polygonCapacity);
@@ -58,7 +61,20 @@ export function findCorridor(search, mesh, startPolygon, startX, startY, startHe
     const states = search.states;
     const heap = search.heap;
     const climbPenalty = search.climbPenalty;
-    const portalMargin = search.portalMargin;
+    // Cache one fraction per directed portal for both A* and the funnel.
+    const margins = search.margins;
+    if (search.generation === 0) {
+        for (let edge = 0; edge < mesh.linkCount; edge += 1) {
+            const p = edge * PORTAL_FLOATS;
+            const dx = linkPortals[p + 3] - linkPortals[p];
+            const dy = linkPortals[p + 4] - linkPortals[p + 1];
+            const length = Math.sqrt(dx * dx + dy * dy);
+            margins[edge] = 0.5;
+            if (length > 0) {
+                margins[edge] = Math.min(0.5, search.portalMargin / length);
+            }
+        }
+    }
     if (search.generation >= GENERATION_LIMIT) {
         states.fill(0);
         search.generation = 0;
@@ -105,17 +121,13 @@ export function findCorridor(search, mesh, startPolygon, startX, startY, startHe
             const leftHeight = linkPortals[portal + 2];
             const alongX = linkPortals[portal + 3] - leftX;
             const alongY = linkPortals[portal + 4] - leftY;
-            const lengthSquared = alongX * alongX + alongY * alongY;
-            let margin = portalMargin / Math.sqrt(lengthSquared);
-            if (margin > 0.5) {
-                margin = 0.5;
-            }
+            const margin = margins[link];
             const denominator = towardX * alongY - towardY * alongX;
-            let fraction = 0;
+            let fraction = margin;
             if (Math.abs(denominator) > PARALLEL_LIMIT) {
                 fraction = ((leftX - fromX) * towardY - (leftY - fromY) * towardX) / denominator;
-            } else {
-                fraction = ((fromX - leftX) * alongX + (fromY - leftY) * alongY) / lengthSquared;
+            } else if (margin < 0.5) {
+                fraction = ((fromX - leftX) * alongX + (fromY - leftY) * alongY) / (alongX * alongX + alongY * alongY);
             }
             if (fraction < margin) {
                 fraction = margin;

@@ -70,7 +70,7 @@ export void reserveMesh(u32 polygonCount, u32 linkCount, u32 cornerCount, u32 lo
     navigation.reserve(&worldMesh, polygonCount, linkCount, cornerCount, locatorColumns, locatorRows, locatorEntryCount);
     navigation.setLocator(&worldMesh, 0.0, 0.0, inverseCellSize);
     navigation.registerBuffers(&worldMesh, 10);
-    searches.initialize(&meshSearch, polygonCount, CLIMB_PENALTY, PORTAL_MARGIN);
+    searches.initialize(&meshSearch, &worldMesh, CLIMB_PENALTY, PORTAL_MARGIN);
     funnels.initialize(&pathFunnel, polygonCount);
 }
 

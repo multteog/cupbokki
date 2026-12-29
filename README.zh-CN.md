@@ -210,12 +210,14 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 
 | 示例 | 每步工作量 | Wasm 大小（字节） | 中位数 | 第 95 百分位数 |
 | --- | ---: | ---: | ---: | ---: |
-| [二维流体](examples/example-fluid-2d/scene.bokki) | 16,000 个粒子 | 6,679 | 4.118 ms | 4.314 ms |
-| [三维布料](examples/example-cloth-3d/scene.bokki) | 16,384 个粒子 | 9,124 | 0.984 ms | 1.003 ms |
-| [三维物理](examples/example-physics-3d/scene.bokki) | 4,000 个刚体 | 19,667 | 2.059 ms | 2.848 ms |
-| [二维寻路](examples/example-pathfinding-2d/scene.bokki) | 512 次路径查询 | 17,958 | 9.963 ms | 11.330 ms |
+| [二维流体](examples/example-fluid-2d/scene.bokki) | 16,000 个粒子 | 6,679 | 4.166 ms | 4.376 ms |
+| [三维布料](examples/example-cloth-3d/scene.bokki) | 16,384 个粒子 | 9,124 | 0.987 ms | 1.003 ms |
+| [三维物理](examples/example-physics-3d/scene.bokki) | 4,000 个刚体 | 19,667 | 2.080 ms | 2.886 ms |
+| [二维寻路](examples/example-pathfinding-2d/scene.bokki) | 512 次路径查询 | 18,110 | 9.038 ms | 10.266 ms |
 
 本次测量使用 AMD Ryzen AI Max+ 395、Windows x64 和 Node.js 26.12.1。随机种子为 1，预热 50 步后测量 200 步。表中时间为单步模拟耗时，不含初始化和渲染。实际结果因运行环境而异。[原始数据](docs/benchmarks.json)
+
+二维和三维寻路在首次查询时计算每条通道两端的预留比例，供 A* 搜索和路径平滑共用。另与 `06a2dd4` 对比，每步查询 512 条路径时，Wasm 耗时从 10.09 降至 9.08 ms（二维），从 3.52 降至 3.08 ms（三维）。数据取 5 轮平均耗时的中位数。两个默认构建的模块各增加 152 字节，每条有向连接需要 8 字节缓存。
 
 物理示例直接使用物体所占的网格编号，三维求解器复用了读写速度的 SIMD 代码。在相同条件下另行与 `6fc5aed` 比较，5 轮测试的单步耗时中位数分别为二维 10,000 个刚体 1.912 → 1.858 ms、三维 4,000 个刚体 2.151 → 2.096 ms。Wasm 大小分别从 15,271 降至 14,709 字节、从 21,004 降至 19,667 字节。
 

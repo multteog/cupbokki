@@ -92,7 +92,7 @@ export void reserveMesh(u32 polygonCount, u32 linkCount, u32 cornerCount, u32 lo
     arena.release(meshMark);
     navigation.reserve(&worldMesh, polygonCount, linkCount, cornerCount, locatorColumns, locatorRows, locatorEntryCount);
     navigation.setLocator(&worldMesh, 0.0, 0.0, inverseCellSize);
-    searches.initialize(&meshSearch, polygonCount, 0.0, PORTAL_MARGIN);
+    searches.initialize(&meshSearch, &worldMesh, 0.0, PORTAL_MARGIN);
     funnels.initialize(&pathFunnel, polygonCount);
     navigation.registerBuffers(&worldMesh, 10);
 }

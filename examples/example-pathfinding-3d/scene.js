@@ -195,7 +195,7 @@ function createJsBackend() {
       agentsModule.initialize(agents, agentCount, WAYPOINT_LIMIT);
       solids = new Float32Array(agentCount * SOLID_FLOATS);
       trafficModule.initialize(flow, world.mesh, agents, generator, TERRAIN_SIZE, TERRAIN_SIZE);
-      meshSearch.initialize(search, world.mesh.polygonCount, CLIMB_PENALTY, PORTAL_MARGIN);
+      meshSearch.initialize(search, world.mesh, CLIMB_PENALTY, PORTAL_MARGIN);
       funnelModule.initialize(funnel, world.mesh.polygonCount);
       fillInitialState(backend.buffers, configuration, world);
       writeSolids();

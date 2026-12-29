@@ -43,7 +43,7 @@ function setPortal(portals, index, leftX, leftY, leftHeight, rightX, rightY, rig
     portals[portal + 5] = rightHeight;
 }
 
-export function buildPortals(funnel, mesh, corridorLinks, corridorLength, startX, startY, startHeight, goalX, goalY, goalHeight, portalMargin) {
+export function buildPortals(funnel, mesh, corridorLinks, corridorLength, startX, startY, startHeight, goalX, goalY, goalHeight, margins) {
     const portals = funnel.portals;
     const linkPortals = mesh.linkPortals;
     setPortal(portals, 0, startX, startY, startHeight, startX, startY, startHeight);
@@ -55,10 +55,7 @@ export function buildPortals(funnel, mesh, corridorLinks, corridorLength, startX
         const alongX = linkPortals[source + 3] - leftX;
         const alongY = linkPortals[source + 4] - leftY;
         const alongHeight = linkPortals[source + 5] - leftHeight;
-        let margin = portalMargin / Math.sqrt(alongX * alongX + alongY * alongY);
-        if (margin > 0.5) {
-            margin = 0.5;
-        }
+        const margin = margins[corridorLinks[index]];
         const far = 1 - margin;
         setPortal(portals, index + 1,
             leftX + margin * alongX, leftY + margin * alongY, leftHeight + margin * alongHeight,

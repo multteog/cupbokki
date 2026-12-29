@@ -53,7 +53,7 @@ void setPortal(f64* portals, u32 index, f64 leftX, f64 leftY, f64 leftHeight, f6
     portal[5] = rightHeight;
 }
 
-export u32 buildPortals(Funnel* funnel, navigation.NavigationMesh* mesh, u32* corridorLinks, u32 corridorLength, f64 startX, f64 startY, f64 startHeight, f64 goalX, f64 goalY, f64 goalHeight, f64 portalMargin) {
+export u32 buildPortals(Funnel* funnel, navigation.NavigationMesh* mesh, u32* corridorLinks, u32 corridorLength, f64 startX, f64 startY, f64 startHeight, f64 goalX, f64 goalY, f64 goalHeight, f64* margins) {
     f64* portals = funnel.portals;
     f32* linkPortals = mesh.linkPortals;
     setPortal(portals, 0, startX, startY, startHeight, startX, startY, startHeight);
@@ -66,10 +66,7 @@ export u32 buildPortals(Funnel* funnel, navigation.NavigationMesh* mesh, u32* co
         f64 alongX = cast(f64, source[3]) - leftX;
         f64 alongY = cast(f64, source[4]) - leftY;
         f64 alongHeight = cast(f64, source[5]) - leftHeight;
-        f64 margin = portalMargin / f64.sqrt(alongX * alongX + alongY * alongY);
-        if (margin > 0.5) {
-            margin = 0.5;
-        }
+        f64 margin = margins[corridorLinks[index]];
         f64 far = 1.0 - margin;
         setPortal(portals, index + 1,
             leftX + margin * alongX, leftY + margin * alongY, leftHeight + margin * alongHeight,

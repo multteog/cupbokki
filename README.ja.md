@@ -210,12 +210,14 @@ Windows x64、Node.js 26.12.1、`--shrink`、32,400 ピクセルで `9dd5bac` �
 
 | サンプル | 1 ステップの処理量 | Wasm サイズ（バイト） | 中央値 | 95 パーセンタイル |
 | --- | ---: | ---: | ---: | ---: |
-| [2D 流体](examples/example-fluid-2d/scene.bokki) | 粒子 16,000 個 | 6,679 | 4.118 ms | 4.314 ms |
-| [3D クロス](examples/example-cloth-3d/scene.bokki) | 粒子 16,384 個 | 9,124 | 0.984 ms | 1.003 ms |
-| [3D 物理](examples/example-physics-3d/scene.bokki) | 剛体 4,000 個 | 19,667 | 2.059 ms | 2.848 ms |
-| [2D 経路探索](examples/example-pathfinding-2d/scene.bokki) | 経路検索 512 件 | 17,958 | 9.963 ms | 11.330 ms |
+| [2D 流体](examples/example-fluid-2d/scene.bokki) | 粒子 16,000 個 | 6,679 | 4.166 ms | 4.376 ms |
+| [3D クロス](examples/example-cloth-3d/scene.bokki) | 粒子 16,384 個 | 9,124 | 0.987 ms | 1.003 ms |
+| [3D 物理](examples/example-physics-3d/scene.bokki) | 剛体 4,000 個 | 19,667 | 2.080 ms | 2.886 ms |
+| [2D 経路探索](examples/example-pathfinding-2d/scene.bokki) | 経路検索 512 件 | 18,110 | 9.038 ms | 10.266 ms |
 
 AMD Ryzen AI Max+ 395、Windows x64、Node.js 26.12.1 での 1 回の測定結果です。シード値を 1 に固定し、50 ステップのウォームアップ後に 200 ステップを計測しました。時間は初期化と描画を除いた 1 ステップあたりの値で、実行環境によって変わります。[測定データ](docs/benchmarks.json)
+
+2D と 3D の経路探索では、最初の検索時に通路の両端から取る余白の比率を計算し、A* と経路の平滑化で共有します。別途 `06a2dd4` と比較したところ、1 ステップに 512 件を検索する Wasm の実行時間は 2D で 10.09 → 9.08 ms、3D で 3.52 → 3.08 ms でした。各回の平均を求め、5 回の中央値を取りました。標準ビルドはそれぞれ 152 バイト増え、キャッシュは有向リンクごとに 8 バイト使います。
 
 物理サンプルでは物体が占めるグリッドのセル番号を直接利用し、3D の速度を読み書きする SIMD コードを共通化しました。上と同じ条件で `6fc5aed` と別途比較した 5 回の中央値は、2D の剛体 10,000 個で 1.912 → 1.858 ms、3D の剛体 4,000 個で 2.151 → 2.096 ms でした。Wasm サイズはそれぞれ 15,271 → 14,709 バイト、21,004 → 19,667 バイトになりました。
 
