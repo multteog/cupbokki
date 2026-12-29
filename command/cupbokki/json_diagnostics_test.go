@@ -213,10 +213,12 @@ func TestRunInternalAndWriteErrorsAsJSON(test *testing.T) {
 		test.Errorf("a write failure: exit code %d, %+v", outcome.exitCode, problems)
 	}
 
+	// A loop report writes to stdout after compilation, with JSON diagnostics enabled.
+	writeFile(test, input, "export i32 down(i32 n) { while (n > 0) { n -= 1; } return n; }")
 	var standardError strings.Builder
-	exitCode := runWith(toolchain{}, []string{input, "--diagnostics", "json"}, nil, &standardError)
+	exitCode := run([]string{input, "--opt-report", "--diagnostics", "json"}, panicWriter{}, &standardError)
 	problems = readProblems(test, standardError.String())
-	isInternalError := len(problems) == 1 && problems[0].Code == cupbokki.InternalErrorCode && strings.HasPrefix(problems[0].Message, "internal error")
+	isInternalError := len(problems) == 1 && problems[0].Code == cupbokki.InternalErrorCode && problems[0].Message == "internal error: stdout failed"
 	if exitCode != exitInternalError || !isInternalError {
 		test.Errorf("a panic outside the compilers: exit code %d, %+v", exitCode, problems)
 	}

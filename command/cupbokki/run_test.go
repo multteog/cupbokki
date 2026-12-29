@@ -486,6 +486,14 @@ func TestRunInternalErrors(test *testing.T) {
 	}
 }
 
+// Exercise recover directly. A nil writer instead relies on the OS turning a
+// memory fault into a recoverable panic, which can fail on Windows.
+type panicWriter struct{}
+
+func (panicWriter) Write([]byte) (int, error) {
+	panic("stdout failed")
+}
+
 func TestRunRecoversFromAPanicOutsideTheCompilers(test *testing.T) {
 	var standardOutput bytes.Buffer
 	exitCode := runWith(toolchain{}, []string{"--help"}, &standardOutput, nil)
@@ -493,8 +501,8 @@ func TestRunRecoversFromAPanicOutsideTheCompilers(test *testing.T) {
 		test.Fatalf("exit code %d", exitCode)
 	}
 	var standardError bytes.Buffer
-	exitCode = runWith(toolchain{}, []string{"--version"}, nil, &standardError)
-	if exitCode != exitInternalError || !strings.HasPrefix(standardError.String(), "cupbokki: internal error: ") {
+	exitCode = runWith(toolchain{}, []string{"--version"}, panicWriter{}, &standardError)
+	if exitCode != exitInternalError || standardError.String() != "cupbokki: internal error: stdout failed\n" {
 		test.Fatalf("exit code %d, standard error %q", exitCode, standardError.String())
 	}
 }
