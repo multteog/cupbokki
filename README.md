@@ -79,7 +79,7 @@ console.log(instance.exports.speed(3, 4));
 | :---: | :---: |
 | [![2D fluid · 16,000 particles](docs/screenshots/fluid-2d.png)](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=en) | [![3D cloth · 16,384 particles](docs/screenshots/cloth-3d.png)](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=en) |
 
-The fluid simulation fits in **6,562 bytes** of Wasm. The cloth simulation takes **8,766 bytes**. Both write their state to linear memory, which the WebGL2 renderer reads through typed arrays. The sizes cover the simulation modules only.
+The fluid simulation fits in **6,550 bytes** of Wasm. The cloth simulation takes **8,766 bytes**. Both write their state to linear memory, which the WebGL2 renderer reads through typed arrays. The sizes cover the simulation modules only.
 
 **[Open the gallery](https://multteog.github.io/cupbokki/?lang=en)** · Select a preview or title to run the example in a WebGL2 browser. No installation required.
 
@@ -87,12 +87,12 @@ Press **B** to switch engines and compare their step times. Click the ratio to m
 
 The [gallery data](examples/results.json) covers 23 examples, 39 configurations and 117 input cases on Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1. Each case runs five times with seed 1, 18 warm-up steps and 30 timed steps. JS and Wasm take turns going first. Drawing is excluded.
 
-Each ratio is the median of five within-trial ratios of median step times. The table spans input sizes. Open **Trial ranges** in the gallery for the spread at each size. Across the 117 cases the median relative spread (maximum minus minimum, divided by the median ratio) was 4.37%. In 26 cases it exceeded 10%. The browser’s B shortcut is a separate quick check.
+Each ratio is the median of five within-trial ratios of median step times. The table spans input sizes. Open **Trial ranges** in the gallery for the spread at each size. Across the 117 cases the median relative spread (maximum minus minimum, divided by the median ratio) was 5.47%. In 35 cases it exceeded 10%. The browser’s B shortcut is a separate quick check. The machine reported high background load during the crowd, fluid and neural network runs. Small differences in these ratios may reflect system load.
 
 | Preview | Run | What to watch | JS ÷ Wasm | Source |
 | :---: | --- | --- | ---: | :---: |
-| <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=en"><img src="docs/screenshots/crowd-2d.png" width="144" alt="2D crowd navigation"></a> | [▶ 2D crowd navigation](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=en) | Set a goal and watch agents avoid collisions along the orange routes. | 1.93–2.00× | [bokki](examples/example-crowd-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=en"><img src="docs/screenshots/fluid-2d.png" width="144" alt="2D fluid"></a> | [▶ 2D fluid](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=en) | 16,000 particles form a breaking wave | 6.01–6.56× | [bokki](examples/example-fluid-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=en"><img src="docs/screenshots/crowd-2d.png" width="144" alt="2D crowd navigation"></a> | [▶ 2D crowd navigation](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=en) | Set a goal and watch agents avoid collisions along the orange routes. | 2.22–2.27× | [bokki](examples/example-crowd-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=en"><img src="docs/screenshots/fluid-2d.png" width="144" alt="2D fluid"></a> | [▶ 2D fluid](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=en) | 16,000 particles form a breaking wave | 5.41–5.91× | [bokki](examples/example-fluid-2d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=en"><img src="docs/screenshots/physics-2d.png" width="144" alt="2D physics"></a> | [▶ 2D physics](https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=en) | 10,000 colliding rigid bodies | 2.52–2.66× | [bokki](examples/example-physics-2d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=en"><img src="docs/screenshots/raycasting-2d.png" width="144" alt="2D light"></a> | [▶ 2D light](https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=en) | 65,536 rays trace the edges of shadows | 2.50–2.59× | [bokki](examples/example-raycasting-2d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-hills-3d/index.html?lang=en"><img src="docs/screenshots/hills-3d.png" width="144" alt="3D hill navigation"></a> | [▶ 3D hill navigation](https://multteog.github.io/cupbokki/example-hills-3d/index.html?lang=en) | Walkers follow paths across slopes as a flock takes flight above the routes. | 1.76–1.82× | [bokki](examples/example-hills-3d/scene.bokki) |
@@ -110,7 +110,7 @@ Each ratio is the median of five within-trial ratios of median step times. The t
 | <a href="https://multteog.github.io/cupbokki/example-image/index.html?lang=en"><img src="docs/screenshots/image.png" width="144" alt="Image filters"></a> | [▶ Image filters](https://multteog.github.io/cupbokki/example-image/index.html?lang=en) | Drop a photo and drag to compare a 3×3 filter. | 2.56–2.57× | [bokki](examples/example-image/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-fractal/index.html?lang=en"><img src="docs/screenshots/fractal.png" width="144" alt="Mandelbrot & Julia"></a> | [▶ Mandelbrot & Julia](https://multteog.github.io/cupbokki/example-fractal/index.html?lang=en) | Drag to pan and zoom into escape-time fractals. | 1.01–1.04× | [bokki](examples/example-fractal/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-reaction/index.html?lang=en"><img src="docs/screenshots/reaction.png" width="144" alt="Reaction diffusion"></a> | [▶ Reaction diffusion](https://multteog.github.io/cupbokki/example-reaction/index.html?lang=en) | Paint Gray–Scott patterns and adjust feed and decay. | 1.64–1.76× | [bokki](examples/example-reaction/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-neural/index.html?lang=en"><img src="docs/screenshots/neural.png" width="144" alt="Neural classifier"></a> | [▶ Neural classifier](https://multteog.github.io/cupbokki/example-neural/index.html?lang=en) | Add labeled points and watch a network learn a decision boundary. | 1.23–1.24× | [bokki](examples/example-neural/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-neural/index.html?lang=en"><img src="docs/screenshots/neural.png" width="144" alt="Neural classifier"></a> | [▶ Neural classifier](https://multteog.github.io/cupbokki/example-neural/index.html?lang=en) | Add labeled points and watch a network learn a decision boundary. | 1.45–1.48× | [bokki](examples/example-neural/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-fft/index.html?lang=en"><img src="docs/screenshots/fft.png" width="144" alt="Audio spectrum · FFT"></a> | [▶ Audio spectrum · FFT](https://multteog.github.io/cupbokki/example-fft/index.html?lang=en) | Move the signal frequency and inspect radix-2 FFT peaks. | 1.45–2.04× | [bokki](examples/example-fft/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-compression/index.html?lang=en"><img src="docs/screenshots/compression.png" width="144" alt="Byte compression"></a> | [▶ Byte compression](https://multteog.github.io/cupbokki/example-compression/index.html?lang=en) | Compare run lengths and LZ references on editable byte patterns. | 2.45–2.46× | [bokki](examples/example-compression/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-sorting/index.html?lang=en"><img src="docs/screenshots/sorting.png" width="144" alt="Integer sorting"></a> | [▶ Integer sorting](https://multteog.github.io/cupbokki/example-sorting/index.html?lang=en) | Compare radix and merge sort on adjustable input distributions. | 1.41–2.00× | [bokki](examples/example-sorting/scene.bokki) |
@@ -170,10 +170,10 @@ Measure on this device · [Wasm scalar](https://multteog.github.io/cupbokki/exam
 
 | Scene | Work per step | Wasm bytes | Median | 95th percentile |
 | --- | ---: | ---: | ---: | ---: |
-| [2D fluid](examples/example-fluid-2d/scene.bokki) | 16,000 particles | 6,562 | 4.642 ms | 5.327 ms |
-| [3D cloth](examples/example-cloth-3d/scene.bokki) | 16,384 particles | 8,766 | 1.504 ms | 1.755 ms |
-| [3D physics](examples/example-physics-3d/scene.bokki) | 4,000 bodies | 19,442 | 2.509 ms | 3.473 ms |
-| [2D crowd navigation](examples/example-crowd-2d/scene.bokki) | 20,000 agents | 17,305 | 6.109 ms | 7.397 ms |
+| [2D fluid](examples/example-fluid-2d/scene.bokki) | 16,000 particles | 6,550 | 8.244 ms | 9.347 ms |
+| [3D cloth](examples/example-cloth-3d/scene.bokki) | 16,384 particles | 8,766 | 2.220 ms | 2.561 ms |
+| [3D physics](examples/example-physics-3d/scene.bokki) | 4,000 bodies | 19,442 | 4.570 ms | 6.739 ms |
+| [2D crowd navigation](examples/example-crowd-2d/scene.bokki) | 20,000 agents | 17,293 | 11.293 ms | 14.803 ms |
 
 Seed 1, five trials of 50 warm-ups and 200 timed steps. Each column shows the median of the five corresponding statistics. Timings exclude initialization and drawing. [Data](docs/benchmarks.json)
 
@@ -210,6 +210,10 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 ### Experimental loop optimizations
 
 Run `cupbokki kernel.bokki --optimize 2 --validate` to move invariant calculations out of loops and vectorize eligible array operations. Generated SIMD requires a compatible runtime. The default remains level 1.
+
+When built from `main`, level 1 can reuse repeated loads from the same address. Level 2 also recognizes offset array accesses, 32-bit integer dot products and bitwise reductions. It can replace a repeated-byte initialization loop with `memory.fill`. Floating-point sums retain their original order. [Loop optimization details](docs/loop-benchmarks.md)
+
+The 23 gallery modules total **142,715 bytes** with their default build flags and **143,494 bytes** with `--optimize 2`. Each shared module is counted once, before compression.
 
 ## Soft shading in WebGL2
 
@@ -249,7 +253,7 @@ go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
 
 The [2,000-function WAT benchmark](internal/wat/benchmark_test.go) took **4.91 ms** to assemble and **3.29 ms** to print (median of nine runs of 100 iterations each, Go 1.27.5, GOMAXPROCS=32).
 
-The [size corpus](tests/size_corpus/) produced **30,688 bytes** across 13 programs. The [pinned WebAssembly test suite](tests/specification/README.md) passed all **54,099 commands** in 155 scripts. Install Node.js and fetch the pinned suite to include those checks.
+The [size corpus](tests/size_corpus/) produced **30,679 bytes** across 13 programs. The [pinned WebAssembly test suite](tests/specification/README.md) passed all **54,099 commands** in 155 scripts. Install Node.js and fetch the pinned suite to include those checks.
 
 The [scene checks](tests/quality/examples.mjs) compare exported state, draw counts and output buffers for 39 workloads at two input sizes each. They include terrain meshes and ray hit IDs that are absent from the saved state.
 

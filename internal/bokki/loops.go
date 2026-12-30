@@ -58,6 +58,10 @@ func (g *generator) optimizeLoops(code []byte) []byte {
 			at = next
 			continue
 		}
+		if ops == nil {
+			// Most inner loops fit in one small buffer. Keep it for siblings.
+			ops = make([]loopInstruction, 0, min(32, len(code)-at))
+		}
 		ops = append(ops, loopInstruction{d, code[at:next]})
 		if depth == 0 {
 			out.Raw(code[copied:start])
@@ -76,7 +80,7 @@ func (g *generator) optimizeLoops(code []byte) []byte {
 				} else {
 					reason = g.vectorize(&out, ops)
 				}
-				if reason == "" {
+				if reason == "" || reason == "memory.fill" {
 					budget--
 				}
 				g.recordLoop(start, moved, reason)
@@ -142,7 +146,8 @@ func (g *generator) moveInvariants(out *wasm.Body, instructions *[]loopInstructi
 			globalsStable = false
 		}
 	}
-	var stack, trees []invariant
+	var operands, candidates [8]invariant
+	stack, trees := operands[:0], candidates[:0]
 	for i, d := range ops {
 		sig := d.Instruction
 		switch d.Opcode {

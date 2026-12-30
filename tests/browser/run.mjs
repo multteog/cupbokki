@@ -16,6 +16,15 @@ try {
   writeFileSync(join(folder,'probe.bokki'),`export void mix(f32* a,u32 n,f32 x,f32 y){
     u32 i=0;while(i<n){a[i]=a[i]*(x*y);i+=1;}
   }
+  export u32 dot(u32* x,u32* y,u32 n) {
+    u32 s=17;u32 i=0;while(i<n){s+=x[i]*y[i];i+=1;}return s;
+  }
+  export void offset(u32* x,u32 base,u32 n){
+    u32 i=0;while(i<n){x[base+i]=x[i]+1;i+=1;}
+  }
+  export void reset(u32* x,u32 n){
+    u32 i=0;while(i<n){x[i]=0;i+=1;}
+  }
   export f32 fixed(f32* p){return p[3];}
   export void scale(f32[] a,u32 n){u32 i=0;while(i<n){a[i]*=2.0;i+=1;}}
   export f32 splat(f32* p){f32x4 v=f32x4.load_splat(p+3);return v[0];}
@@ -27,6 +36,10 @@ try {
     const decisions = report.trim().split(/\r?\n/).map(line => JSON.parse(line));
     for (const name of ['mix','scale']) {
       assert.equal(decisions.find(x => x.function === name)?.vectorized,true,name);
+    }
+    if (!safe) {
+      for (const name of ['dot','offset']) assert.ok(decisions.some(d=>d.function===name && d.vectorized),name);
+      assert.ok(decisions.some(d=>d.function==='reset' && d.reason==='memory.fill'));
     }
     probes.push([...readFileSync(join(folder,'probe.wasm'))]);
   }
@@ -81,6 +94,16 @@ for (const engine of engines) {
       for (const [i,bytes] of probes.entries()) {
         const {instance} = await WebAssembly.instantiate(new Uint8Array(bytes));
         const {memory,mix,first,fixed,splat,store} = instance.exports;
+        const x = new Uint32Array(memory.buffer,2048,64);
+        x.fill(3);
+        const {dot,offset,reset} = instance.exports;
+        if (dot(2048,2048,19)!==188) throw Error('integer reduction tail');
+        offset(2048,1,19);
+        if (x[19]!==22) throw Error('overlap fallback');
+        offset(2048,32,19);
+        if (x[50]!==22) throw Error('offset store');
+        reset(2048,17);
+        if (x[17]!==20 || x.slice(0,17).some(v=>v!==0)) throw Error('fill range');
         store(-4);
         if (splat(-4)!==6.25 || new Float32Array(memory.buffer)[2]!==6.25 ||
             (!i && fixed(-4)!==6.25)) throw Error('wrapping address');

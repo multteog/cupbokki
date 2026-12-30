@@ -1,6 +1,7 @@
 package bokki
 
 import (
+	"bytes"
 	"slices"
 
 	"github.com/multteog/cupbokki/internal/wasm"
@@ -54,6 +55,7 @@ func compactLocals(code []byte, f *generatedFunction, params int) []byte {
 	}
 	ranges := make([]localRange, len(f.locals))
 	region := 1
+	lastLoad, possibleReuse := 0, false
 	for at := 0; at < len(code); {
 		op, next, ok := scanLocal(code, at)
 		if !ok {
@@ -75,6 +77,13 @@ func compactLocals(code []byte, f *generatedFunction, params int) []byte {
 				r.read = r.read || op.Opcode == wasm.OpLocalGet
 				r.reusable = r.reusable && r.region == region
 				r.last = at
+			}
+		case wasm.OpI32Load, wasm.OpI64Load, wasm.OpF32Load, wasm.OpF64Load:
+			// A cheap negative filter only. Reuse still requires a complete
+			// address tree and a proof that no operand or memory changed.
+			if f.containsWhile && !possibleReuse {
+				possibleReuse = lastLoad >= 8 && bytes.Equal(code[lastLoad-8:lastLoad], code[next-8:next])
+				lastLoad = next
 			}
 		case wasm.OpBlock, wasm.OpLoop, wasm.OpIf, wasm.OpElse, wasm.OpEnd,
 			wasm.OpBr, wasm.OpBrIf, wasm.OpBrTable, wasm.OpReturn, wasm.OpUnreachable:
@@ -99,30 +108,50 @@ func compactLocals(code []byte, f *generatedFunction, params int) []byte {
 	// Otherwise preserve original order to avoid pushing hot locals over 127.
 	groupTypes := params+len(f.locals) <= 128 && !slices.IsSorted(f.locals)
 	if !hasUnread && !groupTypes && !shared {
+		if possibleReuse {
+			return reuseLoads(code, f, params)
+		}
 		return code
 	}
-	owners := make([]int, 0, len(ranges))
+	// Stable counting order over the five numeric types produced by bokki.
+	// The final indices fit in the range records after temporary pooling.
+	var counts [5]int
+	live := 0
 	for i, r := range ranges {
-		if r.read && (r.slot < 0 || r.slot == i) {
-			ranges[i].slot = i
-			owners = append(owners, i)
+		if !r.read || (r.slot >= 0 && r.slot != i) {
+			continue
 		}
-	}
-	if groupTypes {
-		slices.SortFunc(owners, func(a, b int) int {
-			if f.locals[a] != f.locals[b] {
-				return int(f.locals[a]) - int(f.locals[b])
+		if groupTypes {
+			if f.locals[i] < wasm.V128 || f.locals[i] > wasm.I32 {
+				return code
 			}
-			return a - b
-		})
+			counts[f.locals[i]-wasm.V128]++
+		}
+		live++
 	}
-	ids := make([]uint32, len(ranges))
-	names := slices.Clone(f.localNames[:params])
-	types := make([]wasm.ValueType, 0, len(owners))
-	for j, i := range owners {
-		ids[i] = uint32(params + j)
-		types = append(types, f.locals[i])
-		names = append(names, f.localNames[params+i])
+	pos := 0
+	for i, n := range counts {
+		counts[i], pos = pos, pos+n
+	}
+	names := make([]string, params+live)
+	copy(names, f.localNames[:params])
+	types := make([]wasm.ValueType, live)
+	pos = 0
+	for i, r := range ranges {
+		if !r.read || (r.slot >= 0 && r.slot != i) {
+			continue
+		}
+		j := pos
+		if groupTypes {
+			k := f.locals[i] - wasm.V128
+			j = counts[k]
+			counts[k]++
+		}
+		ranges[i].slot = i
+		ranges[i].last = params + j
+		types[j] = f.locals[i]
+		names[params+j] = f.localNames[params+i]
+		pos++
 	}
 	var out wasm.Body
 	out.Grow(len(code))
@@ -131,7 +160,7 @@ func compactLocals(code []byte, f *generatedFunction, params int) []byte {
 		i := int(op.Index) - params
 		if (op.Opcode == wasm.OpLocalGet || op.Opcode == wasm.OpLocalSet || op.Opcode == wasm.OpLocalTee) && i >= 0 {
 			if r := ranges[i]; r.read {
-				out.OpIndex(op.Opcode, ids[r.slot])
+				out.OpIndex(op.Opcode, uint32(ranges[r.slot].last))
 			} else if op.Opcode == wasm.OpLocalSet {
 				// Even an unread value may have side effects or trap.
 				out.Op(wasm.OpDrop)
@@ -143,6 +172,9 @@ func compactLocals(code []byte, f *generatedFunction, params int) []byte {
 		at = next
 	}
 	f.locals, f.localNames = types, names
+	if possibleReuse {
+		return reuseLoads(out.Bytes(), f, params)
+	}
 	return out.Bytes()
 }
 

@@ -1,6 +1,10 @@
 package bokki
 
-import "github.com/multteog/cupbokki/internal/wasm"
+import (
+	"bytes"
+
+	"github.com/multteog/cupbokki/internal/wasm"
+)
 
 // Each accepted expression maps lane for lane. For narrow stores only
 // operations that commute with truncation modulo 2^width are legal.
@@ -28,22 +32,32 @@ var laneShapes = map[wasm.Opcode]laneShape{
 		wasm.OpI64Xor: wasm.OpV128Xor,
 	}},
 	wasm.OpF32Store: {2, wasm.OpF32Load, wasm.OpF32Load, wasm.OpF32Const, wasm.OpF32x4Splat, map[wasm.Opcode]wasm.Opcode{
-		wasm.OpF32Add:  wasm.OpF32x4Add,
-		wasm.OpF32Sub:  wasm.OpF32x4Sub,
-		wasm.OpF32Mul:  wasm.OpF32x4Mul,
-		wasm.OpF32Div:  wasm.OpF32x4Div,
-		wasm.OpF32Abs:  wasm.OpF32x4Abs,
-		wasm.OpF32Neg:  wasm.OpF32x4Neg,
-		wasm.OpF32Sqrt: wasm.OpF32x4Sqrt,
+		wasm.OpF32Add:     wasm.OpF32x4Add,
+		wasm.OpF32Sub:     wasm.OpF32x4Sub,
+		wasm.OpF32Mul:     wasm.OpF32x4Mul,
+		wasm.OpF32Div:     wasm.OpF32x4Div,
+		wasm.OpF32Abs:     wasm.OpF32x4Abs,
+		wasm.OpF32Neg:     wasm.OpF32x4Neg,
+		wasm.OpF32Min:     wasm.OpF32x4Min,
+		wasm.OpF32Max:     wasm.OpF32x4Max,
+		wasm.OpF32Ceil:    wasm.OpF32x4Ceil,
+		wasm.OpF32Floor:   wasm.OpF32x4Floor,
+		wasm.OpF32Trunc:   wasm.OpF32x4Trunc,
+		wasm.OpF32Nearest: wasm.OpF32x4Nearest,
+		wasm.OpF32Sqrt:    wasm.OpF32x4Sqrt,
 	}},
 	wasm.OpF64Store: {3, wasm.OpF64Load, wasm.OpF64Load, wasm.OpF64Const, wasm.OpF64x2Splat, map[wasm.Opcode]wasm.Opcode{
-		wasm.OpF64Add:  wasm.OpF64x2Add,
-		wasm.OpF64Sub:  wasm.OpF64x2Sub,
-		wasm.OpF64Mul:  wasm.OpF64x2Mul,
-		wasm.OpF64Div:  wasm.OpF64x2Div,
-		wasm.OpF64Abs:  wasm.OpF64x2Abs,
-		wasm.OpF64Neg:  wasm.OpF64x2Neg,
-		wasm.OpF64Sqrt: wasm.OpF64x2Sqrt,
+		wasm.OpF64Add:     wasm.OpF64x2Add,
+		wasm.OpF64Sub:     wasm.OpF64x2Sub,
+		wasm.OpF64Mul:     wasm.OpF64x2Mul,
+		wasm.OpF64Div:     wasm.OpF64x2Div,
+		wasm.OpF64Abs:     wasm.OpF64x2Abs,
+		wasm.OpF64Neg:     wasm.OpF64x2Neg,
+		wasm.OpF64Ceil:    wasm.OpF64x2Ceil,
+		wasm.OpF64Floor:   wasm.OpF64x2Floor,
+		wasm.OpF64Trunc:   wasm.OpF64x2Trunc,
+		wasm.OpF64Nearest: wasm.OpF64x2Nearest,
+		wasm.OpF64Sqrt:    wasm.OpF64x2Sqrt,
 	}},
 	wasm.OpI32Store8: {0, wasm.OpI32Load8U, wasm.OpI32Load8S, wasm.OpI32Const, wasm.OpI8x16Splat, map[wasm.Opcode]wasm.Opcode{
 		wasm.OpI32Add: wasm.OpI8x16Add,
@@ -63,41 +77,124 @@ var laneShapes = map[wasm.Opcode]laneShape{
 }
 
 type vectorLoop struct {
+	fill     bool
+	fillByte byte
 	laneShape
 	counter, limit loopInstruction
-	bases          []loopInstruction
+	bases          []vectorBase
+	nextLocal      uint32
+	reduce         wasm.Opcode
+	accumulator    uint32
+	affine         bool
 	body           wasm.Body
 }
 
 func (v *vectorLoop) fixed(d loopInstruction) bool {
-	return d.Opcode == wasm.OpGlobalGet || (d.Opcode == wasm.OpLocalGet && d.Index != v.counter.Index)
+	return d.Opcode == wasm.OpGlobalGet || (d.Opcode == wasm.OpLocalGet && d.Index != v.counter.Index && (v.reduce == 0 || d.Index != v.accumulator))
 }
 
-// Match (index << shift) + base, recording each address for the guards.
+// Normalize both base + ((offset + i) << scale) and the reversed
+// operands emitted for local pointers. The effective base wraps in i32
+// just like the source. Its exclusive end is checked in i64 below.
 func (v *vectorLoop) address(p []loopInstruction) int {
-	if len(p) < 3 || p[0].Opcode != wasm.OpLocalGet || p[0].Index != v.counter.Index {
+	if len(p) < 3 {
 		return 0
 	}
-	i := 1
-	if v.shift != 0 {
-		if len(p) < 5 || p[1].Opcode != wasm.OpI32Const || p[1].I32 != v.shift || p[2].Opcode != wasm.OpI32Shl {
-			return 0
+	counter := func(x loopInstruction) bool { return x.Opcode == wasm.OpLocalGet && x.Index == v.counter.Index }
+	fixed := func(x loopInstruction) bool { return v.fixed(x) || x.Opcode == wasm.OpI32Const }
+	// Try the longer form first, then the ordinary unit-stride form.
+	for _, offsetIndex := range []bool{true, false} {
+		if offsetIndex && !v.affine {
+			continue
 		}
-		i = 3
+		length := 3
+		if offsetIndex {
+			length += 2
+		}
+		if v.shift != 0 {
+			length += 2
+		}
+		if len(p) < length || p[length-1].Opcode != wasm.OpI32Add {
+			continue
+		}
+		for _, baseFirst := range []bool{false, true} {
+			base, index := p[length-2], p[:length-2]
+			if baseFirst {
+				base, index = p[0], p[1:length-1]
+			}
+			if !fixed(base) {
+				continue
+			}
+			if v.shift != 0 {
+				n := len(index)
+				if index[n-2].Opcode != wasm.OpI32Const || index[n-2].I32 != v.shift || index[n-1].Opcode != wasm.OpI32Shl {
+					continue
+				}
+			}
+			var offset []byte
+			if offsetIndex {
+				if index[2].Opcode != wasm.OpI32Add {
+					continue
+				}
+				switch {
+				case counter(index[0]) && fixed(index[1]):
+					offset = index[1].raw
+				case counter(index[1]) && fixed(index[0]):
+					offset = index[0].raw
+				default:
+					continue
+				}
+			} else if !counter(index[0]) {
+				continue
+			}
+			v.body.Raw(v.counter.raw)
+			if v.shift != 0 {
+				v.body.OpI32(wasm.OpI32Const, v.shift)
+				v.body.Op(wasm.OpI32Shl)
+			}
+			v.body.Raw(v.registerBase(base.raw, offset))
+			v.body.Op(wasm.OpI32Add)
+			return length
+		}
 	}
-	if (!v.fixed(p[i]) && p[i].Opcode != wasm.OpI32Const) || p[i+1].Opcode != wasm.OpI32Add {
-		return 0
-	}
-	for _, d := range p[:i+2] {
-		v.body.Raw(d.raw)
+	return 0
+}
+
+type vectorBase struct {
+	expression, read []byte
+	cached           bool
+	local            uint32
+}
+
+// Reserve local numbers while matching. Allocate only on acceptance, so
+// an unsupported expression or an unprofitable loop adds no scratch locals.
+func (v *vectorLoop) registerBase(base, offset []byte) []byte {
+	var effective wasm.Body
+	if offset != nil {
+		effective.Raw(offset)
+		if v.shift != 0 {
+			effective.OpI32(wasm.OpI32Const, v.shift)
+			effective.Op(wasm.OpI32Shl)
+		}
+		effective.Raw(base)
+		effective.Op(wasm.OpI32Add)
+		base = effective.Bytes()
 	}
 	for _, b := range v.bases {
-		if b.Opcode == p[i].Opcode && b.Index == p[i].Index && b.I32 == p[i].I32 {
-			return i + 2
+		if bytes.Equal(b.expression, base) {
+			return b.read
 		}
 	}
-	v.bases = append(v.bases, p[i])
-	return i + 2
+	read := base
+	local := v.nextLocal
+	if offset != nil {
+		var get wasm.Body
+		get.OpIndex(wasm.OpLocalGet, v.nextLocal)
+		v.nextLocal++
+		read = get.Bytes()
+	}
+	v.bases = append(v.bases, vectorBase{base, read, offset != nil, local})
+	return read
 }
 
 // Compound stores evaluate their destination once, then tee the resulting
@@ -149,6 +246,16 @@ func (v *vectorLoop) expression(g *generator, loop, p []loopInstruction) bool {
 		return false
 	}
 	p = p[n:]
+	// A constant repeated byte is a bulk fill, including zeroed word
+	// arrays. Leave checked access and size-first policy unchanged.
+	if v.affine && len(p) == 1 && p[0].Opcode == wasm.OpI32Const {
+		x := uint32(p[0].I32)
+		mask := uint32(0xffffffff) >> (32 - (8 << v.shift))
+		if x&mask == (uint32(byte(x))*0x01010101)&mask {
+			v.fill, v.fillByte = true, byte(x)
+			return true
+		}
+	}
 	depth := 0
 	if len(p) >= 3 && p[0].Opcode == wasm.OpLocalTee && p[1].Opcode == wasm.OpLocalGet && p[0].Index == p[1].Index {
 		if !g.compoundAddress(loop, p[0].Index) || p[2].Offset != 0 || (p[2].Opcode != v.load && p[2].Opcode != v.signedLoad) {
@@ -160,9 +267,18 @@ func (v *vectorLoop) expression(g *generator, loop, p []loopInstruction) bool {
 		depth++
 		p = p[3:]
 	}
+	// Avoid duplicating an offset loop just for a copy or splat.
+	// The extra base locals and alias checks cost more than the work saved.
+	if depth == 0 && v.bases[0].cached && (len(p) == 1 || (len(p) > 0 && p[len(p)-1].Opcode == v.load)) {
+		return false
+	}
+	return v.values(p, depth)
+}
+
+func (v *vectorLoop) values(p []loopInstruction, depth int) bool {
 	for len(p) > 0 {
 		d := p[0]
-		if n = v.address(p); n > 0 {
+		if n := v.address(p); n > 0 {
 			p = p[n:]
 			if len(p) == 0 || p[0].Offset != 0 || (p[0].Opcode != v.load && p[0].Opcode != v.signedLoad) {
 				return false
@@ -192,7 +308,9 @@ func (v *vectorLoop) expression(g *generator, loop, p []loopInstruction) bool {
 		}
 		p = p[1:]
 	}
-	v.body.OpMemory(wasm.OpV128Store, 0, 0)
+	if v.reduce == 0 {
+		v.body.OpMemory(wasm.OpV128Store, 0, 0)
+	}
 	return depth == 1
 }
 
@@ -200,7 +318,7 @@ func (v *vectorLoop) expression(g *generator, loop, p []loopInstruction) bool {
 // access must retain all earlier side effects. A write less than 16 bytes
 // ahead of an input can affect another lane in the same batch. Dependencies
 // between batches are safe because batches execute in increasing order.
-func (v *vectorLoop) guards(out *wasm.Body, comparison wasm.Opcode) {
+func (v *vectorLoop) guards(g *generator, out *wasm.Body, comparison wasm.Opcode) {
 	out.Raw(v.counter.raw)
 	out.Raw(v.limit.raw)
 	out.Op(comparison)
@@ -210,24 +328,48 @@ func (v *vectorLoop) guards(out *wasm.Body, comparison wasm.Opcode) {
 		out.Op(wasm.OpI32GeS)
 		out.Op(wasm.OpI32And)
 	}
-	for i, b := range v.bases {
-		out.Raw(b.raw)
-		out.Op(wasm.OpI64ExtendI32U)
+	// Compute the largest legal base once for all inputs. A negative
+	// result means even base zero would exceed the current memory.
+	out.OpIndex(wasm.OpMemorySize, 0)
+	out.Op(wasm.OpI64ExtendI32U)
+	out.OpI64(wasm.OpI64Const, 16)
+	out.Op(wasm.OpI64Shl)
+	if v.limit.Opcode == wasm.OpI32Const {
+		out.OpI64(wasm.OpI64Const, int64(uint32(v.limit.I32))<<v.shift)
+	} else {
 		out.Raw(v.limit.raw)
 		out.Op(wasm.OpI64ExtendI32U)
-		out.OpI64(wasm.OpI64Const, int64(v.shift))
-		out.Op(wasm.OpI64Shl)
-		out.Op(wasm.OpI64Add)
-		out.OpIndex(wasm.OpMemorySize, 0)
-		out.Op(wasm.OpI64ExtendI32U)
-		out.OpI64(wasm.OpI64Const, 16)
-		out.Op(wasm.OpI64Shl)
-		out.Op(wasm.OpI64LeU)
-		out.Op(wasm.OpI32And)
+		if v.shift != 0 {
+			out.OpI64(wasm.OpI64Const, int64(v.shift))
+			out.Op(wasm.OpI64Shl)
+		}
+	}
+	out.Op(wasm.OpI64Sub)
+	for _, b := range v.bases {
+		if b.cached {
+			g.newLocal(wasm.I32, "")
+		}
+	}
+	var bound uint32
+	if len(v.bases) > 1 {
+		bound = g.newLocal(wasm.I64, "")
+		out.OpIndex(wasm.OpLocalTee, bound)
+	}
+	for i, b := range v.bases {
 		if i > 0 {
+			out.OpIndex(wasm.OpLocalGet, bound)
+		}
+		out.Raw(b.expression)
+		if b.cached {
+			out.OpIndex(wasm.OpLocalTee, b.local)
+		}
+		out.Op(wasm.OpI64ExtendI32U)
+		out.Op(wasm.OpI64GeS)
+		out.Op(wasm.OpI32And)
+		if i > 0 && v.reduce == 0 {
 			// (dst - src - 1) >=u 15 rejects exactly distances 1..15.
-			out.Raw(v.bases[0].raw)
-			out.Raw(b.raw)
+			out.Raw(v.bases[0].read)
+			out.Raw(b.read)
 			out.Op(wasm.OpI32Sub)
 			out.OpI32(wasm.OpI32Const, 1)
 			out.Op(wasm.OpI32Sub)
@@ -277,17 +419,28 @@ func (g *generator) vectorize(out *wasm.Body, p []loopInstruction) string {
 	end := len(p) - trailer
 	store, step := p[end], p[end+1:]
 	shape, ok := laneShapes[store.Opcode]
+	reduce := store.Opcode == wasm.OpLocalSet && !g.compilation.options.Shrink && !g.compilation.options.Safe
+	if reduce {
+		shape, ok = laneShapes[wasm.OpI32Store]
+	}
 	if !ok || store.Offset != 0 {
 		return "store"
 	}
 	if !hasOpcodes(step, wasm.OpLocalGet, wasm.OpI32Const, wasm.OpI32Add, wasm.OpLocalSet, wasm.OpBr, wasm.OpEnd, wasm.OpEnd) {
 		return "back-edge"
 	}
-	v := vectorLoop{laneShape: shape, counter: counter, limit: limit}
+	v := vectorLoop{nextLocal: g.parameterValueCount + uint32(len(g.wasmLocals)), laneShape: shape, counter: counter, limit: limit, affine: !g.compilation.options.Shrink && !g.compilation.options.Safe}
 	if step[0].Index != v.counter.Index || step[1].I32 != 1 || step[3].Index != v.counter.Index || step[4].Index != 1 {
 		return "stride"
 	}
-	if (!v.fixed(v.limit) && v.limit.Opcode != wasm.OpI32Const) || !v.expression(g, p, p[header:end]) {
+	if reduce {
+		if !v.reduction(p[header:end], store.Index) {
+			return "reduction"
+		}
+	} else if !v.expression(g, p, p[header:end]) {
+		return "expression"
+	}
+	if !v.fixed(v.limit) && v.limit.Opcode != wasm.OpI32Const {
 		return "expression"
 	}
 	if v.limit.Opcode == wasm.OpI32Const {
@@ -298,18 +451,41 @@ func (g *generator) vectorize(out *wasm.Body, p []loopInstruction) string {
 		lanes := uint32(16) >> v.shift
 		work := uint64(trips/lanes) * uint64(lanes-1) * uint64(end-header+trailer)
 		setup := 12 + 12*len(v.bases) + 8*(len(v.bases)-1)
+		if reduce {
+			setup += 24
+		}
 		if (comparison == wasm.OpI32LtS && v.limit.I32 < 0) || work < uint64(setup) {
 			return "cost"
 		}
 	}
-	v.emit(out, comparison)
+	if v.fill {
+		// Keep small constant fills scalar. Duplicating a simple fixed
+		// global loop can also push the caller past a JIT inlining limit.
+		if v.limit.Opcode == wasm.OpI32Const && (uint64(uint32(v.limit.I32))<<v.shift < 4096 || (!v.bases[0].cached && wasm.Opcode(v.bases[0].read[0]) == wasm.OpGlobalGet)) {
+			return "cost"
+		}
+		v.emitFill(g, out, comparison)
+		return "memory.fill"
+	}
+	v.emit(g, out, comparison)
 	return ""
 }
 
-func (v *vectorLoop) emit(out *wasm.Body, comparison wasm.Opcode) {
+func (v *vectorLoop) emit(g *generator, out *wasm.Body, comparison wasm.Opcode) {
 	lanes := int32(16) >> v.shift
-	v.guards(out, comparison)
+	v.guards(g, out, comparison)
 	out.OpBlock(wasm.OpIf, wasm.BlockType{})
+	var partial uint32
+	if v.reduce != 0 {
+		partial = g.newLocal(wasm.V128, "")
+		identity := int32(0)
+		if v.reduce == wasm.OpI32And {
+			identity = -1
+		}
+		out.OpI32(wasm.OpI32Const, identity)
+		out.Op(wasm.OpI32x4Splat)
+		out.OpIndex(wasm.OpLocalSet, partial)
+	}
 	out.OpBlock(wasm.OpLoop, wasm.BlockType{})
 	out.Raw(v.limit.raw)
 	out.Raw(v.counter.raw)
@@ -317,7 +493,14 @@ func (v *vectorLoop) emit(out *wasm.Body, comparison wasm.Opcode) {
 	out.OpI32(wasm.OpI32Const, lanes)
 	out.Op(wasm.OpI32GeU)
 	out.OpBlock(wasm.OpIf, wasm.BlockType{})
+	if v.reduce != 0 {
+		out.OpIndex(wasm.OpLocalGet, partial)
+	}
 	out.Raw(v.body.Bytes())
+	if v.reduce != 0 {
+		out.Op(v.operators[v.reduce])
+		out.OpIndex(wasm.OpLocalSet, partial)
+	}
 	out.Raw(v.counter.raw)
 	out.OpI32(wasm.OpI32Const, lanes)
 	out.Op(wasm.OpI32Add)
@@ -325,5 +508,55 @@ func (v *vectorLoop) emit(out *wasm.Body, comparison wasm.Opcode) {
 	out.OpIndex(wasm.OpBr, 1)
 	out.Op(wasm.OpEnd)
 	out.Op(wasm.OpEnd)
+	if v.reduce != 0 {
+		out.OpIndex(wasm.OpLocalGet, v.accumulator)
+		for lane := byte(0); lane < 4; lane++ {
+			out.OpIndex(wasm.OpLocalGet, partial)
+			out.OpLane(wasm.OpI32x4ExtractLane, lane)
+			out.Op(v.reduce)
+		}
+		out.OpIndex(wasm.OpLocalSet, v.accumulator)
+	}
+	out.Op(wasm.OpEnd)
+}
+
+// Only associative wrapping integer operations may reorder lanes. The
+// accumulator must occur exactly once, outside the independent input tree.
+func (v *vectorLoop) reduction(p []loopInstruction, local uint32) bool {
+	if len(p) < 3 || local == v.counter.Index || p[0].Opcode != wasm.OpLocalGet || p[0].Index != local {
+		return false
+	}
+	v.accumulator, v.reduce = local, p[len(p)-1].Opcode
+	switch v.reduce {
+	case wasm.OpI32Add, wasm.OpI32And, wasm.OpI32Or, wasm.OpI32Xor:
+		return v.values(p[1:len(p)-1], 0) && len(v.bases) > 0
+	}
+	return false
+}
+
+// memory.fill checks the entire destination before writing. Enter it only
+// for a proven range and a representable byte count; otherwise the scalar
+// loop must perform every write preceding the first failing access.
+func (v *vectorLoop) emitFill(g *generator, out *wasm.Body, comparison wasm.Opcode) {
+	v.guards(g, out, comparison)
+	if v.shift > 0 && (v.limit.Opcode != wasm.OpI32Const || uint32(v.limit.I32) > ^uint32(0)>>v.shift) {
+		out.Raw(v.limit.raw)
+		out.OpI32(wasm.OpI32Const, int32(^uint32(0)>>v.shift))
+		out.Op(wasm.OpI32LeU)
+		out.Op(wasm.OpI32And)
+	}
+	out.OpBlock(wasm.OpIf, wasm.BlockType{})
+	out.Raw(v.body.Bytes())
+	out.OpI32(wasm.OpI32Const, int32(int8(v.fillByte)))
+	out.Raw(v.limit.raw)
+	out.Raw(v.counter.raw)
+	out.Op(wasm.OpI32Sub)
+	if v.shift != 0 {
+		out.OpI32(wasm.OpI32Const, v.shift)
+		out.Op(wasm.OpI32Shl)
+	}
+	out.OpIndex(wasm.OpMemoryFill, 0)
+	out.Raw(v.limit.raw)
+	out.OpIndex(wasm.OpLocalSet, v.counter.Index)
 	out.Op(wasm.OpEnd)
 }

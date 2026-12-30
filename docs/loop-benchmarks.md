@@ -1,6 +1,6 @@
 # Loop optimizations in bokki script
 
-`--optimize 2` adds two experimental passes to the default size optimizations. The v0.1.0-rc.2 downloads include the original loop passes. The measurements below cover subsequent source changes. The Go equivalent is `options.OptimizeLoops = true`. The WAT assembler does not run either pass.
+`--optimize 2` adds experimental loop transformations to the default size optimizations. The v0.1.0-rc.2 downloads include the original loop passes. The measurements below cover subsequent source changes. The Go equivalent is `options.OptimizeLoops = true`. The WAT assembler does not run these passes.
 
 ```bokki
 export void mix(f32* dst, f32* x, f32* y, u32 n, f32 a, f32 b) {
@@ -15,14 +15,22 @@ export void mix(f32* dst, f32* x, f32* y, u32 n, f32 a, f32 b) {
 Save as `mix.bokki` and inspect the generated instructions with `cupbokki mix.bokki --optimize 2 --wat --validate`. The compiler computes `a * b` before the loop. The vector path uses `f32x4.mul` and `f32x4.add` for four elements per iteration without combining them into a fused operation.
 
 * **Loop-invariant code motion** moves pure scalar expressions whose inputs stay fixed. Calls block motion of global reads. Loads, integer division and other potentially trapping operations stay in place even if their inputs are constant.
-* **Automatic vectorization** recognizes a unit increment, signed or unsigned less-than test and a single contiguous array store. The expression may combine several same-width arrays with scalar constants and parameters. Supported lanes include 8-, 16-, 32- and 64-bit integers and 32- and 64-bit floats. Only operations that preserve the lane result are eligible. For example, an 8-bit XOR is eligible and an integer divide is not.
-* **Fallback** uses the scalar loop for remaining elements, negative starts, possible address wrap, out-of-memory-range accesses and unsafe overlap. The guard checks the full memory extent in 64 bits. It cannot check the length of an individual allocation. Branches, reductions, non-unit strides and nontrivial index expressions can prevent vectorization. Analysis covers innermost loops of up to 512 instructions, with a per-function transformation budget.
+* **Automatic vectorization** recognizes a unit increment, signed or unsigned less-than test and a single contiguous array store or an integer reduction. The expression may combine several same-width arrays with scalar constants and parameters. Supported lanes include 8-, 16-, 32- and 64-bit integers and 32- and 64-bit floats. Only operations that preserve the lane result are eligible. For example, an 8-bit XOR is eligible and an integer divide is not.
+* **Fallback** uses the scalar loop for remaining elements, negative starts, possible address wrap, out-of-memory-range accesses and unsafe overlap. The guard checks the full memory extent in 64 bits. It cannot check the length of an individual allocation. Branches, floating-point reductions, non-unit strides and nontrivial index expressions can prevent vectorization. Analysis covers innermost loops of up to 512 instructions, with a per-function transformation budget.
 
 A module containing SIMD needs a SIMD-capable host even when its runtime guards take the scalar path. Use the default level 1 when targeting hosts without SIMD and avoid explicit SIMD in the source.
 
-## Example measurements
+## Source builds
 
 The current optimizer accepts compound updates such as `dst[i] *= a` when the temporary address is private and the index has no side effects. It can recognize reversed comparisons and full-width integer shifts. Short constant bounds are subject to a cost check. With `--safe`, the compiler can remove repeated checks with unchanged inputs and guard the vector path with range checks. The original checked loop handles failed guards and the remaining elements, preserving writes before the first trap.
+
+Level 1 reuses a repeated full-width scalar load when the address expression and the memory are unchanged. The first read stays at its original position. A write, call or control-flow boundary ends reuse.
+
+At level 2, the compiler can cache the base address of `a[start + i]` and use SIMD for 32-bit integer sums, dot products and bitwise AND, OR and XOR reductions. The initial value participates once. Floating-point sums retain their original order. The compiler can also lower repeated-byte stores to `memory.fill`. In the optimization report this is a bulk operation with `vectorized: false` and `reason: "memory.fill"`. These extended address, reduction and bulk paths are disabled with `--safe` or `--shrink`.
+
+Run `node tests/quality/examples.mjs ./reference ./cupbokki --paired` with two compiler binaries to compare the same example sources at levels 1 and 2. Each variant uses its middle input, five trials and 32 timed steps after 20 warmup steps (600 for culling). The harness alternates order, checks outputs and records module sizes and per-trial medians in JSON.
+
+## Historical example measurements
 
 We built the compiler and kernels from [0a51952](https://github.com/multteog/cupbokki/tree/0a51952) and [2284061](https://github.com/multteog/cupbokki/tree/2284061) separately. Each pair uses matching settings and the same JavaScript harness. **Default** uses level 1, **Shrink** adds `--shrink` to level 1, **Loops** uses `--optimize 2` and **Safe** uses `--safe --optimize 2`. Each example retains its own build flags. The comparison includes both compiler and kernel changes.
 

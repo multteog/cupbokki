@@ -15,16 +15,22 @@ import { checkSceneOutputs } from './scene-outputs.mjs';
 
 const args = process.argv.slice(2);
 const smoke = args.includes('--smoke');
-const [before, after, reference = '.'] = args.filter(arg => arg !== '--smoke');
+// Compare both optimization levels at the middle gallery workload.
+const paired = args.includes('--paired');
+if (paired && smoke) throw Error('Choose --paired or --smoke');
+const [before, after, reference = '.'] = args.filter(arg => arg !== '--smoke' && arg !== '--paired');
 if (!after) throw Error('Expected reference and current compiler paths');
 const profiles = {
   before: [before], after: [after],
-  shrinkBefore: [before, '--shrink'], shrink: [after, '--shrink'],
+  ...(paired ? {} : {shrinkBefore: [before, '--shrink'], shrink: [after, '--shrink']}),
   loopsBefore: [before, '--optimize', '2'], loops: [after, '--optimize', '2'],
-  safeBefore: [before, '--safe', '--optimize', '2'], safe: [after, '--safe', '--optimize', '2'],
+  ...(paired ? {} : {
+    safeBefore: [before, '--safe', '--optimize', '2'], safe: [after, '--safe', '--optimize', '2'],
+  }),
 };
 const keys = Object.keys(profiles);
-const options = smoke ? {warmup: 1, steps: 3, trials: 1} : {warmup: 30, steps: 80, trials: 3};
+const options = paired ? {warmup: 20, steps: 32, trials: 5}
+  : smoke ? {warmup: 1, steps: 3, trials: 1} : {warmup: 30, steps: 80, trials: 3};
 const dir = mkdtempSync(join(tmpdir(), 'cupbokki-examples-'));
 const modules = [], timings = [];
 try {
@@ -56,17 +62,20 @@ try {
     for (const variant of variantNamesOf(scene)) {
       const def = resolveVariant(scene, variant);
       const counts = def.benchmarkCounts ?? def.counts;
-      for (const count of new Set(smoke ? [counts[0], counts.at(-1)] : [counts[0]])) {
+      for (const count of new Set(paired ? [counts[1]] : smoke ? [counts[0], counts.at(-1)] : [counts[0]])) {
         const config = createConfiguration(def, {count, seed: 1});
         const samples = Object.fromEntries(keys.map(key => [key, []]));
         for (let trial = 0; trial < options.trials; trial++) {
-          const start = (trial * 3) % keys.length;
+          const start = paired ? 0 : (trial * 3) % keys.length;
           const order = keys.slice(start).concat(keys.slice(0, start));
           if (trial % 2) order.reverse();
           const engines = await Promise.all(order.map(async key =>
             scene.createWasmBackend(await loadWasmModule(programs[key]))));
           try {
-            const times = measureGroup(engines, config, {...options, deltaSeconds: def.fixedDeltaSeconds ?? 1/60});
+            // Warm up very short culling steps past the initial JIT tiers.
+            const warmup = paired && name === 'example-culling' ? 600 : options.warmup;
+            const times = measureGroup(engines, config, {...options, warmup, trial: paired ? trial : 0,
+              deltaSeconds: def.fixedDeltaSeconds ?? 1/60});
             const original = engines[order.indexOf('before')];
             for (const [i, key] of order.entries()) {
               const label = [name, variant, count, key].join('/');
