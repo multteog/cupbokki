@@ -27,9 +27,10 @@ function page(folder = '') {
   const path = join(folder, 'index.html');
   const prefix = folder ? '../assets/' + version + '/' : './assets/' + version + '/';
   const html = readFileSync(join(examplesFolder, path), 'utf8')
-    .replace(folder ? '../engine/' : './engine/', prefix + 'engine/')
+    .replaceAll(folder ? '../engine/' : './engine/', prefix + 'engine/')
     .replace('src="./main.js"', `src="${prefix}${folder}/main.js"`);
   assert.ok(html.includes(prefix + 'engine/'));
+  assert.ok(!html.includes('./engine/'),path);
   if (folder) { assert.ok(html.includes(prefix + folder + '/main.js')); }
   mkdirSync(join(site, folder), { recursive: true });
   writeFileSync(join(site, path), html);
@@ -38,7 +39,7 @@ page();
 for (const path of ['paper-cup.svg', 'examples.json', 'results.json']) { copy(path, site); }
 for (const folder of ['common', 'engine']) { copyModules(folder); }
 const examples = JSON.parse(readFileSync(join(site, 'examples.json'), 'utf8'));
-assert.equal(examples.length, 30);
+assert.equal(examples.length, 31);
 for (const { name, hasPage } of examples) {
   assert.match(name, /^example-[a-z0-9-]+$/);
   assert.ok(hasPage);

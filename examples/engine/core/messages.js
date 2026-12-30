@@ -1,5 +1,24 @@
 // English UI keys followed by Korean, Japanese and Simplified Chinese.
 export const messages = {
+  "Compare three engines": ["세 방식 비교","3 方式を比較","比较三种方式"],
+  "Rotation": ["회전 속도","回転速度","旋转速度"],
+  "Tilt": ["기울기","傾き","倾角"],
+  "Depth slice": ["깊이 단면","奥行き断面","深度切片"],
+  "Move mesh": ["메시 이동","メッシュを移動","移动网格"],
+  "Occupied cells": ["점유 셀","占有セル","占用单元"],
+  "Input rate": ["입력 처리량","入力処理量","输入吞吐量"],
+  "Measuring…": ["측정 중…","測定中…","正在测量…"],
+  "Probes": ["프로브","プローブ","探针"],
+  "Ray tracing": ["광선 추적","レイトレーシング","光线追踪"],
+  "Path tracing": ["경로 추적","パストレーシング","路径追踪"],
+  "22 examples · 31 scenes. Press B to switch between WebAssembly and JavaScript, Space to pause, and H to hide the panel.": ["예제 22개 · 장면 31개. B로 WebAssembly와 JavaScript를 전환하고 스페이스로 일시 정지하며 H로 패널을 숨깁니다.","サンプル 22 件・31 シーン。B で WebAssembly と JavaScript の切り替え、スペースで一時停止、H でパネルを非表示にします。","22 个示例，31 个场景。按 B 切换 WebAssembly 与 JavaScript，按空格暂停，按 H 隐藏面板。"],
+  "Crowd movement": ["군집 이동","群集移動","群体移动"],
+  "Pathfinding": ["경로 탐색","経路探索","寻路"],
+  "Rigid bodies": ["강체 물리","剛体物理","刚体物理"],
+  "Ray casting": ["레이 캐스팅","レイキャスティング","射线投射"],
+  "Starter scenes": ["기본 장면","基本シーン","入门场景"],
+  "Light transport": ["광선·경로 추적","光線・経路追跡","光线与路径追踪"],
+  "Voxel global illumination": ["복셀 전역 조명","ボクセル大域照明","体素全局光照"],
   "Light / boxes · background to orbit · wheel to zoom": ["광원·상자 이동 / 배경 회전 / 휠 확대","光源・箱を移動 / 背景で回転 / ホイールで拡大","移动光源或方块 / 拖动背景旋转 / 滚轮缩放"],
   "Slice height": ["단면 높이","断面の高さ","切片高度"],
   "Field of view": ["시야각","視野角","视野角度"],
@@ -288,7 +307,6 @@ export const messages = {
   "WebGL2 is not available": ["WebGL2를 사용할 수 없습니다", "WebGL2 を利用できません", "无法使用 WebGL2"],
   "Could not start the example": ["예제를 시작할 수 없습니다", "サンプルを開始できません", "无法启动示例"],
   "The WebGL context was lost. The page reloads when the browser restores it.": ["WebGL 연결이 끊겼습니다. 복구되면 페이지가 다시 열립니다.", "WebGL が切断されました。復旧時に再読み込みします。", "WebGL 上下文已丢失，恢复后将重新加载页面。"],
-  "Run 30 examples in your browser. Press B to switch between WebAssembly and JavaScript, Space to pause, and H to hide the panel.": ["브라우저에서 예제 30개를 실행해 보세요. B로 WebAssembly와 JavaScript를 전환하고 스페이스로 일시 정지하며 H로 패널을 숨깁니다.", "ブラウザで 30 のサンプルを実行できます。B で WebAssembly と JavaScript の切り替え、スペースで一時停止、H でパネルを非表示にします。", "在浏览器中运行 30 个示例。按 B 切换 WebAssembly 与 JavaScript，按空格暂停，按 H 隐藏面板。"],
   "One Go binary compiles bokki script and WAT. These examples read the Wasm memory directly and draw with Canvas 2D or WebGL2.": ["Go로 만든 실행 파일 하나가 bokki script와 WAT를 컴파일합니다. 예제는 Wasm 메모리에서 계산 결과를 직접 읽어 Canvas 2D 또는 WebGL2로 그립니다.", "Go 製の実行ファイルひとつで bokki script と WAT をコンパイルします。サンプルは Wasm メモリから結果を直接読み、Canvas 2D または WebGL2 で描画します。", "一个 Go 可执行文件即可编译 bokki script 和 WAT。示例直接读取 Wasm 内存中的计算结果，用 Canvas 2D 或 WebGL2 绘制。"],
   "Ratios show median JS step time divided by Wasm step time across tested sizes in Node.js. Benchmarks exclude rendering.": ["배율은 Node.js에서 측정한 JS와 Wasm의 단계당 시간 중앙값을 JS ÷ Wasm으로 계산한 범위입니다. 렌더링 시간은 제외했습니다.", "倍率は Node.js で測った各規模のステップ時間の中央値の比（JS ÷ Wasm）です。描画時間は含みません。", "倍率为 Node.js 下各规模的单步耗时中位数之比（JS ÷ Wasm），不含渲染时间。"],
   "Source": ["소스", "ソース", "源码"],
@@ -298,6 +316,11 @@ export const messages = {
 
 // Keep the original English scene metadata in the scene modules and examples.json.
 export const scenes = {
+  'example-mesh-voxels': {
+    title: ["동적 메시 복셀화","動的メッシュのボクセル化","动态网格体素化"],
+    description: ["회전하는 매듭을 드래그하며 복셀 표면의 단면 확인","回転する結び目をドラッグしてボクセルの断面を確認","拖动旋转的三叶结并观察体素截面"],
+    computation: ["삼각형을 변환하고 128³ 격자에서 셀 교차 검사","三角形を変換して128³格子で交差判定","变换三角形并在 128³ 网格中检测相交"],
+  },
   'example-culling': {
     title: ["도시 컬링","都市のカリング","城市剔除"],
     description: ["시야각을 바꾸며 미니맵에서 건물의 가시성 확인","視野角を変えてミニマップで建物の可視性を確認","调整视野角度，在小地图上查看建筑的可见性"],

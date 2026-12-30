@@ -156,6 +156,27 @@
     ]
   },
   {
+    "name": "example-mesh-voxels",
+    "title": "Dynamic mesh voxelization",
+    "description": "Drag a rotating trefoil and inspect a slice of its voxel shell.",
+    "computation": "Transform triangles and test cell overlap on a 128³ grid.",
+    "hasPage": true,
+    "entityLabel": "triangles",
+    "defaultCount": 65536,
+    "variantLabel": "variant",
+    "defaultVariant": "scalar",
+    "variants": [
+      {
+        "name": "scalar",
+        "label": "Scalar"
+      },
+      {
+        "name": "simd",
+        "label": "SIMD ×4"
+      }
+    ]
+  },
+  {
     "name": "example-neural",
     "title": "Neural classifier",
     "description": "Add labeled points and watch a network learn a decision boundary.",

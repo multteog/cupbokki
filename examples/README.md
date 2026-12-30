@@ -13,6 +13,21 @@ time one simulation step takes, so the difference is visible on the same screen.
 
 The examples use native ES modules with Canvas 2D or WebGL2. JavaScript runs directly in the browser.
 
+## Dynamic mesh voxelization
+
+[Move a trefoil](example-mesh-voxels/) with the mouse. Change the triangle count, tilt
+and slice depth. The left view shades the nearest occupied voxel. The diagram shows
+the selected plane in orange over the full silhouette. The grid stores surface cells.
+
+The three engines use the same non-indexed mesh and fixed-point coordinates.
+SIMD transforms four triangles together. Intersection tests and updates to the packed
+128³ occupancy grid are scalar to handle writes targeting the same word.
+**Compare three engines** runs all three in a worker at the selected count using
+a fixed rotation. It checks every occupancy word after each step. Input GB/s is
+36 bytes per triangle divided by elapsed time. It excludes scratch traffic and
+does not measure physical memory bandwidth. Run `node examples/tools/mesh-voxels.js`
+after building for all five sizes.
+
 ## Visibility and indirect light
 
 [City culling](example-culling/) uses equal-height buildings and a camera at mid-height.
@@ -48,8 +63,7 @@ include rendering and pixel readback in Chromium and verify pointer interactions
 
 ### VXGI motion
 
-Run `node examples/tools/vxgi-motion.js /path/to/previous-checkout` after building both
-checkouts. The previous directory is optional. At each resolution, the runner rotates
+Run `node examples/tools/vxgi-motion.js` after building. At each resolution, the runner rotates
 execution order every frame and reverses it on alternate trials. It reports the
 median of six medians (50 warm-up and 200 timed moves each). Scene initialization
 and drawing are excluded. The separate continuity test scans every indirect RGB

@@ -1,0 +1,158 @@
+import heap "heap.bokki";
+
+i32* arena = null;
+export i32* allocate(u32 length) {
+    heap.reset();
+    arena = cast(i32*, heap.allocate(length * 4, 16));
+    if (arena == null) { unreachable(); }
+    return arena;
+}
+
+// Coordinates use 32 ticks per voxel. All triangles are small patches of
+// the bounded knot, so the cross products fit in signed 32-bit integers.
+i32 overlap(i32 x, i32 y, i32 u, i32 v, i32 a, i32 b) {
+    i32 edge = x * v - y * u;
+    i32 third = a * v - b * u;
+    i32 radius = 16 * (i32.abs(u) + i32.abs(v));
+    return i32.min(edge, third) <= radius && i32.max(edge, third) >= -radius;
+}
+
+// Nine edge-cross-axis tests and the face normal. The bounding loops
+// already test the three box axes. Shared grid planes belong to the upper cell.
+i32 touches(i32 ax, i32 ay, i32 az, i32 bx, i32 by, i32 bz, i32 cx, i32 cy, i32 cz) {
+    i32 ux = bx - ax;
+    i32 uy = by - ay;
+    i32 uz = bz - az;
+    i32 vx = cx - ax;
+    i32 vy = cy - ay;
+    i32 vz = cz - az;
+    i32 nx = uy * vz - uz * vy;
+    i32 ny = uz * vx - ux * vz;
+    i32 nz = ux * vy - uy * vx;
+    if (i32.abs(ax * nx + ay * ny + az * nz) > 16 * (i32.abs(nx) + i32.abs(ny) + i32.abs(nz))) { return false; }
+    return overlap(ax, ay, ux, uy, cx, cy) && overlap(ax, az, ux, uz, cx, cz)
+        && overlap(ay, az, uy, uz, cy, cz) && overlap(ax, ay, vx, vy, bx, by)
+        && overlap(ax, az, vx, vz, bx, bz) && overlap(ay, az, vy, vz, by, bz)
+        && overlap(bx, by, cx - bx, cy - by, ax, ay) && overlap(bx, bz, cx - bx, cz - bz, ax, az)
+        && overlap(by, bz, cy - by, cz - bz, ay, az);
+}
+
+void mark(i32* d, i32 ax, i32 ay, i32 az, i32 bx, i32 by, i32 bz, i32 cx, i32 cy, i32 cz) {
+    i32 x0 = i32.max(0, i32.min(ax, i32.min(bx, cx)) >> 5);
+    i32 y0 = i32.max(0, i32.min(ay, i32.min(by, cy)) >> 5);
+    i32 z0 = i32.max(0, i32.min(az, i32.min(bz, cz)) >> 5);
+    i32 x1 = i32.min(127, i32.max(ax, i32.max(bx, cx)) >> 5);
+    i32 y1 = i32.min(127, i32.max(ay, i32.max(by, cy)) >> 5);
+    i32 z1 = i32.min(127, i32.max(az, i32.max(bz, cz)) >> 5);
+    i32 z = z0;
+    while (z <= z1) {
+        i32 y = y0;
+        while (y <= y1) {
+            i32 x = x0;
+            while (x <= x1) {
+                i32 slot = 16 + (x >> 5) + y * 4 + z * 512;
+                i32 mask = 1 << (x & 31);
+                if ((d[slot] & mask) == 0) {
+                    i32 a = x * 32 + 16;
+                    i32 b = y * 32 + 16;
+                    i32 c = z * 32 + 16;
+                    if (touches(ax-a, ay-b, az-c, bx-a, by-b, bz-c, cx-a, cy-b, cz-c)) {
+                        d[slot] |= mask;
+                        d[6] += 1;
+                    }
+                }
+                x += 1;
+            }
+            y += 1;
+        }
+        z += 1;
+    }
+}
+
+void scalar(i32* d, u32 n) {
+    i32 cs = d[0];
+    i32 sn = d[1];
+    i32 ox = d[2];
+    i32 oy = d[3];
+    i32 tilt = d[4];
+    i32 up = d[5];
+    i32 oz = 2048;
+    u32 i = 65552;
+    while (i < 65552 + n) {
+        i32 x0 = d[i + 0 * n];
+        i32 y0 = d[i + 1 * n];
+        i32 z0 = d[i + 2 * n];
+        i32 h0 = (x0 * sn + y0 * cs) >> 12;
+        i32 a0 = ox + ((x0 * cs - y0 * sn) >> 12);
+        i32 b0 = oy + ((h0 * up - z0 * tilt) >> 12);
+        i32 c0 = oz + ((h0 * tilt + z0 * up) >> 12);
+        i32 x1 = d[i + 3 * n];
+        i32 y1 = d[i + 4 * n];
+        i32 z1 = d[i + 5 * n];
+        i32 h1 = (x1 * sn + y1 * cs) >> 12;
+        i32 a1 = ox + ((x1 * cs - y1 * sn) >> 12);
+        i32 b1 = oy + ((h1 * up - z1 * tilt) >> 12);
+        i32 c1 = oz + ((h1 * tilt + z1 * up) >> 12);
+        i32 x2 = d[i + 6 * n];
+        i32 y2 = d[i + 7 * n];
+        i32 z2 = d[i + 8 * n];
+        i32 h2 = (x2 * sn + y2 * cs) >> 12;
+        i32 a2 = ox + ((x2 * cs - y2 * sn) >> 12);
+        i32 b2 = oy + ((h2 * up - z2 * tilt) >> 12);
+        i32 c2 = oz + ((h2 * tilt + z2 * up) >> 12);
+        mark(d, a0, b0, c0, a1, b1, c1, a2, b2, c2);
+        i += 1;
+    }
+}
+
+// Four independent triangles per vector. Grid writes are scalar because
+// multiple lanes may update different bits of the same word.
+void batch(i32* d, u32 n) {
+    i32x4 cs = i32x4.splat(d[0]);
+    i32x4 sn = i32x4.splat(d[1]);
+    i32x4 ox = i32x4.splat(d[2]);
+    i32x4 oy = i32x4.splat(d[3]);
+    i32x4 tilt = i32x4.splat(d[4]);
+    i32x4 up = i32x4.splat(d[5]);
+    i32x4 oz = i32x4.splat(2048);
+    u32 i = 65552;
+    while (i < 65552 + n) {
+        i32x4 x0 = i32x4.load(d + i + 0 * n);
+        i32x4 y0 = i32x4.load(d + i + 1 * n);
+        i32x4 z0 = i32x4.load(d + i + 2 * n);
+        i32x4 h0 = (x0 * sn + y0 * cs) >> 12;
+        i32x4 a0 = ox + ((x0 * cs - y0 * sn) >> 12);
+        i32x4 b0 = oy + ((h0 * up - z0 * tilt) >> 12);
+        i32x4 c0 = oz + ((h0 * tilt + z0 * up) >> 12);
+        i32x4 x1 = i32x4.load(d + i + 3 * n);
+        i32x4 y1 = i32x4.load(d + i + 4 * n);
+        i32x4 z1 = i32x4.load(d + i + 5 * n);
+        i32x4 h1 = (x1 * sn + y1 * cs) >> 12;
+        i32x4 a1 = ox + ((x1 * cs - y1 * sn) >> 12);
+        i32x4 b1 = oy + ((h1 * up - z1 * tilt) >> 12);
+        i32x4 c1 = oz + ((h1 * tilt + z1 * up) >> 12);
+        i32x4 x2 = i32x4.load(d + i + 6 * n);
+        i32x4 y2 = i32x4.load(d + i + 7 * n);
+        i32x4 z2 = i32x4.load(d + i + 8 * n);
+        i32x4 h2 = (x2 * sn + y2 * cs) >> 12;
+        i32x4 a2 = ox + ((x2 * cs - y2 * sn) >> 12);
+        i32x4 b2 = oy + ((h2 * up - z2 * tilt) >> 12);
+        i32x4 c2 = oz + ((h2 * tilt + z2 * up) >> 12);
+        mark(d, a0[0], b0[0], c0[0], a1[0], b1[0], c1[0], a2[0], b2[0], c2[0]);
+        mark(d, a0[1], b0[1], c0[1], a1[1], b1[1], c1[1], a2[1], b2[1], c2[1]);
+        mark(d, a0[2], b0[2], c0[2], a1[2], b1[2], c1[2], a2[2], b2[2], c2[2]);
+        mark(d, a0[3], b0[3], c0[3], a1[3], b1[3], c1[3], a2[3], b2[3], c2[3]);
+        i += 4;
+    }
+}
+
+export void step(u32 n, u32 mode) {
+    u32 i = 16;
+    while (i < 65552) {
+        arena[i] = 0;
+        i += 1;
+    }
+    arena[6] = 0;
+    if (mode != 0 && (n & 3) == 0) { batch(arena, n); }
+    else { scalar(arena, n); }
+}

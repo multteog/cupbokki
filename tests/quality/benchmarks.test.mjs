@@ -19,11 +19,11 @@ function median(samples) {
 // of the compiler under test and the speed of the runner.
 test('Wasm comparison tables match the recorded sizes and trial medians', () => {
   const detail = read('docs/loop-benchmarks.md');
-  for (const [profile, before, after, flags] of [
-    ['Default', 'before', 'after', ''],
-    ['Shrink', 'shrinkBefore', 'shrink', '--shrink'],
-    ['Loops', 'loopsBefore', 'loops', '--optimize 2'],
-    ['Safe', 'safeBefore', 'safe', '--safe --optimize 2'],
+  for (const [profile, before, after] of [
+    ['Default', 'before', 'after'],
+    ['Shrink', 'shrinkBefore', 'shrink'],
+    ['Loops', 'loopsBefore', 'loops'],
+    ['Safe', 'safeBefore', 'safe'],
   ]) {
     const sum = (key, field) => modules.reduce((total, m) => total + m.sizes[key][field], 0);
     const oldSize = sum(before, 'bytes');
@@ -33,11 +33,6 @@ test('Wasm comparison tables match the recorded sizes and trial medians', () => 
     const ratio = median(ratios).toFixed(3);
     const row = [profile, oldSize, size, sum(before, 'gzip'), sum(after, 'gzip'), ratio, identical];
     assert.ok(detail.includes('| ' + row.join(' | ') + ' |'), profile);
-    const label = flags ? '`' + flags + '` ' : '';
-    for (const [file, text] of readmes) {
-      assert.ok(text.includes(`${label}| ${number(oldSize)} | ${number(size)} | ${ratio}× |`),
-        `${file} / ${profile}`);
-    }
   }
 });
 
@@ -48,6 +43,22 @@ test('default build tables match the recorded Wasm sizes and step timings', () =
       const row = lines.find(line => line.includes(`](examples/example-${scene}/scene.bokki) |`));
       const expected = [number(bytes), milliseconds.median.toFixed(3) + ' ms', milliseconds.p95.toFixed(3) + ' ms'];
       assert.ok(row?.endsWith(expected.join(' | ') + ' |'), `${file} / ${scene}`);
+    }
+  }
+});
+
+test('public READMEs report final mesh rates without revision comparisons', () => {
+  const mesh = JSON.parse(read('docs/mesh-voxels.json'));
+  assert.equal(mesh.measurements.length, 5);
+  for (const [file,text] of readmes) {
+    assert.doesNotMatch(text, /\x60[a-f0-9]{7,40}\x60|→/,file);
+    for (const {count,rows} of mesh.measurements) {
+      assert.deepEqual(rows.map(r=>r.name), ['JS','Wasm','Wasm SIMD']);
+      const cells=rows.map(({ms,gbps})=>{
+        assert.ok(Math.abs(gbps-count*36/(ms*1e6))<1e-9);
+        return ms.toFixed(3)+' / '+gbps.toFixed(2);
+      });
+      assert.ok(text.includes('| '+number(count)+' | '+cells.join(' | ')+' |'),file);
     }
   }
 });
