@@ -300,6 +300,20 @@ func (v *vectorLoop) values(p []loopInstruction, depth int) bool {
 			v.body.Raw(d.raw)
 			v.body.Op(v.splat)
 			depth++
+		} else if v.affine && v.load == wasm.OpI32Load && depth >= 4 && len(p) > 1 && p[1].Opcode == wasm.OpSelect && d.Opcode >= wasm.OpI32Eq && d.Opcode <= wasm.OpI32GeU {
+			// Scalar comparisons produce 0/1, vector comparisons produce
+			// masks. Consume the mask immediately, never as a numeric value.
+			// Both opcode families use the same order from eq through ge_u.
+			v.body.Op(wasm.OpI32x4Eq + (d.Opcode - wasm.OpI32Eq))
+			v.body.Op(wasm.OpV128Bitselect)
+			depth -= 3
+			p = p[1:]
+		} else if v.affine && v.reduce == 0 && depth > 0 && d.Opcode == wasm.OpI32Popcnt && v.load == wasm.OpI32Load {
+			// Sum adjacent byte counts twice to recover each 32-bit
+			// lane. Keep reductions scalar to avoid a long dependency chain.
+			v.body.Op(wasm.OpI8x16Popcnt)
+			v.body.Op(wasm.OpI16x8ExtaddPairwiseI8x16U)
+			v.body.Op(wasm.OpI32x4ExtaddPairwiseI16x8U)
 		} else if op, ok := v.operators[d.Opcode]; ok && depth >= len(d.Instruction.Parameters) {
 			depth += 1 - len(d.Instruction.Parameters)
 			v.body.Op(op)
@@ -398,6 +412,9 @@ func (g *generator) vectorize(out *wasm.Body, p []loopInstruction) string {
 	const header, trailer = 5, 8
 	if len(p) <= header+trailer {
 		return "short-loop"
+	}
+	if p[2].Opcode == wasm.OpIf && !g.compilation.options.Shrink && !g.compilation.options.Safe && g.countdown(out, p) {
+		return ""
 	}
 	counter, limit, comparison := p[1], p[2], p[3].Opcode
 	// Both operands must be leaf reads, so reversing the comparison cannot

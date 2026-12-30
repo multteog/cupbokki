@@ -79,15 +79,18 @@ console.log(instance.exports.speed(3, 4));
 | :---: | :---: |
 | [![二维流体 · 16,000 个粒子](docs/screenshots/fluid-2d.png)](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=zh-CN) | [![三维布料 · 16,384 个粒子](docs/screenshots/cloth-3d.png)](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=zh-CN) |
 
-流体模拟的 Wasm 模块只有 **6,550 字节**，布料模拟的模块为 **8,766 字节**。模块将计算结果写入线性内存，WebGL2 渲染器通过类型化数组读取这些数据。这里的大小只计算模拟模块。
-
 **[打开在线示例列表](https://multteog.github.io/cupbokki/?lang=zh-CN)** · 点击预览图或标题，即可在支持 WebGL2 的浏览器中运行，无需安装。
 
 按 **B** 切换引擎并比较单步耗时。点击速度比按钮即可在不切换引擎的情况下测量，暂停时也可使用。工作线程以相同配置和种子初始化两个引擎，不计绘制和运行时手动编辑的状态。**JS ÷ Wasm** 大于 1 表示 Wasm 耗时更短。
 
+<details>
+<summary>示例测量条件与波动</summary>
+
 [示例数据](examples/results.json)来自 Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1，覆盖 23 个示例、39 种配置和 117 种输入条件。种子为 1，每轮预热 18 步、计时 30 步，共 5 轮。每步交替执行 JS 和 Wasm，不计绘制。
 
 每轮用 JS 时间中位数除以 Wasm 时间中位数，再取 5 轮倍率的中位数。表中范围对应不同输入规模。可在示例页展开**各轮倍率范围**查看同一输入的波动。117 种条件下，倍率相对极差（最大值与最小值之差除以中位数）的中位数为 5.47%，其中 35 种超过 10%。浏览器 B 键用于单独的快速测试。 测量人群、流体和神经网络示例时系统负载较高，倍率的细微差异可能受负载影响。
+
+</details>
 
 | 预览 | 运行 | 看点 | JS ÷ Wasm | 源码 |
 | :---: | --- | --- | ---: | :---: |
@@ -115,7 +118,21 @@ console.log(instance.exports.speed(3, 4));
 | <a href="https://multteog.github.io/cupbokki/example-compression/index.html?lang=zh-CN"><img src="docs/screenshots/compression.png" width="144" alt="字节压缩"></a> | [▶ 字节压缩](https://multteog.github.io/cupbokki/example-compression/index.html?lang=zh-CN) | 改变输入模式并比较游程编码与 LZ 引用 | 2.45–2.46× | [bokki](examples/example-compression/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-sorting/index.html?lang=zh-CN"><img src="docs/screenshots/sorting.png" width="144" alt="整数排序"></a> | [▶ 整数排序](https://multteog.github.io/cupbokki/example-sorting/index.html?lang=zh-CN) | 改变输入分布并比较基数排序和归并排序 | 1.41–2.00× | [bokki](examples/example-sorting/scene.bokki) |
 
+### 场景操作
+
+- **光线与路径追踪** · 拖动球体或光源查看反射，松开后观察间接光逐渐收敛。 拖动背景旋转视角，按住 Shift 拖动平移，滚轮缩放。
+- 在**城市剔除**中，左右拖动旋转视角，上下拖动前进或后退。小地图标出视野以及显示、被遮挡和视野外的建筑。可分别切换视锥、遮挡和背面剔除。
+- 在 **SDFGI** 中可拖动光源或方块。移动方块时重建距离场，更新阴影和一次反射的间接光。
+
+### WebGL2 平滑着色
+
+渲染器在相邻三角形的共享顶点间插值法线和颜色。下方的地形与布料示例采用相同的光照模型。
+
+[![三维地形](docs/screenshots/terrain-3d.png)](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=zh-CN)
+
 ## 示例实测数据
+
+网格和图像示例中的 SIMD 代码为手写。表中倍率比较的是同一优化级别下的两种实现。
 
 ### [▶ 动态网格体素化](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=zh-CN)
 
@@ -135,19 +152,6 @@ console.log(instance.exports.speed(3, 4));
 
 在 524,288 个三角形下，SIMD 各轮时间中位数为 4.397–4.520 ms，同轮普通 Wasm ÷ SIMD 为 1.60–1.63×。
 
-拖动球体或光源查看反射，松开后观察间接光逐渐收敛。 拖动背景旋转视角，按住 Shift 拖动平移，滚轮缩放。
-在**城市剔除**中，左右拖动旋转视角，上下拖动前进或后退。小地图标出视野以及显示、被遮挡和视野外的建筑。可分别切换视锥、遮挡和背面剔除。
-
-在 **SDFGI** 中可拖动光源或方块。移动方块时重建距离场，更新阴影和一次反射的间接光。
-
-**移动方块的性能 · GI 分辨率 32**
-
-上方示例表中的倍率在物体静止时测得。单独的[移动基准测试](examples/tools/lighting-motion.js)包括移动方块、重建体素数据以及更新可见性和光照。Wasm 耗时包含共用的 JS 场景处理。[Node.js 数据](docs/lighting-motion.json)每轮预热 50 步、计时 200 步，取 5 轮中位数的中位数。最后一列为 [Chromium](tests/browser/lighting.mjs) 单独预热 15 帧后测量 60 帧的中位数，包括 960×540 绘制和像素回读。
-
-| GI | Wasm 计算 | JS 计算 | Chromium 帧时间 |
-| --- | ---: | ---: | ---: |
-| SDFGI | 1.826 ms | 1.862 ms | 6.75 ms |
-
 ### RGBA 测试图案的高斯模糊
 
 单位为每帧毫秒。
@@ -161,6 +165,14 @@ console.log(instance.exports.speed(3, 4));
 [三引擎测试](docs/image-benchmark.json)采用默认构建，不计绘制。每轮预热 18 帧，测量 30 帧，共 5 轮。分别取各轮时间中位数和配对倍率的中位数。
 
 在此设备上测量 · [Wasm 标量](https://multteog.github.io/cupbokki/example-image/?lang=zh-CN&bench=1&variant=scalar) · [Wasm SIMD](https://multteog.github.io/cupbokki/example-image/?lang=zh-CN&bench=1&variant=simd)
+
+### 在 SDFGI 中移动物体
+
+上方示例表中的倍率在物体静止时测得。单独的[移动基准测试](examples/tools/lighting-motion.js)包括移动方块、重建体素数据以及更新可见性和光照。Wasm 耗时包含共用的 JS 场景处理。[Node.js 数据](docs/lighting-motion.json)每轮预热 50 步、计时 200 步，取 5 轮中位数的中位数。最后一列为 [Chromium](tests/browser/lighting.mjs) 单独预热 15 帧后测量 60 帧的中位数，包括 960×540 绘制和像素回读。
+
+| GI | Wasm 计算 | JS 计算 | Chromium 帧时间 |
+| --- | ---: | ---: | ---: |
+| SDFGI | 1.826 ms | 1.862 ms | 6.75 ms |
 
 ### 默认构建的运行时间
 
@@ -194,34 +206,24 @@ node examples/tools/serve.js
 
 </details>
 
-### 部署前检查
+## 安全检查与优化
 
-下载版 `v0.1.0-rc.2` 支持 `--safe`、`--opt-report` 和实验性的 `--optimize 2`。运行 `cupbokki --version` 可查看当前版本。
+运行 `cupbokki --version` 可查看版本。示例和测量数据使用从 `main` 构建的编译器，下载版本为 **v0.1.0-rc.2**。
 
 `--safe` 在运行时检查数组和切片越界、空指针访问以及索引计算中的地址溢出。检查失败时会触发陷阱。原始指针不含长度信息。请在宿主端验证外部缓冲区的长度，并以切片传递。
 
-`--opt-report` 按循环逐行输出 JSON，说明优化结果和跳过原因。CI 跟踪编译时间和 Wasm 执行时间，在 Chromium、Firefox 和 WebKit 中运行示例。Linux 和 Windows 可执行文件通过版本及 SHA-256 检查后才会打包。macOS 真机验证独立运行。[兼容性策略与检查范围](docs/deployment.md)
-
 ```sh
-cupbokki kernel.bokki --safe --validate
-cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
+cupbokki speed.bokki --safe --validate
+cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --validate > loops.jsonl
 ```
 
-### 实验性循环优化
+默认为级别 1。级别 2 会将循环不变量移到循环外，并可对连续数组运算、整数点积、按条件选择数值以及连续写入相同数值的循环进行 SIMD 向量化。浮点求和保留原有顺序。包含 SIMD 指令的模块需要运行环境支持。
 
-运行 `cupbokki kernel.bokki --optimize 2 --validate` 可将循环不变量移到循环外，并自动向量化符合条件的数组运算。生成 SIMD 指令后，运行环境也需要支持 SIMD。默认级别仍为 1。
+可在 `loops.jsonl` 查看各循环的处理结果。23 个示例共记录 397 次判断，其中 **4 次** 生成了自动 SIMD 路径，**62 次** 已含 SIMD 指令。各循环的执行次数不同，分支、间接寻址和对同一位置的写入也会影响整帧速度，因此单项运算的加速比和整帧的加速比不同。
 
-从 `main` 构建的编译器在默认设置下可以复用从同一地址读取的值。级别 2 还可对起始位置不同的数组运算、32 位整数点积和按位归约进行自动向量化，并可将重复填充同一字节的初始化循环转换为 `memory.fill`。浮点数求和保留原有的运算顺序。[循环优化详情](docs/loop-benchmarks.md)
+压缩示例的 RLE 解码循环每写入一个相同的值就将剩余次数减一。压缩并还原 65,536 字节的单步时间在级别 1 为 **0.046 ms**，在级别 2 为 **0.038 ms**。使用示例的测量环境，每轮预热 20 步，测量 32 步，再取 5 轮中位数的中位数。
 
-示例库的 23 个模块按各自默认配置构建时共 **142,715 字节**，使用 `--optimize 2` 时共 **143,494 字节**。以上为压缩前的大小，共享模块只统计一次。
-
-## WebGL2 平滑着色
-
-渲染器在相邻三角形的共享顶点间插值法线和颜色。下方的地形与布料示例采用相同的光照模型。
-
-[![三维地形](docs/screenshots/terrain-3d.png)](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=zh-CN)
-
-在无头 Chrome 的 SwiftShader 环境下，以 880 × 504 渲染时，布料和物理示例的单帧耗时中位数分别为 **15.65 ms** 和 **90.29 ms**。预热 5 帧后测量 30 帧，包含同步开销，不含模拟时间。 [渲染原始数据](docs/render-benchmarks.json)
+23 个模块压缩前的总大小在示例默认配置下为 **142,715 字节**，在级别 2 下为 **142,713 字节**。共享模块只计算一次。[解读报告](docs/deployment.md#loop-reports) · [支持的循环](docs/loop-benchmarks.md)
 
 ## 语言和工具特性
 
@@ -233,7 +235,7 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 <details>
 <summary>从源码构建</summary>
 
-在仓库根目录使用 **Go 1.27 或更高版本**构建。
+要复现示例，请使用 Go 1.27 或以上版本构建 `main`。CI 使用 `CGO_ENABLED=0`。
 
 [CI](.github/workflows/verify.yml) 在 Linux 和 Windows 上使用 `CGO_ENABLED=0` 进行测试。[macOS 测试](.github/workflows/macos.yml)单独运行，只有在目标架构上通过验证的文件才会加入[发布页](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.2)。
 
@@ -241,7 +243,7 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 go build ./command/cupbokki
 ```
 
-可用以下命令安装 CLI。
+如需用 Go 安装预发布版本，请运行以下命令。
 
 ```sh
 go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
@@ -250,8 +252,6 @@ go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
 </details>
 
 ## 测试与参考资料
-
-[含 2,000 个函数的 WAT 基准测试](internal/wat/benchmark_test.go)中，汇编耗时 **4.91 ms**，输出文本耗时 **3.29 ms**。数据为 Go 1.27.5、GOMAXPROCS=32 环境下每轮运行 100 次，取 9 轮平均耗时的中位数。
 
 [体积回归测试](tests/size_corpus/)中 13 个程序的编译产物共 **30,679 字节**。[WebAssembly 官方测试套件](tests/specification/README.md)中选取的 155 个文件共 **54,099 条命令**，全部通过。复现测试需要安装 Node.js 并获取指定版本的测试套件。
 

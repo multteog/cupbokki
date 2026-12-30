@@ -72,14 +72,17 @@ func (generator *generator) generateIf(node *StatementNode) bool {
 		}
 		return false
 	}
+	start := generator.body.Length()
 	isConstant, truth := generator.generateCondition(node.Value, false)
 	if isConstant {
 		generator.emitInteger(uint32(truthBits(truth)))
 	}
+	branch, alt := generator.body.Length(), 0
 	generator.body.OpBlock(wasm.OpIf, wasm.BlockType{})
 	generator.blockDepth++
 	ends := generator.generateBlock(node.Body, false)
 	if node.Else != 0 {
+		alt = generator.body.Length()
 		generator.body.Op(wasm.OpElse)
 		alternativeEnds := generator.generateStatement(node.Else, false)
 		ends = ends && alternativeEnds
@@ -88,6 +91,9 @@ func (generator *generator) generateIf(node *StatementNode) bool {
 	}
 	generator.body.Op(wasm.OpEnd)
 	generator.blockDepth--
+	if alt != 0 {
+		generator.selectAssignment(start, branch, alt)
+	}
 	return ends
 }
 

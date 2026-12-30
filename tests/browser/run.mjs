@@ -25,6 +25,12 @@ try {
   export void reset(u32* x,u32 n){
     u32 i=0;while(i<n){x[i]=0;i+=1;}
   }
+  export void runFill(i32* x, u32 n, i32 v) {
+    u32 j=0;while(n>0){x[j]=v;j+=1;n-=1;}
+  }
+  export void classify(i32* x,u32 n) {
+    u32 j=0;while(j<n){x[j]=i32.select(i32.popcnt(x[j]),0,x[j]<0);j+=1;}
+  }
   export f32 fixed(f32* p){return p[3];}
   export void scale(f32[] a,u32 n){u32 i=0;while(i<n){a[i]*=2.0;i+=1;}}
   export f32 splat(f32* p){f32x4 v=f32x4.load_splat(p+3);return v[0];}
@@ -38,7 +44,7 @@ try {
       assert.equal(decisions.find(x => x.function === name)?.vectorized,true,name);
     }
     if (!safe) {
-      for (const name of ['dot','offset']) assert.ok(decisions.some(d=>d.function===name && d.vectorized),name);
+      for (const name of ['dot','offset','runFill','classify']) assert.ok(decisions.some(d=>d.function===name && d.vectorized),name);
       assert.ok(decisions.some(d=>d.function==='reset' && d.reason==='memory.fill'));
     }
     probes.push([...readFileSync(join(folder,'probe.wasm'))]);
@@ -104,6 +110,9 @@ for (const engine of engines) {
         if (x[50]!==22) throw Error('offset store');
         reset(2048,17);
         if (x[17]!==20 || x.slice(0,17).some(v=>v!==0)) throw Error('fill range');
+        instance.exports.runFill(2048,19,-2);
+        instance.exports.classify(2048,20);
+        if (x.slice(0,19).some(v=>v!==31) || x[19]!==0) throw Error('countdown and lane selection');
         store(-4);
         if (splat(-4)!==6.25 || new Float32Array(memory.buffer)[2]!==6.25 ||
             (!i && fixed(-4)!==6.25)) throw Error('wrapping address');

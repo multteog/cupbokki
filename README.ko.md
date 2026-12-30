@@ -79,15 +79,18 @@ console.log(instance.exports.speed(3, 4));
 | :---: | :---: |
 | [![2D 유체 · 입자 16,000개](docs/screenshots/fluid-2d.png)](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ko) | [![3D 천 · 입자 16,384개](docs/screenshots/cloth-3d.png)](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ko) |
 
-왼쪽의 유체를 계산하는 Wasm 모듈은 **6,550바이트**, 오른쪽의 천을 계산하는 모듈은 **8,766바이트**입니다. 각 모듈은 계산 결과를 선형 메모리에 쓰고, WebGL2 렌더러는 형식화 배열로 그 값을 읽습니다. 용량은 시뮬레이션 모듈만 측정했습니다.
-
 **[웹 예제 모음 열기](https://multteog.github.io/cupbokki/?lang=ko)** · 미리보기나 제목을 누르면 WebGL2를 지원하는 브라우저에서 바로 실행됩니다. 설치할 필요가 없습니다.
 
 **B**를 누르면 실행 엔진을 전환하고 두 방식의 처리 시간을 비교합니다. 속도 비율 버튼을 누르면 일시 정지 중에도 엔진을 바꾸지 않고 측정합니다. 별도 워커가 같은 설정과 시드로 새로 시작하며, 화면 그리기와 실행 중 직접 편집한 상태는 제외합니다. **JS ÷ Wasm**이 1보다 크면 Wasm의 처리 시간이 더 짧습니다.
 
+<details>
+<summary>갤러리 측정 조건과 편차</summary>
+
 [갤러리 측정 자료](examples/results.json)는 Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1에서 예제 23개, 구성 39개, 입력 조건 117개를 측정한 결과입니다. 시드 1로 매회 18단계 예열 후 30단계를 측정하고, 이를 5회 반복했습니다. 매 단계 JS와 Wasm의 실행 순서를 바꿨으며 그리기는 제외했습니다.
 
 같은 회차의 JS 시간 중앙값을 Wasm 시간 중앙값으로 나눈 뒤, 배수 5개의 중앙값을 구했습니다. 표는 입력 크기에 따른 범위입니다. 갤러리의 **회차별 배수 범위**에서 같은 입력의 편차를 볼 수 있습니다. 117개 조건에서 배수의 상대 범위(최댓값과 최솟값의 차이 ÷ 중앙값)의 중앙값은 5.47%였습니다. 35개 조건은 10%를 넘었습니다. 브라우저의 B 키는 별도의 간이 측정입니다. 군중·유체·신경망 측정 중 시스템 부하가 높았습니다. 이 세 예제의 작은 배수 차이는 부하의 영향일 수 있습니다.
+
+</details>
 
 | 미리보기 | 실행 | 관찰할 내용 | JS ÷ Wasm | 소스 |
 | :---: | --- | --- | ---: | :---: |
@@ -115,7 +118,21 @@ console.log(instance.exports.speed(3, 4));
 | <a href="https://multteog.github.io/cupbokki/example-compression/index.html?lang=ko"><img src="docs/screenshots/compression.png" width="144" alt="바이트 압축"></a> | [▶ 바이트 압축](https://multteog.github.io/cupbokki/example-compression/index.html?lang=ko) | 입력 패턴별 연속 길이와 LZ 참조 압축 비교 | 2.45–2.46× | [bokki](examples/example-compression/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-sorting/index.html?lang=ko"><img src="docs/screenshots/sorting.png" width="144" alt="정수 정렬"></a> | [▶ 정수 정렬](https://multteog.github.io/cupbokki/example-sorting/index.html?lang=ko) | 입력 분포를 바꾸며 기수 정렬과 병합 정렬 비교 | 1.41–2.00× | [bokki](examples/example-sorting/scene.bokki) |
 
+### 장면 조작
+
+- **광선·경로 추적** · 구체나 조명을 드래그해 반사를 확인하고 손을 떼면 간접광이 누적됩니다. 배경 드래그로 회전하고 Shift를 누른 채 드래그해 이동하며 휠로 확대합니다.
+- **도시 컬링**은 좌우로 드래그하면 회전하고 위아래로 움직이면 전후로 이동합니다. 미니맵에서 시야각과 표시·가림·시야 밖 상태를 확인하고 시야, 가림, 뒷면 검사를 각각 전환할 수 있습니다.
+- **SDFGI**에서 광원이나 상자를 드래그할 수 있습니다. 상자를 움직이면 거리장을 다시 만들고 그림자와 한 번 반사된 간접광을 갱신합니다.
+
+### WebGL2로 부드럽게 표현한 표면
+
+이웃한 삼각형이 공유하는 정점에서 법선과 색을 보간합니다. 아래 지형과 천 예제에는 같은 조명을 적용했습니다.
+
+[![3D 지형](docs/screenshots/terrain-3d.png)](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ko)
+
 ## 예제로 측정한 성능
+
+메시와 이미지 예제의 SIMD 코드는 직접 작성했습니다. 표의 배수는 같은 작업을 수행하는 두 구현을 비교한 값입니다. 컴파일러 최적화 레벨은 동일합니다.
 
 ### [▶ 동적 메시 복셀화](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ko)
 
@@ -135,19 +152,6 @@ console.log(instance.exports.speed(3, 4));
 
 삼각형 524,288개에서 SIMD 시간의 회차별 중앙값은 4.397–4.520 ms, 같은 회차의 일반 Wasm ÷ SIMD는 1.60–1.63×였습니다.
 
-구체나 조명을 드래그해 반사를 확인하고 손을 떼면 간접광이 누적됩니다. 배경 드래그로 회전하고 Shift를 누른 채 드래그해 이동하며 휠로 확대합니다.
-**도시 컬링**은 좌우로 드래그하면 회전하고 위아래로 움직이면 전후로 이동합니다. 미니맵에서 시야각과 표시·가림·시야 밖 상태를 확인하고 시야, 가림, 뒷면 검사를 각각 전환할 수 있습니다.
-
-**SDFGI**에서 광원이나 상자를 드래그할 수 있습니다. 상자를 움직이면 거리장을 다시 만들고 그림자와 한 번 반사된 간접광을 갱신합니다.
-
-**상자 이동 성능 · GI 해상도 32**
-
-위 갤러리의 배수는 물체가 고정된 상태에서 측정했습니다. 별도의 [이동 벤치마크](examples/tools/lighting-motion.js)는 상자 이동, 복셀 데이터 재구축, 가시성 및 조명 갱신을 포함합니다. Wasm 시간에는 공통 JS 장면 준비도 들어갑니다. [Node.js 측정값](docs/lighting-motion.json)은 50회 예열 후 200회 측정한 중앙값 5개의 중앙값입니다. 마지막 열은 [Chromium](tests/browser/lighting.mjs)에서 15회 예열 후 60프레임을 별도로 측정한 중앙값으로, 960×540 화면 그리기와 픽셀 읽기까지 포함합니다.
-
-| GI | Wasm 계산 | JS 계산 | Chromium 프레임 |
-| --- | ---: | ---: | ---: |
-| SDFGI | 1.826 ms | 1.862 ms | 6.75 ms |
-
 ### RGBA 시험 패턴에 적용한 가우시안 흐림
 
 단위는 프레임당 밀리초입니다.
@@ -161,6 +165,14 @@ console.log(instance.exports.speed(3, 4));
 [세 엔진 측정](docs/image-benchmark.json)은 기본 빌드로 화면 표시를 제외하고 18프레임 예열 후 30프레임을 측정했습니다. 회차별 시간 중앙값과 배수를 각각 5회분의 중앙값으로 요약했습니다.
 
 내 기기에서 측정 · [Wasm 스칼라](https://multteog.github.io/cupbokki/example-image/?lang=ko&bench=1&variant=scalar) · [Wasm SIMD](https://multteog.github.io/cupbokki/example-image/?lang=ko&bench=1&variant=simd)
+
+### SDFGI에서 물체를 움직일 때
+
+위 갤러리의 배수는 물체가 고정된 상태에서 측정했습니다. 별도의 [이동 벤치마크](examples/tools/lighting-motion.js)는 상자 이동, 복셀 데이터 재구축, 가시성 및 조명 갱신을 포함합니다. Wasm 시간에는 공통 JS 장면 준비도 들어갑니다. [Node.js 측정값](docs/lighting-motion.json)은 50회 예열 후 200회 측정한 중앙값 5개의 중앙값입니다. 마지막 열은 [Chromium](tests/browser/lighting.mjs)에서 15회 예열 후 60프레임을 별도로 측정한 중앙값으로, 960×540 화면 그리기와 픽셀 읽기까지 포함합니다.
+
+| GI | Wasm 계산 | JS 계산 | Chromium 프레임 |
+| --- | ---: | ---: | ---: |
+| SDFGI | 1.826 ms | 1.862 ms | 6.75 ms |
 
 ### 기본 빌드의 실행 시간
 
@@ -194,34 +206,24 @@ node examples/tools/serve.js
 
 </details>
 
-### 배포 전 확인
+## 안전 검사와 최적화
 
-다운로드한 `v0.1.0-rc.2` 실행 파일에서 `--safe`, `--opt-report`, 실험적 `--optimize 2`를 사용할 수 있습니다. `cupbokki --version`으로 실행 중인 버전을 확인하세요.
+실행 파일 버전은 `cupbokki --version`으로 확인합니다. 예제와 측정값은 `main` 빌드 기준이며 다운로드 버전은 **v0.1.0-rc.2**입니다.
 
 `--safe`는 실행 중 배열·슬라이스 범위, null 접근, 인덱스 계산의 주소 넘침을 검사합니다. 검사에 실패하면 해당 호출이 중단됩니다. 원시 포인터에는 길이 정보가 없습니다. 외부 버퍼는 호스트에서 길이를 확인하고 슬라이스로 전달하세요.
 
-`--opt-report`는 반복문별 최적화 결과와 제외 사유를 JSON 한 줄씩 출력합니다. CI는 컴파일·Wasm 실행 시간을 추적하고 Chromium, Firefox, WebKit에서 예제를 실행합니다. Linux·Windows 실행 파일은 버전과 SHA-256을 대조한 뒤 묶습니다. macOS 실기 검증은 별도로 진행합니다. [호환성 정책과 검사 범위](docs/deployment.md)
-
 ```sh
-cupbokki kernel.bokki --safe --validate
-cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
+cupbokki speed.bokki --safe --validate
+cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --validate > loops.jsonl
 ```
 
-### 실험적 반복문 최적화
+기본값은 레벨 1입니다. 레벨 2는 반복해서 계산하는 불변식을 루프 밖으로 옮깁니다. 연속 배열 연산, 정수 내적, 조건에 따른 값 선택, 같은 값을 연속으로 쓰는 루프는 SIMD로 처리할 수 있습니다. 부동소수점 합산 순서는 유지합니다. SIMD 명령이 포함된 모듈에는 이를 지원하는 실행 환경이 필요합니다.
 
-`cupbokki kernel.bokki --optimize 2 --validate`를 실행하면 반복마다 값이 같은 계산을 루프 밖으로 옮기고, 조건에 맞는 배열 연산을 자동으로 벡터화합니다. SIMD 명령이 생성되면 실행 환경도 SIMD를 지원해야 합니다. 기본값은 1입니다.
+`loops.jsonl`에서 각 루프의 처리 결과를 확인할 수 있습니다. 예제 23개의 루프 판단 397건 중 **4건**에 자동 SIMD 경로가 생성됐고, **62건**에는 이미 SIMD 명령이 있었습니다. 루프마다 실행 횟수가 다르고 분기, 간접 인덱싱, 같은 위치에 대한 쓰기가 많아 특정 연산의 가속 배수와 전체 프레임의 가속 배수는 다릅니다.
 
-`main`에서 빌드한 컴파일러는 기본 설정에서 같은 주소를 반복해 읽은 값을 재사용할 수 있습니다. 레벨 2에서는 시작점이 다른 배열 연산, 32비트 정수 내적과 비트 연산 집계도 자동 벡터화 대상입니다. 같은 바이트로 채우는 초기화 루프는 `memory.fill`로 바꿀 수 있습니다. 부동소수점 합산 순서는 유지합니다. [루프 최적화 세부 사항](docs/loop-benchmarks.md)
+압축 예제의 RLE 복원 루프는 남은 개수를 줄이며 같은 값을 씁니다. 입력 65,536바이트를 압축하고 복원하는 한 단계는 레벨 1에서 **0.046 ms**, 레벨 2에서 **0.038 ms**였습니다. 갤러리 측정 환경에서 회차마다 20회 예열하고 32회 측정한 뒤 회차별 중앙값 5개의 중앙값을 구했습니다.
 
-갤러리 모듈 23개의 크기 합계는 예제별 기본 빌드에서 **142,715바이트**, `--optimize 2`에서 **143,494바이트**입니다. 압축 전 크기이며 여러 모드가 공유하는 모듈은 한 번만 셌습니다.
-
-## WebGL2로 부드럽게 표현한 표면
-
-이웃한 삼각형이 공유하는 정점에서 법선과 색을 보간합니다. 아래 지형과 천 예제에는 같은 조명을 적용했습니다.
-
-[![3D 지형](docs/screenshots/terrain-3d.png)](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ko)
-
-Chrome 헤드리스의 SwiftShader에서 880 × 504로 측정한 렌더링 시간 중앙값은 천 **15.65 ms**, 물리 **90.29 ms**입니다. 5프레임 예열 후 30프레임을 측정했으며 화면 동기화 비용을 포함하고 시뮬레이션은 제외했습니다. [렌더링 원자료](docs/render-benchmarks.json)
+모듈 23개의 압축 전 크기 합계는 갤러리 설정에서 **142,715바이트**, 레벨 2에서 **142,713바이트**입니다. 여러 모드가 공유하는 모듈은 한 번만 셌습니다. [보고서 읽는 법](docs/deployment.md#loop-reports) · [지원하는 루프 형태](docs/loop-benchmarks.md)
 
 ## 언어와 도구의 특징
 
@@ -233,7 +235,7 @@ Chrome 헤드리스의 SwiftShader에서 880 × 504로 측정한 렌더링 시�
 <details>
 <summary>소스에서 빌드하기</summary>
 
-저장소 루트에서 **Go 1.27 이상**으로 빌드합니다.
+갤러리를 재현하려면 Go 1.27 이상으로 `main` 소스를 빌드합니다. CI는 `CGO_ENABLED=0`으로 실행합니다.
 
 [기본 CI](.github/workflows/verify.yml)는 Linux와 Windows에서 `CGO_ENABLED=0`으로 시험합니다. [macOS 시험](.github/workflows/macos.yml)은 별도로 실행하며, 해당 아키텍처에서 검증한 파일만 [릴리스](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.2)에 추가합니다.
 
@@ -241,7 +243,7 @@ Chrome 헤드리스의 SwiftShader에서 880 × 504로 측정한 렌더링 시�
 go build ./command/cupbokki
 ```
 
-CLI를 설치하려면 다음 명령을 실행하세요.
+Go로 태그가 지정된 사전 릴리스를 설치하는 명령입니다.
 
 ```sh
 go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
@@ -250,8 +252,6 @@ go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
 </details>
 
 ## 검증과 참고 자료
-
-[함수 2,000개 WAT 벤치](internal/wat/benchmark_test.go)에서 조립 **4.91 ms**, 텍스트 출력 **3.29 ms**를 기록했습니다. Go 1.27.5, GOMAXPROCS=32에서 각각 100회씩 9번 측정한 평균 시간의 중앙값입니다.
 
 [크기 회귀 시험](tests/size_corpus/)의 프로그램 13개를 컴파일한 결과는 총 **30,679바이트**입니다. [WebAssembly 공식 시험 묶음](tests/specification/README.md)에서 선정한 155개 파일의 명령 **54,099건**이 모두 통과했습니다. 이 검사를 재현하려면 Node.js와 안내된 버전의 시험 묶음을 준비합니다.
 

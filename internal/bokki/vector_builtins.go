@@ -315,17 +315,30 @@ func (generator *generator) generateBitSelect(call *vectorCall) value {
 		return generator.abandonArguments(call.arguments)
 	}
 	chosenType := generator.generateAnyVector(call, 0)
+	second := generator.body.Length()
 	isValid := chosenType.isValid()
 	if isValid {
 		isValid = generator.generateTypedArgument(call, 1, chosenType)
 	} else {
 		generator.generateExpression(call.arguments[1], Type{})
 	}
+	mask := generator.body.Length()
 	isValid = generator.generateAnyVector(call, 2).isValid() && isValid
 	if !isValid {
 		return value{}
 	}
-	generator.body.Op(wasm.OpV128Bitselect)
+	// Selecting bits against zero is a bitwise AND. Preserve both
+	// remaining expressions and their order, even for a noncanonical mask.
+	code := generator.body.Bytes()
+	zero := mask-second == 18 && code[second] == 0xfd && code[second+1] == 0x0c && [16]byte(code[second+2:mask]) == [16]byte{}
+	splat := mask-second == 4 && [4]byte(code[second:mask]) == [4]byte{byte(wasm.OpI32Const), 0, 0xfd, 0x11}
+	if generator.compilation.options.OptimizeLoops && !generator.compilation.options.Unoptimized && (zero || splat) {
+		copy(code[second:], code[mask:])
+		generator.body.Truncate(len(code) - (mask - second))
+		generator.body.Op(wasm.OpV128And)
+	} else {
+		generator.body.Op(wasm.OpV128Bitselect)
+	}
 	return value{valueType: chosenType}
 }
 

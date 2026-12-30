@@ -33,6 +33,10 @@ Each JSON line identifies the input, emitted function and byte offset in its pre
 | `nested-loop` | An outer loop contains another loop. Only innermost loops are candidates. |
 | `instruction-limit`, `budget` | Analysis or transformation limit reached. |
 | `short-loop`, `comparison`, `condition` | The loop header does not match the supported counter and less-than test. |
+| `explicit-simd` | The body already contains SIMD instructions. These do not count as automatic vectorization. |
+| `call`, `control-flow`, `multiple-stores` | A remaining call, extra branches or multiple writes prevent a single vector expression. The first reported blocker may not be the only one. |
+| `reduction` | A local update does not match the supported independent integer accumulation pattern. |
+| `memory.fill` | Bulk initialization was emitted instead of a vector loop. |
 | `store`, `back-edge`, `stride` | The loop lacks the expected contiguous store and unit increment followed by a branch to the header. |
 | `expression` | The body has unsupported operations, address forms, dependencies or runtime guards. |
 | `cost` | A constant bound gives too little work to justify a SIMD batch and its guards. |

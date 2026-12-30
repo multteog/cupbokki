@@ -1,6 +1,10 @@
 package bokki
 
-import "github.com/multteog/cupbokki/internal/wasm"
+import (
+	"bytes"
+
+	"github.com/multteog/cupbokki/internal/wasm"
+)
 
 // LoopDecision identifies the loop by its byte offset before optimization.
 type LoopDecision struct {
@@ -82,6 +86,9 @@ func (g *generator) optimizeLoops(code []byte) []byte {
 				}
 				if reason == "" || reason == "memory.fill" {
 					budget--
+				}
+				if opts.ReportLoop != nil && !opts.Safe {
+					reason = loopReason(ops, reason)
 				}
 				g.recordLoop(start, moved, reason)
 			}
@@ -180,20 +187,79 @@ func (g *generator) moveInvariants(out *wasm.Body, instructions *[]loopInstructi
 	if len(trees) > budget {
 		trees = trees[:budget]
 	}
+	// Match complete encodings, before rewriting ops in place. Only
+	// invariant trees qualify, so no input changes between occurrences.
+	type cachedInvariant struct {
+		key, read []byte
+		index     uint32
+	}
+	var recent [8]cachedInvariant
+	used := 0
 	dst := ops[:0]
 	from := 0
 	for _, t := range trees {
 		dst = append(dst, ops[from:t.first]...)
-		for _, d := range ops[t.first : t.last+1] {
-			out.Raw(d.raw)
+		tree := ops[t.first : t.last+1]
+		size := 0
+		for _, d := range tree {
+			size += len(d.raw)
 		}
-		index := g.newLocal(t.result, "")
-		out.OpIndex(wasm.OpLocalSet, index)
-		var read wasm.Body
-		read.OpIndex(wasm.OpLocalGet, index)
-		dst = append(dst, loopInstruction{wasm.Decoded{Opcode: wasm.OpLocalGet, Index: index}, read.Bytes()})
+		// optimizeLoops slices all instructions from one contiguous body.
+		key := tree[0].raw[:size]
+		var get []byte
+		var index uint32
+		for _, prev := range recent[:min(used, len(recent))] {
+			if bytes.Equal(prev.key, key) {
+				get = prev.read
+				index = prev.index
+				break
+			}
+		}
+		if get == nil {
+			out.Raw(key)
+			index = g.newLocal(t.result, "")
+			out.OpIndex(wasm.OpLocalSet, index)
+			var read wasm.Body
+			read.OpIndex(wasm.OpLocalGet, index)
+			get = read.Bytes()
+			recent[used%len(recent)] = cachedInvariant{key, get, index}
+			used++
+		}
+		dst = append(dst, loopInstruction{wasm.Decoded{Opcode: wasm.OpLocalGet, Index: index}, get})
 		from = t.last + 1
 	}
 	*instructions = append(dst, ops[from:]...)
 	return len(trees)
+}
+
+// Describe structural blockers before reporting a failed pattern match.
+// A loop with hand-written vector instructions already does SIMD work.
+func loopReason(ops []loopInstruction, fallback string) string {
+	switch fallback {
+	case "", "memory.fill", "cost":
+		return fallback
+	}
+	stores, branches := 0, 0
+	call := false
+	for _, d := range ops {
+		switch {
+		case d.Opcode>>16 == 0xfd:
+			return "explicit-simd"
+		case d.Opcode == wasm.OpCall || d.Opcode == wasm.OpCallIndirect:
+			call = true
+		case d.Opcode >= wasm.OpI32Store && d.Opcode <= wasm.OpI64Store32:
+			stores++
+		case d.Opcode == wasm.OpIf || d.Opcode == wasm.OpBrIf || d.Opcode == wasm.OpBr || d.Opcode == wasm.OpReturn:
+			branches++
+		}
+	}
+	switch {
+	case call:
+		return "call"
+	case branches > 2:
+		return "control-flow"
+	case stores > 1:
+		return "multiple-stores"
+	}
+	return fallback
 }

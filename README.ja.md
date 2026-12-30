@@ -79,15 +79,18 @@ console.log(instance.exports.speed(3, 4));
 | :---: | :---: |
 | [![2D 流体 · 粒子 16,000 個](docs/screenshots/fluid-2d.png)](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ja) | [![3D クロス · 粒子 16,384 個](docs/screenshots/cloth-3d.png)](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ja) |
 
-流体を計算する Wasm モジュールは **6,550 バイト**、布の動きを計算するモジュールは **8,766 バイト**です。各モジュールが線形メモリに書き込んだ状態を、WebGL2 レンダラーが型付き配列で読み取ります。サイズはシミュレーション用モジュールのみの値です。
-
 **[サンプル一覧を開く](https://multteog.github.io/cupbokki/?lang=ja)** · 画像またはタイトルを選ぶと、WebGL2 対応ブラウザでそのまま実行できます。インストールは不要です。
 
 **B** で実行エンジンを切り替えて処理時間を比較します。速度比のボタンを押すと、一時停止中でも切り替えずに測定できます。ワーカーが同じ設定とシードから両方を初期化し、描画と実行中の手動編集を除いて計測します。**JS ÷ Wasm** が 1 を超えると Wasm の処理時間が短いことを示します。
 
+<details>
+<summary>測定条件とばらつき</summary>
+
 [一覧の測定データ](examples/results.json)は Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1 で 23 例、39 構成、117 入力条件を計測したものです。シード 1 で 18 ステップ予備実行し、30 ステップ計測する試行を 5 回行いました。JS と Wasm の実行順を交互に変え、描画は除いています。
 
 各試行の JS と Wasm の時間の中央値の比を求め、5 回の倍率の中央値を採用しました。表は入力サイズごとの範囲です。同じ入力でのばらつきは一覧の **試行間の倍率の範囲** で確認できます。117 条件で倍率の相対範囲（最大値と最小値の差を中央値で割った値）の中央値は 5.47% で、35 条件では 10% を超えました。ブラウザーの B キーは別の簡易計測です。 群衆、流体、ニューラルネットワークの測定中はシステム負荷が高く、倍率の小さな差にはその影響が含まれる可能性があります。
+
+</details>
 
 | プレビュー | 実行 | 見どころ | JS ÷ Wasm | ソース |
 | :---: | --- | --- | ---: | :---: |
@@ -115,7 +118,21 @@ console.log(instance.exports.speed(3, 4));
 | <a href="https://multteog.github.io/cupbokki/example-compression/index.html?lang=ja"><img src="docs/screenshots/compression.png" width="144" alt="バイト圧縮"></a> | [▶ バイト圧縮](https://multteog.github.io/cupbokki/example-compression/index.html?lang=ja) | 入力パターンごとに連長圧縮とLZ参照を比較 | 2.45–2.46× | [bokki](examples/example-compression/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-sorting/index.html?lang=ja"><img src="docs/screenshots/sorting.png" width="144" alt="整数ソート"></a> | [▶ 整数ソート](https://multteog.github.io/cupbokki/example-sorting/index.html?lang=ja) | 入力分布を変えて基数ソートとマージソートを比較 | 1.41–2.00× | [bokki](examples/example-sorting/scene.bokki) |
 
+### シーンの操作
+
+- **レイ・パストレーシング** · 球や光源をドラッグすると反射が変化し、離すと間接光が収束します。 背景ドラッグで回転、Shift とドラッグで移動、ホイールで拡大縮小できます。
+- **都市のカリング**では左右のドラッグで回転し、上下で前後に移動します。ミニマップで視野と表示・遮蔽・視野外の建物を確認し、視錐台・遮蔽・裏面の判定を個別に切り替えられます。
+- **SDFGI** では光源や箱をドラッグできます。箱が動くと距離場を再構築し、影と 1 回反射した間接光を更新します。
+
+### WebGL2 による滑らかな陰影
+
+隣り合う三角形の共有頂点で法線と色を補間します。下の地形と布のサンプルは同じ照明モデルを使っています。
+
+[![3D 地形](docs/screenshots/terrain-3d.png)](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ja)
+
 ## サンプルの実測値
+
+メッシュと画像の SIMD は手書きです。表の倍率は同じ最適化レベルで実装を切り替えて測定しました。
 
 ### [▶ 動的メッシュのボクセル化](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ja)
 
@@ -135,19 +152,6 @@ console.log(instance.exports.speed(3, 4));
 
 三角形 524,288 個での SIMD の試行別中央値は 4.397–4.520 ms、同じ試行での通常の Wasm ÷ SIMD は 1.60–1.63× でした。
 
-球や光源をドラッグすると反射が変化し、離すと間接光が収束します。 背景ドラッグで回転、Shift とドラッグで移動、ホイールで拡大縮小できます。
-**都市のカリング**では左右のドラッグで回転し、上下で前後に移動します。ミニマップで視野と表示・遮蔽・視野外の建物を確認し、視錐台・遮蔽・裏面の判定を個別に切り替えられます。
-
-**SDFGI** では光源や箱をドラッグできます。箱が動くと距離場を再構築し、影と 1 回反射した間接光を更新します。
-
-**箱を動かす場合の性能 · GI 解像度 32**
-
-上の一覧の倍率は物体が静止した状態での値です。別の[移動ベンチマーク](examples/tools/lighting-motion.js)には箱の移動、ボクセルの再構築、可視性と照明の更新を含みます。Wasm の時間には共通の JS 処理も含みます。[Node.js の結果](docs/lighting-motion.json)は予備実行 50 回、計測 200 回を 5 セット行った各中央値の中央値です。最終列は [Chromium](tests/browser/lighting.mjs) で 15 回の予備実行後に 60 フレームを別途測定した中央値で、960×540 の描画とピクセル読み出しを含みます。
-
-| GI | Wasm 計算 | JS 計算 | Chromium フレーム |
-| --- | ---: | ---: | ---: |
-| SDFGI | 1.826 ms | 1.862 ms | 6.75 ms |
-
 ### RGBA テストパターンのガウスぼかし
 
 単位はフレームあたりのミリ秒です。
@@ -161,6 +165,14 @@ console.log(instance.exports.speed(3, 4));
 [3 エンジンの計測](docs/image-benchmark.json)は標準ビルドで描画を除き、予備実行 18 フレーム、計測 30 フレームを 5 回繰り返しました。試行ごとの時間の中央値と倍率をそれぞれ中央値で示します。
 
 この端末で測定 · [Wasm スカラー](https://multteog.github.io/cupbokki/example-image/?lang=ja&bench=1&variant=scalar) · [Wasm SIMD](https://multteog.github.io/cupbokki/example-image/?lang=ja&bench=1&variant=simd)
+
+### SDFGI で物体を動かす場合
+
+上の一覧の倍率は物体が静止した状態での値です。別の[移動ベンチマーク](examples/tools/lighting-motion.js)には箱の移動、ボクセルの再構築、可視性と照明の更新を含みます。Wasm の時間には共通の JS 処理も含みます。[Node.js の結果](docs/lighting-motion.json)は予備実行 50 回、計測 200 回を 5 セット行った各中央値の中央値です。最終列は [Chromium](tests/browser/lighting.mjs) で 15 回の予備実行後に 60 フレームを別途測定した中央値で、960×540 の描画とピクセル読み出しを含みます。
+
+| GI | Wasm 計算 | JS 計算 | Chromium フレーム |
+| --- | ---: | ---: | ---: |
+| SDFGI | 1.826 ms | 1.862 ms | 6.75 ms |
 
 ### 既定ビルドの実行時間
 
@@ -194,34 +206,24 @@ node examples/tools/serve.js
 
 </details>
 
-### 配布前の確認
+## 安全性の確認と最適化
 
-配布版 `v0.1.0-rc.2` では `--safe`、`--opt-report`、実験的な `--optimize 2` が使えます。`cupbokki --version` で実行中のバージョンを確認できます。
+実行ファイルのバージョンは `cupbokki --version` で確認できます。サンプルと測定値は `main` からのビルドを使用し、ダウンロード版は **v0.1.0-rc.2** です。
 
 `--safe` は配列とスライスの範囲、null アクセス、添字計算時のアドレスのオーバーフローを検査します。違反すると実行時にトラップします。生ポインターは長さを持ちません。外部バッファはホスト側で長さを確認してスライスで渡してください。
 
-`--opt-report` はループごとの最適化結果と除外理由を JSON で 1 行ずつ出力します。CI ではコンパイル時間と Wasm 実行時間を追跡し、Chromium、Firefox、WebKit でサンプルを実行します。Linux と Windows の実行ファイルはバージョンと SHA-256 を確認してからまとめます。macOS の実機検証は別途実施します。[互換性と検証範囲](docs/deployment.md)
-
 ```sh
-cupbokki kernel.bokki --safe --validate
-cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
+cupbokki speed.bokki --safe --validate
+cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --validate > loops.jsonl
 ```
 
-### 実験的なループ最適化
+既定値はレベル 1 です。レベル 2 はループ不変式を外に移動し、連続配列の演算、整数の内積、条件による値の選択、同じ値の連続書き込みを SIMD 化できます。浮動小数点の加算順序は維持します。SIMD 命令を含むモジュールには対応する実行環境が必要です。
 
-`cupbokki kernel.bokki --optimize 2 --validate` を実行すると、ループ不変式の移動と配列演算の自動ベクトル化が有効になります。SIMD 命令を生成した場合は対応する実行環境が必要です。既定値は 1 です。
+`loops.jsonl` で各ループの処理を確認できます。23 サンプルの判定 397 件のうち **4 件** で自動 SIMD 経路が生成され、**62 件** には既に SIMD 命令がありました。ループごとの実行回数は異なり、分岐や間接参照、同じ場所への書き込みもあるため、個別の演算とフレーム全体の速度倍率は異なります。
 
-`main` からビルドしたコンパイラは、既定の設定で同じアドレスから読み込んだ値を再利用できます。レベル 2 では開始位置が異なる配列の演算、32 ビット整数の内積、ビット演算による集約も自動ベクトル化の対象です。同じバイトで埋める初期化ループは `memory.fill` に置き換えられます。浮動小数点の加算順序は維持します。[ループ最適化の詳細](docs/loop-benchmarks.md)
+圧縮サンプルの RLE 復元ループは残り回数を減らしながら同じ値を書き込みます。65,536 バイトの圧縮と復元の合計はレベル 1 で **0.046 ms**、レベル 2 で **0.038 ms** でした。サンプルの測定環境で各回 20 ステップの予熱後に 32 ステップを測り、5 回の中央値の中央値を求めました。
 
-ギャラリーの 23 モジュールの合計は、各例の既定ビルドで **142,715 バイト**、`--optimize 2` で **143,494 バイト**です。圧縮前のサイズで、複数のモードが共有するモジュールは一度だけ数えています。
-
-## WebGL2 による滑らかな陰影
-
-隣り合う三角形の共有頂点で法線と色を補間します。下の地形と布のサンプルは同じ照明モデルを使っています。
-
-[![3D 地形](docs/screenshots/terrain-3d.png)](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ja)
-
-ヘッドレス Chrome の SwiftShader で 880 × 504 の画面を描画したときの中央値は、布が **15.65 ms**、物理が **90.29 ms** でした。5 フレームのウォームアップ後に 30 フレームを計測し、同期時間を含め、シミュレーション時間を除外しました。 [描画データ](docs/render-benchmarks.json)
+23 モジュールの圧縮前の合計はサンプルの既定設定で **142,715 バイト**、レベル 2 で **142,713 バイト** です。共有モジュールは一度だけ数えています。[レポートの見方](docs/deployment.md#loop-reports) · [対応するループ](docs/loop-benchmarks.md)
 
 ## 言語とツールの特徴
 
@@ -233,7 +235,7 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 <details>
 <summary>ソースからビルドする</summary>
 
-リポジトリのルートで **Go 1.27 以降**を使ってビルドします。
+サンプルを再現するには Go 1.27 以降で `main` をビルドします。CI は `CGO_ENABLED=0` で実行します。
 
 [CI](.github/workflows/verify.yml) は Linux と Windows で `CGO_ENABLED=0` に設定してテストします。[macOS のテスト](.github/workflows/macos.yml)は別に実行し、対象のアーキテクチャで検証したファイルだけを[リリース](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.2)に追加します。
 
@@ -241,7 +243,7 @@ cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
 go build ./command/cupbokki
 ```
 
-CLI をインストールするには次のコマンドを実行します。
+Go でプレリリース版をインストールする場合は次のコマンドを使います。
 
 ```sh
 go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
@@ -250,8 +252,6 @@ go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
 </details>
 
 ## テストと参考資料
-
-[関数 2,000 個の WAT ベンチマーク](internal/wat/benchmark_test.go)では、アセンブルが **4.91 ms**、テキスト出力が **3.29 ms** でした。Go 1.27.5、GOMAXPROCS=32 で各 100 回の平均時間を 9 回分集計した中央値です。
 
 [サイズ回帰テスト](tests/size_corpus/)の 13 プログラムの出力は合計 **30,679 バイト**です。[WebAssembly 公式テストスイート](tests/specification/README.md)から選んだ 155 ファイルの **54,099 コマンド**がすべて合格しました。再現には Node.js と指定のテストスイートが必要です。
 

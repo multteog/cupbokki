@@ -79,15 +79,18 @@ console.log(instance.exports.speed(3, 4));
 | :---: | :---: |
 | [![2D fluid · 16,000 particles](docs/screenshots/fluid-2d.png)](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=en) | [![3D cloth · 16,384 particles](docs/screenshots/cloth-3d.png)](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=en) |
 
-The fluid simulation fits in **6,550 bytes** of Wasm. The cloth simulation takes **8,766 bytes**. Both write their state to linear memory, which the WebGL2 renderer reads through typed arrays. The sizes cover the simulation modules only.
-
 **[Open the gallery](https://multteog.github.io/cupbokki/?lang=en)** · Select a preview or title to run the example in a WebGL2 browser. No installation required.
 
 Press **B** to switch engines and compare their step times. Click the ratio to measure again without switching, even while paused. A worker starts both engines from the same settings and seed. It excludes drawing and live edits. **JS ÷ Wasm** above 1 means Wasm took less time.
 
+<details>
+<summary>Gallery measurements and variation</summary>
+
 The [gallery data](examples/results.json) covers 23 examples, 39 configurations and 117 input cases on Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1. Each case runs five times with seed 1, 18 warm-up steps and 30 timed steps. JS and Wasm take turns going first. Drawing is excluded.
 
 Each ratio is the median of five within-trial ratios of median step times. The table spans input sizes. Open **Trial ranges** in the gallery for the spread at each size. Across the 117 cases the median relative spread (maximum minus minimum, divided by the median ratio) was 5.47%. In 35 cases it exceeded 10%. The browser’s B shortcut is a separate quick check. The machine reported high background load during the crowd, fluid and neural network runs. Small differences in these ratios may reflect system load.
+
+</details>
 
 | Preview | Run | What to watch | JS ÷ Wasm | Source |
 | :---: | --- | --- | ---: | :---: |
@@ -115,7 +118,21 @@ Each ratio is the median of five within-trial ratios of median step times. The t
 | <a href="https://multteog.github.io/cupbokki/example-compression/index.html?lang=en"><img src="docs/screenshots/compression.png" width="144" alt="Byte compression"></a> | [▶ Byte compression](https://multteog.github.io/cupbokki/example-compression/index.html?lang=en) | Compare run lengths and LZ references on editable byte patterns. | 2.45–2.46× | [bokki](examples/example-compression/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-sorting/index.html?lang=en"><img src="docs/screenshots/sorting.png" width="144" alt="Integer sorting"></a> | [▶ Integer sorting](https://multteog.github.io/cupbokki/example-sorting/index.html?lang=en) | Compare radix and merge sort on adjustable input distributions. | 1.41–2.00× | [bokki](examples/example-sorting/scene.bokki) |
 
+### Scene controls
+
+- **Ray and path tracing** · Drag a sphere or the lamp to see reflections, then watch indirect light converge. Drag the background to orbit, Shift-drag to pan and scroll to zoom.
+- In **City culling**, drag sideways to turn and vertically to travel. The minimap shows the viewing cone, submitted buildings, occluded buildings and those outside the view. Toggle frustum, occlusion and backface tests independently.
+- In **SDFGI**, drag the light or a box. Moving a box rebuilds the distance field and updates shadows and one bounce of indirect light.
+
+### Soft shading in WebGL2
+
+The renderer blends normals and colors across adjacent triangles. The terrain below uses the same lighting as the cloth.
+
+[![3D terrain](docs/screenshots/terrain-3d.png)](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=en)
+
 ## Measurements from the examples
+
+The mesh and image examples use handwritten SIMD. The scalar and SIMD paths use the same compiler settings.
 
 ### [▶ Dynamic mesh voxelization](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=en)
 
@@ -135,19 +152,6 @@ Each cell shows **ms / GB/s**. Effective throughput counts 36 input bytes per tr
 
 At 524,288 triangles the five SIMD medians spanned 4.397–4.520 ms. Scalar ÷ SIMD ranged from 1.60–1.63× within those trials.
 
-Drag a sphere or the lamp to see reflections, then watch indirect light converge. Drag the background to orbit, Shift-drag to pan and scroll to zoom.
-In **City culling**, drag sideways to turn and vertically to travel. The minimap shows the viewing cone, submitted buildings, occluded buildings and those outside the view. Toggle frustum, occlusion and backface tests independently.
-
-In **SDFGI**, drag the light or a box. Moving a box rebuilds the distance field and updates shadows and one bounce of indirect light.
-
-**Moving a box at GI resolution 32**
-
-The gallery ratios above measure steady-state steps with fixed geometry. This separate [motion benchmark](examples/tools/lighting-motion.js) includes moving a box, rebuilding voxel data and refreshing visibility and lighting. The Wasm path includes shared JS scene preparation. The [Node.js results](docs/lighting-motion.json) summarize five trial medians with 50 warm-ups and 200 timed steps each. The last column is a separate [Chromium](tests/browser/lighting.mjs) measurement of 60 frames after 15 warm-ups, including drawing at 960×540 and a pixel readback.
-
-| GI | Wasm step | JS step | Chromium frame |
-| --- | ---: | ---: | ---: |
-| SDFGI | 1.826 ms | 1.862 ms | 6.75 ms |
-
 ### Gaussian blur on an RGBA test pattern
 
 Time per frame in milliseconds.
@@ -161,6 +165,14 @@ Time per frame in milliseconds.
 The [three-engine run](docs/image-benchmark.json) uses the default build, five trials, 18 warm-ups and 30 measured frames per trial without drawing. Times and paired ratios are summarized separately by their medians.
 
 Measure on this device · [Wasm scalar](https://multteog.github.io/cupbokki/example-image/?lang=en&bench=1&variant=scalar) · [Wasm SIMD](https://multteog.github.io/cupbokki/example-image/?lang=en&bench=1&variant=simd)
+
+### Moving geometry in SDFGI
+
+The gallery ratios above measure steady-state steps with fixed geometry. This separate [motion benchmark](examples/tools/lighting-motion.js) includes moving a box, rebuilding voxel data and refreshing visibility and lighting. The Wasm path includes shared JS scene preparation. The [Node.js results](docs/lighting-motion.json) summarize five trial medians with 50 warm-ups and 200 timed steps each. The last column is a separate [Chromium](tests/browser/lighting.mjs) measurement of 60 frames after 15 warm-ups, including drawing at 960×540 and a pixel readback.
+
+| GI | Wasm step | JS step | Chromium frame |
+| --- | ---: | ---: | ---: |
+| SDFGI | 1.826 ms | 1.862 ms | 6.75 ms |
 
 ### Default build timings
 
@@ -194,34 +206,24 @@ node examples/tools/serve.js
 
 </details>
 
-### Deployment checks
+## Checks and optimization
 
-The v0.1.0-rc.2 downloads include `--safe`, `--opt-report` and experimental `--optimize 2`. Run `cupbokki --version` to check which executable is on your PATH.
+Use `cupbokki --version` to identify the executable. The examples and measurements here use a build from `main`. Downloadable binaries are **v0.1.0-rc.2**.
 
 `--safe` checks array and slice bounds, null memory operands and indexed address overflow at runtime. A failed check traps. Raw pointers carry no length. Use slices for externally supplied buffers and verify their lengths in the host.
 
-`--opt-report` prints loop decisions as JSON lines. CI tracks compiler and Wasm timings, runs scene checks in Chromium, Firefox and WebKit, and checks the version and SHA-256 of tested Linux and Windows executables before packaging. Native macOS checks run separately. [Compatibility, limits and release checks](docs/deployment.md)
-
 ```sh
-cupbokki kernel.bokki --safe --validate
-cupbokki kernel.bokki --safe --optimize 2 --opt-report --validate > loops.jsonl
+cupbokki speed.bokki --safe --validate
+cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --validate > loops.jsonl
 ```
 
-### Experimental loop optimizations
+Level 1 is the default. Level 2 moves repeated calculations out of loops and can generate SIMD for contiguous arrays, integer dot products, conditional selection and runs of identical values. Floating-point sums keep their original order. A module containing SIMD needs a compatible runtime.
 
-Run `cupbokki kernel.bokki --optimize 2 --validate` to move invariant calculations out of loops and vectorize eligible array operations. Generated SIMD requires a compatible runtime. The default remains level 1.
+Read `loops.jsonl` to see which loops got a vector path. In the 23 examples, **4** of 397 loop decisions generated one. Another **62** already contained SIMD. A loop can run thousands of times or never run. Branches, indirect indexing and shared writes often limit the effect on a whole frame.
 
-When built from `main`, level 1 can reuse repeated loads from the same address. Level 2 also recognizes offset array accesses, 32-bit integer dot products and bitwise reductions. It can replace a repeated-byte initialization loop with `memory.fill`. Floating-point sums retain their original order. [Loop optimization details](docs/loop-benchmarks.md)
+In the compression example, RLE decodes repeated values with a countdown. For 65,536 input bytes a full encode/decode step took **0.046 ms** at level 1 and **0.038 ms** at level 2. These are medians of five trial medians on the gallery machine, with 20 warm-up and 32 timed steps per trial.
 
-The 23 gallery modules total **142,715 bytes** with their default build flags and **143,494 bytes** with `--optimize 2`. Each shared module is counted once, before compression.
-
-## Soft shading in WebGL2
-
-The renderer blends normals and colors across adjacent triangles. The terrain below uses the same lighting as the cloth.
-
-[![3D terrain](docs/screenshots/terrain-3d.png)](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=en)
-
-Median draw times were **15.65 ms** for cloth and **90.29 ms** for physics at 880 × 504 in headless Chrome with SwiftShader. The run used 5 warm-up and 30 measured frames, including GPU synchronization and excluding simulation. [Render data](docs/render-benchmarks.json)
+The 23 modules total **142,715 bytes** with the gallery flags and **142,713 bytes** at level 2, before compression. Shared modules count once. [Loop reports](docs/deployment.md#loop-reports) · [Supported patterns](docs/loop-benchmarks.md)
 
 ## Inside CUPBOKKI
 
@@ -233,7 +235,7 @@ Median draw times were **15.65 ms** for cloth and **90.29 ms** for physics at 88
 <details>
 <summary>Build from source</summary>
 
-Build from the repository root with **Go 1.27+**.
+Build from `main` with Go 1.27 or later to reproduce the gallery.
 
 [CI](.github/workflows/verify.yml) tests Linux and Windows with `CGO_ENABLED=0`. [macOS](.github/workflows/macos.yml) runs separately. Only builds tested on their target architecture are added to the [release](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.2).
 
@@ -241,7 +243,7 @@ Build from the repository root with **Go 1.27+**.
 go build ./command/cupbokki
 ```
 
-To install the CLI on your PATH, run the following command.
+To install the tagged pre-release with Go instead, run
 
 ```sh
 go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
@@ -250,8 +252,6 @@ go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
 </details>
 
 ## Checks and references
-
-The [2,000-function WAT benchmark](internal/wat/benchmark_test.go) took **4.91 ms** to assemble and **3.29 ms** to print (median of nine runs of 100 iterations each, Go 1.27.5, GOMAXPROCS=32).
 
 The [size corpus](tests/size_corpus/) produced **30,679 bytes** across 13 programs. The [pinned WebAssembly test suite](tests/specification/README.md) passed all **54,099 commands** in 155 scripts. Install Node.js and fetch the pinned suite to include those checks.
 

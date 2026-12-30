@@ -28,6 +28,23 @@ Level 1 reuses a repeated full-width scalar load when the address expression and
 
 At level 2, the compiler can cache the base address of `a[start + i]` and use SIMD for 32-bit integer sums, dot products and bitwise AND, OR and XOR reductions. The initial value participates once. Floating-point sums retain their original order. The compiler can also lower repeated-byte stores to `memory.fill`. In the optimization report this is a bulk operation with `vectorized: false` and `reason: "memory.fill"`. These extended address, reduction and bulk paths are disabled with `--safe` or `--shrink`.
 
+An unsigned countdown can write a repeated scalar to consecutive elements. The compiler checks each complete 16-byte batch before writing it. If the batch would exceed linear memory, the original loop handles the remaining elements in order. A changing value or a signed positive bound does not match this pattern.
+
+```bokki
+export u32 fill(u32* dst, u32 i, u32 remaining, u32 value) {
+    while (remaining > 0) {
+        dst[i] = value;
+        i += 1;
+        remaining -= 1;
+    }
+    return i;
+}
+```
+
+Level 2 also recognizes 32-bit integer comparisons consumed immediately by a lane selection, and per-element population counts. A vector comparison produces all-one or all-zero masks, while a scalar comparison produces 1 or 0. The compiler does not substitute a mask for a numeric result. A short conditional assignment can use scalar `select` when both alternatives are free of side effects and traps. Identical invariant calculations can share one local.
+
+Read the [loop reports](deployment.md#loop-reports) alongside a profile. A single outer loop can account for most of the work, and an explicit SIMD loop can be hot even when the automatic vectorization count is zero.
+
 Run `node tests/quality/examples.mjs ./reference ./cupbokki --paired` with two compiler binaries to compare the same example sources at levels 1 and 2. Each variant uses its middle input, five trials and 32 timed steps after 20 warmup steps (600 for culling). The harness alternates order, checks outputs and records module sizes and per-trial medians in JSON.
 
 ## Historical example measurements
