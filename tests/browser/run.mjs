@@ -82,6 +82,19 @@ async function checkPartialWrite(engine) {
       catch (e) { if (!(e instanceof WebAssembly.RuntimeError)) throw e; }
       if (!tail.every(x => x === 12)) throw Error('partial write before checked trap');
     }, probes[1]);
+    // Both the vector fallback and checked scalar version must finish
+    // the first three writes before the fourth reaches the memory guard.
+    for (const bytes of probes) {
+      await page.evaluate(async bytes => {
+        const {instance} = await WebAssembly.instantiate(new Uint8Array(bytes));
+        const {memory, pack} = instance.exports;
+        const tail = new Int32Array(memory.buffer, memory.buffer.byteLength - 12, 3);
+        tail.fill(8);
+        try { pack(tail.byteOffset, 0, 3); throw Error('expected SLP memory trap'); }
+        catch (e) { if (!(e instanceof WebAssembly.RuntimeError)) throw e; }
+        if (!tail.every(v => v === 25)) throw Error('partial SLP store on trap');
+      }, bytes);
+    }
   } finally {
     await browser.close();
   }
@@ -122,11 +135,6 @@ for (const engine of engines) {
         const {pack}=instance.exports;
         pack(2048,1,2);
         if (x[0]!==31 || x[5]!==31 || x.slice(1,5).some(v=>v!==63)) throw Error('SLP lanes');
-        const tail=new Int32Array(memory.buffer,memory.buffer.byteLength-12,3);
-        tail.fill(8);
-        let trapped=false;
-        try {pack(tail.byteOffset,0,3)} catch(e){trapped=e instanceof WebAssembly.RuntimeError}
-        if(!trapped || tail.some(v=>v!==25)) throw Error('partial SLP store on trap');
         store(-4);
         if (splat(-4)!==6.25 || new Float32Array(memory.buffer)[2]!==6.25 ||
             (!i && fixed(-4)!==6.25)) throw Error('wrapping address');
