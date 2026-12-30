@@ -86,9 +86,9 @@ type inlinePlan struct {
 // decideInlining is stage ④. It fills compilation.inlinePlans, takes the functions that are no
 // longer called out of the module, numbers the remaining ones and reports which functions
 // stage ⑤ has to generate again. The result is nil when nothing changes.
-func (compilation *compilation) decideInlining(generated []generatedFunction) []bool {
+func (compilation *compilation) decideInlining(generated []generatedFunction, heat []profileHeat) []bool {
 	limit := uint64(compilation.options.InlineLimit)
-	if limit == 0 {
+	if limit == 0 || compilation.options.ProfileGenerate {
 		return nil
 	}
 	count := len(compilation.functions)
@@ -104,7 +104,12 @@ func (compilation *compilation) decideInlining(generated []generatedFunction) []
 	// still inlined inside loops.
 	isConsidered := append([]bool(nil), isCandidate...)
 	if !compilation.options.Unoptimized {
-		compilation.chooseSmallerOutput(generated, isCandidate, isMarked)
+		compilation.chooseSmallerOutput(generated, isCandidate, isMarked, heat)
+		for i, h := range heat {
+			if h == coldFunction && !isCandidate[i] {
+				isConsidered[i] = false
+			}
+		}
 		// In size mode a rejected candidate stays a call even inside loops.
 		if compilation.options.Shrink {
 			copy(isConsidered, isCandidate)
@@ -314,7 +319,7 @@ const (
 // file or referenced by the table. Process callers first so each accepted
 // expansion adds the calls of its copies to the estimates of its callees.
 // In speed mode, allow single-use private functions and bounded duplication.
-func (compilation *compilation) chooseSmallerOutput(generated []generatedFunction, isCandidate []bool, isMarked []bool) {
+func (compilation *compilation) chooseSmallerOutput(generated []generatedFunction, isCandidate []bool, isMarked []bool, heat []profileHeat) {
 	count := len(compilation.functions)
 	callersFirst := compilation.candidatesCallersFirst(isCandidate)
 	// Only a bounded count matters to the cost comparison. Saturate
@@ -333,6 +338,7 @@ func (compilation *compilation) chooseSmallerOutput(generated []generatedFunctio
 			addCalls(index, 1)
 		}
 	}
+	extraBudget := inlineDuplicationBudget
 	for _, function := range callersFirst {
 		information := compilation.functions[function]
 		calls := callCount[function]
@@ -354,6 +360,19 @@ func (compilation *compilation) chooseSmallerOutput(generated []generatedFunctio
 		small := generated[function].inlineCost <= largestAlwaysInlinedBody &&
 			(growthByCall <= 0 || calls <= (removed+inlineDuplicationBudget)/growthByCall)
 		forSpeed := !compilation.options.Shrink && (small || (calls == 1 && !staysEmitted))
+		// Profile feedback only changes profitability, never eligibility.
+		// A module-wide credit bounds extra duplication across hot helpers.
+		if heat != nil && !compilation.options.Shrink && !isMarked[function] && !isSmaller {
+			switch heat[function] {
+			case coldFunction:
+				forSpeed = false
+			case hotFunction:
+				if !forSpeed && calls > 0 && growthByCall > 0 && calls <= (removed+extraBudget)/growthByCall {
+					extraBudget -= calls*growthByCall - removed
+					forSpeed = true
+				}
+			}
+		}
 		isAlwaysInlined := forSpeed || isMarked[function]
 		if !isSmaller && !isAlwaysInlined {
 			isCandidate[function] = false

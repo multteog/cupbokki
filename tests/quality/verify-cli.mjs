@@ -1,4 +1,5 @@
 // Check the executable in isolation and bind the tested bytes to this revision.
+import {collectCounters,serializeProfile} from './profile.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -29,6 +30,35 @@ try {
       assert.deepEqual([...new Int32Array(memory.buffer,last,3)],[1,1,1]);
     }
   }
+  // Verify training instrumentation, stable names, hot/cold decisions,
+  // removal of counters and rejection of stale source data.
+  const source = 'i32 mix(i32 x){return (x*31+1)^(x*17+5);}' +
+    'export i32 apply(i32 x){return mix(x)+mix(x+2)+mix(x+3);}' +
+    'export i32 other(i32 x){return x+2;}';
+  const write = text => writeFileSync(join(folder,'profile.bokki'),text);
+  write(source);
+  const compile = (...flags) => {
+    run('profile.bokki','--validate','--optimize','2',...flags);
+    const bytes=readFileSync(join(folder,'profile.wasm'));
+    return {bytes, e:new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports};
+  };
+  const {e}=compile('--profile-generate');
+  for(let i=0;i<150;i++)e.apply(i);
+  const profile=collectCounters(e);
+  assert.equal([...profile].find(([key])=>key.endsWith('.mix'))[1],450n);
+  const save=()=>writeFileSync(join(folder,'profile.json'),serializeProfile(profile));
+  save();
+  const guided=compile('--profile-use','profile.json');
+  assert.ok(!Object.keys(guided.e).some(k=>k.startsWith('cupbokki.profile.')));
+  assert.equal(guided.e.apply(19),e.apply(19));
+  for(const k of profile.keys())profile.set(k,k.endsWith('.other')?1000n:0n);
+  save();
+  const cold=compile('--profile-use','profile.json');
+  assert.ok(!cold.bytes.equals(guided.bytes));
+  assert.equal(cold.e.apply(19),guided.e.apply(19));
+  write(source+'\n');
+  assert.throws(()=>execFileSync(cli,['profile.bokki','--profile-use','profile.json'],
+    {cwd:folder,stdio:'pipe'}),err=>err.status===1 && err.stderr.toString().includes('B0505'));
 } finally {
   rmSync(folder,{recursive:true,force:true});
 }

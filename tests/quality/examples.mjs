@@ -3,7 +3,7 @@
 // Use the same JS harness, input and export checks for both builds.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -13,17 +13,21 @@ import { measureGroup } from '../../examples/engine/status/benchmark.js';
 import { listBenchmarkNames, loadSceneDefinition, variantNamesOf } from '../../examples/tools/benchmark_runner.js';
 import { checkSceneOutputs } from './scene-outputs.mjs';
 
+import { trainScene } from './profile.mjs';
+
 const args = process.argv.slice(2);
+const pgo = args.includes('--pgo');
 const smoke = args.includes('--smoke');
 // Compare both optimization levels at the middle gallery workload.
 const paired = args.includes('--paired');
 if (paired && smoke) throw Error('Choose --paired or --smoke');
-const [before, after, reference = '.'] = args.filter(arg => arg !== '--smoke' && arg !== '--paired');
+const [before, after, reference = '.'] = args.filter(arg => arg !== '--smoke' && arg !== '--paired' && arg !== '--pgo');
 if (!after) throw Error('Expected reference and current compiler paths');
 const profiles = {
   before: [before], after: [after],
   ...(paired ? {} : {shrinkBefore: [before, '--shrink'], shrink: [after, '--shrink']}),
   loopsBefore: [before, '--optimize', '2'], loops: [after, '--optimize', '2'],
+  ...(pgo ? {guided: [after, '--optimize', '2']} : {}),
   ...(paired ? {} : {
     safeBefore: [before, '--safe', '--optimize', '2'], safe: [after, '--safe', '--optimize', '2'],
   }),
@@ -37,6 +41,7 @@ try {
   for (const name of listBenchmarkNames()) {
     // New examples have no historical source. Compare compilers on the same input.
     const baseline = existsSync(join(reference, 'examples', name, 'scene.bokki')) ? reference : '.';
+    const scene = await loadSceneDefinition(name);
     const programs = {}, sizes = {};
     for (const [key, [cli, ...args]] of Object.entries(profiles)) {
       const examples = join(key === 'before' || key.endsWith('Before') ? baseline : '.', 'examples');
@@ -44,8 +49,15 @@ try {
       const file = join(root, 'build.json');
       const flags = existsSync(file) ? JSON.parse(readFileSync(file)).flags : [];
       const output = join(dir, key + '.wasm');
-      const report = execFileSync(resolve(cli), [join(root, 'scene.bokki'), '--validate',
-        '--library', join(examples, 'common'), '--library', join(examples, 'engine'), ...flags, ...args,
+      const input = [join(root, 'scene.bokki'), '--validate',
+        '--library', join(examples, 'common'), '--library', join(examples, 'engine'), ...flags];
+      if (key === 'guided') {
+        const profile = join(dir, 'counts.json');
+        execFileSync(resolve(cli), [...input, '--profile-generate', '--output', output]);
+        writeFileSync(profile, await trainScene(scene, readFileSync(output)));
+        args.push('--profile-use', profile);
+      }
+      const report = execFileSync(resolve(cli), [...input, ...args,
         '--opt-report', '--output', output], {encoding: 'utf8'});
       const loops = report.trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
       const bytes = readFileSync(output);
@@ -54,11 +66,10 @@ try {
       sizes[key] = {bytes: bytes.length, gzip: gzipSync(bytes, {level: 9}).length,
         vectorized: loops.filter(x => x.vectorized).length};
       if (key !== 'before' && !key.endsWith('Before')) {
-        sizes[key].unchanged = bytes.equals(programs[key === 'after' ? 'before' : key + 'Before']);
+        sizes[key].unchanged = bytes.equals(programs[key === 'after' ? 'before' : key === 'guided' ? 'loopsBefore' : key + 'Before']);
       }
     }
     modules.push({name, sizes});
-    const scene = await loadSceneDefinition(name);
     for (const variant of variantNamesOf(scene)) {
       const def = resolveVariant(scene, variant);
       const counts = def.benchmarkCounts ?? def.counts;

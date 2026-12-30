@@ -339,6 +339,9 @@ func (compilation *compilation) generateFunction(index int) generatedFunction {
 	if optimize && compilation.options.Safe && len(generator.found) == 0 {
 		code = generator.simplifyCheckedAccesses(code)
 	}
+	if optimize && compilation.options.OptimizeLoops && !compilation.options.Shrink && len(generator.found) == 0 {
+		code = generator.optimizeSSA(code)
+	}
 	code, inlineCost := finishBody(code, optimize, !compilation.options.Shrink)
 	if information.isInline && compilation.inlinePlans == nil {
 		generator.checkInlineMarker(file)

@@ -33,6 +33,11 @@ type Options struct {
 	MemoryLimit uint32
 	// InlineLimit is the largest generated body, in bytes, that is inlined. 0 turns inlining off.
 	InlineLimit uint32
+	// ProfileGenerate adds exported function counters for training only.
+	ProfileGenerate bool
+	// Profile maps the exported counter names to observed invocation counts.
+	// Compile with the same sources used to generate the profile.
+	Profile map[string]uint64
 	// Unoptimized turns off everything that only makes the module smaller: the code is generated
 	// in its plain form, and every function within InlineLimit is inlined whether or not that
 	// pays. Tests compare a program with and without it.
@@ -97,7 +102,11 @@ func Compile(source []byte, options Options) (*wasm.Module, []diagnostic.Diagnos
 	if diagnostics.HasErrors() {
 		return nil, sorted
 	}
-	if regenerated := compilation.decideInlining(generated); regenerated != nil {
+	heat, err := compilation.profileHeat()
+	if err != nil {
+		return nil, append(sorted, diagnostic.Diagnostic{File: options.Path, Line: 1, Column: 1, Code: CodeProfile, Message: err.Error(), Help: "train a fresh profile with --profile-generate using the same sources"})
+	}
+	if regenerated := compilation.decideInlining(generated, heat); regenerated != nil {
 		compilation.regenerateFunctions(generated, regenerated)
 		// The functions were free of errors in ③, so anything found now is a defect of the compiler.
 		for index := range generated {
@@ -113,6 +122,9 @@ func Compile(source []byte, options Options) (*wasm.Module, []diagnostic.Diagnos
 	}
 	limits := wasm.Limits{Minimum: initialPages, Maximum: maximumPages, HasMaximum: hasMaximum}
 	module := compilation.buildModule(generated, limits)
+	if options.ProfileGenerate {
+		compilation.instrument(module)
+	}
 	module.TrackReferences()
 	return module, sorted
 }
@@ -324,6 +336,9 @@ func (compilation *compilation) buildModule(generated []generatedFunction, limit
 			callsValues = true
 		}
 		if !compilation.options.Unoptimized && len(generated[index].locals) != 0 {
+			if compilation.options.OptimizeLoops && !compilation.options.Shrink {
+				code = eliminateDeadDefinitions(code, len(information.parameterTypes)+len(generated[index].locals))
+			}
 			code = compactLocals(code, &generated[index], len(information.parameterTypes))
 		}
 		if compilation.options.Shrink && !compilation.options.Unoptimized {

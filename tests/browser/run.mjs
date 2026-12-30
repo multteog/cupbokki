@@ -31,6 +31,12 @@ try {
   export void classify(i32* x,u32 n) {
     u32 j=0;while(j<n){x[j]=i32.select(i32.popcnt(x[j]),0,x[j]<0);j+=1;}
   }
+  export void pack(i32* d, u32 j, i32 m) {
+    d[j]=d[j]*m+1;
+    d[j+1]=d[j+1]*m+1;
+    d[j+2]=d[j+2]*m+1;
+    d[j+3]=d[j+3]*m+1;
+  }
   export f32 fixed(f32* p){return p[3];}
   export void scale(f32[] a,u32 n){u32 i=0;while(i<n){a[i]*=2.0;i+=1;}}
   export f32 splat(f32* p){f32x4 v=f32x4.load_splat(p+3);return v[0];}
@@ -113,6 +119,14 @@ for (const engine of engines) {
         instance.exports.runFill(2048,19,-2);
         instance.exports.classify(2048,20);
         if (x.slice(0,19).some(v=>v!==31) || x[19]!==0) throw Error('countdown and lane selection');
+        const {pack}=instance.exports;
+        pack(2048,1,2);
+        if (x[0]!==31 || x[5]!==31 || x.slice(1,5).some(v=>v!==63)) throw Error('SLP lanes');
+        const tail=new Int32Array(memory.buffer,memory.buffer.byteLength-12,3);
+        tail.fill(8);
+        let trapped=false;
+        try {pack(tail.byteOffset,0,3)} catch(e){trapped=e instanceof WebAssembly.RuntimeError}
+        if(!trapped || tail.some(v=>v!==25)) throw Error('partial SLP store on trap');
         store(-4);
         if (splat(-4)!==6.25 || new Float32Array(memory.buffer)[2]!==6.25 ||
             (!i && fixed(-4)!==6.25)) throw Error('wrapping address');

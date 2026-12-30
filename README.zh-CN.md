@@ -217,13 +217,19 @@ cupbokki speed.bokki --safe --validate
 cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --validate > loops.jsonl
 ```
 
-默认为级别 1。级别 2 会将循环不变量移到循环外，并可对连续数组运算、整数点积、按条件选择数值以及连续写入相同数值的循环进行 SIMD 向量化。浮点求和保留原有顺序。包含 SIMD 指令的模块需要运行环境支持。
+默认为级别 1。级别 2 跨分支跟踪值的定义（SSA），检查内存访问范围是否重叠，并复用循环中的索引计算。除数组循环外，还能将多条相互独立的标量运算组合为向量运算（SLP）。包含 SIMD 指令的模块需要运行环境支持。
 
-可在 `loops.jsonl` 查看各循环的处理结果。23 个示例共记录 397 次判断，其中 **4 次** 生成了自动 SIMD 路径，**62 次** 已含 SIMD 指令。各循环的执行次数不同，分支、间接寻址和对同一位置的写入也会影响整帧速度，因此单项运算的加速比和整帧的加速比不同。
+`loops.jsonl` 记录每个循环的优化判断。SLP 和手写 SIMD 不计入循环自动向量化次数。使用[基于运行剖面的内联优化](docs/profile.md)时，先通过 `--profile-generate` 收集函数调用次数，再用 `--profile-use counts.json` 重新构建。最终模块不含计数器。[优化详情](docs/loop-benchmarks.md)
 
-压缩示例的 RLE 解码循环每写入一个相同的值就将剩余次数减一。压缩并还原 65,536 字节的单步时间在级别 1 为 **0.046 ms**，在级别 2 为 **0.038 ms**。使用示例的测量环境，每轮预热 20 步，测量 32 步，再取 5 轮中位数的中位数。
+### 构建全部 23 个示例
 
-23 个模块压缩前的总大小在示例默认配置下为 **142,715 字节**，在级别 2 下为 **142,713 字节**。共享模块只计算一次。[解读报告](docs/deployment.md#loop-reports) · [支持的循环](docs/loop-benchmarks.md)
+| 设置 | 编译与验证 | Wasm 字节数 | gzip 字节数 |
+| --- | ---: | ---: | ---: |
+| 示例默认配置 | 42.32 ms | 142,715 | 66,264 |
+| 级别 2 | 52.73 ms | 141,752 | 66,956 |
+| 级别 2 + PGO | 54.16 ms | 140,979 | 66,945 |
+
+测量环境为 Windows x64 · Ryzen AI Max+ 395，使用单个工作线程并将源码缓存在内存中。每轮完整构建 15 次，取 10 轮平均耗时的中位数。大小为 23 个模块的总和，最后一列为逐个文件使用 gzip 级别 9 压缩后的总和。PGO 使用每个模式的最小输入和种子 2 训练 12 步，计时不含训练和读取剖面文件。运行时间和文件大小需分别测量。
 
 ## 语言和工具特性
 
@@ -235,7 +241,7 @@ cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --va
 <details>
 <summary>从源码构建</summary>
 
-要复现示例，请使用 Go 1.27 或以上版本构建 `main`。CI 使用 `CGO_ENABLED=0`。
+要复现示例，请使用 Go 1.27 或以上版本构建 `main`。
 
 [CI](.github/workflows/verify.yml) 在 Linux 和 Windows 上使用 `CGO_ENABLED=0` 进行测试。[macOS 测试](.github/workflows/macos.yml)单独运行，只有在目标架构上通过验证的文件才会加入[发布页](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.2)。
 

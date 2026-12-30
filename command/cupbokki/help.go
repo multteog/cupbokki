@@ -24,6 +24,8 @@ Options:
   --output <path>         Output file or folder. Default: beside each input.
   --names                 Put the name section into the binary.
   --opt-report            Write loop decisions as JSON lines to stdout.
+  --profile-generate      Export invocation counters for training.
+  --profile-use <file>    Use JSON counts to guide inlining.
   --safe                  Check array and slice bounds and null pointers.
   --shrink                Favor smaller Wasm output at levels 1 and 2.
   --validate              Validate the module that was made.
@@ -62,10 +64,11 @@ Arguments:
   '*' or '?' and names no existing file stands for every file it matches.
   An option not marked "May be repeated" may be given once.
   --feature, --library, --stack-size, --memory-pages, --memory-limit,
-  --inline-limit, --safe, --shrink, --opt-report and --optimize apply to bokki
-  script. They are an error when every input is WAT.
-  --output, --wasm, --wat and --names say what is written; they are an error
-  together with --check.
+  --inline-limit, --safe, --shrink, --opt-report, --profile-generate,
+  --profile-use and --optimize apply to bokki script.
+  They are an error when every input is WAT.
+  --output, --wasm, --wat, --names and --profile-generate cannot be combined
+  with --check.
 
 Output paths:
   Without --output, each output goes beside its input, with the same name

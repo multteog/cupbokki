@@ -73,6 +73,9 @@ type commandLine struct {
 	shrink           bool
 	safe             bool
 	reportLoops      bool
+	profileGenerate  bool
+	profileFile      string
+	profile          map[string]uint64
 	warnings         warningMode
 	bokkiOnlyOptions []string
 }
@@ -122,6 +125,8 @@ func optionDefinitions() []optionDefinition {
 		{name: "--output", kind: optionWithValue},
 		{name: "--names", kind: optionSwitch},
 		{name: "--opt-report", kind: optionSwitch, bokkiOnly: true},
+		{name: "--profile-generate", kind: optionSwitch, bokkiOnly: true},
+		{name: "--profile-use", kind: optionWithValue, bokkiOnly: true},
 		{name: "--safe", kind: optionSwitch, bokkiOnly: true},
 		{name: "--shrink", kind: optionSwitch, bokkiOnly: true},
 		{name: "--validate", kind: optionSwitch},
@@ -199,7 +204,7 @@ func requestedDiagnosticFormat(arguments []string) diagnosticFormat {
 
 // optionsWithoutEffectInCheck are the options that only say what is written.
 func optionsWithoutEffectInCheck() []string {
-	return []string{"--output", "--wasm", "--wat", "--names"}
+	return []string{"--output", "--wasm", "--wat", "--names", "--profile-generate"}
 }
 
 func parseArguments(arguments []string) (commandLine, error) {
@@ -273,6 +278,9 @@ func parseArguments(arguments []string) (commandLine, error) {
 			}
 		}
 	}
+	if command.profileFile != "" && (command.profileGenerate || command.unoptimized || command.shrink || (command.hasInlineLimit && command.inlineLimit == 0)) {
+		return command, newUsageError("--profile-use requires automatic inlining and cannot be combined with --profile-generate, --shrink or --optimize 0")
+	}
 	limitIsBelowStart := command.memoryLimit != 0 && command.memoryPages > command.memoryLimit
 	if limitIsBelowStart {
 		return command, newUsageError("'--memory-limit %s' is smaller than '--memory-pages %s'",
@@ -289,6 +297,8 @@ func applySwitch(command *commandLine, name string) {
 		command.emitWat = true
 	case "--names":
 		command.names = true
+	case "--profile-generate":
+		command.profileGenerate = true
 	case "--opt-report":
 		command.reportLoops = true
 	case "--safe":
@@ -342,6 +352,8 @@ func applyValue(command *commandLine, name string, value string) error {
 			return failure
 		}
 		command.memoryLimit = uint32(number)
+	case "--profile-use":
+		command.profileFile = value
 	case "--inline-limit":
 		number, failure := parseNumber(name, value, 0, largestUint32)
 		if failure != nil {

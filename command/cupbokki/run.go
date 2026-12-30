@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -77,6 +78,21 @@ func runWith(compilers toolchain, arguments []string, standardOutput io.Writer, 
 		return exitCode
 	}
 
+	if command.profileFile != "" {
+		if len(inputs) != 1 {
+			reporter.usageError("--profile-use requires a single input")
+			return exitUsageError
+		}
+		data, err := os.ReadFile(command.profileFile)
+		if err != nil {
+			reporter.toolError(codeUnreadableInput, command.profileFile, err.Error())
+			return exitInputOutputError
+		}
+		if command.profile = readProfile(data); command.profile == nil {
+			reporter.usageError("--profile-use expects a nonempty JSON object of unsigned function counts")
+			return exitUsageError
+		}
+	}
 	plan, failure := planOutputs(command, isExistingFolder(command))
 	if failure != nil {
 		reporter.usageError(failure.Error())
@@ -220,6 +236,8 @@ func optionsFor(planned plannedInput, command commandLine, jobs int) cupbokki.Op
 	options.Shrink = command.shrink
 	options.Safe = command.safe
 	options.ReportLoops = command.reportLoops
+	options.ProfileGenerate = command.profileGenerate
+	options.Profile = command.profile
 	if command.hasStackSize {
 		options.StackSize = command.stackSize
 	}
@@ -345,4 +363,35 @@ func hasInternalErrorDiagnostic(diagnostics []cupbokki.Diagnostic) bool {
 		}
 	}
 	return false
+}
+
+// Reject ambiguous duplicate keys and nulls, which unmarshalling a map of
+// integers would silently accept. Keep all 64 bits of each training count.
+func readProfile(data []byte) map[string]uint64 {
+	d := json.NewDecoder(bytes.NewReader(data))
+	open, err := d.Token()
+	if err != nil || open != json.Delim('{') {
+		return nil
+	}
+	profile := make(map[string]uint64)
+	for d.More() {
+		key, err := d.Token()
+		name, ok := key.(string)
+		if err != nil || !ok || name == "" {
+			return nil
+		}
+		var value *uint64
+		if _, seen := profile[name]; seen || d.Decode(&value) != nil || value == nil {
+			return nil
+		}
+		profile[name] = *value
+	}
+	end, err := d.Token()
+	if err != nil || end != json.Delim('}') || len(profile) == 0 {
+		return nil
+	}
+	if _, err := d.Token(); err != io.EOF {
+		return nil
+	}
+	return profile
 }

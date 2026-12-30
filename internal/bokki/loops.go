@@ -2,6 +2,7 @@ package bokki
 
 import (
 	"bytes"
+	"sync"
 
 	"github.com/multteog/cupbokki/internal/wasm"
 )
@@ -29,9 +30,17 @@ type loopInstruction struct {
 	raw []byte
 }
 
+// One bounded buffer per active analysis. Clear the populated prefix
+// before pooling so no input bytecode or decoded operands are retained.
+const maxLoopInstructions = 512
+
+var loopScratch = sync.Pool{New: func() any { return new([maxLoopInstructions]loopInstruction) }}
+
 func (g *generator) optimizeLoops(code []byte) []byte {
-	const maxInstructions = 512
-	var ops []loopInstruction
+	buf := loopScratch.Get().(*[maxLoopInstructions]loopInstruction)
+	ops := buf[:0]
+	high := 0
+	defer func() { clear(buf[:high]); loopScratch.Put(buf) }()
 	var out wasm.Body
 	start, depth, copied := 0, 0, 0
 	budget := 128
@@ -56,18 +65,18 @@ func (g *generator) optimizeLoops(code []byte) []byte {
 			at = next
 			continue
 		}
-		if len(ops) == maxInstructions {
+		if len(ops) == maxLoopInstructions {
 			g.recordLoop(start, 0, "instruction-limit")
 			depth = 0
 			at = next
 			continue
 		}
-		if ops == nil {
-			// Most inner loops fit in one small buffer. Keep it for siblings.
-			ops = make([]loopInstruction, 0, min(32, len(code)-at))
-		}
 		ops = append(ops, loopInstruction{d, code[at:next]})
+		high = max(high, len(ops))
 		if depth == 0 {
+			if copied == 0 {
+				out.Grow(len(code))
+			}
 			out.Raw(code[copied:start])
 			opts := g.compilation.options
 			switch {
@@ -93,8 +102,12 @@ func (g *generator) optimizeLoops(code []byte) []byte {
 				g.recordLoop(start, moved, reason)
 			}
 			// The original loop handles the tail, failed guards and all scalar traps.
-			for _, op := range ops {
-				out.Raw(op.raw)
+			if opts.OptimizeLoops && !opts.Unoptimized && !opts.Safe && !opts.Shrink && budget > 0 && g.emitInduction(&out, ops) {
+				budget--
+			} else {
+				for _, op := range ops {
+					out.Raw(op.raw)
+				}
 			}
 			copied = next
 		}

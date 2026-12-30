@@ -168,6 +168,7 @@ diagnostics carry a `help:` line with the fix; it is quoted where it exists.
 | `B0502` | `the array is larger than the memory of a module can be` / `the structure '…' is larger …` / `the static data is larger …` | More than 2,147,483,632 bytes. |
 | `B0503` | `the local variables of '…' need more memory than the whole stack has` | Make the stack larger (`--stack-size`) or put the data in a global. |
 | `B0504` | `too many errors in this file: N more are not shown` | After 1,000 diagnostics in a file, the summary counts omitted errors, warnings or both. When only warnings are omitted the summary is a warning and does not fail the build. |
+| `B0505` | Profile does not match the program or contains no observations | Rebuild the training module from the same sources and collect fresh counts. Use automatic inlining without `--shrink`. |
 | `B0900` | `internal error: the stack frame of '…' changed between two runs` | A defect of the compiler. Please report it. |
 | `B0901` | `internal error: the inlined function '…' returns early without a block` | A defect of the compiler. Please report it; `--inline-limit 0` avoids it. |
 

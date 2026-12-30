@@ -47,6 +47,25 @@ Read the [loop reports](deployment.md#loop-reports) alongside a profile. A singl
 
 Run `node tests/quality/examples.mjs ./reference ./cupbokki --paired` with two compiler binaries to compare the same example sources at levels 1 and 2. Each variant uses its middle input, five trials and 32 timed steps after 20 warmup steps (600 for culling). The harness alternates order, checks outputs and records module sizes and per-trial medians in JSON.
 
+## Scalar and memory analysis
+
+Level 2 also builds typed static single assignment (SSA) values from the lowered stack instructions before final Wasm emission. A straight-line block tracks operand definitions and uses, stopping at calls, control transfers and unknown effects. A separate function-wide pass merges local definitions at branches and loop headers. It can remove a dead write while preserving any evaluation that may trap. Analysis is bounded. The function-wide pass skips bodies larger than 32 KiB or with more than 128 parameters and local slots combined.
+
+Memory forwarding requires proof that a load names the same bytes and that intervening stores cannot overlap them. Distinct pointer parameters alone are insufficient. Address arithmetic wraps at 32 bits, whereas a Wasm memory instruction adds its immediate offset without wrapping. For repeated scaled indices the compiler can maintain a byte index alongside the element counter.
+
+Superword-level parallelism (SLP) groups independent adjacent scalar stores into 128-bit operations. This can work without a loop. For example:
+
+```bokki
+export void scale(f32* x, f32 k) {
+    x[0] = x[0] * k + 1.0;
+    x[1] = x[1] * k + 2.0;
+    x[2] = x[2] * k + 3.0;
+    x[3] = x[3] * k + 4.0;
+}
+```
+
+Inspect the emitted instructions with `cupbokki scale.bokki --optimize 2 --wat --validate`. A loop report describes loop lowering only. It does not count SLP packs or explicit SIMD as automatic loop vectorization. Dynamic SLP retains a scalar fallback for unsafe overlap and out-of-range accesses. The compiler skips SLP and scaled induction in checked or size-first builds. See [profile-guided inlining](profile.md) for training on an application's call distribution.
+
 ## Historical example measurements
 
 We built the compiler and kernels from [0a51952](https://github.com/multteog/cupbokki/tree/0a51952) and [2284061](https://github.com/multteog/cupbokki/tree/2284061) separately. Each pair uses matching settings and the same JavaScript harness. **Default** uses level 1, **Shrink** adds `--shrink` to level 1, **Loops** uses `--optimize 2` and **Safe** uses `--safe --optimize 2`. Each example retains its own build flags. The comparison includes both compiler and kernel changes.

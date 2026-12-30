@@ -46,6 +46,11 @@ type Options struct {
 	MemoryPages    uint32
 	MemoryLimit    uint32
 	InlineLimit    uint32
+	// ProfileGenerate adds exported function counters for training only.
+	ProfileGenerate bool
+	// Profile maps the exported counter names to observed invocation counts.
+	// Compile with the same sources used to generate the profile.
+	Profile map[string]uint64
 	// Unoptimized turns off the size optimizations of the bokki compiler (the command line: --optimize 0).
 	Unoptimized bool
 	// OptimizeLoops enables experimental SIMD and invariant motion unless Unoptimized is set.
@@ -99,22 +104,24 @@ func CompileBokki(source []byte, options Options) (result Result) {
 		report = func(d LoopDecision) { loops = append(loops, d) }
 	}
 	module, diagnostics := bokki.Compile(source, bokki.Options{
-		Path:           path,
-		ReadFile:       options.ReadFile,
-		StandardModule: library.Read,
-		Libraries:      options.Libraries,
-		ConfineImports: options.ConfineImports,
-		StackSize:      options.StackSize,
-		MemoryPages:    options.MemoryPages,
-		MemoryLimit:    options.MemoryLimit,
-		InlineLimit:    options.InlineLimit,
-		Unoptimized:    options.Unoptimized,
-		OptimizeLoops:  options.OptimizeLoops,
-		Shrink:         options.Shrink,
-		Safe:           options.Safe,
-		ReportLoop:     report,
-		RelaxedSimd:    options.RelaxedSimd,
-		Pool:           pool,
+		Path:            path,
+		ReadFile:        options.ReadFile,
+		StandardModule:  library.Read,
+		Libraries:       options.Libraries,
+		ConfineImports:  options.ConfineImports,
+		StackSize:       options.StackSize,
+		MemoryPages:     options.MemoryPages,
+		MemoryLimit:     options.MemoryLimit,
+		InlineLimit:     options.InlineLimit,
+		ProfileGenerate: options.ProfileGenerate,
+		Profile:         options.Profile,
+		Unoptimized:     options.Unoptimized,
+		OptimizeLoops:   options.OptimizeLoops,
+		Shrink:          options.Shrink,
+		Safe:            options.Safe,
+		ReportLoop:      report,
+		RelaxedSimd:     options.RelaxedSimd,
+		Pool:            pool,
 	})
 	result = finish(module, diagnostics, path, options, pool)
 	result.Loops = loops

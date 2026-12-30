@@ -141,6 +141,9 @@ func planOutputs(command commandLine, outputIsExistingFolder bool) (outputPlan, 
 			}
 		}
 	}
+	if command.profileFile != "" {
+		return plan, checkCollisions(append(plan.inputs, plannedInput{path: command.profileFile}))
+	}
 	return plan, checkCollisions(plan.inputs)
 }
 

@@ -153,6 +153,9 @@ func (compilation *compilation) layoutMemory() {
 			if information.isLive {
 				information.wasmIndex = compilation.wasmGlobalCount
 				compilation.wasmGlobalCount += uint32(len(compilation.leavesOf(variableType)))
+				if o := compilation.options; o.OptimizeLoops && !o.Unoptimized && !o.Shrink {
+					compilation.ssaGlobalTypes = compilation.appendWasmTypes(compilation.ssaGlobalTypes, variableType)
+				}
 			}
 			continue
 		}

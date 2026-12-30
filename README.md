@@ -217,13 +217,19 @@ cupbokki speed.bokki --safe --validate
 cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --validate > loops.jsonl
 ```
 
-Level 1 is the default. Level 2 moves repeated calculations out of loops and can generate SIMD for contiguous arrays, integer dot products, conditional selection and runs of identical values. Floating-point sums keep their original order. A module containing SIMD needs a compatible runtime.
+Level 1 is the default. Level 2 tracks value definitions across branches (SSA), checks whether memory accesses overlap and reuses scaled loop indices. It can vectorize both array loops and groups of independent scalar operations (SLP). A module with SIMD instructions needs a compatible runtime.
 
-Read `loops.jsonl` to see which loops got a vector path. In the 23 examples, **4** of 397 loop decisions generated one. Another **62** already contained SIMD. A loop can run thousands of times or never run. Branches, indirect indexing and shared writes often limit the effect on a whole frame.
+`loops.jsonl` explains loop decisions. It does not count SLP or handwritten SIMD as automatic loop vectorization. For [profile-guided inlining](docs/profile.md), collect call counts with `--profile-generate` and rebuild with `--profile-use counts.json`. The final module contains no counters. [Optimization details](docs/loop-benchmarks.md)
 
-In the compression example, RLE decodes repeated values with a countdown. For 65,536 input bytes a full encode/decode step took **0.046 ms** at level 1 and **0.038 ms** at level 2. These are medians of five trial medians on the gallery machine, with 20 warm-up and 32 timed steps per trial.
+### Building all 23 examples from source
 
-The 23 modules total **142,715 bytes** with the gallery flags and **142,713 bytes** at level 2, before compression. Shared modules count once. [Loop reports](docs/deployment.md#loop-reports) · [Supported patterns](docs/loop-benchmarks.md)
+| Build | Compile and validate | Wasm bytes | gzip bytes |
+| --- | ---: | ---: | ---: |
+| Gallery defaults | 42.32 ms | 142,715 | 66,264 |
+| Level 2 | 52.73 ms | 141,752 | 66,956 |
+| Level 2 + PGO | 54.16 ms | 140,979 | 66,945 |
+
+Windows x64 · Ryzen AI Max+ 395 · one compiler worker · cached sources. Each time is the median of 10 runs of 15 complete builds. Sizes sum the 23 distinct modules, compressed individually at gzip level 9 for the last column. PGO trained on 12 steps per variant at the smallest input with seed 2. Training and reading the profile file are excluded. Measure execution with your own workload, since smaller files may take longer to run.
 
 ## Inside CUPBOKKI
 

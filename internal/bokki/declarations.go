@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/multteog/cupbokki/internal/diagnostic"
+	"github.com/multteog/cupbokki/internal/wasm"
 )
 
 type symbolKind uint8
@@ -187,6 +188,7 @@ type compilation struct {
 	staticData         []byte
 	heapStart          uint32
 	wasmGlobalCount    uint32
+	ssaGlobalTypes     []wasm.ValueType
 	stackPointerGlobal uint32
 
 	// lostNames is the union of Tree.LostNames of every file; nil in a program without a
