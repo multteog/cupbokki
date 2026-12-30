@@ -86,6 +86,7 @@ type vectorLoop struct {
 	reduce         wasm.Opcode
 	accumulator    uint32
 	affine         bool
+	soa            *soaStream
 	body           wasm.Body
 }
 
@@ -285,6 +286,10 @@ func (v *vectorLoop) values(p []loopInstruction, depth int) bool {
 			}
 			v.body.OpMemory(wasm.OpV128Load, 0, 0)
 			depth++
+		} else if n := v.soaLoad(p); n != 0 {
+			p = p[n:]
+			depth++
+			continue
 		} else if v.fixed(d) || d.Opcode == v.constant {
 			if depth > 0 && len(p) >= 2 {
 				if op := v.shiftOp(p[1].Opcode); op != 0 {
@@ -341,6 +346,9 @@ func (v *vectorLoop) guards(g *generator, out *wasm.Body, comparison wasm.Opcode
 		out.OpI32(wasm.OpI32Const, 0)
 		out.Op(wasm.OpI32GeS)
 		out.Op(wasm.OpI32And)
+	}
+	if v.soa != nil && v.soaGuards(g, out) {
+		return
 	}
 	// Compute the largest legal base once for all inputs. A negative
 	// result means even base zero would exceed the current memory.
@@ -460,6 +468,9 @@ func (g *generator) vectorize(out *wasm.Body, p []loopInstruction) string {
 	if !v.fixed(v.limit) && v.limit.Opcode != wasm.OpI32Const {
 		return "expression"
 	}
+	if v.soa != nil && !v.soaProfitable(g.soaGrowth) {
+		return "cost"
+	}
 	if v.limit.Opcode == wasm.OpI32Const {
 		// The guarded path accepts only nonnegative counters. Even at
 		// counter zero, do not generate a vector loop if it cannot pay
@@ -484,7 +495,14 @@ func (g *generator) vectorize(out *wasm.Body, p []loopInstruction) string {
 		v.emitFill(g, out, comparison)
 		return "memory.fill"
 	}
+	start := out.Length()
 	v.emit(g, out, comparison)
+	if v.soa != nil {
+		g.soaGrowth += out.Length() - start
+		if g.compilation.options.ReportLoop != nil {
+			g.loopSoA = true
+		}
+	}
 	return ""
 }
 
@@ -546,7 +564,7 @@ func (v *vectorLoop) reduction(p []loopInstruction, local uint32) bool {
 	v.accumulator, v.reduce = local, p[len(p)-1].Opcode
 	switch v.reduce {
 	case wasm.OpI32Add, wasm.OpI32And, wasm.OpI32Or, wasm.OpI32Xor:
-		return v.values(p[1:len(p)-1], 0) && len(v.bases) > 0
+		return v.values(p[1:len(p)-1], 0) && (len(v.bases) > 0 || v.soa != nil)
 	}
 	return false
 }

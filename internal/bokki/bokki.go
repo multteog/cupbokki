@@ -78,7 +78,8 @@ const LargestStackSize = maximumStackSize
 //
 // The output is therefore the same for any number of workers.
 func Compile(source []byte, options Options) (*wasm.Module, []diagnostic.Diagnostic) {
-	program, diagnostics := Load(source, options)
+	program, diagnostics := loadProgram(source, options, true)
+	defer program.releaseSyntax()
 	// After a syntax error the compilation goes on as far as checking: the declarations and
 	// every function that was read completely report their errors in the same run.
 	if diagnostics.HasErrors() && !hasOnlySyntaxErrors(diagnostics.Sorted(nil)) {
@@ -341,7 +342,7 @@ func (compilation *compilation) buildModule(generated []generatedFunction, limit
 			}
 			code = compactLocals(code, &generated[index], len(information.parameterTypes))
 		}
-		if compilation.options.Shrink && !compilation.options.Unoptimized {
+		if !compilation.options.Unoptimized && (compilation.options.Shrink || (compilation.options.OptimizeLoops && bytes.IndexByte(code, 0xfd) >= 0)) {
 			code = shareShifts(code, &generated[index], len(information.parameterTypes))
 			// Preserve common shift prefixes until shareShifts has cached them.
 			// Skip another instruction walk if no consecutive shifts can remain.

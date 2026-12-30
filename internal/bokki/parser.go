@@ -43,22 +43,40 @@ type parser struct {
 // Parse builds the syntax tree of one file from its tokens. It reports every syntax error it
 // finds and never panics; the tree leaves out the statements and declarations that failed.
 func Parse(source []byte, tokens []Token, file string, diagnostics *diagnostic.List) *Tree {
+	return parseInto(source, tokens, file, diagnostics, nil)
+}
+func parseInto(source []byte, tokens []Token, file string, diagnostics *diagnostic.List, scratch *parseScratch) *Tree {
 	isClosed := len(tokens) > 0 && tokens[len(tokens)-1].Kind == TokenEnd
 	if !isClosed {
 		closed := make([]Token, len(tokens), len(tokens)+1)
 		copy(closed, tokens)
 		tokens = append(closed, Token{Kind: TokenEnd, Offset: uint32(len(source))})
 	}
-	tree := newTree(len(tokens))
+	var tree *Tree
+	var depths []uint16
+	if scratch != nil {
+		tree = scratch.tree
+		depths = scratch.depths
+	}
+	if tree == nil {
+		tree = newTree(len(tokens))
+	}
+	if depths == nil {
+		depths = make([]uint16, 1, cap(tree.Expressions))
+	}
 	state := parser{
 		source:            source,
 		tokens:            tokens,
 		tree:              tree,
-		expressionDepths:  make([]uint16, len(tree.Expressions), cap(tree.Expressions)),
+		expressionDepths:  depths,
 		reporter:          reporter{diagnostics: diagnostics, file: file, source: source},
 		lastFaultPosition: -1,
 	}
 	state.parseModule()
+	if scratch != nil {
+		scratch.tree = tree
+		scratch.depths = state.expressionDepths[:1]
+	}
 	return state.tree
 }
 

@@ -32,6 +32,7 @@ type File struct {
 	ImportTargets []int
 
 	identity string
+	syntax   *parseScratch
 }
 
 // Program is the entry file and every file it imports, directly or through other files.
@@ -97,6 +98,7 @@ func isAbsoluteLocation(location string) bool {
 }
 
 type loader struct {
+	recycle bool
 	options Options
 	cache   sourceCache
 	// roots are the folders a confined compilation reads from: the folder of the entry file and
@@ -182,8 +184,14 @@ func (loader *loader) resolve(importer *File, written string) (result resolvedIm
 // parseFile tokenizes and parses one file and resolves its imports. It touches only that file
 // and the read cache, so any number of files can be parsed at the same time.
 func (loader *loader) parseFile(file *File, diagnostics *diagnostic.List) []resolvedImport {
-	file.Tokens = Tokenize(file.Source, file.Path, diagnostics)
-	file.Tree = Parse(file.Source, file.Tokens, file.Path, diagnostics)
+	if loader.recycle && len(file.Source) <= maxScratchSource {
+		file.syntax = acquireSyntax(len(file.Source))
+		file.syntax.tokens = tokenizeInto(file.Source, file.Path, diagnostics, file.syntax.tokens[:0])
+		file.Tree = parseInto(file.Source, file.syntax.tokens, file.Path, diagnostics, file.syntax)
+	} else {
+		file.Tokens = Tokenize(file.Source, file.Path, diagnostics)
+		file.Tree = Parse(file.Source, file.Tokens, file.Path, diagnostics)
+	}
 	markIncompleteFunctions(file.Tree, diagnostics.Sorted(nil))
 	imports := file.Tree.Imports
 	resolved := make([]resolvedImport, len(imports))
@@ -269,12 +277,16 @@ func hasOnlySyntaxErrors(found []diagnostic.Diagnostic) bool {
 // the import targets and the order of the diagnostics are therefore the same for any worker count.
 // The diagnostics are added file by file in program order, each file's by position.
 func Load(source []byte, options Options) (*Program, *diagnostic.List) {
+	return loadProgram(source, options, false)
+}
+
+func loadProgram(source []byte, options Options, recycle bool) (*Program, *diagnostic.List) {
 	diagnostics := &diagnostic.List{}
 	entryPath := options.Path
 	if entryPath == "" {
 		entryPath = defaultEntryPath
 	}
-	state := loader{options: options}
+	state := loader{options: options, recycle: recycle}
 	state.cache.entries = make(map[string]*sourceRead)
 	entry := &File{Path: entryPath, Source: source, identity: path.Clean(usesForwardSlashes(entryPath))}
 	state.roots = append(state.roots, path.Dir(entry.identity))

@@ -75,6 +75,7 @@ jobs:
           if [ "$RUNNER_OS" != Windows ]; then export CUPBOKKI="$PWD/cupbokki"; fi
           node examples/tools/build.js
           node examples/common/tests/run.js
+          if [[ -f tests/quality/game-kernels.mjs ]]; then node tests/quality/game-kernels.mjs "$cli"; fi
           node --test examples/tools/*.test.js
           go test -count=1 -timeout=20m -json ./... | node tests/verify_release.mjs
       # Keep both builds independent of the hosted macOS runner queue.

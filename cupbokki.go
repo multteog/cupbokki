@@ -13,7 +13,7 @@ import (
 	"github.com/multteog/cupbokki/library"
 )
 
-const version = "0.1.0-rc.3"
+const version = "0.1.0-rc.4"
 
 // InternalErrorCode marks a diagnostic that reports a defect in the compiler itself.
 const InternalErrorCode = "X0001"

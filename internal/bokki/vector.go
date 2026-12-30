@@ -183,7 +183,7 @@ func (generator *generator) emitVectorConstant(bytes [16]byte) {
 	// Use integer lanes even for floating-point data to preserve NaN payloads
 	// and signed zeros. Keep global initializers on the constant-only path.
 	// Avoid extra splats in loops on engines that don't fold them.
-	if options := generator.compilation.options; !options.Unoptimized && generator.loopDepth == 0 && (options.Shrink || (options.OptimizeLoops && bytes == [16]byte{})) {
+	if options := generator.compilation.options; !options.Unoptimized && generator.loopDepth == 0 && (options.Shrink || options.OptimizeLoops) {
 		low := binary.LittleEndian.Uint64(bytes[:])
 		if low == binary.LittleEndian.Uint64(bytes[8:]) {
 			if uint32(low) == uint32(low>>32) {

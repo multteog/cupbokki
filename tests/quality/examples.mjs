@@ -54,7 +54,11 @@ try {
       if (key.startsWith('guided')) {
         const profile = join(dir, 'counts.json');
         execFileSync(resolve(cli), [...input, '--profile-generate', '--output', output]);
-        writeFileSync(profile, await trainScene(scene, readFileSync(output)));
+        const counts = await trainScene(scene, readFileSync(output));
+        writeFileSync(profile, counts);
+        if (key === 'guided' && process.env.CUPBOKKI_BENCH_PROFILES) {
+          writeFileSync(join(process.env.CUPBOKKI_BENCH_PROFILES, name + '.json'), counts, {flag:'wx'});
+        }
         args.push('--profile-use', profile);
       }
       const report = execFileSync(resolve(cli), [...input, ...args,
@@ -64,7 +68,9 @@ try {
       assert.ok(WebAssembly.validate(bytes));
       programs[key] = bytes;
       sizes[key] = {bytes: bytes.length, gzip: gzipSync(bytes, {level: 9}).length,
-        vectorized: loops.filter(x => x.vectorized).length};
+        vectorized: loops.filter(x => x.vectorized).length,
+        soa: loops.filter(x => x.soa).length, distributed: loops.filter(x => x.distributed).length,
+        interchanged: loops.filter(x => x.interchanged).length};
       if (key !== 'before' && !key.endsWith('Before')) {
         sizes[key].unchanged = bytes.equals(programs[key === 'after' ? 'before' : key + 'Before']);
       }
@@ -75,7 +81,8 @@ try {
       const counts = def.benchmarkCounts ?? def.counts;
       for (const count of new Set(paired ? [counts[1]] : smoke ? [counts[0], counts.at(-1)] : [counts[0]])) {
         const config = createConfiguration(def, {count, seed: 1});
-        const samples = Object.fromEntries(keys.map(key => [key, []]));
+        const series = () => Object.fromEntries(keys.map(key => [key, []]));
+        const samples = series(), p95 = series(), p99 = series(), memoryBytes = series();
         for (let trial = 0; trial < options.trials; trial++) {
           const start = paired ? 0 : (trial * 3) % keys.length;
           const order = keys.slice(start).concat(keys.slice(0, start));
@@ -92,12 +99,15 @@ try {
               const label = [name, variant, count, key].join('/');
               if (engines[i] !== original) checkSceneOutputs(name, original, engines[i], label);
               samples[key].push(times[i].median);
+              p95[key].push(times[i].p95);
+              p99[key].push(times[i].p99);
+              memoryBytes[key].push(times[i].memoryBytes);
             }
           } finally {
             for (const engine of engines) engine.dispose?.();
           }
         }
-        timings.push({name, variant, count, samples});
+        timings.push({name, variant, count, samples, p95, p99, memoryBytes});
       }
     }
     console.error(name);

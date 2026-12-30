@@ -68,12 +68,15 @@ const temporaryKinds = 5
 // are generated, and writes only its own fields. Every function can therefore be generated on
 // its own goroutine, and generated again later, with the same result.
 type generator struct {
-	compilation *compilation
-	file        *fileInformation
-	tree        *Tree
-	source      []byte
-	decisions   []LoopDecision
-	found       []diagnostic.Diagnostic
+	compilation              *compilation
+	file                     *fileInformation
+	tree                     *Tree
+	source                   []byte
+	decisions                []LoopDecision
+	loopSoA, loopDistributed bool
+	interchangedLoops        map[int]bool
+	soaGrowth                int
+	found                    []diagnostic.Diagnostic
 
 	// constantOnly makes every construct that needs code an error.
 	constantOnly bool
@@ -333,6 +336,7 @@ func (compilation *compilation) generateFunction(index int) generatedFunction {
 	}
 	code := generator.body.Bytes()
 	if generator.containsWhile && len(generator.found) == 0 && (compilation.options.ReportLoop != nil || (compilation.options.OptimizeLoops && !compilation.options.Unoptimized)) {
+		code = generator.orderForLocality(code)
 		code = generator.optimizeLoops(code)
 	}
 	optimize := !compilation.options.Unoptimized

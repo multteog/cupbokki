@@ -1,6 +1,6 @@
 # Deploying a compiled module
 
-The [v0.1.0-rc.3 executables](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.3) include these flags. Run `cupbokki --version` to check the installed version.
+The [v0.1.0-rc.4 executables](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.4) include these flags. Run `cupbokki --version` to check the installed version.
 
 ## Checked access
 
@@ -25,7 +25,7 @@ Raw pointers have no allocation length. Pointer arithmetic before a check can wr
 cupbokki kernel.bokki --optimize 2 --opt-report --validate > loops.jsonl
 ```
 
-Each JSON line identifies the input, emitted function and byte offset in its pre-optimization instruction stream. `hoisted` counts moved expressions. `vectorized` means the compiler emitted a guarded vector path. At runtime it may take the scalar path. The report uses stdout and leaves stderr available for diagnostics. In Go, set `Options.ReportLoops` and inspect `Result.Loops`. Worker count does not affect ordering within an input.
+Each JSON line identifies the input, emitted function and byte offset at the start of the loop analysis, after any loop interchange. `hoisted` counts moved expressions. `vectorized` means the compiler emitted a guarded vector path. At runtime it may take the scalar path. Optional flags identify register transposition (`soa`), loop distribution (`distributed`) and the inner loop of an interchanged nest (`interchanged`). Interchange alone does not imply SIMD. The report uses stdout and leaves stderr available for diagnostics. In Go, set `Options.ReportLoops` and inspect `Result.Loops`. Worker count does not affect ordering within an input.
 
 | Reason | Interpretation |
 | --- | --- |

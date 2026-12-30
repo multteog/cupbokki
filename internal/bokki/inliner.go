@@ -199,21 +199,45 @@ func (compilation *compilation) decideInlining(generated []generatedFunction, he
 	}
 	compilation.numberLiveFunctions()
 
+	var remap []uint32
 	regenerated := make([]bool, count)
 	anyRegenerated := false
 	for index, information := range compilation.functions {
 		if !information.isLive {
 			continue
 		}
-		for _, callee := range information.callees {
+		moved, expand := false, false
+		for pos, callee := range information.callees {
 			if callee < 0 {
 				continue
 			}
-			if plans[callee].isExpandedSomewhere() || compilation.functions[callee].wasmIndex != previousIndex[callee] {
-				regenerated[index] = true
-				anyRegenerated = true
+			if plans[callee].isExpandedAt(information.calleeInLoop[pos]) {
+				expand = true
 				break
 			}
+			if compilation.functions[callee].wasmIndex != previousIndex[callee] {
+				moved = true
+			}
+		}
+		if moved && !expand {
+			// No call expands here. Patch short direct-call operands instead
+			// of repeating generation and optimization on an unchanged body.
+			if remap == nil {
+				remap = make([]uint32, 128)
+				for i := range remap {
+					remap[i] = uint32(i)
+				}
+				for i, f := range compilation.functions {
+					if f.isLive && previousIndex[i] < 128 {
+						remap[previousIndex[i]] = f.wasmIndex
+					}
+				}
+			}
+			expand = !patchCalls(generated[index].code, remap)
+		}
+		if expand {
+			regenerated[index] = true
+			anyRegenerated = true
 		}
 	}
 	if !anyRegenerated {
@@ -429,6 +453,26 @@ func (compilation *compilation) candidatesCallersFirst(isCandidate []bool) []int
 		calleesFirst[left], calleesFirst[right] = calleesFirst[right], calleesFirst[left]
 	}
 	return calleesFirst
+}
+
+// Walk instruction boundaries, including wide SIMD immediates. Larger
+// call indices can change LEB width and loop offsets. In that case the
+// caller discards the entire body and regenerates it from source.
+func patchCalls(code []byte, remap []uint32) bool {
+	for at := 0; at < len(code); {
+		op, next, ok := scanLocal(code, at)
+		if !ok {
+			return false
+		}
+		if op.Opcode == wasm.OpCall {
+			if next != at+2 || op.Index >= uint32(len(remap)) || remap[op.Index] >= 128 {
+				return false
+			}
+			code[at+1] = byte(remap[op.Index])
+		}
+		at = next
+	}
+	return true
 }
 
 // regenerateFunctions is stage ⑤: the functions stage ④ named are generated again, now with

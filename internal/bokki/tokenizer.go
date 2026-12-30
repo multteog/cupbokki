@@ -267,12 +267,18 @@ type tokenizer struct {
 // Tokenize splits source into tokens. Every lexical error is reported and tokenizing goes on.
 // The result always ends with one TokenEnd.
 func Tokenize(source []byte, file string, diagnostics *diagnostic.List) []Token {
+	return tokenizeInto(source, file, diagnostics, nil)
+}
+func tokenizeInto(source []byte, file string, diagnostics *diagnostic.List, buf []Token) []Token {
 	if uint64(len(source)) >= math.MaxUint32 {
 		reportError(diagnostics, file, nil, CodeSourceTooLarge, "the source file is larger than 4 gigabytes", "", 0, 0)
 		return []Token{{Kind: TokenEnd}}
 	}
 	state := tokenizer{source: source, reporter: reporter{diagnostics: diagnostics, file: file, source: source}}
-	state.tokens = make([]Token, 0, len(source)/4+8)
+	if buf == nil {
+		buf = make([]Token, 0, len(source)/4+8)
+	}
+	state.tokens = buf
 	state.run()
 	return state.tokens
 }

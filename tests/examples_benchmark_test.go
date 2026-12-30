@@ -13,6 +13,22 @@ import (
 // BenchmarkCompileExamples measures one complete set of validated modules.
 // Resolve imports before timing so filesystem caches do not affect the result.
 func BenchmarkCompileExamples(b *testing.B) {
+	benchmarkCompileExamples(b, false, "")
+}
+
+func BenchmarkCompileExamplesLevel2(b *testing.B) {
+	benchmarkCompileExamples(b, true, "")
+}
+
+func BenchmarkCompileExamplesPGO(b *testing.B) {
+	dir := os.Getenv("CUPBOKKI_BENCH_PROFILES")
+	if !filepath.IsAbs(dir) {
+		b.Skip("set CUPBOKKI_BENCH_PROFILES to an absolute directory of training profiles")
+	}
+	benchmarkCompileExamples(b, true, dir)
+}
+
+func benchmarkCompileExamples(b *testing.B, level2 bool, profiles string) {
 	root := filepath.Join("..", "examples")
 	paths, err := filepath.Glob(filepath.Join(root, "example-*", "scene.bokki"))
 	if err != nil || len(paths) == 0 {
@@ -22,6 +38,7 @@ func BenchmarkCompileExamples(b *testing.B) {
 	options := cupbokki.DefaultOptions()
 	options.Jobs = 1
 	options.Validate = true
+	options.OptimizeLoops = level2
 	options.Libraries = []string{filepath.Join(root, "common"), filepath.Join(root, "engine")}
 	options.ReadFile = func(path string) ([]byte, bool) {
 		data, cached := files[path]
@@ -48,6 +65,16 @@ func BenchmarkCompileExamples(b *testing.B) {
 			scene.InlineLimit = uint32(limit)
 		} else if !os.IsNotExist(err) {
 			b.Fatal(err)
+		}
+		if profiles != "" {
+			profile := filepath.Join(profiles, filepath.Base(filepath.Dir(path))+".json")
+			counts, err := os.ReadFile(profile)
+			if err != nil {
+				b.Fatal(err)
+			}
+			if err := json.Unmarshal(counts, &scene.Profile); err != nil || len(scene.Profile) == 0 {
+				b.Fatalf("%s: invalid profile", profile)
+			}
 		}
 		scenes = append(scenes, scene)
 	}

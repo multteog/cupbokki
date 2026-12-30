@@ -18,13 +18,13 @@ Web アプリの計算部分だけを WebAssembly に切り出すために作っ
 
 | OS | 実行ファイル |
 | --- | --- |
-| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.3/cupbokki.exe) |
-| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.3/cupbokki) |
-| Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.3/cupbokki-linux-arm64) |
+| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.4/cupbokki.exe) |
+| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.4/cupbokki) |
+| Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.4/cupbokki-linux-arm64) |
 
 macOS 版のダウンロードとチェックサムは、各アーキテクチャの実機検証に合格した後でこの表に追加されます。
 
-[v0.1.0-rc.3](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.3) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.3/SHA256SUMS)
+[v0.1.0-rc.4](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.4) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.4/SHA256SUMS)
 
 ## 最初の Wasm モジュール
 
@@ -207,7 +207,7 @@ node examples/tools/serve.js
 
 ## 安全性の確認と最適化
 
-実行ファイルのバージョンは `cupbokki --version` で確認できます。以下のコマンドは **v0.1.0-rc.3** が対象です。
+実行ファイルのバージョンは `cupbokki --version` で確認できます。以下のコマンドは **v0.1.0-rc.4** が対象です。
 
 `--safe` は配列とスライスの範囲、null アクセス、添字計算時のアドレスのオーバーフローを検査します。違反すると実行時にトラップします。生ポインターは長さを持ちません。外部バッファはホスト側で長さを確認してスライスで渡してください。
 
@@ -218,19 +218,25 @@ cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --va
 
 既定値はレベル 1 です。レベル 2 では分岐をまたぐ値の定義を追跡し（SSA）、メモリ範囲の重なりを調べ、ループ内の添字計算を再利用します。配列ループに加え、独立したスカラー演算の組もベクトル化できます（SLP）。SIMD 命令を含むモジュールには対応する実行環境が必要です。
 
+レベル 2 では構造体の各フィールドを SIMD レジスターに分けて処理し（SoA）、独立した二つの更新を別のループに分割したり、行列の走査順を入れ替えたりできます。ホスト側のメモリ配置は維持されます。`--opt-report` ではそれぞれ `soa`、`distributed`、`interchanged` と表示されます。[適用条件とテスト](docs/loop-benchmarks.md#layout-and-iteration-order)
+
 `loops.jsonl` にはループごとの判定が記録されます。SLP と手書きの SIMD はループの自動ベクトル化件数に含まれません。[プロファイルに基づく最適化](docs/profile.md)では、`--profile-generate` で作成したモジュールを実行し、`--profile-use counts.json` で再ビルドします。関数の呼び出し回数とループ先頭の通過回数から、インライン化と分岐の配置を決めます。配布用モジュールにはカウンターが残りません。 [最適化の詳細](docs/loop-benchmarks.md)
 
 ### 全 23 サンプルのビルド
 
 | 設定 | コンパイルと検証 | Wasm バイト数 | gzip バイト数 |
 | --- | ---: | ---: | ---: |
-| サンプルの既定設定 | 46.77 ms | 142,715 | 66,264 |
-| レベル 2 | 56.52 ms | 141,115 | 67,173 |
-| レベル 2 + PGO | 57.10 ms | 140,606 | 67,362 |
+| サンプルの既定設定 | 31.40 ms | 142,715 | 66,264 |
+| レベル 2 | 42.94 ms | 140,333 | 67,194 |
+| レベル 2 + PGO | 39.65 ms | 139,614 | 67,328 |
 
 Windows x64 · Ryzen AI Max+ 395、ワーカー 1 個でソースをメモリにキャッシュして測定しました。全体を 15 回ビルドした平均時間を 10 組分求め、その中央値を示しています。容量は 23 モジュールの合計で、最後の列は各ファイルを gzip レベル 9 で圧縮した値です。PGO は各モードの最小入力とシード 2 で 12 ステップずつ学習しました。学習とプロファイルの読み込み時間は除外しました。実行時間はサイズとは別に確認してください。
 
-レベル 2 で PGO 適用前の時間を適用後の時間で割った比率の中央値は 0.999 倍でした。Node.js 26.12.1 で 39 モードの中規模入力を各 6 組測定しました。同一の既定バイナリでも 1 倍からのずれの絶対値の中央値は 0.43% で、今回の測定では PGO による速度差を判別できません。複数の配列で添字を共有するとアドレス計算は減りますが、近傍探索や光線追跡では読み取った値によって次のアクセス先が変わります。
+表の時間は同じプロセス内で繰り返しビルドした結果です。CLI を単発で実行すると、プロセスの起動とファイル入出力の時間もかかります。
+
+レベル 2 で PGO 適用前の時間を適用後の時間で割った比率の中央値は 1.000 倍でした。Node.js 26.12.1 で 39 モードの中規模入力を各 6 組測定しました。同一の既定バイナリを使った対照測定では、1 倍からの絶対偏差の中央値は 0.43% でした。ギャラリーでは上記三つの配置最適化は適用されませんでした。群衆移動や光線探索ではすでに手書きの SIMD とデータ依存の添字が使われています。
+
+群衆移動、物理、レイキャスティングの 17 モードを[各 600 ステップ検証](tests/quality/game-stability.mjs)しました。すべての検査時点でレベル 1 と 2 の結果が一致し、初期化後の Wasm メモリ容量は一定でした。中規模入力、シード 37 で描画を除き、5 モードではレベル 2 のステップ当たりの CPU 時間の 95 パーセンタイルが 16.67 ms を超えました。
 
 ## 言語とツールの特徴
 
@@ -242,9 +248,9 @@ Windows x64 · Ryzen AI Max+ 395、ワーカー 1 個でソースをメモリに
 <details>
 <summary>ソースからビルドする</summary>
 
-サンプルを再現するには Go 1.27 以降で `v0.1.0-rc.3` をビルドします。CI は `CGO_ENABLED=0` で実行します。
+サンプルを再現するには Go 1.27 以降で `v0.1.0-rc.4` をビルドします。CI は `CGO_ENABLED=0` で実行します。
 
-[CI](.github/workflows/verify.yml) は Linux と Windows で `CGO_ENABLED=0` に設定してテストします。[macOS のテスト](.github/workflows/macos.yml)は別に実行し、対象のアーキテクチャで検証したファイルだけを[リリース](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.3)に追加します。
+[CI](.github/workflows/verify.yml) は Linux と Windows で `CGO_ENABLED=0` に設定してテストします。[macOS のテスト](.github/workflows/macos.yml)は別に実行し、対象のアーキテクチャで検証したファイルだけを[リリース](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.4)に追加します。
 
 ```sh
 go build ./command/cupbokki
@@ -253,7 +259,7 @@ go build ./command/cupbokki
 Go でプレリリース版をインストールする場合は次のコマンドを使います。
 
 ```sh
-go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.3
+go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.4
 ```
 
 </details>
@@ -270,4 +276,4 @@ go test -count=1 ./...
 
 [標準ライブラリ](docs/standard-library.md) · [JavaScript 連携](docs/javascript-host.md) · [C からの移植](docs/porting-from-c.md) · [診断コード](docs/diagnostics.md)
 
-**0.1.0-rc.3 · 正式リリース前** · [MIT](LICENSE) © 2026 multteog · [第三者の著作権表示](THIRD_PARTY_NOTICES.md)
+**0.1.0-rc.4 · 正式リリース前** · [MIT](LICENSE) © 2026 multteog · [第三者の著作権表示](THIRD_PARTY_NOTICES.md)

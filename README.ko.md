@@ -18,13 +18,13 @@
 
 | 운영체제 | 실행 파일 |
 | --- | --- |
-| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.3/cupbokki.exe) |
-| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.3/cupbokki) |
-| Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.3/cupbokki-linux-arm64) |
+| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.4/cupbokki.exe) |
+| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.4/cupbokki) |
+| Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.4/cupbokki-linux-arm64) |
 
 macOS용 다운로드와 체크섬은 각 아키텍처의 실기 검증이 끝나면 이 표에 추가됩니다.
 
-[v0.1.0-rc.3](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.3) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.3/SHA256SUMS)
+[v0.1.0-rc.4](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.4) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.4/SHA256SUMS)
 
 ## 첫 Wasm 모듈
 
@@ -207,7 +207,7 @@ node examples/tools/serve.js
 
 ## 안전 검사와 최적화
 
-실행 파일 버전은 `cupbokki --version`으로 확인합니다. 아래 명령은 **v0.1.0-rc.3** 기준입니다.
+실행 파일 버전은 `cupbokki --version`으로 확인합니다. 아래 명령은 **v0.1.0-rc.4** 기준입니다.
 
 `--safe`는 실행 중 배열·슬라이스 범위, null 접근, 인덱스 계산의 주소 넘침을 검사합니다. 검사에 실패하면 해당 호출이 중단됩니다. 원시 포인터에는 길이 정보가 없습니다. 외부 버퍼는 호스트에서 길이를 확인하고 슬라이스로 전달하세요.
 
@@ -218,19 +218,25 @@ cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --va
 
 기본값은 레벨 1입니다. 레벨 2는 분기 전후에 어떤 값이 사용되는지 추적하고(SSA), 메모리 접근 범위가 겹치는지 검사하며, 반복되는 인덱스 계산을 재사용합니다. 배열 반복문과 서로 독립적인 스칼라 연산 묶음(SLP)을 벡터화할 수 있습니다. SIMD 명령이 있는 모듈은 실행 환경에서도 SIMD를 지원해야 합니다.
 
+레벨 2는 구조체의 필드를 SIMD 레지스터에서 분리하고(SoA), 독립된 두 연산을 별도 반복문으로 나누며, 행렬의 순회 순서를 바꿀 수 있습니다. 호스트에서 보는 메모리 배치는 유지됩니다. `--opt-report`에 각각 `soa`, `distributed`, `interchanged`로 표시됩니다. [적용 조건과 전용 시험](docs/loop-benchmarks.md#layout-and-iteration-order)
+
 `loops.jsonl`에는 반복문별 판단이 기록됩니다. SLP와 직접 작성한 SIMD는 반복문 자동 벡터화 건수에서 제외됩니다. [프로파일 기반 최적화](docs/profile.md)는 `--profile-generate`로 만든 모듈을 실행해 함수 호출과 반복 조건 검사 횟수를 수집하고 `--profile-use counts.json`으로 다시 빌드합니다. 이 정보로 인라이닝과 반복문의 분기 배치를 정합니다. 배포용 모듈에는 카운터가 남지 않습니다. [최적화 방식](docs/loop-benchmarks.md)
 
 ### 예제 23개 전체 빌드
 
 | 설정 | 컴파일 및 검증 | Wasm 바이트 | gzip 바이트 |
 | --- | ---: | ---: | ---: |
-| 갤러리 기본 설정 | 46.77 ms | 142,715 | 66,264 |
-| 레벨 2 | 56.52 ms | 141,115 | 67,173 |
-| 레벨 2 + PGO | 57.10 ms | 140,606 | 67,362 |
+| 갤러리 기본 설정 | 31.40 ms | 142,715 | 66,264 |
+| 레벨 2 | 42.94 ms | 140,333 | 67,194 |
+| 레벨 2 + PGO | 39.65 ms | 139,614 | 67,328 |
 
 Windows x64 · Ryzen AI Max+ 395 환경에서 소스를 메모리에 캐시하고 작업자 1개로 측정했습니다. 예제 전체를 회차마다 15번씩 빌드한 뒤 10회차의 평균 소요 시간 중 중앙값을 구했습니다. 용량은 모듈 23개를 한 번씩 합산했으며 마지막 열은 파일별 gzip 레벨 9 기준입니다. PGO는 모드마다 최소 입력과 시드 2로 12단계씩 학습했습니다. 학습 시간과 프로파일 파일을 읽는 시간은 제외했습니다. 파일 크기와 실행 시간은 별도로 확인해야 합니다.
 
-레벨 2에서 PGO 적용 전 시간을 적용 후 시간으로 나눈 중앙값은 0.999배였습니다. Node.js 26.12.1에서 39개 모드별 중간 입력을 6회씩 짝지어 측정했습니다. 동일한 기본 바이너리끼리도 1배에서 벗어난 정도의 중앙값이 0.43%여서, 이번 측정으로는 PGO의 속도 차이를 구분하기 어렵습니다. 여러 배열에서 인덱스를 공유하면 주소 계산은 줄지만 이웃 탐색과 광선 추적은 앞서 읽은 값에 따라 다음 접근 위치가 달라집니다.
+표의 시간은 한 프로세스 안에서 반복 빌드한 결과입니다. CLI를 한 번 실행할 때는 프로세스 시작과 파일 입출력 시간도 듭니다.
+
+레벨 2에서 PGO 적용 전 시간을 적용 후 시간으로 나눈 중앙값은 1.000배였습니다. Node.js 26.12.1에서 39개 모드별 중간 입력을 6회씩 짝지어 측정했습니다. 같은 기본 바이너리로 비교한 대조군에서 1배와의 절대 차이 중앙값은 0.43%였습니다. 갤러리에서는 위 세 가지 배치 최적화가 적용되지 않았습니다. 군중 이동과 광선 탐색에는 이미 직접 작성한 SIMD와 데이터에 따라 달라지는 인덱스가 쓰입니다.
+
+군중 이동·물리·레이 캐스팅 17개 모드를 [600단계씩 시험](tests/quality/game-stability.mjs)했습니다. 모든 검사 지점에서 레벨 1과 2의 결과가 일치했고, 초기화 이후 Wasm 메모리 크기는 유지됐습니다. 중간 입력과 시드 37을 사용했습니다. 5개 모드는 화면을 그리는 시간을 제외해도 레벨 2의 단계별 CPU 시간 95백분위수가 16.67ms를 넘었습니다.
 
 ## 언어와 도구의 특징
 
@@ -242,9 +248,9 @@ Windows x64 · Ryzen AI Max+ 395 환경에서 소스를 메모리에 캐시하�
 <details>
 <summary>소스에서 빌드하기</summary>
 
-갤러리를 재현하려면 Go 1.27 이상으로 `v0.1.0-rc.3` 소스를 빌드합니다.
+갤러리를 재현하려면 Go 1.27 이상으로 `v0.1.0-rc.4` 소스를 빌드합니다.
 
-[기본 CI](.github/workflows/verify.yml)는 Linux와 Windows에서 `CGO_ENABLED=0`으로 시험합니다. [macOS 시험](.github/workflows/macos.yml)은 별도로 실행하며, 해당 아키텍처에서 검증한 파일만 [릴리스](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.3)에 추가합니다.
+[기본 CI](.github/workflows/verify.yml)는 Linux와 Windows에서 `CGO_ENABLED=0`으로 시험합니다. [macOS 시험](.github/workflows/macos.yml)은 별도로 실행하며, 해당 아키텍처에서 검증한 파일만 [릴리스](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.4)에 추가합니다.
 
 ```sh
 go build ./command/cupbokki
@@ -253,7 +259,7 @@ go build ./command/cupbokki
 Go로 태그가 지정된 사전 릴리스를 설치하는 명령입니다.
 
 ```sh
-go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.3
+go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.4
 ```
 
 </details>
@@ -270,4 +276,4 @@ go test -count=1 ./...
 
 [표준 라이브러리](docs/standard-library.md) · [JavaScript 연동](docs/javascript-host.md) · [C 코드 이식](docs/porting-from-c.md) · [진단 코드](docs/diagnostics.md)
 
-**0.1.0-rc.3 · 정식 출시 전** · [MIT](LICENSE) © 2026 multteog · [외부 코드 고지](THIRD_PARTY_NOTICES.md)
+**0.1.0-rc.4 · 정식 출시 전** · [MIT](LICENSE) © 2026 multteog · [외부 코드 고지](THIRD_PARTY_NOTICES.md)

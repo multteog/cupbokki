@@ -9,16 +9,20 @@ import (
 
 // LoopDecision identifies the loop by its byte offset before optimization.
 type LoopDecision struct {
-	Function   string `json:"function"`
-	Offset     int    `json:"offset"`
-	Hoisted    int    `json:"hoisted"`
-	Vectorized bool   `json:"vectorized"`
-	Reason     string `json:"reason,omitempty"`
+	SoA          bool   `json:"soa,omitempty"`
+	Distributed  bool   `json:"distributed,omitempty"`
+	Interchanged bool   `json:"interchanged,omitempty"`
+	Function     string `json:"function"`
+	Offset       int    `json:"offset"`
+	Hoisted      int    `json:"hoisted"`
+	Vectorized   bool   `json:"vectorized"`
+	Reason       string `json:"reason,omitempty"`
 }
 
 func (g *generator) recordLoop(start, moved int, reason string) {
 	if g.compilation.options.ReportLoop != nil {
-		g.decisions = append(g.decisions, LoopDecision{Offset: start, Hoisted: moved, Vectorized: reason == "", Reason: reason})
+		g.decisions = append(g.decisions, LoopDecision{Offset: start, Hoisted: moved, Vectorized: reason == "", Reason: reason, SoA: g.loopSoA, Distributed: g.loopDistributed, Interchanged: g.interchangedLoops[start]})
+		g.loopSoA, g.loopDistributed = false, false
 	}
 }
 
@@ -44,6 +48,7 @@ func (g *generator) optimizeLoops(code []byte) []byte {
 	var out wasm.Body
 	start, depth, copied := 0, 0, 0
 	budget := 128
+	distributionBudget := 288
 	for at := 0; at < len(code); {
 		d, next, ok := wasm.Decode(code, at)
 		if !ok {
@@ -92,6 +97,12 @@ func (g *generator) optimizeLoops(code []byte) []byte {
 					reason = g.vectorizeChecked(&out, ops)
 				} else {
 					reason = g.vectorize(&out, ops)
+					if reason == "expression" && !opts.Shrink && distributionBudget > 0 {
+						if cost := g.distribute(&out, ops, distributionBudget); cost > 0 {
+							distributionBudget -= cost
+							reason = ""
+						}
+					}
 				}
 				if reason == "" || reason == "memory.fill" {
 					budget--
