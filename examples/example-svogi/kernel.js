@@ -48,9 +48,8 @@ export function solve(d, n) {
     return;
   }
   let end = d[4];
-  // Geometry and outgoing ray directions are fixed. A light move only
-  // changes radiance, so trace the five links once per receiver.
-  let offset = d[5];
+  // Retrace links invalidated by the moving footprint.
+  let offset = d[29];
   let link = Math.trunc(offset);
   let p = 128;
   while (p < Math.trunc(end)) {
@@ -60,7 +59,7 @@ export function solve(d, n) {
     let green = 0.0;
     let blue = 0.0;
     while (r < Math.trunc(first) + 15) {
-      if (d[6] == 0.0) {
+      if (d[6] == 0.0 || d[link] < 0.0) {
         let target = trace(d, Math.trunc(end), d[p], d[p + 1], d[p + 2], d[r], d[r + 1], d[r + 2]);
         d[link] = target;
       }

@@ -1,3 +1,5 @@
+import { irradiance } from '../engine/lighting/light.js';
+import { boxes, moveBox, layout } from '../engine/lighting/scene.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -85,4 +87,58 @@ test('culling preserves the nearest wall along every sampled view ray', async ()
   }
   const all = run((d) => d.set([0, 0, 0], 6));
   assert.deepEqual([...all.slice(9, 12)], [0, 0, 4 * 256]);
+});
+for (const id of ['vxgi', 'svogi', 'sdfgi', 'probe-gi']) {
+  test(id + ' moves every box, removes old shadows and restores the exact initial state', async () => {
+    const run = await pair(id, 32);
+    const initial = run(() => {}).slice();
+    const firstBoxTexel = layout(32).faces[3].start;
+    const changes = (d, c) => {
+      for (let p = 128; p < firstBoxTexel; p += 16)
+        if (Math.abs(d[p + c] - initial[p + c]) > 0.001) return true;
+      return false;
+    };
+    for (const [index, x, z] of [
+      [0, 9, 2],
+      [1, 21, 12],
+      [2, 3, 21],
+    ]) {
+      for (let step = 1; step <= 6; step++) {
+        const left = boxes[index][0] + ((x - boxes[index][0]) * step) / 6;
+        const front = boxes[index][2] + ((z - boxes[index][2]) * step) / 6;
+        const moved = run((d) => {
+          assert.ok(moveBox(d, index, left, front));
+        }).slice();
+        assert.equal(moved[8 + index * 6], left);
+        assert.ok(changes(moved, 10) && changes(moved, 13));
+        if (id === 'svogi') {
+          const full = run((d) => {
+            d[6] = 0;
+          });
+          const diff = full.findIndex((v, i) => v !== moved[i]);
+          assert.equal(diff, -1, 'stale cache ' + index + ' step ' + step + ' at ' + diff);
+        }
+      }
+      const restored = run((d) => moveBox(d, index, boxes[index][0], boxes[index][2]));
+      assert.ok(restored.every((v, i) => v === initial[i]));
+      assert.equal(moveBox(restored, 0, 19, 6), false);
+    }
+  });
+}
+
+test('finite emitter produces a continuous penumbra on the floor', () => {
+  const d = new Float64Array(26);
+  d.set([17, 17, 10]);
+  d.set(boxes.flat(), 8);
+  // Scan across the projected shadow of the front box, away from its base.
+  const ratios = [];
+  const empty = d.slice(0);
+  empty.fill(0, 8);
+  for (let i = 0; i < 120; i++) {
+    const x = 16 + i * 0.06;
+    ratios.push(irradiance(d, x, 0, 28, 0, 1, 0) / irradiance(empty, x, 0, 28, 0, 1, 0));
+  }
+  assert.ok(ratios.includes(0) && ratios.includes(1));
+  assert.ok(ratios.filter((v) => v > 0 && v < 1).length >= 10);
+  assert.ok(ratios.slice(1).every((v, i) => Math.abs(v - ratios[i]) < 0.16));
 });

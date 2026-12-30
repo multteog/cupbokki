@@ -28,8 +28,7 @@ u32 trace(f64* d, u32 base, f64 ox, f64 oy, f64 oz, f64 dx, f64 dy, f64 dz) {
 void solve(f64* d, u32 n) {
     if (n == 0) { return; }
     f64 end = d[4];
-    // Geometry and outgoing ray directions are fixed. A light move only
-    // changes radiance, so trace the five links once per receiver.
+    // Reuse hits on light moves. Geometry changes invalidate the entire field.
     f64 offset = d[5];
     u32 link = cast(u32, offset);
     u32 p = 128;

@@ -75,7 +75,20 @@ console.log(instance.exports.speed(3, 4));
 **[サンプル一覧を開く](https://multteog.github.io/cupbokki/?lang=ja)** · 画像またはタイトルを選ぶと、WebGL2 対応ブラウザでそのまま実行できます。インストールは不要です。
 
 レイトレーシングとパストレーシングでは、球や光源をドラッグすると反射と影がリアルタイムで変わります。背景のドラッグで回転、Shift + ドラッグで移動、ホイールまたはピンチでズームできます。ダブルクリックか `Home` で視点が戻り、**シーンをリセット**で球と光源も元に戻ります。
-**都市のカリング**では左右のドラッグで回転し、上下で前後に移動します。ミニマップで視野と表示・遮蔽・視野外の建物を確認し、視錐台・遮蔽・裏面の判定を個別に切り替えられます。**4 つの GI サンプル**では光源をドラッグし、間接光だけを表示したり水平断面の高さを変えたりできます。固定した部屋で一度の拡散反射を CPU で計算します。初期化と予備実行後の照明更新を測定し、SVOGI と SDFGI は交差結果を再利用します。
+**都市のカリング**では左右のドラッグで回転し、上下で前後に移動します。ミニマップで視野と表示・遮蔽・視野外の建物を確認し、視錐台・遮蔽・裏面の判定を個別に切り替えられます。
+
+**4 つの GI サンプル**では光源や箱をドラッグすると、影と一度の拡散反射が移動中も更新されます。背景のドラッグまたは Shift＋ドラッグで回転、ホイールでズーム、ダブルクリックで視点をリセットできます。床の直接光は 160×160、間接光は既定で 32×32 です。柔らかい影は近似で、ボクセルより細かい変化は間接光に反映されないことがあります。
+
+**箱を動かす場合の性能 · GI 解像度 32**
+
+下の一覧の倍率は物体が静止した状態での値です。別の[移動ベンチマーク](examples/tools/lighting-motion.js)には箱の移動、ボクセルの再構築、可視性と照明の更新を含みます。Wasm の時間には共通の JS 処理も含みます。Node.js で 50 回の予備実行後に 200 回測定した中央値です。最終列は [Chromium](tests/browser/lighting.mjs) で 15 回の予備実行後に 60 フレームを別途測定した中央値で、960×540 の描画とピクセル読み出しを含みます。
+
+| GI | Wasm 計算 | JS 計算 | Chromium フレーム |
+| --- | ---: | ---: | ---: |
+| VXGI | 1.406 ms | 1.182 ms | 9.3 ms |
+| SVOGI | 0.988 ms | 1.262 ms | 9.1 ms |
+| SDFGI | 3.082 ms | 3.137 ms | 11.5 ms |
+| Voxel probes | 0.341 ms | 0.482 ms | 8.0 ms |
 
 追加した描画サンプル 5 件には `8d05dda`、従来の例には `v0.1.0-rc.2` を使用しました。 規模ごとに 50 回の予備実行後、同じ処理を 200 回測定しました。**JS ÷ Wasm** はステップ時間の中央値の比で、各行に規模別の最小値と最大値を示します。2× の場合、Wasm の計算時間は JS の半分です。画面表示は含みません。 [測定データ](examples/results.json)
 
@@ -106,10 +119,10 @@ console.log(instance.exports.speed(3, 4));
 | <a href="https://multteog.github.io/cupbokki/example-sorting/index.html?lang=ja"><img src="docs/screenshots/sorting.png" width="144" alt="整数ソート"></a> | [▶ 整数ソート](https://multteog.github.io/cupbokki/example-sorting/index.html?lang=ja) | 入力分布を変えて基数ソートとマージソートを比較 | 1.51–1.71× | [bokki](examples/example-sorting/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-voxels/index.html?lang=ja"><img src="docs/screenshots/voxels.png" width="144" alt="ボクセル地形"></a> | [▶ ボクセル地形](https://multteog.github.io/cupbokki/example-voxels/index.html?lang=ja) | 地形の高さを変えて露出面を抽出 | 1.20–1.24× | [bokki](examples/example-voxels/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-culling/index.html?lang=ja"><img src="docs/screenshots/culling.png" width="144" alt="都市のカリング"></a> | [▶ 都市のカリング](https://multteog.github.io/cupbokki/example-culling/index.html?lang=ja) | 視野角を変えてミニマップで建物の可視性を確認 | 1.10–4.23× | [bokki](examples/example-culling/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=ja"><img src="docs/screenshots/vxgi.png" width="144" alt="VXGI · ボクセルコーン追跡"></a> | [▶ VXGI · ボクセルコーン追跡](https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=ja) | 二重のボクセル空間で反射光を追跡 | 1.18–1.23× | [bokki](examples/example-vxgi/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-svogi/index.html?lang=ja"><img src="docs/screenshots/svogi.png" width="144" alt="SVOGI · 疎な八分木"></a> | [▶ SVOGI · 疎な八分木](https://multteog.github.io/cupbokki/example-svogi/index.html?lang=ja) | 空の領域を飛ばしてボクセル表面を探索 | 2.45–2.75× | [bokki](examples/example-svogi/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ja"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · 距離場"></a> | [▶ SDFGI · 距離場](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ja) | 表面までの距離に応じて光線の歩幅を調整 | 2.21–2.28× | [bokki](examples/example-sdfgi/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-probe-gi/index.html?lang=ja"><img src="docs/screenshots/probe-gi.png" width="144" alt="ボクセル光プローブ"></a> | [▶ ボクセル光プローブ](https://multteog.github.io/cupbokki/example-probe-gi/index.html?lang=ja) | 格子点の方向別照明を補間 | 1.43–1.46× | [bokki](examples/example-probe-gi/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=ja"><img src="docs/screenshots/vxgi.png" width="144" alt="VXGI · ボクセルコーン追跡"></a> | [▶ VXGI · ボクセルコーン追跡](https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=ja) | 二重のボクセル空間で反射光を追跡 | 1.00–1.26× | [bokki](examples/example-vxgi/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-svogi/index.html?lang=ja"><img src="docs/screenshots/svogi.png" width="144" alt="SVOGI · 疎な八分木"></a> | [▶ SVOGI · 疎な八分木](https://multteog.github.io/cupbokki/example-svogi/index.html?lang=ja) | 空の領域を飛ばしてボクセル表面を探索 | 1.91–1.95× | [bokki](examples/example-svogi/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ja"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · 距離場"></a> | [▶ SDFGI · 距離場](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ja) | 表面までの距離に応じて光線の歩幅を調整 | 1.84–2.42× | [bokki](examples/example-sdfgi/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-probe-gi/index.html?lang=ja"><img src="docs/screenshots/probe-gi.png" width="144" alt="ボクセル光プローブ"></a> | [▶ ボクセル光プローブ](https://multteog.github.io/cupbokki/example-probe-gi/index.html?lang=ja) | 格子点の方向別照明を補間 | 1.48–1.82× | [bokki](examples/example-probe-gi/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-smoke/index.html?lang=ja"><img src="docs/screenshots/smoke.png" width="144" alt="3D流体・煙"></a> | [▶ 3D流体・煙](https://multteog.github.io/cupbokki/example-smoke/index.html?lang=ja) | 圧力補正した3D速度場で煙の発生源を移動 | 1.29–1.36× | [bokki](examples/example-smoke/scene.bokki) |
 
 マンデルブロとボクセル地形は、10ステップごとに JS と Wasm の実行順を入れ替えて再測定しました。他の行は従来の測定値です。フラクタルの値はマンデルブロの初期画面での結果です。両エンジンとも主カージオイドと周期2の円の内部で反復を省き、座標が厳密に対称な行を再利用します。ボクセルは層ごとに生成します。Wasm は SIMD で隣接する2画素または2セルを同時に処理します。

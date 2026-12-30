@@ -1,5 +1,6 @@
 // English UI keys followed by Korean, Japanese and Simplified Chinese.
 export const messages = {
+  "Light / boxes · background to orbit · wheel to zoom": ["광원·상자 이동 / 배경 회전 / 휠 확대","光源・箱を移動 / 背景で回転 / ホイールで拡大","移动光源或方块 / 拖动背景旋转 / 滚轮缩放"],
   "Slice height": ["단면 높이","断面の高さ","切片高度"],
   "Field of view": ["시야각","視野角","视野角度"],
   "View distance": ["시야 거리","表示距離","视距"],

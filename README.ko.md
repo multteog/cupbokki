@@ -75,7 +75,20 @@ console.log(instance.exports.speed(3, 4));
 **[웹 예제 모음 열기](https://multteog.github.io/cupbokki/?lang=ko)** · 미리보기나 제목을 누르면 WebGL2를 지원하는 브라우저에서 바로 실행됩니다. 설치할 필요가 없습니다.
 
 레이 트레이싱과 패스 트레이싱에서는 구체나 빛나는 광원을 드래그하면 반사와 그림자가 실시간으로 바뀝니다. 빈 곳을 드래그하면 회전하고, Shift + 드래그로 화면을 이동합니다. 휠이나 두 손가락으로 확대·축소합니다. 더블클릭이나 `Home`은 시점만, **장면 초기화**는 물체와 광원까지 원래 위치로 되돌립니다.
-**도시 컬링**은 좌우로 드래그하면 회전하고 위아래로 움직이면 전후로 이동합니다. 미니맵에서 시야각과 표시·가림·시야 밖 상태를 확인하고 시야, 가림, 뒷면 검사를 각각 전환할 수 있습니다. **GI 예제 4개**에서는 광원을 드래그하고 간접광만 보거나 수평 단면 높이를 바꿀 수 있습니다. 고정된 방에서 빛이 한 번 확산 반사되는 과정을 CPU로 계산합니다. 측정값은 초기화와 예열을 마친 뒤의 조명 갱신 시간이며 SVOGI와 SDFGI는 표면 교차 결과를 재사용합니다.
+**도시 컬링**은 좌우로 드래그하면 회전하고 위아래로 움직이면 전후로 이동합니다. 미니맵에서 시야각과 표시·가림·시야 밖 상태를 확인하고 시야, 가림, 뒷면 검사를 각각 전환할 수 있습니다.
+
+**GI 예제 4개**에서 광원이나 상자를 드래그하면 그림자와 한 번 반사된 간접광이 이동 중에도 갱신됩니다. 배경 드래그 또는 Shift+드래그로 시점을 회전하고, 휠로 확대·축소하고, 더블클릭으로 시점을 초기화합니다. 바닥의 직접광은 160×160, 간접광은 기본 32×32로 따로 계산합니다. 부드러운 그림자는 근사 방식이며 복셀 크기보다 작은 변화는 간접광에 바로 나타나지 않을 수 있습니다.
+
+**상자 이동 성능 · GI 해상도 32**
+
+아래 갤러리의 배수는 물체가 고정된 상태에서 측정했습니다. 별도의 [이동 벤치마크](examples/tools/lighting-motion.js)는 상자 이동, 복셀 데이터 재구축, 가시성 및 조명 갱신을 포함합니다. Wasm 시간에는 공통 JS 장면 준비도 들어갑니다. Node.js에서 50회 예열 후 200회 측정한 중앙값입니다. 마지막 열은 [Chromium](tests/browser/lighting.mjs)에서 15회 예열 후 60프레임을 별도로 측정한 중앙값으로, 960×540 화면 그리기와 픽셀 읽기까지 포함합니다.
+
+| GI | Wasm 계산 | JS 계산 | Chromium 프레임 |
+| --- | ---: | ---: | ---: |
+| VXGI | 1.406 ms | 1.182 ms | 9.3 ms |
+| SVOGI | 0.988 ms | 1.262 ms | 9.1 ms |
+| SDFGI | 3.082 ms | 3.137 ms | 11.5 ms |
+| Voxel probes | 0.341 ms | 0.482 ms | 8.0 ms |
 
 새 렌더링 예제 5개의 JS 비교는 `8d05dda`, 기존 예제는 `v0.1.0-rc.2` 기준입니다. 각 크기에서 같은 작업을 50회 예열하고 200회 측정했습니다. **JS ÷ Wasm**은 단계당 시간 중앙값의 비율이며, 표에는 크기별 최솟값과 최댓값을 표시합니다. 2×는 Wasm의 계산 시간이 JS의 절반이라는 뜻입니다. 화면 출력은 제외했습니다. [측정 원자료](examples/results.json)
 
@@ -106,10 +119,10 @@ console.log(instance.exports.speed(3, 4));
 | <a href="https://multteog.github.io/cupbokki/example-sorting/index.html?lang=ko"><img src="docs/screenshots/sorting.png" width="144" alt="정수 정렬"></a> | [▶ 정수 정렬](https://multteog.github.io/cupbokki/example-sorting/index.html?lang=ko) | 입력 분포를 바꾸며 기수 정렬과 병합 정렬 비교 | 1.51–1.71× | [bokki](examples/example-sorting/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-voxels/index.html?lang=ko"><img src="docs/screenshots/voxels.png" width="144" alt="복셀 지형"></a> | [▶ 복셀 지형](https://multteog.github.io/cupbokki/example-voxels/index.html?lang=ko) | 지형의 높이를 바꾸며 노출된 복셀 면 추출 | 1.20–1.24× | [bokki](examples/example-voxels/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-culling/index.html?lang=ko"><img src="docs/screenshots/culling.png" width="144" alt="도시 컬링"></a> | [▶ 도시 컬링](https://multteog.github.io/cupbokki/example-culling/index.html?lang=ko) | 시야각을 바꾸며 미니맵에서 건물의 가시성 확인 | 1.10–4.23× | [bokki](examples/example-culling/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=ko"><img src="docs/screenshots/vxgi.png" width="144" alt="VXGI · 복셀 콘 추적"></a> | [▶ VXGI · 복셀 콘 추적](https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=ko) | 두 겹의 복셀 볼륨에서 반사광 추적 | 1.18–1.23× | [bokki](examples/example-vxgi/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-svogi/index.html?lang=ko"><img src="docs/screenshots/svogi.png" width="144" alt="SVOGI · 희소 옥트리"></a> | [▶ SVOGI · 희소 옥트리](https://multteog.github.io/cupbokki/example-svogi/index.html?lang=ko) | 빈 공간을 건너뛰며 복셀 표면 탐색 | 2.45–2.75× | [bokki](examples/example-svogi/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ko"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · 거리장"></a> | [▶ SDFGI · 거리장](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ko) | 표면까지의 거리로 광선 이동 폭 조절 | 2.21–2.28× | [bokki](examples/example-sdfgi/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-probe-gi/index.html?lang=ko"><img src="docs/screenshots/probe-gi.png" width="144" alt="복셀 조명 프로브"></a> | [▶ 복셀 조명 프로브](https://multteog.github.io/cupbokki/example-probe-gi/index.html?lang=ko) | 격자점에 저장된 방향별 조명 보간 | 1.43–1.46× | [bokki](examples/example-probe-gi/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=ko"><img src="docs/screenshots/vxgi.png" width="144" alt="VXGI · 복셀 콘 추적"></a> | [▶ VXGI · 복셀 콘 추적](https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=ko) | 두 겹의 복셀 볼륨에서 반사광 추적 | 1.00–1.26× | [bokki](examples/example-vxgi/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-svogi/index.html?lang=ko"><img src="docs/screenshots/svogi.png" width="144" alt="SVOGI · 희소 옥트리"></a> | [▶ SVOGI · 희소 옥트리](https://multteog.github.io/cupbokki/example-svogi/index.html?lang=ko) | 빈 공간을 건너뛰며 복셀 표면 탐색 | 1.91–1.95× | [bokki](examples/example-svogi/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ko"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · 거리장"></a> | [▶ SDFGI · 거리장](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ko) | 표면까지의 거리로 광선 이동 폭 조절 | 1.84–2.42× | [bokki](examples/example-sdfgi/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-probe-gi/index.html?lang=ko"><img src="docs/screenshots/probe-gi.png" width="144" alt="복셀 조명 프로브"></a> | [▶ 복셀 조명 프로브](https://multteog.github.io/cupbokki/example-probe-gi/index.html?lang=ko) | 격자점에 저장된 방향별 조명 보간 | 1.48–1.82× | [bokki](examples/example-probe-gi/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-smoke/index.html?lang=ko"><img src="docs/screenshots/smoke.png" width="144" alt="3D 유체 · 연기"></a> | [▶ 3D 유체 · 연기](https://multteog.github.io/cupbokki/example-smoke/index.html?lang=ko) | 압력 보정을 적용한 3D 속도장에서 연기 발생기 이동 | 1.29–1.36× | [bokki](examples/example-smoke/scene.bokki) |
 
 만델브로와 복셀 지형은 10단계씩 묶어 JS와 Wasm의 실행 순서를 번갈아 바꾸며 다시 측정했습니다. 나머지 행은 기존 측정값입니다. 프랙탈 수치는 만델브로 초기 화면 기준입니다. 두 엔진 모두 중심의 심장 모양 영역과 주기 2 원 내부의 반복을 생략하고, 좌표가 정확히 대칭인 행을 재사용합니다. 복셀은 격자를 층별로 채웁니다. Wasm은 SIMD로 인접한 픽셀이나 셀 두 개를 함께 처리합니다.

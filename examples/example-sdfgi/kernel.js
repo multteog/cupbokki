@@ -23,8 +23,7 @@ export function solve(d, n) {
     return;
   }
   let end = d[4];
-  // Geometry and outgoing ray directions are fixed. A light move only
-  // changes radiance, so trace the five links once per receiver.
+  // Reuse hits on light moves. Geometry changes invalidate the entire field.
   let offset = d[5];
   let link = Math.trunc(offset);
   let p = 128;

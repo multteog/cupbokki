@@ -8,6 +8,7 @@ export function lab({
   benchmarkCounts = counts.slice(0, 3),
   length,
   init,
+  beforeStep,
   step,
   Type = Float64Array,
   tolerance = 0,
@@ -36,6 +37,7 @@ export function lab({
         init(buffers.data, n, config);
       },
       step() {
+        beforeStep?.(buffers.data, n);
         if (module) module.exports.step(n, mode);
         else step(buffers.data, n, mode);
       },

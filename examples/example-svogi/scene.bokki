@@ -47,9 +47,8 @@ u32 trace(f64* d, u32 base, f64 ox, f64 oy, f64 oz, f64 dx, f64 dy, f64 dz) {
 void solve(f64* d, u32 n) {
     if (n == 0) { return; }
     f64 end = d[4];
-    // Geometry and outgoing ray directions are fixed. A light move only
-    // changes radiance, so trace the five links once per receiver.
-    f64 offset = d[5];
+    // Retrace links invalidated by the moving footprint.
+    f64 offset = d[29];
     u32 link = cast(u32, offset);
     u32 p = 128;
     while (p < cast(u32, end)) {
@@ -59,7 +58,7 @@ void solve(f64* d, u32 n) {
         f64 green = 0.0;
         f64 blue = 0.0;
         while (r < cast(u32, first) + 15) {
-            if (d[6] == 0.0) {
+            if (d[6] == 0.0 || d[link] < 0.0) {
                 u32 target = trace(d, cast(u32, end), d[p], d[p + 1], d[p + 2], d[r], d[r + 1], d[r + 2]);
                 d[link] = cast(f64, target);
             }

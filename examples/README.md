@@ -20,8 +20,8 @@ Horizontal depth bins are updated only by fully covered spans. A building is hid
 only when all bins it touches are closer than its nearest point. Drag to turn or travel.
 The minimap shows which buildings reach drawing, including extra submissions when tests are off.
 
-The four rooms share a point light, shadow rays and a diffuse surface atlas. Drag the
-light and adjust the slice height to inspect the data at the lower left. The ring
+The four rooms share a finite-emitter approximation and a diffuse surface atlas. Drag the
+light or any box, drag the background to orbit, scroll to zoom, double-click to reset the camera and adjust the slice height to inspect the data at the lower left. The ring
 marks the lamp in plan view. All volumes live in CPU memory. The panel reports volume
 and ray cache sizes separately, excluding the atlas and initialization scratch space.
 
@@ -32,10 +32,19 @@ and ray cache sizes separately, excluding the atlas and initialization scratch s
 | [SDFGI](example-sdfgi/) | Signed distance on a 32³ grid, orange inside solids | Gather radiance using five cached distance-field hits per texel |
 | [Voxel probes](example-probe-gi/) | Mean light on an 8³ grid | Update four directional coefficients per channel from six axial links and interpolate eight neighbors |
 
-These are one-bounce approximations. Coarse cells and sparse directions can leak light
-or miss small features. Scene initialization builds the fixed geometry and probe links.
-SVOGI and SDFGI trace on the first step. Changing resolution rebuilds the data.
-Benchmark timings exclude initialization, warm-up and Canvas drawing.
+The box transforms are continuous on the floor. Voxel occupancy snaps to the nearest
+cell, so indirect light can shift in steps. The direct pass uses continuous bounds and
+a distance-dependent penumbra. Direct textures use 4 samples per unit on walls, 5 on
+the floor and 6 on boxes. The separately filtered GI atlas is a one-bounce approximation.
+
+Run `node examples/tools/lighting-motion.js` after building to measure a moving box.
+Each timed step includes validation, translation, shared JS voxel updates and lighting.
+SVOGI rebuilds nodes and retraces rays crossing the swept bounds. SDFGI recomputes
+distances and retraces all links. VXGI clears stale radiance and rebuilds both volumes.
+Probes refresh their axial links. The gallery measures fixed geometry after warm-up.
+Neither Node measurement includes Canvas drawing. Camera changes reuse face textures.
+Run `node tests/browser/lighting.mjs` with the browser test dependencies installed to
+include rendering and pixel readback in Chromium and verify pointer interactions.
 
 ## Compute examples
 

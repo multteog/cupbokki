@@ -1,41 +1,55 @@
-// One point light. Bias the receiver to avoid intersecting its own face.
+// Broad emitter approximation for floor-aligned blockers. Test the light
+// segment below each roof against its footprint on three separating axes.
+// Projected source radius grows with receiver-to-blocker separation.
+f64 irradiance(f64* d, f64 x, f64 y, f64 z, f64 nx, f64 ny, f64 nz) {
+    f64 dx = d[0] - x;
+    f64 dy = d[1] - y;
+    f64 dz = d[2] - z;
+    f64 cosine = dx * nx + dy * ny + dz * nz;
+    if (cosine <= 0.0) { return 0.0; }
+    f64 length2 = dx * dx + dz * dz;
+    f64 r2 = length2 + dy * dy;
+    f64 power = cosine * 670.0 / (f64.sqrt(r2) * (200.0 + r2));
+    f64 inv = 1.0 / f64.sqrt(length2 + 0.000001);
+    u32 b = 8;
+    while (b < 26) {
+        if (d[b + 4] > y) {
+            f64 a = d[b] - x;
+            f64 c = x - d[b + 3];
+            f64 e = d[b + 2] - z;
+            f64 f = z - d[b + 5];
+            if ((nx == 0.0 || (a > 0.00001 && nx > 0.0) || (c > 0.00001 && nx < 0.0))
+                && (nz == 0.0 || (e > 0.00001 && nz > 0.0) || (f > 0.00001 && nz < 0.0))) {
+                f64 t = (d[b + 4] - y) / dy;
+                f64 u = dx * t;
+                f64 v = dz * t;
+                f64 gap = f64.max(f64.max(a - f64.max(u, 0.0), c + f64.min(u, 0.0)),
+                    f64.max(e - f64.max(v, 0.0), f + f64.min(v, 0.0)));
+                if (gap > 0.095 + 1.65 * t) {
+                    b += 6;
+                    continue;
+                }
+                f64 cross = (f64.abs((a - c) * dz - (e - f) * dx)
+                    + (a + c) * f64.abs(dz) + (e + f) * f64.abs(dx)) * 0.5 * inv;
+                gap = f64.max(gap, cross);
+                f64 near = f64.max(f64.max(a, c), f64.max(e, f));
+                f64 radius = 0.095 + 1.65 * f64.min(t, f64.max(0.0, near * inv * 1.35));
+                f64 s = f64.min(1.0, f64.max(0.0, 0.5 + 0.5 * gap / radius));
+                if (s == 0.0) { return 0.0; }
+                power *= s * s * (3.0 - 2.0 * s);
+            }
+        }
+        b += 6;
+    }
+    return power;
+}
+
 export void direct(f64* d) {
+    d[7] = 1.0;
     f64 end = d[4];
     u32 p = 128;
     while (p < cast(u32, end)) {
-        f64 x = d[p] + d[p + 3] * 0.01;
-        f64 y = d[p + 1] + d[p + 4] * 0.01;
-        f64 z = d[p + 2] + d[p + 5] * 0.01;
-        f64 dx = d[0] - x;
-        f64 dy = d[1] - y;
-        f64 dz = d[2] - z;
-        f64 cosine = dx * d[p + 3] + dy * d[p + 4] + dz * d[p + 5];
-        f64 power = 0.0;
-        if (cosine > 0.0) {
-            f64 r2 = dx * dx + dy * dy + dz * dz;
-            power = cosine * 670.0 / (f64.sqrt(r2) * (200.0 + r2));
-            if (dx == 0.0) { dx = 1.0e-8; }
-            if (dz == 0.0) { dz = 1.0e-8; }
-            f64 ix = 1.0 / dx;
-            f64 iz = 1.0 / dz;
-            u32 b = 8;
-            while (b < 26) {
-                // All blockers rest on the floor, below the light.
-                if (d[b + 4] > y) {
-                    f64 a = (d[b] - x) * ix;
-                    f64 c = (d[b + 3] - x) * ix;
-                    f64 e = (d[b + 2] - z) * iz;
-                    f64 f = (d[b + 5] - z) * iz;
-                    f64 enter = f64.max(0.0, f64.max(f64.min(a, c), f64.min(e, f)));
-                    f64 leave = f64.min(f64.max(a, c), f64.max(e, f));
-                    if (enter < leave && y + enter * dy < d[b + 4]) {
-                        power = 0.0;
-                        break;
-                    }
-                }
-                b += 6;
-            }
-        }
+        f64 power = irradiance(d, d[p], d[p + 1], d[p + 2], d[p + 3], d[p + 4], d[p + 5]);
         d[p + 10] = d[p + 6] * power;
         d[p + 11] = d[p + 7] * power;
         d[p + 12] = d[p + 8] * power;
