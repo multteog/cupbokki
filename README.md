@@ -20,6 +20,8 @@ The executable includes the standard modules. Compiling to Wasm requires no Go i
 | --- | --- |
 | Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.5/cupbokki.exe) |
 | Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.5/cupbokki) |
+| macOS Intel | [cupbokki-macos-amd64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.5/cupbokki-macos-amd64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.5/cupbokki-macos-amd64.sha256) |
+| macOS Apple Silicon (ARM64) | [cupbokki-macos-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.5/cupbokki-macos-arm64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.5/cupbokki-macos-arm64.sha256) |
 | Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.5/cupbokki-linux-arm64) |
 
 macOS downloads and checksums appear here after each architecture passes native verification.
@@ -49,6 +51,22 @@ Run the command for your platform in that folder. It creates `speed.wasm`. This 
 ```sh
 chmod +x cupbokki
 ./cupbokki speed.bokki
+```
+
+**macOS Intel**
+
+```sh
+shasum -a 256 -c cupbokki-macos-amd64.sha256
+chmod +x cupbokki-macos-amd64
+./cupbokki-macos-amd64 speed.bokki
+```
+
+**macOS Apple Silicon (ARM64)**
+
+```sh
+shasum -a 256 -c cupbokki-macos-arm64.sha256
+chmod +x cupbokki-macos-arm64
+./cupbokki-macos-arm64 speed.bokki
 ```
 
 **Linux ARM64**
