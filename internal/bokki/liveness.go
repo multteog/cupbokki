@@ -116,39 +116,42 @@ func (compilation *compilation) scanFunctionValues(file *fileInformation) {
 // functionNamedBy names the function an expression stands for when it is the name of a
 // function or the member of an import that is one, coded like a callee.
 func (compilation *compilation) functionNamedBy(file *fileInformation, index ExpressionIndex) (int32, bool) {
-	tree := file.tree
-	node := &tree.Expressions[index]
+	return compilation.resolveReference(file, index, symbolFunction)
+}
+
+// resolveReference handles unqualified names and direct import members during
+// liveness analysis. A local can shadow either a declaration or its import name.
+func (compilation *compilation) resolveReference(file *fileInformation, index ExpressionIndex, want symbolKind) (int32, bool) {
+	node := &file.tree.Expressions[index]
+	scope := file.scope
 	switch node.Kind {
 	case ExpressionName:
 		if file.namesLocal(index) {
 			return 0, false
 		}
-		found, isDeclared := file.scope[string(node.Name.Text(file.source))]
-		if isDeclared && found.kind == symbolFunction {
-			return found.index, true
-		}
 	case ExpressionMember:
-		owner := &tree.Expressions[node.Left]
+		owner := &file.tree.Expressions[node.Left]
 		if owner.Kind != ExpressionName || file.namesLocal(node.Left) {
 			return 0, false
 		}
-		imported, isDeclared := file.scope[string(owner.Name.Text(file.source))]
-		if !isDeclared || imported.kind != symbolImport {
+		imported := file.scope[string(owner.Name.Text(file.source))]
+		if imported.kind != symbolImport {
 			return 0, false
 		}
-		information := &file.imports[imported.index]
-		member := string(node.Name.Text(file.source))
-		if information.isHost {
-			hostIndex, isPrototype := information.hostFunctions[member]
-			return -1 - hostIndex, isPrototype
+		info := &file.imports[imported.index]
+		if info.isHost && want == symbolFunction {
+			hostIndex, ok := info.hostFunctions[string(node.Name.Text(file.source))]
+			return -1 - hostIndex, ok
 		}
-		if information.target == NoImportTarget {
+		if info.isHost || info.target == NoImportTarget {
 			return 0, false
 		}
-		found, isMember := compilation.files[information.target].scope[member]
-		if isMember && found.kind == symbolFunction {
-			return found.index, true
-		}
+		scope = compilation.files[info.target].scope
+	default:
+		return 0, false
+	}
+	if found, ok := scope[string(node.Name.Text(file.source))]; ok && found.kind == want {
+		return found.index, true
 	}
 	return 0, false
 }
@@ -174,35 +177,7 @@ func (compilation *compilation) calleeOf(file *fileInformation, call *Expression
 // globalOf names the global an expression stands for, when it is the name of a global or the
 // member of an import that is one. A name that stands for a parameter or a variable is none.
 func (compilation *compilation) globalOf(file *fileInformation, index ExpressionIndex) (int32, bool) {
-	node := &file.tree.Expressions[index]
-	switch node.Kind {
-	case ExpressionName:
-		if file.namesLocal(index) {
-			return 0, false
-		}
-		found, isDeclared := file.scope[string(node.Name.Text(file.source))]
-		if isDeclared && found.kind == symbolGlobal {
-			return found.index, true
-		}
-	case ExpressionMember:
-		owner := &file.tree.Expressions[node.Left]
-		if owner.Kind != ExpressionName || file.namesLocal(node.Left) {
-			return 0, false
-		}
-		imported, isDeclared := file.scope[string(owner.Name.Text(file.source))]
-		if !isDeclared || imported.kind != symbolImport {
-			return 0, false
-		}
-		information := &file.imports[imported.index]
-		if information.isHost || information.target == NoImportTarget {
-			return 0, false
-		}
-		found, isMember := compilation.files[information.target].scope[string(node.Name.Text(file.source))]
-		if isMember && found.kind == symbolGlobal {
-			return found.index, true
-		}
-	}
-	return 0, false
+	return compilation.resolveReference(file, index, symbolGlobal)
 }
 
 // markGlobalAddress marks the global at the root of the operand of "&".

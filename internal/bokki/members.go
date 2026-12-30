@@ -97,7 +97,7 @@ func (generator *generator) fieldOperand(base operand, node *ExpressionNode) ope
 		}
 		generator.keepLeaves(sliceLeaves[:], leafNumber, 1)
 		return valueOperand(value{valueType: partType})
-	case baseType.isStructure():
+	case baseType.isStructure(), baseType.isPointer() && baseType.pointers == 1 && baseType.kind == kindStructure:
 		information := compilation.structure(baseType.structure)
 		field := information.field(member)
 		if field == nil {
@@ -106,24 +106,16 @@ func (generator *generator) fieldOperand(base operand, node *ExpressionNode) ope
 		}
 		if !field.fieldType.isValid() {
 			return operand{}
+		}
+		if baseType.isPointer() {
+			target := generator.pointerBase(base, node.Span)
+			return placeOperand(partOf(target, field.fieldType, field.offset, field.firstLeaf))
 		}
 		if base.isPlace {
 			return placeOperand(partOf(base.place, field.fieldType, field.offset, field.firstLeaf))
 		}
 		generator.keepLeaves(information.leaves, field.firstLeaf, field.leafCount)
 		return valueOperand(value{valueType: field.fieldType.valueTypeOf()})
-	case baseType.isPointer() && baseType.pointers == 1 && baseType.kind == kindStructure:
-		information := compilation.structure(baseType.structure)
-		field := information.field(member)
-		if field == nil {
-			generator.report(CodeUnknownField, "the structure '"+information.name+"' has no field '"+member+"'", "", node.Name)
-			return operand{}
-		}
-		if !field.fieldType.isValid() {
-			return operand{}
-		}
-		target := generator.pointerBase(base, node.Span)
-		return placeOperand(partOf(target, field.fieldType, field.offset, field.firstLeaf))
 	}
 	help := ""
 	if baseType.isArray() || baseType.isPointer() {

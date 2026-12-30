@@ -38,19 +38,33 @@ export function combine(trials) {
 }
 
 // Whole-host activity includes the benchmark itself. Never rescale timings by it.
-export function activityTimer() {
-  const read = () => cpus().reduce((sum, { times: t }) => ({
+function cpuTimes() {
+  return cpus().reduce((sum, { times: t }) => ({
     idle: sum.idle + t.idle, total: sum.total + t.user + t.nice + t.sys + t.idle + t.irq,
   }), { idle: 0, total: 0 });
-  const before = read();
+}
+
+function busySince(before) {
+  const after = cpuTimes();
+  const total = after.total - before.total;
+  return total > 0 ? 1 - (after.idle - before.idle) / total : null;
+}
+
+export async function measureBusyShare(milliseconds) {
+  const before = cpuTimes();
+  await new Promise(resolve => setTimeout(resolve, milliseconds));
+  return busySince(before) ?? 0;
+}
+
+export function activityTimer() {
+  const before = cpuTimes();
   const start = performance.now();
   return () => {
     const elapsedMs = performance.now() - start;
-    const after = read();
-    const total = after.total - before.total;
+    const share = busySince(before);
     return {
       elapsedMs: Math.round(elapsedMs),
-      busyShare: total > 0 ? Number((1 - (after.idle - before.idle) / total).toFixed(3)) : null,
+      busyShare: share == null ? null : Number(share.toFixed(3)),
     };
   };
 }

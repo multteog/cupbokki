@@ -454,6 +454,12 @@ func (parser *parser) startsFunctionType() bool {
 	if string(parser.tokens[parser.position].Text(parser.source)) != functionTypeWord || parser.kindAt(parser.position+1) != TokenName {
 		return false
 	}
+	return parser.nameStartsResultType()
+}
+
+// After a contextual marker and a name, distinguish a result type from
+// the declared name of a function or variable whose type is the marker.
+func (parser *parser) nameStartsResultType() bool {
 	switch parser.kindAt(parser.position + 2) {
 	case TokenLeftParenthesis, TokenSemicolon, TokenAssign, TokenComma:
 		return false
@@ -478,14 +484,10 @@ func (parser *parser) startsInlineFunction() bool {
 	case TokenConst, TokenStruct, TokenExport, TokenImport:
 		return true
 	case TokenName:
+		return parser.nameStartsResultType()
 	default:
 		return false
 	}
-	switch parser.kindAt(parser.position + 2) {
-	case TokenLeftParenthesis, TokenSemicolon, TokenAssign, TokenComma:
-		return false
-	}
-	return true
 }
 
 func (parser *parser) parseFunctionType(start int, exported bool) {

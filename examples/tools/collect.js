@@ -19,7 +19,7 @@ import { cpus, platform, release, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { benchmarkExample, describeResult, listBenchmarkNames, loadSceneDefinition, variantNamesOf } from './benchmark_runner.js';
 import { examplesFolder } from './paths.js';
-import { defaults, combine, activityTimer } from './trials.js';
+import { defaults, combine, activityTimer, measureBusyShare } from './trials.js';
 const LOAD_SAMPLE_MILLISECONDS = 1000;
 const BUSY_SHARE_WARNING = 0.12;
 
@@ -68,25 +68,6 @@ function parseParameters(parameters) {
 }
 
 /**
- * Measures how busy the processors are: the share of time all cores together did
- * not spend idle during a short pause.
- *
- * @param {number} milliseconds how long to watch
- * @returns {Promise<number>} 0 (idle) … 1 (every core busy)
- */
-async function measureBusyShare(milliseconds) {
-  const read = () => cpus().reduce((sum, processor) => {
-    const times = processor.times;
-    return { idle: sum.idle + times.idle, total: sum.total + times.user + times.nice + times.sys + times.idle + times.irq };
-  }, { idle: 0, total: 0 });
-  const before = read();
-  await new Promise((resolvePromise) => setTimeout(resolvePromise, milliseconds));
-  const after = read();
-  const total = after.total - before.total;
-  return total > 0 ? 1 - (after.idle - before.idle) / total : 0;
-}
-
-/**
  * Reduces a benchmark result to what results.json keeps.
  *
  * @param {any} result from runBenchmark
@@ -122,6 +103,40 @@ function summarizeResult(result, variantLabel, wasmBytes) {
   };
 }
 
+// Read the module once so every trial uses the exact bytes we fingerprint.
+async function measureVariant(definition, variant, { steps, warmup, trials }) {
+  const name = definition.name;
+  const bytes = readFileSync(join(examplesFolder, name, definition.wasmFile ?? 'scene.wasm'));
+  const variantLabel = definition.variants?.[variant]?.label ?? variant;
+  const timestamp = new Date().toISOString();
+  const samples = [], activity = [];
+  const run = async options => {
+    const { result, errors } = await benchmarkExample(name, { variant, seed: 1, ...options }, bytes);
+    for (const [backend, message] of Object.entries(errors)) {
+      throw Error(backend + ' is not available: ' + message);
+    }
+    return result;
+  };
+
+  // Prime a throwaway instance without shifting the measured animation window.
+  const primeSteps = name === 'example-culling' ? 600 : 30;
+  const firstCount = (definition.benchmarkCounts ?? definition.counts)[0];
+  await run({ counts: [firstCount], trial: 0, agreement: false, warmup: 0, steps: primeSteps });
+  for (let trial = 0; trial < trials; trial++) {
+    const idle = await waitForIdle();
+    const stop = activityTimer();
+    const result = await run({ trial, steps, warmup });
+    activity.push({ ...idle, ...stop() });
+    console.log(describeResult(result));
+    if (result.agreement && !result.agreement.passed) throw Error('Agreement check failed');
+    samples.push(summarizeResult(result, variantLabel, bytes.length));
+  }
+  return {
+    ...combine(samples), primeSteps, activity, timestamp, seed: 1,
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+  };
+}
+
 async function main() {
   const options = parseParameters(process.argv.slice(2));
   const names = listBenchmarkNames(options.filters);
@@ -144,43 +159,12 @@ async function main() {
   for (const name of names) {
     const definition = await loadSceneDefinition(name);
     for (const variant of variantNamesOf(definition)) {
-      const trials = [], activity = [];
-      const timestamp = new Date().toISOString();
-      const bytes = readFileSync(join(examplesFolder, name, definition.wasmFile ?? 'scene.wasm'));
-      // Prime JIT compilation on a throwaway instance. Reset all measured
-      // scenes so warm-up never shifts the measured animation window.
-      const primeSteps = name === 'example-culling' ? 600 : 30;
-      const firstCount = (definition.benchmarkCounts ?? definition.counts)[0];
-      await benchmarkExample(name, {
-        variant, counts: [firstCount], trial: 0, seed: 1, agreement: false, warmup: 0, steps: primeSteps,
-      });
-      for (let trial = 0; trial < options.trials; trial++) {
-        const idle = await waitForIdle();
-        const stop = activityTimer();
-        let outcome;
-        try {
-          outcome = await benchmarkExample(name, { variant, trial, seed: 1, steps: options.steps, warmup: options.warmup });
-        } catch (error) {
-          console.error(`${name} [${variant}]: ${error.message}`);
-          failed = true;
-          continue;
-        }
-        for (const [backendName, message] of Object.entries(outcome.errors)) {
-          console.error(`${name}: backend ${backendName} is not available: ${message}`);
-          failed = true;
-        }
-        activity.push({ ...idle, ...stop() });
-        console.log(describeResult(outcome.result));
-        const variantLabel = (definition.variants ?? {})[variant]?.label ?? variant;
-        trials.push(summarizeResult(outcome.result, variantLabel, outcome.wasmBytes));
-        if (outcome.result.agreement && !outcome.result.agreement.passed) {
-          failed = true;
-        }
+      try {
+        entries.push(await measureVariant(definition, variant, options));
+      } catch (error) {
+        console.error(`${name} [${variant}]: ${error.message}`);
+        failed = true;
       }
-      if (!failed) entries.push({
-        ...combine(trials), primeSteps, activity, timestamp, seed: 1,
-        sha256: createHash('sha256').update(bytes).digest('hex'),
-      });
     }
   }
   if (failed) process.exit(1);

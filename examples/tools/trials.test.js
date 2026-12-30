@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { defaults, median, paired } from './trials.js';
+import { engineOrder, measureThree } from '../engine/status/three_engines.js';
 import { measureGroup } from '../engine/status/benchmark.js';
 
 test('paired ratios preserve trial correspondence and slow runs', () => {
@@ -69,4 +70,28 @@ test('published three-way comparisons use ratios from the same run', () => {
     const times = [lighting.wasm, lighting.js].map(t => median(t).toFixed(3) + ' ms');
     assert.ok(text.includes('| SDFGI | ' + times.join(' | ') + ' |'), file);
   }
+});
+
+test('every six consecutive three-engine steps cover all execution orders', () => {
+  for (let trial = 0; trial < 6; trial++) {
+    const orders = new Set();
+    for (let step = trial; step < trial + 6; step++)
+      orders.add([0, 1, 2].map(j => engineOrder(step, j)).join(''));
+    assert.deepEqual(orders, new Set(['012', '021', '102', '120', '201', '210']));
+  }
+});
+
+test('three-engine runs verify warm-ups without counting them as timings', async () => {
+  const { sceneDefinition } = await import('../example-image/scene.js');
+  const bytes = readFileSync(new URL('../example-image/scene.wasm', import.meta.url));
+  const options = { count: 57600, warmup: 2, steps: 6, trial: 1 };
+  let verified = 0;
+  const { times } = await measureThree(sceneDefinition, bytes, options, ([js, scalar, simd], i) => {
+    assert.equal(i, verified++);
+    assert.notEqual(scalar.buffer, simd.buffer);
+    assert.deepEqual(js, scalar);
+    assert.deepEqual(js, simd);
+  });
+  assert.equal(verified, 8);
+  assert.deepEqual(times.map(t => t.length), [6, 6, 6]);
 });

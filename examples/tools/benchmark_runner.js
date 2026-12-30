@@ -47,13 +47,15 @@ export function variantNamesOf(definition) {
  * @param {string} name folder name
  * @param {{ variant?: string, set?: Record<string, any>, counts?: number[], steps?: number, warmup?: number,
  *   trial?: number, seed?: number, agreement?: boolean }} [options] as for runBenchmark
+ * @param {Uint8Array} [wasmBytes] optional module snapshot shared by repeated trials
  * @returns {Promise<{ result: any, errors: Record<string, string>, wasmBytes: number }>}
  */
-export async function benchmarkExample(name, options = {}) {
+export async function benchmarkExample(name, options = {}, wasmBytes) {
   const folder = join(examplesFolder, name);
   const definition = await loadSceneDefinition(name);
   const wasmPath = join(folder, definition.wasmFile ?? 'scene.wasm');
   const { backends, errors } = await createSceneBackends(definition, () => {
+    if (wasmBytes) return loadWasmModule(wasmBytes);
     if (!existsSync(wasmPath)) {
       throw new Error(`${wasmPath} is missing; run node examples/tools/build.js`);
     }
@@ -61,8 +63,13 @@ export async function benchmarkExample(name, options = {}) {
   });
   const variant = options.variant === DEFAULT_VARIANT_NAME && listVariantNames(definition).length === 0
     ? undefined : options.variant;
-  const result = await runBenchmark(definition, backends, { ...options, variant });
-  return { result, errors, wasmBytes: existsSync(wasmPath) ? statSync(wasmPath).size : 0 };
+  let result;
+  try {
+    result = await runBenchmark(definition, backends, { ...options, variant });
+  } finally {
+    for (const backend of Object.values(backends)) backend.dispose?.();
+  }
+  return { result, errors, wasmBytes: wasmBytes?.length ?? (existsSync(wasmPath) ? statSync(wasmPath).size : 0) };
 }
 
 /**
