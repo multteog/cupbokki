@@ -295,13 +295,33 @@ in cell order, including the exposed edges of a partial final layer.
 | `node examples/tools/bench.js [name…]` | benchmark and agreement check in Node, default variant; exit code 1 on disagreement |
 | `… bench.js crowd-2d --variant evacuation` · `--all-variants` · `--list-variants` | one variant, every variant, or just their names |
 | `… bench.js raycasting-2d --set raysPerLight=1024` | overrides a configuration field; also `--counts 1000,5000`, `--steps`, `--warmup`, `--seed`, `--no-agreement`, `--json file` |
-| `node examples/tools/collect.js [name…]` | every example in every variant, one after the other, into `examples/results.json`; `--steps`, `--warmup`, `--output file`, `--merge` |
+| `node examples/tools/collect.js [name…]` | every example in every variant, one after the other, into `examples/results.json`; `--trials`, `--steps`, `--warmup`, `--output file`, `--merge` |
 | `node examples/tools/serve.js` | static server with the isolation headers (`PORT=8410` to choose the port) |
 
-`collect.js` warns when the machine is busy before it starts and writes the measured load into the file; per example,
-variant and count it records median, mean, p95 and p99 of both backends, their ratio, the agreement result and the size of
-`scene.wasm`, with the time, the Node version and the processor. `index.html` shows the ratio of the default variant
-when `results.json` exists. `tools/benchmark_runner.js` is the shared core of `bench.js` and `collect.js`.
+Run `node examples/tools/collect.js` on an idle machine after building the examples.
+The runner primes a separate instance at the first size for 30 steps (600 for the
+microsecond-scale culling kernel). Before each measured trial it samples host CPU
+activity for 350 ms, waiting up to 30 intervals for activity at or below 12%.
+If the wait expires the run continues with a warning. Short-term load can still change.
+Each size uses five trials with fresh backends, seed 1, 18 warm-up steps and 30 timed steps.
+JS and Wasm advance the same simulation one step at a time, alternating who goes first.
+Trial start order alternates too. The reported speed ratio is the median of the five
+within-trial JS/Wasm median ratios. The JSON keeps every trial median and the observed
+ratio range. Aggregate timings, including p95, use the median of the trial statistics.
+No trials are discarded. An observed range is not a confidence interval.
+
+Check the Node and V8 versions, CPU, module SHA-256 and per-trial host activity before
+comparing numbers. Activity includes the benchmark and may be unavailable for very short
+trials. Repeat on a quiet host if the range crosses 1 or exceeds the effect of interest.
+Use `--output local.json` for experiments. For code changes, alternate both builds on the
+same inputs in one session. Avoid dividing absolute times from separate sessions.
+The gallery shows the minimum and maximum ratios across sizes for the default variant.
+The browser worker is a short local check with a different workload window.
+
+Use `node examples/tools/mesh-pair.js first.wasm second.wasm` to compare two compatible
+SIMD voxelizers at 524,288 triangles. Eight alternating trials use 12 warm-up and 50 timed
+steps each. Every step checks the grid. Add `--fixed` to hold the mesh at one angle,
+or pass the same file twice to estimate timing noise.
 
 Compiler options of one example go into an optional `build.json` beside its `scene.bokki`:
 

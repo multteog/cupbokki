@@ -40,6 +40,8 @@
   .description { color: #37434d; }
   .computation { margin-top: 4px; }
   .variants { flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: 14px; color: #425369; }
+  .side details { margin: 4px 0; }
+  .side summary { margin-left: auto; font-size: inherit; }
   .side { text-align: right; font-variant-numeric: tabular-nums; }
   .speedup { font-size: 21px; font-weight: 650; line-height: 1.35; letter-spacing: -.025em; }
   .speedup-detail { font-size: 13px; margin-top: 4px; }
@@ -90,7 +92,7 @@
   document.querySelector('h1').textContent = document.title;
   document.getElementById('intro').textContent = t('One Go binary compiles bokki script and WAT. These examples read the Wasm memory directly and draw with Canvas 2D or WebGL2.');
   document.getElementById('controls').textContent = t('23 examples. Press B to switch between WebAssembly and JavaScript, Space to pause, and H to hide the panel.');
-  document.getElementById('timing').textContent = t('Ratios show median JS step time divided by Wasm step time across tested sizes in Node.js. Benchmarks exclude rendering.');
+  document.getElementById('timing').textContent = t('JS ÷ Wasm shows the range across input sizes. Each ratio is the median of paired Node.js trials without drawing.');
   document.getElementById('list').textContent = t('loading examples…');
 
   /**
@@ -168,6 +170,16 @@
         detail.classList.add('is-failed');
       }
       side.appendChild(detail);
+      if (measurement.counts.every(row => row.range)) {
+        const ranges = createElement('details', 'speedup-detail');
+        ranges.appendChild(createElement('summary', '', t('Trial ranges')));
+        for (const { count, range } of measurement.counts) {
+          const [min, max] = range;
+          ranges.appendChild(createElement('div', '',
+            `${count.toLocaleString(language)} · ${min.toFixed(2)}–${max.toFixed(2)}×`));
+        }
+        side.appendChild(ranges);
+      }
     } else {
       side.appendChild(createElement('div', 'speedup is-missing', '— ×'));
       side.appendChild(createElement('div', 'speedup-detail', t('not measured yet')));
@@ -211,7 +223,7 @@
   if (!examples) { list.textContent = t('Could not load examples.json'); }
   const record = document.getElementById('record');
   record.textContent = results
-    ? `${t('measured')} ${[...new Set([results.timestamp, ...results.entries.map(e => e.timestamp).filter(Boolean)].map(s => s.slice(0, 10)))].join(' / ')} UTC · ${results.cpu} · Node ${results.node} · ${results.steps} ${t('steps per measurement')}`
+    ? `${t('measured')} ${[...new Set([results.timestamp, ...results.entries.map(e => e.timestamp).filter(Boolean)].map(s => s.slice(0, 10)))].join(' / ')} UTC · ${results.cpu} · Node ${results.node} · ${results.trials ?? 1} × ${results.steps} ${t('steps per measurement')}`
       + (results.busyShareBefore > 0.12 ? ' · ' + t('high system load') : '')
     : t('not measured yet');
 </script>

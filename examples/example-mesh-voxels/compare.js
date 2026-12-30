@@ -5,7 +5,7 @@ import { loadWasmModule } from '../engine/core/wasm_loader.js';
 // Payload rate includes transform, grid clear, overlap tests and writes in time.
 export const bandwidth = (n, ms) => (36 * n) / (ms * 1e6);
 
-export async function compare(bytes, n, warmup = 12, steps = 50) {
+export async function compare(bytes, n, warmup = 12, steps = 50, trial = 0) {
   const engines = [
     scene.createJsBackend(),
     scene.createWasmBackend(await loadWasmModule(bytes)),
@@ -15,7 +15,9 @@ export async function compare(bytes, n, warmup = 12, steps = 50) {
   engines.forEach((b, i) => b.initialize({ count: n, vector: i === 2 }));
   for (let i = 0; i < warmup + steps; i++) {
     for (let j = 0; j < 3; j++) {
-      const k = (i + j) % 3,
+      // All six permutations per six steps, including both directions.
+      const offset = i + trial;
+      const k = (offset + (offset % 2 ? 2 : 1) * j) % 3,
         b = engines[k];
       const t = performance.now();
       b.step();

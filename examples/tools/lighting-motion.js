@@ -1,39 +1,38 @@
-// CPU motion benchmark. Both paths include scene preparation inside step.
-// Run after examples/tools/build.js. Canvas drawing is timed separately.
+// Timed steps include moving the box and rebuilding the scene.
 import { readFileSync } from 'node:fs';
 import { loadWasmModule } from '../engine/core/wasm_loader.js';
 import { moveBox } from '../engine/lighting/scene.js';
+import { sceneDefinition as scene } from '../example-sdfgi/scene.js';
+import { defaults, median, paired } from './trials.js';
 import assert from 'node:assert/strict';
 
-for (const id of ['sdfgi']) {
-  const path = new URL('../example-' + id + '/', import.meta.url);
-  const { sceneDefinition: scene } = await import(new URL('scene.js', path));
-  const wasm = scene.createWasmBackend(await loadWasmModule(readFileSync(new URL('scene.wasm', path))));
-  const js = scene.createJsBackend();
-  for (const backend of [wasm, js]) {
+const bytes = readFileSync(new URL('../example-sdfgi/scene.wasm', import.meta.url));
+const samples = [[], []];
+const warmup = 50, steps = 200;
+for (let trial = 0; trial < defaults.trials; trial++) {
+  const engines = [scene.createWasmBackend(await loadWasmModule(bytes)), scene.createJsBackend()];
+  for (const backend of engines) {
     backend.initialize({ count: 32, seed: 1 });
-    const d = backend.buffers.data;
     backend.step();
-    const times = [];
-    for (let i = 0; i < 250; i++) {
-      const x = 12 + 5 * Math.sin(0.21 * i),
-        z = 20 + 2 * Math.cos(0.21 * i);
+  }
+  const times = [[], []];
+  for (let i = 0; i < warmup + steps; i++) {
+    const x = 12 + 5 * Math.sin(0.21 * i), z = 20 + 2 * Math.cos(0.21 * i);
+    for (let j = 0; j < 2; j++) {
+      const k = (trial + i + j) % 2;
+      const backend = engines[k];
       const start = performance.now();
-      assert.ok(moveBox(d, 2, x, z));
+      const moved = moveBox(backend.buffers.data, 2, x, z);
       backend.step();
       const elapsed = performance.now() - start;
-      if (i >= 50) times.push(elapsed);
+      assert.ok(moved);
+      if (i >= warmup) times[k].push(elapsed);
     }
-    times.sort((a, b) => a - b);
-    console.log(
-      id,
-      backend.name,
-      'median',
-      ((times[99] + times[100]) / 2).toFixed(3),
-      'p95',
-      times[189].toFixed(3),
-      'ms',
-    );
   }
+  const [wasm, js] = engines;
   assert.ok(wasm.buffers.data.every((v, i) => Number.isFinite(v) && v === js.buffers.data[i]));
+  times.forEach((t, k) => samples[k].push(median(t)));
 }
+const [wasm, js] = samples;
+console.log(JSON.stringify({ node: process.version, warmup, steps, wasm, js,
+  wasmMs: median(wasm), jsMs: median(js), ...paired(js, wasm) }, null, 2));

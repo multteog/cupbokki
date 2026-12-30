@@ -49,7 +49,7 @@ test('navigation preserves the selected language, variant and benchmark options'
   }
 });
 
-test('README ratios use the linked variant and matching median step times', () => {
+test('README ratios use the linked variant and matched trial ratios', () => {
   const { entries } = JSON.parse(readFileSync(new URL('../results.json', import.meta.url)));
   for (const file of ['README.md', 'README.ko.md', 'README.ja.md', 'README.zh-CN.md']) {
     const rows = readFileSync(new URL('../../' + file, import.meta.url), 'utf8')
@@ -64,7 +64,7 @@ test('README ratios use the linked variant and matching median step times', () =
       const variant = url.searchParams.get('variant') ?? example.defaultVariant ?? 'default';
       const entry = entries.find(e => e.example === example.name && e.variant === variant);
       assert.ok(entry?.agreement.passed, example.name);
-      const times = entry.counts.map(c => c.js.median / c.wasm.median);
+      const times = entry.counts.map(c => c.ratio);
       const range = `${Math.min(...times).toFixed(2)}–${Math.max(...times).toFixed(2)}×`;
       const ratios = row.split('|')[4].trim();
       assert.equal(ratios, range, file + ' ' + example.name);

@@ -70,12 +70,12 @@ export function measureGroup(engines, configuration, options) {
   const samples = engines.map(() => new Float64Array(options.steps));
   const totals = engines.map(() => 0);
   for (const backend of engines) { backend.initialize(configuration); }
-  const batch = batchSize(options.steps);
+  const batch = options.trial == null ? batchSize(options.steps) : 1;
   const run = (steps, timed) => {
     for (let first = 0, round = 0; first < steps; first += batch, round++) {
       const end = Math.min(first + batch, steps);
       for (let j = 0; j < engines.length; j++) {
-        const index = (round + j) % engines.length;
+        const index = ((options.trial ?? 0) + round + j) % engines.length;
         const backend = engines[index];
         if (!timed) {
           for (let i = first; i < end; i++) { backend.step(options.deltaSeconds); }
@@ -246,7 +246,7 @@ export function checkAgreement(first, second, configuration, agreement, deltaSec
  * @param {import('../core/backend.js').SceneDefinition} baseDefinition
  * @param {Record<string, any>} backends by name
  * @param {{ variant?: string, set?: Record<string, any>, counts?: number[], steps?: number, warmup?: number,
- *   seed?: number, agreement?: boolean }} [options] variant: a name the scene declares (default: its default
+ *   trial?: number, seed?: number, agreement?: boolean }} [options] variant: a name the scene declares (default: its default
  *   variant); set: configuration fields that override the variant's
  * @param {(message: string, sample?: {count: number, name: string}) => (void | Promise<void>)} [onProgress] awaited between measurements, so a page can repaint
  * @returns {Promise<any>} the result object (plain data, JSON-serializable)
@@ -257,6 +257,7 @@ export async function runBenchmark(baseDefinition, backends, options = {}, onPro
   const deltaSeconds = definition.fixedDeltaSeconds ?? 1 / 60;
   const counts = options.counts ?? definition.benchmarkCounts ?? definition.counts;
   const measureOptions = {
+    trial: options.trial,
     warmup: options.warmup ?? DEFAULT_WARMUP_STEPS,
     steps: options.steps ?? DEFAULT_TIMED_STEPS,
     deltaSeconds,
@@ -270,7 +271,7 @@ export async function runBenchmark(baseDefinition, backends, options = {}, onPro
     seed: options.seed ?? 1,
     warmup: measureOptions.warmup,
     steps: measureOptions.steps,
-    batchSteps: batchSize(measureOptions.steps),
+    batchSteps: options.trial != null ? 1 : batchSize(measureOptions.steps),
     deltaSeconds,
     timerResolution: estimateTimerResolution(),
     backends: names,

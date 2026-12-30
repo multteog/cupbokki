@@ -46,7 +46,7 @@ export function variantNamesOf(definition) {
  *
  * @param {string} name folder name
  * @param {{ variant?: string, set?: Record<string, any>, counts?: number[], steps?: number, warmup?: number,
- *   seed?: number, agreement?: boolean }} [options] as for runBenchmark
+ *   trial?: number, seed?: number, agreement?: boolean }} [options] as for runBenchmark
  * @returns {Promise<{ result: any, errors: Record<string, string>, wasmBytes: number }>}
  */
 export async function benchmarkExample(name, options = {}) {
