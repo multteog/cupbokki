@@ -20,6 +20,7 @@
 | --- | --- |
 | Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki.exe) |
 | Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki) |
+| macOS Intel | [cupbokki-macos-amd64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki-macos-amd64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki-macos-amd64.sha256) |
 
 各架构通过真机验证后，macOS 下载链接和校验值将自动添加到此表。
 
@@ -48,6 +49,14 @@ export f32 speed(f32 vx, f32 vy) {
 ```sh
 chmod +x cupbokki
 ./cupbokki speed.bokki
+```
+
+**macOS Intel**
+
+```sh
+shasum -a 256 -c cupbokki-macos-amd64.sha256
+chmod +x cupbokki-macos-amd64
+./cupbokki-macos-amd64 speed.bokki
 ```
 
 <details>
