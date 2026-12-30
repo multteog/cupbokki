@@ -24,7 +24,7 @@ Options:
   --output <path>         Output file or folder. Default: beside each input.
   --names                 Put the name section into the binary.
   --opt-report            Write loop decisions as JSON lines to stdout.
-  --profile-generate      Export invocation counters for training.
+  --profile-generate      Export function and loop counters for training.
   --profile-use <file>    Use JSON counts to guide inlining.
   --safe                  Check array and slice bounds and null pointers.
   --shrink                Favor smaller Wasm output at levels 1 and 2.

@@ -18,13 +18,13 @@
 
 | 系统 | 可执行文件 |
 | --- | --- |
-| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki.exe) |
-| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki) |
-| macOS Intel | [cupbokki-macos-amd64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki-macos-amd64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki-macos-amd64.sha256) |
+| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.3/cupbokki.exe) |
+| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.3/cupbokki) |
+| Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.3/cupbokki-linux-arm64) |
 
 各架构通过真机验证后，macOS 下载链接和校验值将自动添加到此表。
 
-[v0.1.0-rc.2](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.2) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/SHA256SUMS)
+[v0.1.0-rc.3](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.3) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.3/SHA256SUMS)
 
 ## 第一个 Wasm 模块
 
@@ -51,12 +51,11 @@ chmod +x cupbokki
 ./cupbokki speed.bokki
 ```
 
-**macOS Intel**
+**Linux ARM64**
 
 ```sh
-shasum -a 256 -c cupbokki-macos-amd64.sha256
-chmod +x cupbokki-macos-amd64
-./cupbokki-macos-amd64 speed.bokki
+chmod +x cupbokki-linux-arm64
+./cupbokki-linux-arm64 speed.bokki
 ```
 
 <details>
@@ -208,7 +207,7 @@ node examples/tools/serve.js
 
 ## 安全检查与优化
 
-运行 `cupbokki --version` 可查看版本。示例和测量数据使用从 `main` 构建的编译器，下载版本为 **v0.1.0-rc.2**。
+运行 `cupbokki --version` 可查看版本。以下命令适用于 **v0.1.0-rc.3**。
 
 `--safe` 在运行时检查数组和切片越界、空指针访问以及索引计算中的地址溢出。检查失败时会触发陷阱。原始指针不含长度信息。请在宿主端验证外部缓冲区的长度，并以切片传递。
 
@@ -219,17 +218,19 @@ cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --va
 
 默认为级别 1。级别 2 跨分支跟踪值的定义（SSA），检查内存访问范围是否重叠，并复用循环中的索引计算。除数组循环外，还能将多条相互独立的标量运算组合为向量运算（SLP）。包含 SIMD 指令的模块需要运行环境支持。
 
-`loops.jsonl` 记录每个循环的优化判断。SLP 和手写 SIMD 不计入循环自动向量化次数。使用[基于运行剖面的内联优化](docs/profile.md)时，先通过 `--profile-generate` 收集函数调用次数，再用 `--profile-use counts.json` 重新构建。最终模块不含计数器。[优化详情](docs/loop-benchmarks.md)
+`loops.jsonl` 记录每个循环的优化判断。SLP 和手写 SIMD 不计入循环自动向量化次数。使用[基于运行数据的优化](docs/profile.md)时，先运行通过 `--profile-generate` 构建的模块，再用 `--profile-use counts.json` 重新构建。编译器根据函数调用次数和循环头执行次数决定内联和分支布局。发布模块不含计数器。 [优化详情](docs/loop-benchmarks.md)
 
 ### 构建全部 23 个示例
 
 | 设置 | 编译与验证 | Wasm 字节数 | gzip 字节数 |
 | --- | ---: | ---: | ---: |
-| 示例默认配置 | 42.32 ms | 142,715 | 66,264 |
-| 级别 2 | 52.73 ms | 141,752 | 66,956 |
-| 级别 2 + PGO | 54.16 ms | 140,979 | 66,945 |
+| 示例默认配置 | 46.77 ms | 142,715 | 66,264 |
+| 级别 2 | 56.52 ms | 141,115 | 67,173 |
+| 级别 2 + PGO | 57.10 ms | 140,606 | 67,362 |
 
 测量环境为 Windows x64 · Ryzen AI Max+ 395，使用单个工作线程并将源码缓存在内存中。每轮完整构建 15 次，取 10 轮平均耗时的中位数。大小为 23 个模块的总和，最后一列为逐个文件使用 gzip 级别 9 压缩后的总和。PGO 使用每个模式的最小输入和种子 2 训练 12 步，计时不含训练和读取剖面文件。运行时间和文件大小需分别测量。
+
+在级别 2 下，启用 PGO 前后的耗时之比（启用前除以启用后）的中位数为 0.999 倍。使用 Node.js 26.12.1，对 39 种模式的中等规模输入分别进行 6 组配对测量。用完全相同的默认二进制文件进行对照时，耗时比相对 1 的绝对偏差中位数为 0.43%，此次测量无法区分 PGO 的速度影响。多个数组共享索引可减少地址计算，但邻域搜索和光线追踪的下一次访问位置仍取决于之前读到的值。
 
 ## 语言和工具特性
 
@@ -241,9 +242,9 @@ cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --va
 <details>
 <summary>从源码构建</summary>
 
-要复现示例，请使用 Go 1.27 或以上版本构建 `main`。
+要复现示例，请使用 Go 1.27 或以上版本构建 `v0.1.0-rc.3`。
 
-[CI](.github/workflows/verify.yml) 在 Linux 和 Windows 上使用 `CGO_ENABLED=0` 进行测试。[macOS 测试](.github/workflows/macos.yml)单独运行，只有在目标架构上通过验证的文件才会加入[发布页](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.2)。
+[CI](.github/workflows/verify.yml) 在 Linux 和 Windows 上使用 `CGO_ENABLED=0` 进行测试。[macOS 测试](.github/workflows/macos.yml)单独运行，只有在目标架构上通过验证的文件才会加入[发布页](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.3)。
 
 ```sh
 go build ./command/cupbokki
@@ -252,7 +253,7 @@ go build ./command/cupbokki
 如需用 Go 安装预发布版本，请运行以下命令。
 
 ```sh
-go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
+go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.3
 ```
 
 </details>
@@ -269,4 +270,4 @@ go test -count=1 ./...
 
 [标准库](docs/standard-library.md) · [JavaScript 集成](docs/javascript-host.md) · [从 C 移植](docs/porting-from-c.md) · [诊断代码](docs/diagnostics.md)
 
-**0.1.0-rc.2 · 预发布版** · [MIT](LICENSE) © 2026 multteog · [第三方声明](THIRD_PARTY_NOTICES.md)
+**0.1.0-rc.3 · 预发布版** · [MIT](LICENSE) © 2026 multteog · [第三方声明](THIRD_PARTY_NOTICES.md)

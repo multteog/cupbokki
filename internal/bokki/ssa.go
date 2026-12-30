@@ -129,6 +129,9 @@ func (b *ssaBlock) finish(g *generator, code []byte, start, end int, out *wasm.B
 	}
 	if len(b.nodes) >= 3 {
 		b.simplify()
+		if b.loadCount+b.storeCount >= 2 {
+			g.shareAddressParts(b)
+		}
 	}
 	if b.dirty {
 		if *copied == 0 {

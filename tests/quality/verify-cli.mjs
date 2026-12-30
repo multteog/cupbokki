@@ -59,6 +59,42 @@ try {
   write(source+'\n');
   assert.throws(()=>execFileSync(cli,['profile.bokki','--profile-use','profile.json'],
     {cwd:folder,stdio:'pipe'}),err=>err.status===1 && err.stderr.toString().includes('B0505'));
+
+  // A single invocation can cover many iterations. Count the failed
+  // final test too, then compare zero trips, wrapping arithmetic and tails.
+  write('export u32 sum(u32 n){u32 i=0;u32 x=7;while(i<n){x=x*3+i;i+=1;}return x;}');
+  const trained=compile('--profile-generate').e;
+  trained.sum(300);
+  const loops=collectCounters(trained);
+  const header=[...loops.keys()].find(k=>k.endsWith('#loops'));
+  assert.equal(loops.get(header),301n);
+  const build=()=>{
+    writeFileSync(join(folder,'profile.json'),serializeProfile(loops));
+    return compile('--profile-use','profile.json');
+  };
+  const hot=build();
+  loops.delete(header);
+  const legacy=build();
+  assert.ok(!hot.bytes.equals(legacy.bytes));
+  assert.ok(hot.bytes.length<=legacy.bytes.length+5);
+  for(const n of [0,1,2,4,47,300,1025]){
+    assert.equal(hot.e.sum(n),trained.sum(n));
+    assert.equal(hot.e.sum(n),legacy.e.sum(n));
+  }
+  write('export u32 skip(u32 n){u32 i=0;while(i<n){i+=1;if(i==3){continue;}if(i==7){break;}}return i;}'+
+    'export u32 nested(u32 n){u32 i=0;while(i<n){u32 j=0;while(j<i){j+=1;}i+=1;}return i;}');
+  const control=compile('--profile-generate').e;
+  for(let i=0;i<100;i++) control.skip(32);
+  control.nested(200);
+  loops.clear();
+  collectCounters(control,loops);
+  const checked=build();
+  assert.equal(checked.e.skip(32),7);
+  assert.equal(checked.e.nested(100),100);
+  loops.delete([...loops.keys()].find(k=>k.endsWith('#loops')));
+  writeFileSync(join(folder,'profile.json'),serializeProfile(loops));
+  assert.throws(()=>execFileSync(cli,['profile.bokki','--profile-use','profile.json'],
+    {cwd:folder,stdio:'pipe'}),err=>err.status===1 && err.stderr.toString().includes('B0505'));
 } finally {
   rmSync(folder,{recursive:true,force:true});
 }

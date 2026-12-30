@@ -33,9 +33,9 @@ type Options struct {
 	MemoryLimit uint32
 	// InlineLimit is the largest generated body, in bytes, that is inlined. 0 turns inlining off.
 	InlineLimit uint32
-	// ProfileGenerate adds exported function counters for training only.
+	// ProfileGenerate adds exported function and loop counters for training only.
 	ProfileGenerate bool
-	// Profile maps the exported counter names to observed invocation counts.
+	// Profile maps the exported counter names to observed counts.
 	// Compile with the same sources used to generate the profile.
 	Profile map[string]uint64
 	// Unoptimized turns off everything that only makes the module smaller: the code is generated
@@ -102,7 +102,7 @@ func Compile(source []byte, options Options) (*wasm.Module, []diagnostic.Diagnos
 	if diagnostics.HasErrors() {
 		return nil, sorted
 	}
-	heat, err := compilation.profileHeat()
+	heat, err := compilation.profileHeat(generated)
 	if err != nil {
 		return nil, append(sorted, diagnostic.Diagnostic{File: options.Path, Line: 1, Column: 1, Code: CodeProfile, Message: err.Error(), Help: "train a fresh profile with --profile-generate using the same sources"})
 	}
@@ -123,7 +123,7 @@ func Compile(source []byte, options Options) (*wasm.Module, []diagnostic.Diagnos
 	limits := wasm.Limits{Minimum: initialPages, Maximum: maximumPages, HasMaximum: hasMaximum}
 	module := compilation.buildModule(generated, limits)
 	if options.ProfileGenerate {
-		compilation.instrument(module)
+		compilation.instrument(module, generated)
 	}
 	module.TrackReferences()
 	return module, sorted
@@ -348,6 +348,9 @@ func (compilation *compilation) buildModule(generated []generatedFunction, limit
 			if bytes.Contains(code, []byte{byte(wasm.OpI32Shl), byte(wasm.OpI32Const)}) {
 				code, _ = finishBody(code, true, true)
 			}
+		}
+		if compilation.options.OptimizeLoops && information.hotLoops {
+			code = rotateLoops(code)
 		}
 		module.Functions = append(module.Functions, wasm.Function{
 			TypeIndex:  typeIndex,

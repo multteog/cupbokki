@@ -1,6 +1,6 @@
 # Loop optimizations in bokki script
 
-`--optimize 2` adds experimental loop transformations to the default size optimizations. The v0.1.0-rc.2 downloads include the original loop passes. The measurements below cover subsequent source changes. The Go equivalent is `options.OptimizeLoops = true`. The WAT assembler does not run these passes.
+`--optimize 2` adds experimental loop transformations to the default size optimizations. These passes are included in v0.1.0-rc.3. The Go equivalent is `options.OptimizeLoops = true`. The WAT assembler does not run these passes.
 
 ```bokki
 export void mix(f32* dst, f32* x, f32* y, u32 n, f32 a, f32 b) {
@@ -20,7 +20,7 @@ Save as `mix.bokki` and inspect the generated instructions with `cupbokki mix.bo
 
 A module containing SIMD needs a SIMD-capable host even when its runtime guards take the scalar path. Use the default level 1 when targeting hosts without SIMD and avoid explicit SIMD in the source.
 
-## Source builds
+## Loop patterns
 
 The current optimizer accepts compound updates such as `dst[i] *= a` when the temporary address is private and the index has no side effects. It can recognize reversed comparisons and full-width integer shifts. Short constant bounds are subject to a cost check. With `--safe`, the compiler can remove repeated checks with unchanged inputs and guard the vector path with range checks. The original checked loop handles failed guards and the remaining elements, preserving writes before the first trap.
 
@@ -45,13 +45,13 @@ Level 2 also recognizes 32-bit integer comparisons consumed immediately by a lan
 
 Read the [loop reports](deployment.md#loop-reports) alongside a profile. A single outer loop can account for most of the work, and an explicit SIMD loop can be hot even when the automatic vectorization count is zero.
 
-Run `node tests/quality/examples.mjs ./reference ./cupbokki --paired` with two compiler binaries to compare the same example sources at levels 1 and 2. Each variant uses its middle input, five trials and 32 timed steps after 20 warmup steps (600 for culling). The harness alternates order, checks outputs and records module sizes and per-trial medians in JSON.
+Run `node tests/quality/examples.mjs ./reference ./cupbokki --paired` with two compiler binaries to compare the same example sources at levels 1 and 2. Each variant uses its middle input, six trials and 32 timed steps after 20 warmup steps (600 for culling). The harness alternates order, checks outputs and records module sizes and per-trial medians in JSON.
 
 ## Scalar and memory analysis
 
 Level 2 also builds typed static single assignment (SSA) values from the lowered stack instructions before final Wasm emission. A straight-line block tracks operand definitions and uses, stopping at calls, control transfers and unknown effects. A separate function-wide pass merges local definitions at branches and loop headers. It can remove a dead write while preserving any evaluation that may trap. Analysis is bounded. The function-wide pass skips bodies larger than 32 KiB or with more than 128 parameters and local slots combined.
 
-Memory forwarding requires proof that a load names the same bytes and that intervening stores cannot overlap them. Distinct pointer parameters alone are insufficient. Address arithmetic wraps at 32 bits, whereas a Wasm memory instruction adds its immediate offset without wrapping. For repeated scaled indices the compiler can maintain a byte index alongside the element counter.
+Memory forwarding requires proof that a load names the same bytes and that intervening stores cannot overlap them. Distinct pointer parameters alone are insufficient. Address arithmetic wraps at 32 bits, whereas a Wasm memory instruction adds its immediate offset without wrapping. When one indirect index addresses several arrays, SSA can reuse the byte offset across interleaved accesses. The cost check includes the local declaration and the instructions to save and retrieve the offset. The loads remain in order. For repeated scaled indices the compiler can maintain a byte index alongside the element counter.
 
 Superword-level parallelism (SLP) groups independent adjacent scalar stores into 128-bit operations. This can work without a loop. For example:
 
@@ -64,7 +64,7 @@ export void scale(f32* x, f32 k) {
 }
 ```
 
-Inspect the emitted instructions with `cupbokki scale.bokki --optimize 2 --wat --validate`. A loop report describes loop lowering only. It does not count SLP packs or explicit SIMD as automatic loop vectorization. Dynamic SLP retains a scalar fallback for unsafe overlap and out-of-range accesses. The compiler skips SLP and scaled induction in checked or size-first builds. See [profile-guided inlining](profile.md) for training on an application's call distribution.
+Inspect the emitted instructions with `cupbokki scale.bokki --optimize 2 --wat --validate`. A loop report describes loop lowering only. It does not count SLP packs or explicit SIMD as automatic loop vectorization. Dynamic SLP retains a scalar fallback for unsafe overlap and out-of-range accesses. The compiler skips SLP and scaled induction in checked or size-first builds. See [profile-guided optimization](profile.md) for training on an application's call and loop counts.
 
 ## Historical example measurements
 
@@ -235,4 +235,4 @@ For a controlled deployment, pin the compiler revision and flags. Keep a tested 
 
 The language [documents unchecked array indices, null pointers and stack recovery](language.md#14-memory). Validate lengths and pointers at the host boundary. A memory limit alone cannot protect adjacent objects. Discard a trapped instance or follow the documented stack recovery procedure. Bound compilation and execution separately when accepting external input.
 
-This is a pre-release. Linux and Windows x64 executables are included. macOS executables are added after separate native verification. An application depending on stable compiler behavior across upgrades should maintain its own compatibility tests and review changes before upgrading.
+This is a pre-release. Linux x64, Linux ARM64 and Windows x64 executables are included. macOS executables are added after separate native verification. An application depending on stable compiler behavior across upgrades should maintain its own compatibility tests and review changes before upgrading.

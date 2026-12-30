@@ -57,8 +57,8 @@ from a folder beside the entry folder, name it with `--library`.
 | `--shrink` | switch, off | Prefer smaller output at levels 1 and 2. Automatic inlining must fit the estimated byte budget even inside loops. Explicit `inline` requests still apply. bokki only. |
 | `--safe` | switch, off | [Check indexed access and null pointers](deployment.md#checked-access). bokki only. |
 | `--opt-report` | switch, off | Write one JSON object per generated loop to stdout. [Fields and reasons](deployment.md#loop-reports). bokki only. |
-| `--profile-generate` | switch, off | Export 64-bit invocation counters for training. Disables inlining. [Profile guide](profile.md). |
-| `--profile-use` | JSON file | Use measured counts for inlining one bokki program. The source closure must match. |
+| `--profile-generate` | switch, off | Export 64-bit function and loop counters for training. Disables inlining. [Profile guide](profile.md). |
+| `--profile-use` | JSON file | Use measured counts to optimize one bokki program. The source closure must match. |
 | `--optimize` | `0`, `1` (default), `2` | 0 disables size optimizations. 1 enables them. 2 adds [experimental loop optimizations](loop-benchmarks.md) and can emit SIMD. bokki only. |
 | `--jobs` | 1 to 1024; default: number of processors | Number of workers. A single input is also split up inside the file. 1 means no parallel work. The output is byte-for-byte the same for every count. |
 | `--help` | – | Print the usage to standard output and exit with 0. |
@@ -267,7 +267,7 @@ func main() {
 | `Unoptimized` | `bool`; false | Disable size and loop optimizations (`--optimize 0`). | yes | – |
 | `Safe` | `bool`; false | Emit index and null checks (`--safe`). | yes | – |
 | `ReportLoops` | `bool`; false | Collect loop decisions (`--opt-report`). | yes | – |
-| `ProfileGenerate` | `bool` | Export invocation counters for a training build. | yes | – |
+| `ProfileGenerate` | `bool` | Export function and loop counters for a training build. | yes | – |
 | `Profile` | `map[string]uint64` | Counter export names and observed counts from a matching build. | yes | – |
 | `Shrink` | `bool`, false | Prefer smaller output (`--shrink`). Ignored if `Unoptimized` is true. | yes | – |
 | `OptimizeLoops` | `bool`; false | Enable SSA, address and loop optimizations, including SLP (`--optimize 2`). Ignored if `Unoptimized` is true. | yes | – |

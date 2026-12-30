@@ -42,7 +42,7 @@ func (c *compilation) profileKeys() []string {
 	return keys
 }
 
-func (c *compilation) profileHeat() ([]profileHeat, error) {
+func (c *compilation) profileHeat(generated []generatedFunction) ([]profileHeat, error) {
 	counts := c.options.Profile
 	if counts == nil {
 		return nil, nil
@@ -53,7 +53,9 @@ func (c *compilation) profileHeat() ([]profileHeat, error) {
 	keys := c.profileKeys()
 	total := 0
 	var peak uint64
-	for _, k := range keys {
+	var peakLoops uint64
+	var expectedLoops, seenLoops int
+	for i, k := range keys {
 		if k == "" {
 			continue
 		}
@@ -63,6 +65,17 @@ func (c *compilation) profileHeat() ([]profileHeat, error) {
 		}
 		peak = max(peak, v)
 		total++
+		if generated[i].containsWhile {
+			expectedLoops++
+			if n, ok := counts[loopKey(k)]; ok {
+				total++
+				seenLoops++
+				peakLoops = max(n, peakLoops)
+			}
+		}
+	}
+	if seenLoops != 0 && seenLoops != expectedLoops {
+		return nil, errors.New("profile has incomplete loop counts")
 	}
 	if len(counts) != total || peak == 0 {
 		return nil, errors.New("profile contains unknown functions or has no observations")
@@ -72,7 +85,11 @@ func (c *compilation) profileHeat() ([]profileHeat, error) {
 		if k == "" {
 			continue
 		}
+		n := counts[loopKey(k)]
+		c.functions[i].hotLoops = counts[k] > 0 && n >= 256 && n >= peakLoops/100 && n/4 >= counts[k]
 		switch v := counts[k]; {
+		case c.functions[i].hotLoops:
+			heat[i] = hotFunction
 		case v <= peak/100:
 			heat[i] = coldFunction
 		case v >= 64 && v >= peak/10:
@@ -84,22 +101,50 @@ func (c *compilation) profileHeat() ([]profileHeat, error) {
 
 // Profiling skips inlining. Appending globals keeps all original indices,
 // including the stack pointer, unchanged. No host calls or memory are needed.
-func (c *compilation) instrument(module *wasm.Module) {
+func (c *compilation) instrument(module *wasm.Module, generated []generatedFunction) {
 	for i, k := range c.profileKeys() {
 		if k == "" {
 			continue
 		}
-		idx := uint32(len(module.Globals))
-		var init, body wasm.Body
-		init.OpI64(wasm.OpI64Const, 0)
-		module.Globals = append(module.Globals, wasm.Global{Type: wasm.GlobalType{Type: wasm.I64, Mutable: true}, Initializer: init.Bytes()})
-		module.Exports = append(module.Exports, wasm.Export{Name: k, Kind: wasm.ExternalGlobal, Index: idx})
 		fn := &module.Functions[int(c.functions[i].wasmIndex)-len(module.Imports)]
-		body.OpIndex(wasm.OpGlobalGet, idx)
-		body.OpI64(wasm.OpI64Const, 1)
-		body.Op(wasm.OpI64Add)
-		body.OpIndex(wasm.OpGlobalSet, idx)
-		body.Raw(fn.Code)
+		var body wasm.Body
+		body.Raw(profileIncrement(module, k))
+		code := fn.Code
+		if generated[i].containsWhile {
+			inc := profileIncrement(module, loopKey(k))
+			start := 0
+			for at := 0; at < len(code); {
+				op, next, ok := scanLocal(code, at)
+				if !ok {
+					break
+				}
+				if op.Opcode == wasm.OpLoop {
+					body.Raw(code[start:next])
+					body.Raw(inc)
+					start = next
+				}
+				at = next
+			}
+			code = code[start:]
+		}
+		body.Raw(code)
 		fn.Code = body.Bytes()
 	}
+}
+
+// The suffix cannot collide with a function identifier. A profile without
+// loop keys still provides the original invocation-only feedback.
+func loopKey(k string) string { return k + "#loops" }
+
+func profileIncrement(module *wasm.Module, k string) []byte {
+	idx := uint32(len(module.Globals))
+	var init, body wasm.Body
+	init.OpI64(wasm.OpI64Const, 0)
+	module.Globals = append(module.Globals, wasm.Global{Type: wasm.GlobalType{Type: wasm.I64, Mutable: true}, Initializer: init.Bytes()})
+	module.Exports = append(module.Exports, wasm.Export{Name: k, Kind: wasm.ExternalGlobal, Index: idx})
+	body.OpIndex(wasm.OpGlobalGet, idx)
+	body.OpI64(wasm.OpI64Const, 1)
+	body.Op(wasm.OpI64Add)
+	body.OpIndex(wasm.OpGlobalSet, idx)
+	return body.Bytes()
 }

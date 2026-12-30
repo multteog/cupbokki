@@ -128,6 +128,7 @@ type hostFunctionInformation struct {
 }
 
 type functionInformation struct {
+	hotLoops bool // Set after validating training counters, before regeneration.
 	signature
 	file        int
 	declaration uint32

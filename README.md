@@ -18,13 +18,13 @@ The executable includes the standard modules. Compiling to Wasm requires no Go i
 
 | Platform | Executable |
 | --- | --- |
-| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki.exe) |
-| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki) |
-| macOS Intel | [cupbokki-macos-amd64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki-macos-amd64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/cupbokki-macos-amd64.sha256) |
+| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.3/cupbokki.exe) |
+| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.3/cupbokki) |
+| Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.3/cupbokki-linux-arm64) |
 
 macOS downloads and checksums appear here after each architecture passes native verification.
 
-[v0.1.0-rc.2](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.2) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.2/SHA256SUMS)
+[v0.1.0-rc.3](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.3) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.3/SHA256SUMS)
 
 ## First Wasm module
 
@@ -51,12 +51,11 @@ chmod +x cupbokki
 ./cupbokki speed.bokki
 ```
 
-**macOS Intel**
+**Linux ARM64**
 
 ```sh
-shasum -a 256 -c cupbokki-macos-amd64.sha256
-chmod +x cupbokki-macos-amd64
-./cupbokki-macos-amd64 speed.bokki
+chmod +x cupbokki-linux-arm64
+./cupbokki-linux-arm64 speed.bokki
 ```
 
 <details>
@@ -208,7 +207,7 @@ node examples/tools/serve.js
 
 ## Checks and optimization
 
-Use `cupbokki --version` to identify the executable. The examples and measurements here use a build from `main`. Downloadable binaries are **v0.1.0-rc.2**.
+Check the compiler version with `cupbokki --version`. These commands use **v0.1.0-rc.3**.
 
 `--safe` checks array and slice bounds, null memory operands and indexed address overflow at runtime. A failed check traps. Raw pointers carry no length. Use slices for externally supplied buffers and verify their lengths in the host.
 
@@ -219,17 +218,19 @@ cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --va
 
 Level 1 is the default. Level 2 tracks value definitions across branches (SSA), checks whether memory accesses overlap and reuses scaled loop indices. It can vectorize both array loops and groups of independent scalar operations (SLP). A module with SIMD instructions needs a compatible runtime.
 
-`loops.jsonl` explains loop decisions. It does not count SLP or handwritten SIMD as automatic loop vectorization. For [profile-guided inlining](docs/profile.md), collect call counts with `--profile-generate` and rebuild with `--profile-use counts.json`. The final module contains no counters. [Optimization details](docs/loop-benchmarks.md)
+`loops.jsonl` explains loop decisions. It does not count SLP or handwritten SIMD as automatic loop vectorization. For [profile-guided optimization](docs/profile.md), train a module built with `--profile-generate` and rebuild with `--profile-use counts.json`. Function calls and loop header visits guide inlining and loop layout. The deployed module has no counters. [Optimization details](docs/loop-benchmarks.md)
 
 ### Building all 23 examples from source
 
 | Build | Compile and validate | Wasm bytes | gzip bytes |
 | --- | ---: | ---: | ---: |
-| Gallery defaults | 42.32 ms | 142,715 | 66,264 |
-| Level 2 | 52.73 ms | 141,752 | 66,956 |
-| Level 2 + PGO | 54.16 ms | 140,979 | 66,945 |
+| Gallery defaults | 46.77 ms | 142,715 | 66,264 |
+| Level 2 | 56.52 ms | 141,115 | 67,173 |
+| Level 2 + PGO | 57.10 ms | 140,606 | 67,362 |
 
 Windows x64 · Ryzen AI Max+ 395 · one compiler worker · cached sources. Each time is the median of 10 runs of 15 complete builds. Sizes sum the 23 distinct modules, compressed individually at gzip level 9 for the last column. PGO trained on 12 steps per variant at the smallest input with seed 2. Training and reading the profile file are excluded. Measure execution with your own workload, since smaller files may take longer to run.
+
+At level 2, the median speed ratio with PGO was 0.999× across 39 modes (time without PGO divided by time with PGO). Each used the middle input and six paired trials on Node.js 26.12.1. The median absolute deviation from 1× for identical default binaries was 0.43%. The measured PGO difference falls within that variation. Reusing an index across arrays saves address calculations. Neighbour searches and ray traversal still follow data-dependent addresses.
 
 ## Inside CUPBOKKI
 
@@ -241,9 +242,9 @@ Windows x64 · Ryzen AI Max+ 395 · one compiler worker · cached sources. Each 
 <details>
 <summary>Build from source</summary>
 
-Build from `main` with Go 1.27 or later to reproduce the gallery.
+Build from `v0.1.0-rc.3` with Go 1.27 or later to reproduce the gallery.
 
-[CI](.github/workflows/verify.yml) tests Linux and Windows with `CGO_ENABLED=0`. [macOS](.github/workflows/macos.yml) runs separately. Only builds tested on their target architecture are added to the [release](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.2).
+[CI](.github/workflows/verify.yml) tests Linux and Windows with `CGO_ENABLED=0`. [macOS](.github/workflows/macos.yml) runs separately. Only builds tested on their target architecture are added to the [release](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.3).
 
 ```sh
 go build ./command/cupbokki
@@ -252,7 +253,7 @@ go build ./command/cupbokki
 To install the tagged pre-release with Go instead, run
 
 ```sh
-go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
+go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.3
 ```
 
 </details>
@@ -269,4 +270,4 @@ go test -count=1 ./...
 
 [Standard library](docs/standard-library.md) · [JavaScript host](docs/javascript-host.md) · [Porting from C](docs/porting-from-c.md) · [Diagnostics](docs/diagnostics.md)
 
-**0.1.0-rc.2 · Pre-release** · [MIT](LICENSE) © 2026 multteog · [Third-party notices](THIRD_PARTY_NOTICES.md)
+**0.1.0-rc.3 · Pre-release** · [MIT](LICENSE) © 2026 multteog · [Third-party notices](THIRD_PARTY_NOTICES.md)

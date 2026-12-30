@@ -13,7 +13,7 @@ import (
 	"github.com/multteog/cupbokki/library"
 )
 
-const version = "0.1.0-rc.2"
+const version = "0.1.0-rc.3"
 
 // InternalErrorCode marks a diagnostic that reports a defect in the compiler itself.
 const InternalErrorCode = "X0001"
@@ -46,9 +46,9 @@ type Options struct {
 	MemoryPages    uint32
 	MemoryLimit    uint32
 	InlineLimit    uint32
-	// ProfileGenerate adds exported function counters for training only.
+	// ProfileGenerate adds exported function and loop counters for training only.
 	ProfileGenerate bool
-	// Profile maps the exported counter names to observed invocation counts.
+	// Profile maps the exported counter names to observed counts.
 	// Compile with the same sources used to generate the profile.
 	Profile map[string]uint64
 	// Unoptimized turns off the size optimizations of the bokki compiler (the command line: --optimize 0).

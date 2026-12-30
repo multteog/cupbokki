@@ -27,13 +27,13 @@ const profiles = {
   before: [before], after: [after],
   ...(paired ? {} : {shrinkBefore: [before, '--shrink'], shrink: [after, '--shrink']}),
   loopsBefore: [before, '--optimize', '2'], loops: [after, '--optimize', '2'],
-  ...(pgo ? {guided: [after, '--optimize', '2']} : {}),
+  ...(pgo ? {guidedBefore: [before, '--optimize', '2'], guided: [after, '--optimize', '2']} : {}),
   ...(paired ? {} : {
     safeBefore: [before, '--safe', '--optimize', '2'], safe: [after, '--safe', '--optimize', '2'],
   }),
 };
 const keys = Object.keys(profiles);
-const options = paired ? {warmup: 20, steps: 32, trials: 5}
+const options = paired ? {warmup: 20, steps: 32, trials: 6}
   : smoke ? {warmup: 1, steps: 3, trials: 1} : {warmup: 30, steps: 80, trials: 3};
 const dir = mkdtempSync(join(tmpdir(), 'cupbokki-examples-'));
 const modules = [], timings = [];
@@ -51,7 +51,7 @@ try {
       const output = join(dir, key + '.wasm');
       const input = [join(root, 'scene.bokki'), '--validate',
         '--library', join(examples, 'common'), '--library', join(examples, 'engine'), ...flags];
-      if (key === 'guided') {
+      if (key.startsWith('guided')) {
         const profile = join(dir, 'counts.json');
         execFileSync(resolve(cli), [...input, '--profile-generate', '--output', output]);
         writeFileSync(profile, await trainScene(scene, readFileSync(output)));
@@ -66,7 +66,7 @@ try {
       sizes[key] = {bytes: bytes.length, gzip: gzipSync(bytes, {level: 9}).length,
         vectorized: loops.filter(x => x.vectorized).length};
       if (key !== 'before' && !key.endsWith('Before')) {
-        sizes[key].unchanged = bytes.equals(programs[key === 'after' ? 'before' : key === 'guided' ? 'loopsBefore' : key + 'Before']);
+        sizes[key].unchanged = bytes.equals(programs[key === 'after' ? 'before' : key + 'Before']);
       }
     }
     modules.push({name, sizes});

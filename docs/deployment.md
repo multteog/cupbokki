@@ -1,6 +1,6 @@
 # Deploying a compiled module
 
-The [v0.1.0-rc.2 executables](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.2) include these flags. Run `cupbokki --version` to check the installed version.
+The [v0.1.0-rc.3 executables](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.3) include these flags. Run `cupbokki --version` to check the installed version.
 
 ## Checked access
 
@@ -49,8 +49,8 @@ In the current source build, `--safe --optimize 2` can vectorize unit-stride ope
 Pin the compiler revision, options and dependency sources. Preserve the previous working Wasm for rollback. Version strings use `MAJOR.MINOR.PATCH`, with `-dev` for development and `-rc.N` for release candidates. Until 1.0, minor releases may change source or host interfaces. Patch releases target compatibility for documented CLI behavior, public Go APIs and exported Wasm calling conventions. Experimental level 2 and report details can evolve. Binary layout and optimization choices can change between releases.
 
 1. Review changes to the language, CLI, Go API, memory layout and host imports. Document migrations and repeat application tests on the intended runtime.
-2. Set the source version and use a matching `v` tag for release builds. A development version cannot pass the tagged bundle check. Verify the Linux and Windows x64 jobs, browser jobs and performance comparisons for that revision.
-3. CI assembles a review artifact from the tested executables. It checks OS, architecture, version, commit and SHA-256 and includes license notices and a manifest. Extract the archive and run `sha256sum --check SHA256SUMS`. Review the bundle before publishing. Packaging does not create a release.
+2. Set the source version and use a matching `v` tag for release builds. A development version cannot pass the tagged bundle check. Verify the Linux x64, Linux ARM64 and Windows x64 jobs, browser jobs and performance comparisons for that revision.
+3. CI assembles a review artifact from the tested executables. It checks OS, architecture, version, commit and SHA-256 and includes license notices and a manifest. Extract the archive and run `sha256sum --check SHA256SUMS`. Review the main-branch bundle before pushing a matching release candidate tag. In the upstream repository a new `vMAJOR.MINOR.PATCH-rc.N` tag starts a fresh verification run. Once that run and the bundle checks pass, CI publishes the verified assets as a pre-release and requests native macOS checks. It does not replace an existing release. Stable releases require separate publication.
 4. macOS verification runs separately on Apple Silicon and Intel. A queued or cancelled job does not qualify. Only a successful native job for the release tag can add its binary to the release.
 
 The [macOS queue](../.github/workflows/macos.yml) checks the latest published release, including a pre-release, at 03:23, 09:23, 15:23 and 21:23 UTC. Scheduled times are requests and can be delayed. It uses standard GitHub-hosted runners and skips architectures with both assets present. A missing ARM64 build gets a new attempt at the next slot. A main-branch build cannot publish.

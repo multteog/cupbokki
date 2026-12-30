@@ -105,7 +105,7 @@ jobs:
           node-version: '26'
       - uses: actions/download-artifact@v8
         with:
-          pattern: cupbokki-*-X64
+          pattern: 'cupbokki-*'
           path: tested
       - name: Check version, architecture, revision and checksums
         run: |
@@ -119,3 +119,33 @@ jobs:
           name: verified-bundle
           path: cupbokki-tested.tar.gz
           if-no-files-found: error
+
+  candidate:
+    needs: bundle
+    if: github.repository == 'multteog/cupbokki' && startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-rc.')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: verified-bundle
+      - name: Publish the verified release candidate and queue native Mac checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          [[ "$tag" =~ ^v[0-9]+[.][0-9]+[.][0-9]+-rc[.][0-9]+$ ]]
+          [[ "$(gh api "repos/$GH_REPO/commits/tags/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
+          tar -xzf cupbokki-tested.tar.gz
+          sha256sum --check SHA256SUMS
+          jq -e --arg sha "$GITHUB_SHA" --arg tag "$tag" '.revision == $sha and ("v"+.version) == $tag' build.json
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --verify-tag --prerelease --title "CUPBOKKI ${tag#v}" \
+              --notes "Native-tested command-line builds for Windows x64 and Linux x64 / ARM64. macOS downloads follow separate native verification. See the [usage guide](https://github.com/$GH_REPO/blob/$tag/README.md)." \
+              cupbokki.exe cupbokki cupbokki-linux-arm64 SHA256SUMS build.json LICENSE THIRD_PARTY_NOTICES.md
+          fi
+          gh workflow run macos.yml --ref ci/macos -f "tag=$tag"
