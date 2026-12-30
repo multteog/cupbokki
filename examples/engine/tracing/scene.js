@@ -10,7 +10,8 @@ const widthFor = count => widths.reduce((a, b) => Math.abs(area(a) - count) <= M
 const renderWidth = config => Math.min(widthFor(config.count), config.preview ? 256 : Infinity);
 
 // Same intersection order, double precision and random sequence as kernel.bokki.
-function createJsBackend(indirect) {
+function createJsBackend() {
+  let indirect = 1;
   // One jittered camera pass per step. Accumulate linear RGB before displaying it.
 
   let eyeX, eyeY, eyeZ, cy, sy, cp, sp, zoom, offsetX, offsetY;
@@ -195,6 +196,7 @@ function createJsBackend(indirect) {
     name: BACKEND_JS, buffers, counts: {}, stateBufferNames: names,
     values: { get samples() { return sample; } },
     initialize(config) {
+      indirect = config.preview ? 0 : 1;
       initialize(renderWidth(config), config.seed);
       (config.objects ?? initialObjects).forEach((ball, i) => balls.set(ball, i * 4));
       [eyeX, eyeY, eyeZ, cy, sy, cp, sp, zoom, offsetX, offsetY] = viewParameters(config.camera);
@@ -208,28 +210,32 @@ function createJsBackend(indirect) {
   };
 }
 
-export function tracingScene(name, title, indirect) {
+export function tracingScene(name, title) {
   return {
     name, title, entityLabel: 'pixels', counts: widths.map(area),
     defaultCount: area(480), benchmarkCounts: [128, 192, 256].map(area),
     snapCount: count => area(widthFor(count)), renderWidth,
     fixedDeltaSeconds: 1 / 60, configuration: {}, wasmFile: 'scene.wasm',
-    createJsBackend: () => createJsBackend(indirect ? 1 : 0),
-    createWasmBackend: module => createWasmBackend({
-      module, stateBufferNames: names,
-      buffers: { pixels: {
-        type: Float64Array, address: e => e.image(), length: (_, config) => area(renderWidth(config)) * 3,
-      } },
-      counts: {}, values: { samples: e => e.samples() },
-      initialize(e, config) {
-        e.initialize(renderWidth(config), config.seed);
-        e.camera(...viewParameters(config.camera));
-        (config.objects ?? initialObjects).forEach((ball, i) => e.place(i, ...ball));
-      },
-      step(e) { e.step(); },
-      exportScalars: e => ({ sample: e.samples(), rng: e.state() >>> 0 }),
-      importScalars(e, scalars) { e.restore(scalars.sample, scalars.rng); },
-    }),
+    createJsBackend,
+    createWasmBackend(module) {
+      let indirect = 1;
+      return createWasmBackend({
+        module, stateBufferNames: names,
+        buffers: { pixels: {
+          type: Float64Array, address: e => e.image(), length: (_, config) => area(renderWidth(config)) * 3,
+        } },
+        counts: {}, values: { samples: e => e.samples() },
+        initialize(e, config) {
+          indirect = config.preview ? 0 : 1;
+          e.initialize(renderWidth(config), config.seed);
+          e.camera(...viewParameters(config.camera));
+          (config.objects ?? initialObjects).forEach((ball, i) => e.place(i, ...ball));
+        },
+        step(e) { e.step(indirect); },
+        exportScalars: e => ({ sample: e.samples(), rng: e.state() >>> 0 }),
+        importScalars(e, scalars) { e.restore(scalars.sample, scalars.rng); },
+      });
+    },
     agreement: {
       count: area(128), steps: 8,
       buffers: { pixels: { absoluteTolerance: 0, relativeTolerance: 0 } },

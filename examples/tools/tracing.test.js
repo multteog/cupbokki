@@ -5,11 +5,11 @@ import { BackendSwitcher, createConfiguration } from '../engine/core/backend.js'
 import { initialObjects, pointerRay, pickObject, dragObject } from '../engine/tracing/objects.js';
 import { attachCamera, viewParameters } from '../engine/tracing/camera.js';
 import { loadWasmModule } from '../engine/core/wasm_loader.js';
-import { sceneDefinition as ray } from '../example-raytracing/scene.js';
 import { sceneDefinition as path } from '../example-pathtracing/scene.js';
 
-for (const scene of [ray, path]) {
-  test(scene.name + ' preserves accumulated light and RNG across backend switches', async () => {
+for (const preview of [false, true]) {
+  const scene = { ...path, configuration: { preview } };
+  test(scene.name + (preview ? ' preview' : '') + ' preserves accumulated light and RNG across backend switches', async () => {
     const bytes = readFileSync(new URL('../' + scene.name + '/scene.wasm', import.meta.url));
     const wasm = scene.createWasmBackend(await loadWasmModule(bytes));
     const js = scene.createJsBackend();
@@ -32,8 +32,9 @@ for (const scene of [ray, path]) {
   });
 }
 
-for (const scene of [ray, path]) {
-  test(scene.name + ' updates the view, clears old light and restores selected resolution', async () => {
+for (const preview of [false, true]) {
+  const scene = { ...path, configuration: { preview } };
+  test(scene.name + (preview ? ' preview' : '') + ' updates the view, clears old light and restores selected resolution', async () => {
     const wasm = scene.createWasmBackend(await loadWasmModule(
       readFileSync(new URL('../' + scene.name + '/scene.wasm', import.meta.url))));
     const js = scene.createJsBackend();
@@ -60,7 +61,8 @@ for (const scene of [ray, path]) {
 }
 
 test('indirect illumination changes the image', () => {
-  const images = [ray, path].map(scene => {
+  const images = [false, true].map(preview => {
+    const scene = { ...path, configuration: { preview } };
     const backend = scene.createJsBackend();
     backend.initialize(createConfiguration(scene, { count: 9216 }));
     backend.step();
@@ -149,8 +151,9 @@ test('picking accounts for letterboxing, camera transforms and occlusion', () =>
   assert.equal(pickObject(balls, pointerRay(canvas, view, { clientX: 490, clientY: 40 })), null);
 });
 
-for (const scene of [ray, path]) {
-  test(scene.name + ' updates reflected objects and floor lighting in both engines', async () => {
+for (const preview of [false, true]) {
+  const scene = { ...path, configuration: { preview } };
+  test(scene.name + (preview ? ' preview' : '') + ' updates reflected objects and floor lighting in both engines', async () => {
     const wasm = scene.createWasmBackend(await loadWasmModule(
       readFileSync(new URL('../' + scene.name + '/scene.wasm', import.meta.url))));
     const js = scene.createJsBackend();

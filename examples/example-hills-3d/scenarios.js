@@ -1,17 +1,13 @@
-// scenarios.js: the two scenarios of the 3D crowd example — a flock among obstacles with predators, and four groups walking between plazas over hills — written into the state buffers of a backend.
+import { planCorridors } from '../engine/crowd/corridors.js';
 
 import { packColor } from '../engine/core/color.js';
 import { createRandom } from '../engine/core/random.js';
 import { COLOR_BY_GROUP } from '../engine/crowd/appearance.js';
 import { createOccupancy, createSquareArena, fillPalette, findOpenPosition, paintDisc } from '../engine/crowd/arena.js';
-import { OBSTACLE_FLOATS } from '../engine/crowd/boids3.js';
 import * as flockModule from '../engine/crowd/flock3.js';
 import * as crowdModule from '../engine/crowd/planar_crowd.js';
 import { fillHeights, writeSlopeCosts } from '../engine/crowd/terrain.js';
 
-export const SCENARIO_FLOCK = 'flock';
-export const SCENARIO_TERRAIN = 'terrain';
-export const SCENARIO_LABELS = { flock: 'flock with predators', terrain: 'crowd on hills' };
 
 export const FLOCK_SEARCH_DISTANCE = 2.6;
 export const TERRAIN_SEARCH_DISTANCE = 2.0;
@@ -19,10 +15,15 @@ export const NEIGHBORS_PER_AGENT = 8;
 export const FIELD_COUNT = 4;
 const TERRAIN_TOP_SPEED = 2.6;
 const FLOCK_HEIGHT = 34;
-const FLOCK_FLOOR = 3;
+const FLOCK_FLOOR = 18;
+
+export function population(count) {
+  const birds = Math.max(1, Math.floor(count / 8));
+  return { birds, walkers: count - birds };
+}
 const VOLUME_PER_BOID = 34;
 const FEAR_COLOR = 0xff5a4d;
-/** How far along the way to their destination the walkers of the terrain scenario start, at most (share of the way). */
+/** How far along the way to their destination the walkers of the terrain start, at most (share of the way). */
 const START_SPREAD = 0.9;
 
 /**
@@ -37,7 +38,7 @@ export function flockBounds(count) {
 }
 
 /**
- * The arena of the terrain scenario: its area grows with the count.
+ * The arena of the terrain: its area grows with the count.
  *
  * @param {number} count
  * @returns {import('../engine/crowd/arena.js').Arena}
@@ -47,7 +48,7 @@ export function terrainArena(count) {
 }
 
 /**
- * The plazas of the terrain scenario: one near the middle of each side. Groups walk between opposite plazas.
+ * The plazas of the terrain: one near the middle of each side. Groups walk between opposite plazas.
  *
  * @param {number} count
  * @returns {{ x: number, y: number, radius: number }[]} order: west, east, south, north — the homes of groups 0…3
@@ -63,12 +64,12 @@ export function terrainPlazas(count) {
 }
 
 /**
- * Writes the flock scenario into a backend allocated for flockBounds(count).
+ * Writes the flock into a backend allocated for flockBounds(count).
  *
  * @param {Record<string, any>} buffers
  * @param {{ count: number, seed: number, predators?: number }} configuration
  */
-export function buildFlock(buffers, configuration) {
+export function buildFlock(buffers, configuration, ground, arena) {
   const random = createRandom(configuration.seed);
   const { low, high } = flockBounds(configuration.count);
   const { parameters, obstacles, predators, colors } = buffers;
@@ -104,24 +105,18 @@ export function buildFlock(buffers, configuration) {
     colors[index] = packColor(0.16 + 0.78 * share, 0.30 + 0.56 * share, 0.52 + 0.40 * share);
   }
 
-  // Towers that stand on the ground, and balls that float.
-  obstacles.fill(0);
   const half = high[0];
-  const obstacleCount = Math.min(flockModule.MAXIMUM_OBSTACLES, Math.max(8, Math.round(half / 3)));
-  for (let obstacle = 0; obstacle < obstacleCount; obstacle += 1) {
-    const shape = obstacle * OBSTACLE_FLOATS;
-    const x = random.range(-half * 0.8, half * 0.8);
-    const z = random.range(-half * 0.8, half * 0.8);
-    if (obstacle % 2 === 0) {
-      const halfHeight = random.range(7, 15);
-      obstacles.set([x, halfHeight, z, random.range(1.8, 3.6), halfHeight, random.range(1.8, 3.6), 0, 0], shape);
-    } else {
-      const radius = random.range(2.5, 5);
-      obstacles.set([x, random.range(low[1] + radius + 3, high[1] - radius), z, 0, 0, 0, radius, 0], shape);
-    }
-  }
-  parameters[flockModule.OBSTACLE_COUNT] = obstacleCount;
+  obstacles.fill(0);
+  parameters[flockModule.OBSTACLE_COUNT] = 0;
 
+  // Seed the flock over the portions of the planned paths inside its airspace.
+  const paths = [];
+  ground.corridors.forEach((onPath, cell) => {
+    if (!onPath) return;
+    const x = arena.originX + (cell % arena.columns + 0.5) * arena.cellSize;
+    const z = arena.originY + (Math.floor(cell / arena.columns) + 0.5) * arena.cellSize;
+    if (Math.max(Math.abs(x), Math.abs(z)) < half - 4) paths.push([x, z]);
+  });
   const predatorCount = Math.min(flockModule.MAXIMUM_PREDATORS, configuration.predators ?? 3);
   predators.fill(0);
   for (let predator = 0; predator < predatorCount; predator += 1) {
@@ -135,9 +130,10 @@ export function buildFlock(buffers, configuration) {
   parameters[flockModule.PREDATOR_COUNT] = predatorCount;
 
   for (let boid = 0; boid < configuration.count; boid += 1) {
-    buffers.positionX[boid] = random.range(low[0] + 3, high[0] - 3);
+    const path = paths.length ? paths[boid % paths.length] : null;
+    buffers.positionX[boid] = path ? path[0] + random.range(-3, 3) : random.range(low[0] + 3, high[0] - 3);
     buffers.positionY[boid] = random.range(low[1] + 3, high[1] - 3);
-    buffers.positionZ[boid] = random.range(low[2] + 3, high[2] - 3);
+    buffers.positionZ[boid] = path ? path[1] + random.range(-3, 3) : random.range(low[2] + 3, high[2] - 3);
     // A random direction: a point on the unit sphere from a height and an angle.
     const height = random.range(-0.5, 0.5);
     const angle = random.range(0, 2 * Math.PI);
@@ -149,7 +145,7 @@ export function buildFlock(buffers, configuration) {
 }
 
 /**
- * Writes the terrain scenario into a backend allocated for terrainArena(count); buffers.heights receives the ground.
+ * Writes the terrain into a backend allocated for terrainArena(count); buffers.heights receives the ground.
  *
  * @param {Record<string, any>} buffers
  * @param {{ count: number, seed: number }} configuration
@@ -230,4 +226,5 @@ export function buildTerrain(buffers, configuration) {
     buffers.routes[index] = group;
     buffers.states[index] = crowdModule.STATE_MOVING;
   }
+  planCorridors(buffers, arena);
 }

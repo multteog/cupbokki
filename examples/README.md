@@ -20,9 +20,11 @@ and slice depth. The left view shades the nearest occupied voxel. The diagram sh
 the selected plane in orange over the full silhouette. The grid stores surface cells.
 
 The three engines use the same non-indexed mesh and fixed-point coordinates.
-SIMD transforms four triangles and finds their cell ranges together. Vertex cells
-are marked directly. The remaining candidates pass a scalar plane test and SIMD
-edge tests on YZ, ZX and XY. Scalar bit updates preserve hits in shared words.
+Each triangle seeds its vertex cells before scanning uncovered candidates. All three
+paths skip boxes spanning at most one grid plane, use the same centered projection
+tests and count set bits after the last write. SIMD transforms four triangles at
+a time and tests YZ, ZX and XY together. Grid writes stay in input order. Both Wasm paths use the same module and
+`--inline-limit 512` so the small scalar and SIMD helpers can be inlined.
 **Compare three engines** runs all three in a worker at the selected count using
 a fixed rotation. It checks every occupancy word after each step. Input GB/s is
 36 bytes per triangle divided by elapsed time. It excludes scratch traffic and
@@ -36,46 +38,23 @@ Horizontal depth bins are updated only by fully covered spans. A building is hid
 only when all bins it touches are closer than its nearest point. Drag to turn or travel.
 The minimap shows which buildings reach drawing, including extra submissions when tests are off.
 
-The four rooms share a finite-emitter approximation and a diffuse surface atlas. Drag the
-light or any box, drag the background to orbit, scroll to zoom, double-click to reset the camera and adjust the slice height to inspect the data at the lower left. The ring
-marks the lamp in plan view. All volumes live in CPU memory. The panel reports volume
-and ray cache sizes separately, excluding the atlas and initialization scratch space.
+[SDFGI](example-sdfgi/) traces indirect light through a signed distance field.
+Drag the lamp or a box, orbit by dragging the background, and scroll to zoom.
+The slice shows distances inside the volume. The diffuse atlas uses one bounce.
+Run `node examples/tools/lighting-motion.js` for CPU timings including cache rebuilds,
+or `node tests/browser/lighting.mjs` for Chromium drawing and readback.
 
-| Scene | Horizontal slice | Update after warm-up |
-| --- | --- | --- |
-| [VXGI](example-vxgi/) | Radiance in two nested 16³ grids with cell widths 1 and 2 | Inject light, downsample five RGBA levels and composite five cones per sample by diameter |
-| [SVOGI](example-svogi/) | Occupied leaves and depths of empty octants | Gather radiance using five cached octree hits per texel |
-| [SDFGI](example-sdfgi/) | Signed distance on a 32³ grid, orange inside solids | Gather radiance using five cached distance-field hits per texel |
-| [Voxel probes](example-probe-gi/) | Mean light on an 8³ grid | Update four directional coefficients per channel from six axial links and interpolate eight neighbors |
+[Ray and path tracing](example-pathtracing/) uses direct lighting, shadow and
+reflection rays during interaction. Releasing the pointer starts a fresh
+accumulation of indirect paths at the selected resolution.
 
-The box transforms are continuous on the floor. In SVOGI, SDFGI and the probe example,
-occupancy snaps to the nearest cell. The direct pass uses continuous bounds and
-a distance-dependent penumbra. Direct textures use 4 samples per unit on walls, 5 on
-the floor and 6 on boxes. The separately filtered GI atlas is a one-bounce approximation.
+## Crowd navigation
 
-Run `node examples/tools/lighting-motion.js` after building to measure a moving box.
-Each timed step includes validation, translation, voxel updates and lighting.
-SVOGI rebuilds nodes and retraces rays crossing the swept bounds. SDFGI recomputes
-distances and retraces all links. VXGI rebuilds both radiance volumes inside the selected backend.
-Probes refresh their axial links. The gallery measures fixed geometry after warm-up.
-Neither Node measurement includes Canvas drawing. Camera changes reuse face textures.
-Run `node tests/browser/lighting.mjs` with the browser test dependencies installed to
-include rendering and pixel readback in Chromium and verify pointer interactions.
-
-### VXGI motion
-
-Run `node examples/tools/vxgi-motion.js` after building. At each resolution, the runner rotates
-execution order every frame and reverses it on alternate trials. It reports the
-median of six medians (50 warm-up and 200 timed moves each). Scene initialization
-and drawing are excluded. The separate continuity test scans every indirect RGB
-channel over 400 steps from x = 10 to 14 at z = 20, before filtering for display.
-
-Both backends share JS transforms and initialization. The static cone paths on
-walls and floor store 16-bit indices into the two mip pyramids. During movement,
-each backend deposits translated surface samples with fractional x/z weights.
-Movable receivers filter four neighboring cells and fade between clip levels.
-Indirect light on each box face is reconstructed from alternate rows and columns
-plus the boundaries. This can soften small details. No temporal averaging is used.
+[2D](example-crowd-2d/) and [3D](example-hills-3d/) share a weighted A* planner.
+The orange paths lower the relative travel cost in the flow field. Walkers can
+leave them to avoid congestion, and slope costs remain active in 3D. One in
+eight agents in the hills scene is a bird starting above these routes. Planning
+runs on initialization or goal changes, outside the steady-state step benchmark.
 
 ## Compute examples
 
@@ -118,7 +97,7 @@ example-<name>/      index.html · main.js · scene.js · scene.bokki → scene.
 tools/               build, serve, bench, collect
 ```
 
-`example-template/` (2D) and `example-template-3d/` are the patterns to copy.
+See `example-fluid-2d/` and `example-cloth-3d/` for 2D and 3D page layouts.
 
 ## The files of an example
 
@@ -256,9 +235,7 @@ used and follow the configuration when it changes from elsewhere (variant select
 
 | example | variants (first is the default unless marked) |
 | --- | --- |
-| pathfinding-2d | `grid`, `jump`, `mesh` |
 | crowd-2d | `crossing-4`, `crossing-2`, `circle-swap`, `evacuation`, `flocking` |
-| crowd-3d | `flock`, `terrain` |
 | raycasting-2d | `brute-force`, `grid` (default), `hierarchy`, `tile-map` |
 | raycasting-3d | `moving`, `still`, `moving-4k`, `moving-64k`, `moving-256k`, `still-256k` |
 

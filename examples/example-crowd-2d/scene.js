@@ -159,7 +159,7 @@ function compareCrowds(first, second) {
 /** @type {import('../engine/core/backend.js').SceneDefinition} */
 export const sceneDefinition = {
   name: 'example-crowd-2d',
-  title: 'Crowd 2D · flow fields and ORCA',
+  title: '2D crowd navigation',
   entityLabel: 'agents',
   counts: [2000, 5000, 10000, 20000, 40000, 80000],
   defaultCount: 20000,

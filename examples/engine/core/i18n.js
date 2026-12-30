@@ -1,4 +1,3 @@
-import { groupFor } from './groups.js';
 import { messages, scenes } from './messages.js';
 
 const languages = { en: 'English', ko: '한국어', ja: '日本語', 'zh-CN': '简体中文' };
@@ -86,19 +85,5 @@ export function setupNavigation(scene) {
   nav.className = 'scene-nav';
   back.replaceWith(nav);
   nav.append(back);
-  const group = groupFor(scene.name);
-  if (group) {
-    const picker = document.createElement('select');
-    picker.className = 'language-picker';
-    picker.setAttribute('aria-label', t(group.title));
-    group.names.forEach((name, i) => picker.add(new Option(t(group.labels[i]), name)));
-    picker.value = scene.name;
-    picker.addEventListener('change', () => {
-      const url = new URL('../' + picker.value + '/', location.href);
-      if (new URLSearchParams(location.search).get('bench') === '1') url.searchParams.set('bench', '1');
-      location.assign(localizedUrl(url.href));
-    });
-    nav.append(picker);
-  }
   nav.append(languagePicker());
 }

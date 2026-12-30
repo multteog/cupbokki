@@ -1,3 +1,4 @@
+import { planCorridors } from '../engine/crowd/corridors.js';
 // scenarios.js: the scenarios of the 2D crowd example — each one sizes the arena and writes walls, goals, agents and parameters into the state buffers of a backend.
 
 import { createRandom } from '../engine/core/random.js';
@@ -250,6 +251,7 @@ export function buildScenario(buffers, configuration) {
   } else {
     buildCrossing(buffers, arena, configuration, random, occupancy, 4);
   }
+  planCorridors(buffers, arena);
 }
 
 /**
@@ -261,6 +263,10 @@ export function buildScenario(buffers, configuration) {
  * @param {number} y
  */
 export function setCommonGoal(buffers, arena, x, y) {
+  // This arena has uniform open costs. Remove the previous route bias.
+  for (let i = 0; i < buffers.baseCosts.length; i++) {
+    if (buffers.baseCosts[i] !== WALL) buffers.baseCosts[i] = OPEN;
+  }
   const column = (x - arena.originX) / arena.cellSize;
   const row = (y - arena.originY) / arena.cellSize;
   buffers.goals.fill(0);
@@ -270,4 +276,5 @@ export function setCommonGoal(buffers, arena, x, y) {
   buffers.parameters[crowdModule.GOAL_MODE] = crowdModule.GOAL_FIELD;
   buffers.parameters[crowdModule.ARRIVAL_RULE] = crowdModule.ARRIVAL_STOP;
   buffers.parameters[crowdModule.ARRIVAL_DISTANCE] = Math.max(3, Math.sqrt(buffers.positionX.length) * 0.22);
+  planCorridors(buffers, arena);
 }

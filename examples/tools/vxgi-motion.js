@@ -11,7 +11,7 @@ const programs = [];
 const roots = [new URL('../', import.meta.url)];
 if (process.argv[2]) roots.unshift(pathToFileURL(resolve(process.argv[2], 'examples') + sep));
 for (const root of roots) {
-  const url = new URL('example-vxgi/', root);
+  const url = new URL(root === roots.at(-1) ? 'tools/fixtures/vxgi/' : 'example-vxgi/', root);
   const scene = (await import(new URL('scene.js', url))).sceneDefinition;
   const bytes = readFileSync(new URL('scene.wasm', url));
   const wasm = scene.createWasmBackend(await loadWasmModule(bytes));

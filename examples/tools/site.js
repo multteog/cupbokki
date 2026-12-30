@@ -39,7 +39,7 @@ page();
 for (const path of ['paper-cup.svg', 'examples.json', 'results.json']) { copy(path, site); }
 for (const folder of ['common', 'engine']) { copyModules(folder); }
 const examples = JSON.parse(readFileSync(join(site, 'examples.json'), 'utf8'));
-assert.equal(examples.length, 31);
+assert.equal(examples.length, 23);
 for (const { name, hasPage } of examples) {
   assert.match(name, /^example-[a-z0-9-]+$/);
   assert.ok(hasPage);
@@ -48,4 +48,21 @@ for (const { name, hasPage } of examples) {
   copy(join(name, 'scene.wasm'));
   assert.ok(WebAssembly.validate(readFileSync(join(assets, name, 'scene.wasm'))), name);
   console.log(name);
+}
+
+// Keep published bookmarks working without shipping duplicate scene assets.
+const redirects = {
+  'pathfinding-2d': 'crowd-2d', 'pathfinding-3d': 'hills-3d', 'crowd-3d': 'hills-3d',
+  template: 'physics-2d', 'template-3d': 'physics-3d', raytracing: 'pathtracing',
+  vxgi: 'sdfgi', svogi: 'sdfgi', 'probe-gi': 'sdfgi',
+};
+for (const [from, to] of Object.entries(redirects)) {
+  assert.ok(examples.some(scene => scene.name === 'example-' + to));
+  const folder = join(site, 'example-' + from);
+  mkdirSync(folder);
+  const target = '../example-' + to + '/';
+  writeFileSync(join(folder, 'index.html'), '<!doctype html><meta charset="utf-8">' +
+    '<a href="' + target + '">CUPBOKKI</a><script>' +
+    'const url=new URL("' + target + '",location.href);' +
+    'url.search=location.search;url.searchParams.delete("variant");location.replace(url);</script>');
 }

@@ -5,7 +5,7 @@ import { loadWasmModule } from '../engine/core/wasm_loader.js';
 import { moveBox } from '../engine/lighting/scene.js';
 import assert from 'node:assert/strict';
 
-for (const id of ['vxgi', 'svogi', 'sdfgi', 'probe-gi']) {
+for (const id of ['sdfgi']) {
   const path = new URL('../example-' + id + '/', import.meta.url);
   const { sceneDefinition: scene } = await import(new URL('scene.js', path));
   const wasm = scene.createWasmBackend(await loadWasmModule(readFileSync(new URL('scene.wasm', path))));

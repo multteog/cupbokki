@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { loadWasmModule } from '../engine/core/wasm_loader.js';
 
 async function pair(id, count) {
-  const path = new URL('../example-' + id + '/', import.meta.url);
+  const path = new URL(id === 'sdfgi' || id === 'culling' ? '../example-' + id + '/' : './fixtures/' + id + '/', import.meta.url);
   const { sceneDefinition: scene } = await import(new URL('scene.js', path));
   const js = scene.createJsBackend();
   const wasm = scene.createWasmBackend(await loadWasmModule(readFileSync(new URL('scene.wasm', path))));

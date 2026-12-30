@@ -1,10 +1,9 @@
 // boids3.bokki: flocking in space, four agents or four neighbors at a time — the three boids rules over a common 3D grid, steering around rounded boxes, staying inside a box, fleeing, and moving with a speed range.
 //
 // accumulate works on positions and velocities gathered into cell order with far-away padding (neighbors2.gatherPadded
-// does it for one array): the three cells of a row that can hold neighbors are one contiguous run, and a read of four
-// may run past its end because what lies there is farther away than the radius. The grid's cell size must be a little
-// larger than the radius and the grid at least four columns wide. The other functions work on whole arrays whose
-// length (capacity) is a multiple of four.
+// does it for one array). Each row is a contiguous run. Its final load may include
+// agents from a different row, so mask those lanes before all reductions.
+// Other functions work on whole arrays whose capacity is a multiple of four.
 
 import uniformGrid "collections/uniform_grid3.bokki";
 
@@ -38,6 +37,10 @@ export u32 accumulate(uniformGrid.UniformGrid3* cells, f32* sortedX, f32* sorted
     f32x4 radiiSquared = f32x4.splat(radius * radius);
     f32x4 minimumSquared = f32x4.splat(MINIMUM_DISTANCE_SQUARED);
     f32x4 ones = f32x4.splat(1.0);
+    i32x4 lanes = i32x4.splat(0);
+    lanes[1] = 1;
+    lanes[2] = 2;
+    lanes[3] = 3;
     u32 examined = 0;
     u32 found = 0;
     u32 slot = 0;
@@ -77,6 +80,10 @@ export u32 accumulate(uniformGrid.UniformGrid3* cells, f32* sortedX, f32* sorted
                     f32x4 differenceZ = f32x4.load(sortedZ + cursor) - centerZ;
                     f32x4 distanceSquared = differenceX * differenceX + differenceY * differenceY + differenceZ * differenceZ;
                     i32x4 near = (distanceSquared < radiiSquared) & (distanceSquared > minimumSquared);
+                    // A short row can read into the following row, which has its own visit.
+                    if (end - cursor < 4) {
+                        near &= lanes < i32x4.splat(cast(i32, end - cursor));
+                    }
                     f32x4 inverse = keep(ones / f32x4.pmax(distanceSquared, minimumSquared), near);
                     separationX -= differenceX * inverse;
                     separationY -= differenceY * inverse;

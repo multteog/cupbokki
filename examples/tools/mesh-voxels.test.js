@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { groups, groupFor } from '../engine/core/groups.js';
 import { loadWasmModule } from '../engine/core/wasm_loader.js';
 import { sceneDefinition as scene, start } from '../example-mesh-voxels/scene.js';
 import { compare } from '../example-mesh-voxels/compare.js';
@@ -40,8 +39,10 @@ test('rasterization covers a known triangle, rejects empty AABB corners and clea
 test('SIMD matches scalar on clipped, degenerate and boundary-aligned triangles', async () => {
   const n = scene.counts[0];
   const reference = scene.createJsBackend();
+  const scalar = scene.createWasmBackend(await loadWasmModule(bytes));
   const simd = scene.createWasmBackend(await loadWasmModule(bytes));
   reference.initialize({ count: n });
+  scalar.initialize({ count: n, vector: false });
   simd.initialize({ count: n, vector: true });
   const d = reference.buffers.data;
   let seed = 17;
@@ -64,26 +65,16 @@ test('SIMD matches scalar on clipped, degenerate and boundary-aligned triangles'
       d[offset + 2 * n] = 0;
     }
   }
+  scalar.buffers.data.set(d);
   simd.buffers.data.set(d);
   for (const [angle, tilt, x] of [[0, 0, 2048], [1024, 1890, 32], [6000, 4096, 4050]]) {
-    for (const backend of [reference, simd]) {
+    for (const backend of [reference, scalar, simd]) {
       backend.buffers.data.set([angle, 0, tilt], 7);
       backend.buffers.data[2] = x;
       backend.step();
     }
+    assert.deepEqual(scalar.buffers.data.subarray(6, start), d.subarray(6, start));
     assert.equal(simd.buffers.data[6], d[6]);
     assert.deepEqual(simd.buffers.data.subarray(16, start), d.subarray(16, start));
   }
-});
-
-test('each runnable scene belongs to exactly one gallery item', () => {
-  const entries = JSON.parse(readFileSync(new URL('../examples.json', import.meta.url)));
-  const grouped = groups.flatMap((g) => g.names);
-  assert.equal(new Set(grouped).size, grouped.length);
-  for (const name of grouped)
-    assert.ok(
-      entries.some((e) => e.name === name && e.hasPage),
-      name,
-    );
-  assert.equal(new Set(entries.map((e) => groupFor(e.name) ?? e.name)).size, 22);
 });

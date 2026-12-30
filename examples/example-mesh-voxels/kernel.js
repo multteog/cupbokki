@@ -1,14 +1,14 @@
-// Coordinates use 32 ticks per voxel. All triangles are small patches of
-// the bounded knot, so the cross products fit in signed 32-bit integers.
-function overlap(x, y, u, v, a, b) {
-  let edge = x * v - y * u;
-  let third = a * v - b * u;
-  let radius = 16 * (Math.abs(u) + Math.abs(v));
-  return Math.min(edge, third) <= radius && Math.max(edge, third) >= -radius;
+// Center each cyclic edge's projection interval at zero, as in intersects.
+function axis(a, b, u, v, s, t, n) {
+  let ab = a * v - b * u;
+  let ca = b * s - a * t;
+  let bc = n - ab - ca;
+  let width = Math.abs(n);
+  return (Math.abs((ab << 1) - n) <= width + ((Math.abs(u) + Math.abs(v)) << 5))
+     & (Math.abs((ca << 1) - n) <= width + ((Math.abs(s) + Math.abs(t)) << 5))
+     & (Math.abs((bc << 1) - n) <= width + ((Math.abs(s-u) + Math.abs(t-v)) << 5));
 }
 
-// Nine edge-cross-axis tests and the face normal. The bounding loops
-// already test the three box axes. Shared grid planes belong to the upper cell.
 function touches(ax, ay, az, bx, by, bz, cx, cy, cz) {
   let ux = bx - ax;
   let uy = by - ay;
@@ -19,20 +19,9 @@ function touches(ax, ay, az, bx, by, bz, cx, cy, cz) {
   let nx = uy * vz - uz * vy;
   let ny = uz * vx - ux * vz;
   let nz = ux * vy - uy * vx;
-  if (Math.abs(ax * nx + ay * ny + az * nz) > 16 * (Math.abs(nx) + Math.abs(ny) + Math.abs(nz))) {
-    return false;
-  }
-  return (
-    overlap(ax, ay, ux, uy, cx, cy) &&
-    overlap(ax, az, ux, uz, cx, cz) &&
-    overlap(ay, az, uy, uz, cy, cz) &&
-    overlap(ax, ay, vx, vy, bx, by) &&
-    overlap(ax, az, vx, vz, bx, bz) &&
-    overlap(ay, az, vy, vz, by, bz) &&
-    overlap(bx, by, cx - bx, cy - by, ax, ay) &&
-    overlap(bx, bz, cx - bx, cz - bz, ax, az) &&
-    overlap(by, bz, cy - by, cz - bz, ay, az)
-  );
+  if (Math.abs(ax * nx + ay * ny + az * nz) > 16 * (Math.abs(nx) + Math.abs(ny) + Math.abs(nz))) { return false; }
+  return axis(ay, az, uy, uz, vy, vz, nx) & axis(az, ax, uz, ux, vz, vx, ny)
+     & axis(ax, ay, ux, uy, vx, vy, nz);
 }
 
 function mark(d, ax, ay, az, bx, by, bz, cx, cy, cz) {
@@ -54,9 +43,8 @@ function mark(d, ax, ay, az, bx, by, bz, cx, cy, cz) {
           let a = x * 32 + 16;
           let b = y * 32 + 16;
           let c = z * 32 + 16;
-          if (touches(ax - a, ay - b, az - c, bx - a, by - b, bz - c, cx - a, cy - b, cz - c)) {
+          if (touches(ax-a, ay-b, az-c, bx-a, by-b, bz-c, cx-a, cy-b, cz-c)) {
             d[slot] |= mask;
-            d[6] += 1;
           }
         }
         x += 1;
@@ -67,6 +55,31 @@ function mark(d, ax, ay, az, bx, by, bz, cx, cy, cz) {
   }
 }
 
+function span(x, y, z) {
+  return Math.max(x, Math.max(y, z)) - Math.min(x, Math.min(y, z));
+}
+
+function seedCells(d, ax, ay, az, bx, by, bz, cx, cy, cz) {
+  let x = ax >> 5;
+  let y = ay >> 5;
+  let z = az >> 5;
+  let u = bx >> 5;
+  let v = by >> 5;
+  let w = bz >> 5;
+  let p = cx >> 5;
+  let q = cy >> 5;
+  let r = cz >> 5;
+  setCell(d, x + (y << 7) + (z << 14));
+  setCell(d, u + (v << 7) + (w << 14));
+  setCell(d, p + (q << 7) + (r << 14));
+  return span(x, u, p) + span(y, v, q) + span(z, w, r) > 1;
+}
+
+function setCell(d, key) {
+  d[16 + (key >> 5)] |= 1 << (key & 31);
+}
+
+// Mark the three vertex hits before scanning the rest of the box.
 export function scalar(d, n) {
   let cs = d[0];
   let sn = d[1];
@@ -98,7 +111,18 @@ export function scalar(d, n) {
     let a2 = ox + ((x2 * cs - y2 * sn) >> 12);
     let b2 = oy + ((h2 * up - z2 * tilt) >> 12);
     let c2 = oz + ((h2 * tilt + z2 * up) >> 12);
-    mark(d, a0, b0, c0, a1, b1, c1, a2, b2, c2);
+    if (((a0 | b0 | c0 | a1 | b1 | c1 | a2 | b2 | c2) >> 12) != 0
+      || seedCells(d, a0, b0, c0, a1, b1, c1, a2, b2, c2)) {
+      mark(d, a0, b0, c0, a1, b1, c1, a2, b2, c2);
+    }
     i += 1;
   }
+  let total = 0;
+  for (let word = 16; word < 65552; word++) {
+    let bits = d[word];
+    bits -= (bits >>> 1) & 0x55555555;
+    bits = (bits & 0x33333333) + ((bits >>> 2) & 0x33333333);
+    total += Math.imul((bits + (bits >>> 4)) & 0x0f0f0f0f, 0x01010101) >>> 24;
+  }
+  d[6] = total;
 }

@@ -37,6 +37,7 @@ runExample({
     let wallCount = 0;
     let goalRectangles = new Float32Array(0);
     let goalCount = 0;
+    let paths = new Float32Array(0);
     let tool = TOOL_GOAL;
     let colorMode = 'group';
     let avoidanceOverride = null;
@@ -60,6 +61,7 @@ runExample({
       const runs = cellRuns(merged, arena, (value) => value !== 0);
       goalRectangles = runRectangles(runs, arena, GOAL_COLOR);
       goalCount = runs.length;
+      paths = runRectangles(cellRuns(backend.buffers.corridors, arena, v => v !== 0), arena, 0xe8a35a);
     };
 
     const applyOverrides = (backend) => {
@@ -146,6 +148,7 @@ runExample({
         const { parameters } = backend.buffers;
         renderer.begin(camera, BACKGROUND);
         renderer.drawRectangles(floor, 1);
+        renderer.drawRectangles(paths, paths.length / 6, { opacity: 0.78 });
         renderer.drawRectangles(goalRectangles, goalCount, { opacity: 0.55 });
         renderer.drawRectangles(walls, wallCount);
         const strength = parameters[crowdModule.INFLUENCE_STRENGTH];

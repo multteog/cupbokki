@@ -151,7 +151,8 @@ async function main() {
   let kept = [];
   if (options.merge && existsSync(options.outputPath)) {
     const measuredNow = new Set(names);
-    kept = (JSON.parse(readFileSync(options.outputPath, 'utf8')).entries ?? []).filter((entry) => !measuredNow.has(entry.example));
+    const active = new Set(listBenchmarkNames());
+    kept = (JSON.parse(readFileSync(options.outputPath, 'utf8')).entries ?? []).filter((entry) => active.has(entry.example) && !measuredNow.has(entry.example));
   }
   // The two image variants use identical dimensions and input. Compare Wasm medians directly.
   const scalar = entries.find(e => e.example === 'example-image' && e.variant === 'scalar');

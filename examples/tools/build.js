@@ -191,6 +191,12 @@ async function main() {
     }
   }
 
+  // Run the retired lighting kernels only as numerical regression fixtures.
+  if (!filters.length) {
+    for (const id of ['vxgi', 'svogi', 'probe-gi']) {
+      entries.push(join(examplesFolder, 'tools', 'fixtures', id, 'scene.bokki'));
+    }
+  }
   const results = await Promise.all(entries.map(compileEntry));
   let failures = 0;
   for (const result of results) {

@@ -13,7 +13,11 @@ import (
 func TestExampleBinaryRoundTrip(test *testing.T) {
 	pool := parallel.NewPool(4)
 	count, total := 0, 0
-	for _, pattern := range []string{"../examples/example-*/scene.wasm", "../examples/common/tests/build/*.wasm"} {
+	for _, pattern := range []string{
+		"../examples/example-*/scene.wasm",
+		"../examples/tools/fixtures/*/scene.wasm",
+		"../examples/common/tests/build/*.wasm",
+	} {
 		paths, failure := filepath.Glob(pattern)
 		if failure != nil {
 			test.Fatal(failure)

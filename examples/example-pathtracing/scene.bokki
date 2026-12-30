@@ -13,4 +13,4 @@ export u32 state() { return tracer.state(); }
 export void restore(u32 n, u32 seed) { tracer.restore(n, seed); }
 
 // Sample diffuse light paths with up to five surface interactions.
-export void step() { tracer.step(1); }
+export void step(u32 indirect) { tracer.step(indirect); }

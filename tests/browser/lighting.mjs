@@ -20,7 +20,7 @@ try {
   });
   await page.goto('http://local/index.html');
   console.log('Chromium', browser.version(), 'motion and drawing, median and p95 in ms');
-  for (const id of ['vxgi', 'svogi', 'sdfgi', 'probe-gi']) {
+  for (const id of ['sdfgi']) {
     console.log(
       id,
       await page.evaluate(async (id) => {
@@ -37,7 +37,6 @@ try {
         const d = backend.buffers.data;
         const view = roomView(
           { ctx, canvas, data: () => d, slider: (l, a, b, c, v, fn) => fn(v), select: (l, a, fn) => fn(0) },
-          'example-' + id,
         );
         view.reset(d, 32);
         backend.step();
@@ -56,7 +55,7 @@ try {
     );
   }
   // Verify visible updates before release, while the pointer is held.
-  for (const id of ['vxgi', 'svogi', 'sdfgi', 'probe-gi']) {
+  for (const id of ['sdfgi']) {
     await page.goto('http://local/example-' + id + '/index.html?lang=ko');
     await page.waitForFunction(() => document.body.innerText.includes('단면 높이'));
     await page.keyboard.press('h');

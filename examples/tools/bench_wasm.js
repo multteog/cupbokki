@@ -11,7 +11,7 @@ const workloads = [
   ['fluid-2d', 16000],
   ['cloth-3d', 16384],
   ['physics-3d', 4000],
-  ['pathfinding-2d', 512, 'mesh'],
+  ['crowd-2d', 20000, 'crossing-4'],
 ];
 const options = { seed: 1, warmup: 50, steps: 200 };
 const measurements = [];

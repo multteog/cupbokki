@@ -1,18 +1,11 @@
-// scene.bokki: the WebAssembly backend of the 3D crowd example — either a flock in space (engine/crowd/flock3.bokki) or a crowd walking on uneven ground (planar_crowd.bokki on a height field), chosen when the host allocates.
-//
-// The host allocates one of the two, writes the scenario into the state buffers (scenarios.js does it for both
-// backends) and calls rebuild. Instances for the renderer: the flock's solids, or bodies and heads of the walkers.
-
+// Allocate both populations in a single arena. Terrain allocation starts the frame state.
 import heap "heap.bokki";
 import flock "crowd/flock3.bokki";
 import crowd "crowd/planar_crowd.bokki";
 import heightField "crowd/height_field.bokki";
 
-const u32 MODE_FLOCK = 0;
-const u32 MODE_TERRAIN = 1;
 const f32 HEAD_COLOR = 15256750.0;
 
-u32 mode = 0;
 f32* heights = null;
 f32* bodies = null;
 f32* heads = null;
@@ -29,15 +22,12 @@ f32* allocateFloats(u32 count) {
 }
 
 export void allocateFlock(u32 count, f32 lowX, f32 lowY, f32 lowZ, f32 highX, f32 highY, f32 highZ, f32 searchDistance) {
-    heap.reset();
-    mode = MODE_FLOCK;
     flock.allocate(count, lowX, lowY, lowZ, highX, highY, highZ, searchDistance);
 }
 
 export void allocateTerrain(u32 count, f32 originX, f32 originY, f32 cellSize, u32 columns, u32 rows, u32 fields,
                             f32 searchDistance, u32 neighborsPerAgent) {
     heap.reset();
-    mode = MODE_TERRAIN;
     crowd.allocate(count, originX, originY, cellSize, columns, rows, fields, searchDistance, neighborsPerAgent);
     heights = allocateFloats((columns + 1) * (rows + 1));
     bodies = allocateFloats(count * heightField.SOLID_FLOATS + 4);
@@ -51,32 +41,22 @@ void refreshWalkers() {
 }
 
 export void refresh() {
-    if (mode == MODE_FLOCK) {
-        flock.refreshSolids();
-    } else {
-        refreshWalkers();
-    }
+    flock.refreshSolids();
+    refreshWalkers();
 }
 
 export void rebuild() {
-    if (mode == MODE_FLOCK) {
-        flock.parkUnused();
-    } else {
-        crowd.rebuildFields();
-    }
+    flock.parkUnused();
+    crowd.rebuildFields();
     refresh();
 }
 
 export void step(f32 deltaSeconds) {
-    if (mode == MODE_FLOCK) {
-        flock.step(deltaSeconds);
-    } else {
-        crowd.step(deltaSeconds);
-        refreshWalkers();
-    }
+    flock.step(deltaSeconds);
+    crowd.step(deltaSeconds);
+    refreshWalkers();
 }
 
-export u32 getMode() { return mode; }
 export f32* getHeights() { return heights; }
 export f32* getBodies() { return bodies; }
 export f32* getHeads() { return heads; }

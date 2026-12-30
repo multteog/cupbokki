@@ -34,9 +34,9 @@
   },
   {
     "name": "example-crowd-2d",
-    "title": "Crowd 2D · flow fields and ORCA",
-    "description": "Tens of thousands of agents: SIMD neighbor search, flow fields by Dijkstra, reciprocal collision avoidance (ORCA) with a linear program per agent, flocking.",
-    "computation": "Every step: neighbor search for every agent, flow fields by Dijkstra, one ORCA linear program per agent.",
+    "title": "2D crowd navigation",
+    "description": "Set a goal and watch agents avoid collisions along the orange routes.",
+    "computation": "A* guides the flow field. ORCA handles local avoidance.",
     "hasPage": true,
     "entityLabel": "agents",
     "defaultCount": 20000,
@@ -62,27 +62,6 @@
       {
         "name": "flocking",
         "label": "free flocking"
-      }
-    ]
-  },
-  {
-    "name": "example-crowd-3d",
-    "title": "Crowd 3D · flock and hill walkers",
-    "description": "A flock of boids with predators and obstacles (SIMD sums over 3D grid neighbors), and a crowd crossing hills on flow fields with ORCA; light and crisp shadows.",
-    "computation": "Every step: boids rules summed over 3D grid neighbors, or flow fields and ORCA on a height field.",
-    "hasPage": true,
-    "entityLabel": "agents",
-    "defaultCount": 16000,
-    "variantLabel": "scenario",
-    "defaultVariant": "flock",
-    "variants": [
-      {
-        "name": "flock",
-        "label": "flock with predators"
-      },
-      {
-        "name": "terrain",
-        "label": "crowd on hills"
       }
     ]
   },
@@ -130,6 +109,18 @@
     "hasPage": true,
     "entityLabel": "pixels",
     "defaultCount": 230400,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
+  },
+  {
+    "name": "example-hills-3d",
+    "title": "3D hill navigation",
+    "description": "Walkers follow paths across slopes as a flock takes flight above the routes.",
+    "computation": "A* weighs slope costs before the crowd follows the flow field.",
+    "hasPage": true,
+    "entityLabel": "agents",
+    "defaultCount": 16000,
     "variantLabel": "variant",
     "defaultVariant": null,
     "variants": []
@@ -189,47 +180,10 @@
     "variants": []
   },
   {
-    "name": "example-pathfinding-2d",
-    "title": "Pathfinding 2D · grid A*, jump points, nav-mesh",
-    "description": "Thousands of agents on a cave-and-room map ask for paths every step: grid A*, jump point search, or nav-mesh A* with the funnel algorithm. Click to send everyone to one goal, draw walls to force new plans.",
-    "computation": "Every step: N shortest-path queries on a 256 × 256 map — grid A*, jump point search, or nav-mesh A* with the funnel.",
-    "hasPage": true,
-    "entityLabel": "queries / step",
-    "defaultCount": 32,
-    "variantLabel": "search",
-    "defaultVariant": "grid",
-    "variants": [
-      {
-        "name": "grid",
-        "label": "grid A*"
-      },
-      {
-        "name": "jump",
-        "label": "jump point search"
-      },
-      {
-        "name": "mesh",
-        "label": "nav-mesh + funnel"
-      }
-    ]
-  },
-  {
-    "name": "example-pathfinding-3d",
-    "title": "Pathfinding 3D · nav-mesh over terraces and ramps",
-    "description": "A crowd crosses terraces joined by ramps: every step thousands of path queries run A* over a navigation mesh and pull the path tight with the funnel algorithm, following the slopes.",
-    "computation": "Every step: N nav-mesh A* queries over terraces and ramps, each pulled tight by the funnel algorithm.",
-    "hasPage": true,
-    "entityLabel": "queries / step",
-    "defaultCount": 512,
-    "variantLabel": "variant",
-    "defaultVariant": null,
-    "variants": []
-  },
-  {
     "name": "example-pathtracing",
-    "title": "Path tracing",
-    "description": "Watch indirect light and color bleeding converge with successive samples.",
-    "computation": "Sample diffuse light paths with up to five surface interactions.",
+    "title": "Ray and path tracing",
+    "description": "Drag a sphere or the lamp to see reflections, then watch indirect light converge.",
+    "computation": "Direct rays during edits, then up to five path interactions per sample.",
     "hasPage": true,
     "entityLabel": "pixels",
     "defaultCount": 129600,
@@ -257,18 +211,6 @@
     "hasPage": true,
     "entityLabel": "bodies",
     "defaultCount": 4000,
-    "variantLabel": "variant",
-    "defaultVariant": null,
-    "variants": []
-  },
-  {
-    "name": "example-probe-gi",
-    "title": "Voxel probes · Directional light",
-    "description": "Interpolate directional light from a grid of probes.",
-    "computation": "Project incoming light onto four coefficients per channel and interpolate.",
-    "hasPage": true,
-    "entityLabel": "Lightmap resolution",
-    "defaultCount": 32,
     "variantLabel": "variant",
     "defaultVariant": null,
     "variants": []
@@ -352,18 +294,6 @@
     ]
   },
   {
-    "name": "example-raytracing",
-    "title": "Ray tracing",
-    "description": "Mirror reflections and soft shadows from a broad light source.",
-    "computation": "Cast camera, reflection and shadow rays for each pixel.",
-    "hasPage": true,
-    "entityLabel": "pixels",
-    "defaultCount": 129600,
-    "variantLabel": "variant",
-    "defaultVariant": null,
-    "variants": []
-  },
-  {
     "name": "example-reaction",
     "title": "Reaction diffusion",
     "description": "Paint Gray–Scott patterns and adjust feed and decay.",
@@ -421,42 +351,6 @@
     ]
   },
   {
-    "name": "example-svogi",
-    "title": "SVOGI · Sparse octree",
-    "description": "Follow light through a sparse tree of occupied voxels.",
-    "computation": "Skip empty octants and gather reflected light from surface leaves.",
-    "hasPage": true,
-    "entityLabel": "Lightmap resolution",
-    "defaultCount": 32,
-    "variantLabel": "variant",
-    "defaultVariant": null,
-    "variants": []
-  },
-  {
-    "name": "example-template",
-    "title": "Template · N-body gravity 2D",
-    "description": "The pattern every example follows: gravity between every pair of particles, O(n²), SIMD in WASM against scalar JavaScript.",
-    "computation": "Every step: the force between every pair of particles (n² / 2 pairs), four pairs per SIMD vector.",
-    "hasPage": true,
-    "entityLabel": "particles",
-    "defaultCount": 2000,
-    "variantLabel": "variant",
-    "defaultVariant": null,
-    "variants": []
-  },
-  {
-    "name": "example-template-3d",
-    "title": "Template 3D · bouncing solids",
-    "description": "The 3D pattern: instanced boxes and spheres, one light, one crisp shadow map, a mesh and lines.",
-    "computation": "Every step: move and bounce every body and pack its instance data for the renderer.",
-    "hasPage": true,
-    "entityLabel": "bodies",
-    "defaultCount": 4000,
-    "variantLabel": "variant",
-    "defaultVariant": null,
-    "variants": []
-  },
-  {
     "name": "example-terrain-3d",
     "title": "Terrain 3D · fractal noise and surface nets",
     "description": "Millions of 3D gradient-noise evaluations per frame, four per SIMD vector, meshed with surface nets while the terrain scrolls and morphs.",
@@ -476,18 +370,6 @@
     "hasPage": true,
     "entityLabel": "voxels",
     "defaultCount": 32768,
-    "variantLabel": "variant",
-    "defaultVariant": null,
-    "variants": []
-  },
-  {
-    "name": "example-vxgi",
-    "title": "VXGI · Voxel cones",
-    "description": "Trace cones through two nested volumes of reflected light.",
-    "computation": "Inject radiance, build 3D mipmaps and gather indirect light.",
-    "hasPage": true,
-    "entityLabel": "Lightmap resolution",
-    "defaultCount": 32,
     "variantLabel": "variant",
     "defaultVariant": null,
     "variants": []

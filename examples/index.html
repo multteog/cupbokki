@@ -65,10 +65,6 @@
     .variants a, .links a { line-height: 2; }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none; } }
-  .modes {display:flex;gap:14px;flex-wrap:wrap;margin:4px 0 12px}
-  .modes button {border:0;padding:4px 1px;background:none;color:#486364;font:600 14px system-ui;cursor:pointer}
-  .modes button[aria-pressed=true] {box-shadow:inset 0 -3px #66b6a8;color:#173c39}
-  .modes button:hover {background:linear-gradient(-2deg,transparent 20%,#fff08b 21% 65%,transparent 66%)}
 </style>
 </head>
 <body>
@@ -85,7 +81,6 @@
 </details>
 <main class="examples" id="list"></main>
 <script type="module">
-  import { groupFor } from './engine/core/groups.js';
   import { language, languagePicker, localizedUrl, sceneText, t, variantText } from './engine/core/i18n.js';
 
   document.getElementById('readme').after(languagePicker());
@@ -94,7 +89,7 @@
   document.title = t('CUPBOKKI examples');
   document.querySelector('h1').textContent = document.title;
   document.getElementById('intro').textContent = t('One Go binary compiles bokki script and WAT. These examples read the Wasm memory directly and draw with Canvas 2D or WebGL2.');
-  document.getElementById('controls').textContent = t('22 examples · 31 scenes. Press B to switch between WebAssembly and JavaScript, Space to pause, and H to hide the panel.');
+  document.getElementById('controls').textContent = t('23 examples. Press B to switch between WebAssembly and JavaScript, Space to pause, and H to hide the panel.');
   document.getElementById('timing').textContent = t('Ratios show median JS step time divided by Wasm step time across tested sizes in Node.js. Benchmarks exclude rendering.');
   document.getElementById('list').textContent = t('loading examples…');
 
@@ -187,57 +182,29 @@
   const [examples, results] = await Promise.all([fetchJson('./examples.json'), fetchJson('./results.json')]);
   if (examples) {
     list.textContent = '';
-    const byName = new Map(examples.map(scene => [scene.name, scene]));
-    const seen = new Set();
-    for (const entry of examples) {
-      if (!entry.hasPage) continue;
-      const group = groupFor(entry.name);
-      if (group && seen.has(group)) continue;
+    for (const scene of examples) {
+      if (!scene.hasPage) continue;
+      const name = scene.name;
       const row = createElement('div', 'example');
       const main = createElement('div');
       const heading = createElement('h2');
-      const modes = createElement('div', 'modes');
       const content = createElement('div');
-      main.append(heading, modes, content);
-      let side = createElement('div');
-      row.append(main, side);
-
-      function choose(name) {
-        const scene = byName.get(name);
-        for (const button of modes.children) {
-          button.setAttribute('aria-pressed', String(button.value === name));
-        }
-        heading.replaceChildren(createLink('./' + name + '/', group ? t(group.title) : sceneText(scene)));
-        content.replaceChildren(createElement('p', 'description', sceneText(scene, 'description')));
-        if (scene.computation) {
-          content.append(createElement('p', 'computation', sceneText(scene, 'computation')));
-        }
-        if (scene.variants?.length) {
-          const variants = createElement('div', 'variants');
-          variants.append(createElement('span', '', t(scene.variantLabel) + ':'));
-          for (const variant of scene.variants) {
-            const query = '?variant=' + encodeURIComponent(variant.name);
-            variants.append(createLink('./' + name + '/' + query, t(variant.label)));
-          }
-          content.append(variants);
-        }
-        const next = createSide(scene, results);
-        side.replaceWith(next);
-        side = next;
+      main.append(heading, content);
+      heading.replaceChildren(createLink('./' + name + '/', sceneText(scene)));
+      content.replaceChildren(createElement('p', 'description', sceneText(scene, 'description')));
+      if (scene.computation) {
+        content.append(createElement('p', 'computation', sceneText(scene, 'computation')));
       }
-
-      if (group) {
-        seen.add(group);
-        group.names.forEach((name, i) => {
-          const button = createElement('button', '', t(group.labels[i]));
-          button.value = name;
-          button.onclick = () => choose(name);
-          modes.append(button);
-        });
-      } else {
-        modes.remove();
+      if (scene.variants?.length) {
+        const variants = createElement('div', 'variants');
+        variants.append(createElement('span', '', t(scene.variantLabel) + ':'));
+        for (const variant of scene.variants) {
+          const query = '?variant=' + encodeURIComponent(variant.name);
+          variants.append(createLink('./' + name + '/' + query, t(variant.label)));
+        }
+        content.append(variants);
       }
-      choose(group?.names[0] ?? entry.name);
+      row.append(main, createSide(scene, results));
       list.appendChild(row);
     }
   }

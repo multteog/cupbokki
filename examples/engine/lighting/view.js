@@ -3,11 +3,8 @@ import { texture } from './texture.js';
 import { clamp } from '../lab/display.js';
 
 // Inspect the actual CPU volume at a horizontal slice through the room.
-// Octree tint encodes empty branch depth. SDF tint distinguishes solid cells.
-function slice(ctx, id, d, y) {
-  const base = d[4],
-    n = id === 'example-probe-gi' ? 8 : 32,
-    tile = 128 / n;
+function slice(ctx, d, y) {
+  const base = d[4], n = 32, tile = 128 / n;
   ctx.save();
   ctx.translate(26, 385);
   ctx.fillStyle = '#fff';
@@ -16,41 +13,9 @@ function slice(ctx, id, d, y) {
   ctx.fill();
   for (let z = 0; z < n; z++)
     for (let x = 0; x < n; x++) {
-      let q = 0,
-        color = '#253648';
-      if (id === 'example-svogi') {
-        let branch = base;
-        for (let i = 4; i >= 0; i--) {
-          branch = d[branch + ((x >> i) & 1) + 2 * ((y >> i) & 1) + 4 * ((z >> i) & 1)];
-          if (!branch) {
-            color = ['#96b8b3', '#749a99', '#547778', '#355059', '#253648'][i];
-            break;
-          }
-          if (!i) q = branch + 10;
-        }
-      } else if (id === 'example-sdfgi') {
-        const distance = d[base + 2 * (x + 32 * y + 1024 * z)];
-        color = distance < 0 ? '#eb9677' : 'hsl(173 30% ' + Math.max(17, 92 - 8 * distance) + '%)';
-      } else if (id === 'example-vxgi') {
-        if (x >= 8 && x < 24 && z >= 8 && z < 24 && y < 16)
-          q = base + 4096 + 4 * (x - 8 + 16 * y + 256 * (z - 8));
-        else q = base + 22820 + 4096 + 4 * ((x >> 1) + 16 * (y >> 1) + 256 * (z >> 1));
-        if (!d[q + 3]) q = 0;
-      } else {
-        q = base + 18 * (x + 8 * (y >> 2) + 64 * z) + 6;
-      }
-      if (q)
-        color =
-          'rgb(' +
-          (50 + 195 * Math.sqrt(d[q])) +
-          ' ' +
-          (50 + 195 * Math.sqrt(d[q + 1])) +
-          ' ' +
-          (50 + 195 * Math.sqrt(d[q + 2])) +
-          ')';
-      ctx.fillStyle = color;
-      const pad = n === 8 ? 1 : 0;
-      ctx.fillRect(x * tile + pad, z * tile + pad, tile - 2 * pad, tile - 2 * pad);
+      const distance = d[base + 2 * (x + 32 * y + 1024 * z)];
+      ctx.fillStyle = distance < 0 ? '#eb9677' : 'hsl(173 30% ' + Math.max(17, 92 - 8 * distance) + '%)';
+      ctx.fillRect(x * tile, z * tile, tile, tile);
     }
   ctx.strokeStyle = '#fff9b2';
   ctx.beginPath();
@@ -59,7 +24,7 @@ function slice(ctx, id, d, y) {
   ctx.restore();
 }
 
-export function roomView({ ctx, canvas, data, slider, select }, id) {
+export function roomView({ ctx, canvas, data, slider, select }) {
   let height, mode, strength, faces, drag;
   let yaw = Math.PI / 4,
     pitch = 0.39,
@@ -163,7 +128,7 @@ export function roomView({ ctx, canvas, data, slider, select }, id) {
     },
     status(panel, d) {
       if (d.length > d[5]) {
-        const words = id === 'example-vxgi' ? d.length - d[5] : d[3] * 5;
+        const words = d[3] * 5;
         panel.setValue('Ray cache', (words / 128).toFixed(1) + ' KiB');
       }
       panel.setValue('Surface samples', d[3]);
@@ -218,7 +183,7 @@ export function roomView({ ctx, canvas, data, slider, select }, id) {
       last.set(d.subarray(0, 26));
       ready = d[7] === 1;
       dirty = false;
-      slice(ctx, id, d, height);
+      slice(ctx, d, height);
       const [x, y] = project(d[0], d[1], d[2]);
       const glow = ctx.createRadialGradient(x, y, 4, x, y, 58);
       glow.addColorStop(0, '#fffce5');

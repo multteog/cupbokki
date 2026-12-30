@@ -8,7 +8,7 @@
 
 CUPBOKKI was built to move the computational parts of a web app into WebAssembly.<br>One executable compiles **bokki script** or **WAT** into a `.wasm` file.
 
-[Download](#download) · [22 examples · 31 scenes](https://multteog.github.io/cupbokki/?lang=en) · [Benchmarks](#measurements-from-the-examples) · [Language](docs/language.md) · [CLI & Go API](docs/command-line.md)
+[Download](#download) · [23 examples](https://multteog.github.io/cupbokki/?lang=en) · [Benchmarks](#measurements-from-the-examples) · [Language](docs/language.md) · [CLI & Go API](docs/command-line.md)
 
 </div>
 
@@ -64,7 +64,7 @@ console.log(instance.exports.speed(3, 4));
 
 </details>
 
-## 22 examples · 31 scenes
+## 23 examples
 
 | 2D fluid · 16,000 particles | 3D cloth · 16,384 particles |
 | :---: | :---: |
@@ -74,68 +74,64 @@ The fluid simulation fits in **6,568 bytes** of Wasm. The cloth simulation takes
 
 **[Open the gallery](https://multteog.github.io/cupbokki/?lang=en)** · Select a preview or title to run the example in a WebGL2 browser. No installation required.
 
-Select a mode in the gallery or in the top navigation of a scene. The [gallery ratios](examples/results.json) divide median JS time by Wasm time after 50 warm-up and 200 measured steps. Ranges cover the tested sizes and exclude drawing.
+The [gallery ratios](examples/results.json) divide median JS time by Wasm time after 50 warm-up and 200 measured steps. Ranges cover the tested sizes and exclude drawing.
 
 | Preview | Run | What to watch | JS ÷ Wasm | Source |
 | :---: | --- | --- | ---: | :---: |
-| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=en"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="Dynamic mesh voxelization"></a> | [▶ Dynamic mesh voxelization](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=en) | Drag a mesh through a 128³ grid and inspect a slice. | 1.52–2.10× | [bokki](examples/example-mesh-voxels/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=en"><img src="docs/screenshots/raytracing.png" width="69" alt="Ray tracing"></a> <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=en"><img src="docs/screenshots/pathtracing.png" width="69" alt="Path tracing"></a> | **Light transport**<br>[▶ Ray tracing](https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=en)<br>[▶ Path tracing](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=en) | Mirror reflections and soft shadows<br>Indirect light, color bleeding and convergence | 4.12–4.15×<br>2.24–2.27× | [Ray tracing](examples/example-raytracing/scene.bokki)<br>[Path tracing](examples/example-pathtracing/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=en"><img src="docs/screenshots/crowd-2d.png" width="144" alt="2D crowd navigation"></a> | [▶ 2D crowd navigation](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=en) | Set a goal and watch agents avoid collisions along the orange routes. | 1.86–2.09× | [bokki](examples/example-crowd-2d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=en"><img src="docs/screenshots/fluid-2d.png" width="144" alt="2D fluid"></a> | [▶ 2D fluid](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=en) | 16,000 particles form a breaking wave | 7.25–7.53× | [bokki](examples/example-fluid-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=en"><img src="docs/screenshots/physics-2d.png" width="144" alt="2D physics"></a> | [▶ 2D physics](https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=en) | 10,000 colliding rigid bodies | 2.75–2.88× | [bokki](examples/example-physics-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=en"><img src="docs/screenshots/raycasting-2d.png" width="144" alt="2D light"></a> | [▶ 2D light](https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=en) | 65,536 rays trace the edges of shadows | 2.60–2.65× | [bokki](examples/example-raycasting-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-hills-3d/index.html?lang=en"><img src="docs/screenshots/hills-3d.png" width="144" alt="3D hill navigation"></a> | [▶ 3D hill navigation](https://multteog.github.io/cupbokki/example-hills-3d/index.html?lang=en) | Walkers follow paths across slopes as a flock takes flight above the routes. | 1.69–1.87× | [bokki](examples/example-hills-3d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=en"><img src="docs/screenshots/cloth-3d.png" width="144" alt="3D cloth"></a> | [▶ 3D cloth](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=en) | Wind, tension and collisions with spheres | 5.09–5.38× | [bokki](examples/example-cloth-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=en"><img src="docs/screenshots/physics-2d.png" width="69" alt="2D physics"></a> <a href="https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=en"><img src="docs/screenshots/physics-3d.png" width="69" alt="3D physics"></a> | **Rigid bodies**<br>[▶ 2D physics](https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=en)<br>[▶ 3D physics](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=en) | 10,000 colliding rigid bodies<br>4,000 spheres and boxes tumble and stack | 2.75–2.88×<br>2.92–3.36× | [2D](examples/example-physics-2d/scene.bokki)<br>[3D](examples/example-physics-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=en"><img src="docs/screenshots/crowd-2d.png" width="69" alt="2D crowds"></a> <a href="https://multteog.github.io/cupbokki/example-crowd-3d/index.html?lang=en"><img src="docs/screenshots/crowd-3d.png" width="69" alt="3D flocks"></a> | **Crowd movement**<br>[▶ 2D crowds](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=en)<br>[▶ 3D flocks](https://multteog.github.io/cupbokki/example-crowd-3d/index.html?lang=en) | 20,000 agents avoid each other at a crossing<br>Flocks steer around obstacles and predators | 2.00–2.41×<br>4.17–4.93× | [2D](examples/example-crowd-2d/scene.bokki)<br>[3D](examples/example-crowd-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=en&amp;variant=mesh"><img src="docs/screenshots/pathfinding-2d.png" width="69" alt="2D paths"></a> <a href="https://multteog.github.io/cupbokki/example-pathfinding-3d/index.html?lang=en"><img src="docs/screenshots/pathfinding-3d.png" width="69" alt="3D paths"></a> | **Pathfinding**<br>[▶ 2D paths](https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=en&variant=mesh)<br>[▶ 3D paths](https://multteog.github.io/cupbokki/example-pathfinding-3d/index.html?lang=en) | Draw walls and reroute agents on a navigation mesh<br>Routes across uneven terrain | 1.15–1.17×<br>1.15–1.20× | [2D](examples/example-pathfinding-2d/scene.bokki)<br>[3D](examples/example-pathfinding-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=en"><img src="docs/screenshots/raycasting-2d.png" width="69" alt="2D light"></a> <a href="https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=en"><img src="docs/screenshots/raycasting-3d.png" width="69" alt="3D ray tracing"></a> | **Ray casting**<br>[▶ 2D light](https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=en)<br>[▶ 3D ray tracing](https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=en) | 65,536 rays trace the edges of shadows<br>Moving geometry and shadows traced on the CPU | 2.60–2.65×<br>2.11–3.20× | [2D](examples/example-raycasting-2d/scene.bokki)<br>[3D](examples/example-raycasting-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=en"><img src="docs/screenshots/physics-3d.png" width="144" alt="3D physics"></a> | [▶ 3D physics](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=en) | 4,000 spheres and boxes tumble and stack | 2.92–3.36× | [bokki](examples/example-physics-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=en"><img src="docs/screenshots/raycasting-3d.png" width="144" alt="3D ray tracing"></a> | [▶ 3D ray tracing](https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=en) | Moving geometry and shadows traced on the CPU | 2.11–3.20× | [bokki](examples/example-raycasting-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-culling/index.html?lang=en"><img src="docs/screenshots/culling.png" width="144" alt="City culling"></a> | [▶ City culling](https://multteog.github.io/cupbokki/example-culling/index.html?lang=en) | Turn the camera and compare the view with the visibility map. | 1.10–4.23× | [bokki](examples/example-culling/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=en"><img src="docs/screenshots/pathtracing.png" width="144" alt="Ray and path tracing"></a> | [▶ Ray and path tracing](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=en) | Drag a sphere or the lamp to see reflections, then watch indirect light converge. | 2.35–2.60× | [bokki](examples/example-pathtracing/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=en"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · Distance field"></a> | [▶ SDFGI · Distance field](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=en) | Trace indirect light using distances to the nearest surface. | 1.84–2.42× | [bokki](examples/example-sdfgi/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=en"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="Dynamic mesh voxelization"></a> | [▶ Dynamic mesh voxelization](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=en) | Drag a mesh through a 128³ grid and inspect a slice. | 1.60–1.95× | [bokki](examples/example-mesh-voxels/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=en"><img src="docs/screenshots/rasterizer.png" width="144" alt="Software rasterizer"></a> | [▶ Software rasterizer](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=en) | Drag to orbit a textured mesh with a CPU shadow map. | 1.01–1.16× | [bokki](examples/example-rasterizer/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=en"><img src="docs/screenshots/terrain-3d.png" width="144" alt="3D terrain"></a> | [▶ 3D terrain](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=en) | Fractal noise becomes a smooth surface | 2.49–2.58× | [bokki](examples/example-terrain-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-template/index.html?lang=en"><img src="docs/screenshots/template.png" width="69" alt="2D gravity"></a> <a href="https://multteog.github.io/cupbokki/example-template-3d/index.html?lang=en"><img src="docs/screenshots/template-3d.png" width="69" alt="3D solids"></a> | **Starter scenes**<br>[▶ 2D gravity](https://multteog.github.io/cupbokki/example-template/index.html?lang=en)<br>[▶ 3D solids](https://multteog.github.io/cupbokki/example-template-3d/index.html?lang=en) | Starter scene with 2,000 interacting particles<br>Starter scene with bouncing solids | 6.04–6.12×<br>2.01–3.51× | [2D](examples/example-template/scene.bokki)<br>[3D](examples/example-template-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-voxels/index.html?lang=en"><img src="docs/screenshots/voxels.png" width="144" alt="Voxel landscape"></a> | [▶ Voxel landscape](https://multteog.github.io/cupbokki/example-voxels/index.html?lang=en) | Raise terrain and extract exposed cube faces. | 1.20–1.24× | [bokki](examples/example-voxels/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-smoke/index.html?lang=en"><img src="docs/screenshots/smoke.png" width="144" alt="3D fluid · smoke"></a> | [▶ 3D fluid · smoke](https://multteog.github.io/cupbokki/example-smoke/index.html?lang=en) | Drag the smoke source through a projected 3D velocity field. | 1.29–1.36× | [bokki](examples/example-smoke/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-image/index.html?lang=en"><img src="docs/screenshots/image.png" width="144" alt="Image filters"></a> | [▶ Image filters](https://multteog.github.io/cupbokki/example-image/index.html?lang=en) | Drop a photo and drag to compare a 3×3 filter. | 2.11–2.48× | [bokki](examples/example-image/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-fractal/index.html?lang=en"><img src="docs/screenshots/fractal.png" width="144" alt="Mandelbrot & Julia"></a> | [▶ Mandelbrot & Julia](https://multteog.github.io/cupbokki/example-fractal/index.html?lang=en) | Drag to pan and zoom into escape-time fractals. | 1.03–1.13× | [bokki](examples/example-fractal/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-reaction/index.html?lang=en"><img src="docs/screenshots/reaction.png" width="144" alt="Reaction diffusion"></a> | [▶ Reaction diffusion](https://multteog.github.io/cupbokki/example-reaction/index.html?lang=en) | Paint Gray–Scott patterns and adjust feed and decay. | 1.27–1.32× | [bokki](examples/example-reaction/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=en"><img src="docs/screenshots/rasterizer.png" width="144" alt="Software rasterizer"></a> | [▶ Software rasterizer](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=en) | Drag to orbit a textured mesh with a CPU shadow map. | 1.01–1.16× | [bokki](examples/example-rasterizer/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-neural/index.html?lang=en"><img src="docs/screenshots/neural.png" width="144" alt="Neural classifier"></a> | [▶ Neural classifier](https://multteog.github.io/cupbokki/example-neural/index.html?lang=en) | Add labeled points and watch a network learn a decision boundary. | 1.19–1.82× | [bokki](examples/example-neural/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-fft/index.html?lang=en"><img src="docs/screenshots/fft.png" width="144" alt="Audio spectrum · FFT"></a> | [▶ Audio spectrum · FFT](https://multteog.github.io/cupbokki/example-fft/index.html?lang=en) | Move the signal frequency and inspect radix-2 FFT peaks. | 1.30–1.61× | [bokki](examples/example-fft/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-compression/index.html?lang=en"><img src="docs/screenshots/compression.png" width="144" alt="Byte compression"></a> | [▶ Byte compression](https://multteog.github.io/cupbokki/example-compression/index.html?lang=en) | Compare run lengths and LZ references on editable byte patterns. | 1.04–1.07× | [bokki](examples/example-compression/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-sorting/index.html?lang=en"><img src="docs/screenshots/sorting.png" width="144" alt="Integer sorting"></a> | [▶ Integer sorting](https://multteog.github.io/cupbokki/example-sorting/index.html?lang=en) | Compare radix and merge sort on adjustable input distributions. | 1.51–1.71× | [bokki](examples/example-sorting/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-voxels/index.html?lang=en"><img src="docs/screenshots/voxels.png" width="144" alt="Voxel landscape"></a> | [▶ Voxel landscape](https://multteog.github.io/cupbokki/example-voxels/index.html?lang=en) | Raise terrain and extract exposed cube faces. | 1.20–1.24× | [bokki](examples/example-voxels/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-culling/index.html?lang=en"><img src="docs/screenshots/culling.png" width="144" alt="City culling"></a> | [▶ City culling](https://multteog.github.io/cupbokki/example-culling/index.html?lang=en) | Turn the camera and compare the view with the visibility map. | 1.10–4.23× | [bokki](examples/example-culling/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=en"><img src="docs/screenshots/vxgi.png" width="69" alt="VXGI · Voxel cones"></a> <a href="https://multteog.github.io/cupbokki/example-svogi/index.html?lang=en"><img src="docs/screenshots/svogi.png" width="69" alt="SVOGI · Sparse octree"></a> <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=en"><img src="docs/screenshots/sdfgi.png" width="69" alt="SDFGI · Distance field"></a> <a href="https://multteog.github.io/cupbokki/example-probe-gi/index.html?lang=en"><img src="docs/screenshots/probe-gi.png" width="69" alt="Voxel probes · Directional light"></a> | **Voxel global illumination**<br>[▶ VXGI · Voxel cones](https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=en)<br>[▶ SVOGI · Sparse octree](https://multteog.github.io/cupbokki/example-svogi/index.html?lang=en)<br>[▶ SDFGI · Distance field](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=en)<br>[▶ Voxel probes · Directional light](https://multteog.github.io/cupbokki/example-probe-gi/index.html?lang=en) | Trace cones through two nested volumes of reflected light.<br>Follow light through a sparse tree of occupied voxels.<br>Trace indirect light using distances to the nearest surface.<br>Interpolate directional light from a grid of probes. | 1.21–1.40×<br>1.91–1.95×<br>1.84–2.42×<br>1.48–1.82× | [VXGI](examples/example-vxgi/scene.bokki)<br>[SVOGI](examples/example-svogi/scene.bokki)<br>[SDFGI](examples/example-sdfgi/scene.bokki)<br>[Probes](examples/example-probe-gi/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-smoke/index.html?lang=en"><img src="docs/screenshots/smoke.png" width="144" alt="3D fluid · smoke"></a> | [▶ 3D fluid · smoke](https://multteog.github.io/cupbokki/example-smoke/index.html?lang=en) | Drag the smoke source through a projected 3D velocity field. | 1.29–1.36× | [bokki](examples/example-smoke/scene.bokki) |
 
 ## Measurements from the examples
 
 ### [▶ Dynamic mesh voxelization](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=en)
 
-Drag the rotating mesh, change the triangle count and move the depth slice. Select **Compare three engines** to time the same rotation in a worker. Each frame clears a 128³ grid, transforms the triangles and marks intersected cells. SIMD transforms four triangles and computes their grid spans together. For cells that need an intersection test, it checks the edge projections on YZ, ZX and XY in parallel. Writes to shared grid words are scalar.
+Drag the mesh, move the slice and select **Compare three engines**. JS, Wasm and Wasm SIMD use the same 128³ grid, mark vertex cells first, skip fully covered bounds and count set bits after all writes. The SIMD path transforms four triangles at a time and tests the same edge projections on YZ, ZX and XY in parallel.
 
 | Triangles | JS | Wasm | Wasm SIMD |
 | ---: | ---: | ---: | ---: |
-| 32,768 | 4.899 / 0.24 | 3.085 / 0.38 | 2.532 / 0.47 |
-| 65,536 | 5.409 / 0.44 | 3.106 / 0.76 | 2.262 / 1.04 |
-| 131,072 | 7.922 / 0.60 | 4.253 / 1.11 | 2.886 / 1.63 |
-| 262,144 | 11.710 / 0.81 | 5.966 / 1.58 | 3.348 / 2.82 |
-| 524,288 | 18.553 / 1.02 | 8.928 / 2.11 | 4.351 / 4.34 |
+| 32,768 | 4.698 / 0.25 | 2.421 / 0.49 | 2.267 / 0.52 |
+| 65,536 | 4.874 / 0.48 | 2.464 / 0.96 | 2.170 / 1.09 |
+| 131,072 | 6.307 / 0.75 | 3.344 / 1.41 | 2.723 / 1.73 |
+| 262,144 | 7.885 / 1.20 | 4.596 / 2.05 | 3.289 / 2.87 |
+| 524,288 | 11.282 / 1.67 | 7.128 / 2.65 | 4.608 / 4.10 |
 
-At 524,288 triangles, the SIMD kernel processes **2.05×** as many triangles per second as scalar Wasm. The gallery ratio compares JS with scalar Wasm.
+Scalar Wasm time divided by SIMD time ranges from **1.07–1.55×**. The gallery compares JS with scalar Wasm. Both Wasm paths share one module built with `--inline-limit 512`.
 
 Each cell shows **ms / GB/s**. Effective input throughput is 36 bytes per triangle divided by elapsed time. It excludes working data and does not measure physical RAM bandwidth. The [runner](examples/tools/mesh-voxels.js) rotates execution order, checks the occupancy grid after every step and reports the median of 50 steps after 12 warm-ups. Mesh generation and drawing are excluded. Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1 · [Data](docs/mesh-voxels.json)
 
-In ray tracing and path tracing, drag a sphere or the glowing light to see reflections and shadows update in real time. Drag the background to orbit, Shift-drag to pan, and scroll or pinch to zoom. Double-click or press `Home` to reset the view. **Reset scene** also restores the spheres and light.
+Drag a sphere or the lamp to see reflections, then watch indirect light converge. Drag the background to orbit, Shift-drag to pan and scroll to zoom.
 In **City culling**, drag sideways to turn and vertically to travel. The minimap shows the viewing cone, submitted buildings, occluded buildings and those outside the view. Toggle frustum, occlusion and backface tests independently.
 
-In the four **GI rooms**, drag the light or any box. Drag the background or Shift-drag to orbit, scroll to zoom and double-click to reset the camera. Shadows and one diffuse bounce update during a drag. The floor resolves direct light at 160×160. Its separate GI map defaults to 32×32. Soft shadows are approximate. SVOGI, SDFGI and probes still use discrete occupancy.
+In **SDFGI**, drag the light or a box. Moving a box rebuilds the distance field and updates shadows and one bounce of indirect light.
 
 **Moving a box at GI resolution 32**
 
-The gallery ratios below measure steady-state steps with fixed geometry. This separate [motion benchmark](examples/tools/lighting-motion.js) includes moving a box, rebuilding voxel data and refreshing visibility and lighting. The Wasm path includes shared JS scene preparation. Node.js medians use 200 steps after 50 warm-ups. The last column is a separate [Chromium](tests/browser/lighting.mjs) measurement of 60 frames after 15 warm-ups, including drawing at 960×540 and a pixel readback.
+The gallery ratios above measure steady-state steps with fixed geometry. This separate [motion benchmark](examples/tools/lighting-motion.js) includes moving a box, rebuilding voxel data and refreshing visibility and lighting. The Wasm path includes shared JS scene preparation. Node.js medians use 200 steps after 50 warm-ups. The last column is a separate [Chromium](tests/browser/lighting.mjs) measurement of 60 frames after 15 warm-ups, including drawing at 960×540 and a pixel readback.
 
 | GI | Wasm step | JS step | Chromium frame |
 | --- | ---: | ---: | ---: |
-| VXGI | 0.3540 ms | 0.4515 ms | 8.75 ms |
-| SVOGI | 0.988 ms | 1.262 ms | 9.1 ms |
-| SDFGI | 3.082 ms | 3.137 ms | 11.5 ms |
-| Voxel probes | 0.341 ms | 0.482 ms | 8.0 ms |
-
-The [VXGI measurement](examples/tools/vxgi-motion.js) uses the median of six runs.
+| SDFGI | 2.207 ms | 2.252 ms | 7.5 ms |
 
 ### Gaussian blur on an RGBA test pattern
 
@@ -153,16 +149,16 @@ Measure on this device · [Wasm scalar](https://multteog.github.io/cupbokki/exam
 
 ### Default build timings
 
-| 3D physics · 4,000 bodies | 2D pathfinding · navigation mesh |
+| 3D physics · 4,000 bodies | 2D crowd navigation · 20,000 agents |
 | :---: | :---: |
-| [![3D physics · 4,000 bodies](docs/screenshots/physics-3d.png)](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=en) | [![2D pathfinding · navigation mesh](docs/screenshots/pathfinding-2d.png)](https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=en&variant=mesh) |
+| [![3D physics · 4,000 bodies](docs/screenshots/physics-3d.png)](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=en) | [![2D crowd navigation](docs/screenshots/crowd-2d.png)](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=en) |
 
 | Scene | Work per step | Wasm bytes | Median | 95th percentile |
 | --- | ---: | ---: | ---: | ---: |
-| [2D fluid](examples/example-fluid-2d/scene.bokki) | 16,000 particles | 6,568 | 4.060 ms | 4.278 ms |
-| [3D cloth](examples/example-cloth-3d/scene.bokki) | 16,384 particles | 8,766 | 0.941 ms | 0.955 ms |
-| [3D physics](examples/example-physics-3d/scene.bokki) | 4,000 bodies | 19,664 | 2.077 ms | 2.885 ms |
-| [2D pathfinding](examples/example-pathfinding-2d/scene.bokki) | 512 queries | 18,035 | 9.068 ms | 10.322 ms |
+| [2D fluid](examples/example-fluid-2d/scene.bokki) | 16,000 particles | 6,568 | 4.275 ms | 4.620 ms |
+| [3D cloth](examples/example-cloth-3d/scene.bokki) | 16,384 particles | 8,766 | 0.983 ms | 1.342 ms |
+| [3D physics](examples/example-physics-3d/scene.bokki) | 4,000 bodies | 19,664 | 2.466 ms | 2.977 ms |
+| [2D crowd navigation](examples/example-crowd-2d/scene.bokki) | 20,000 agents | 17,317 | 5.287 ms | 6.245 ms |
 
 One local run on an AMD Ryzen AI Max+ 395, Windows x64, Node.js 26.12.1. Seed 1, 50 warm-up steps, 200 measured steps. Times cover one simulation step and exclude initialization and rendering. Results vary by machine. [Raw data](docs/benchmarks.json)
 
@@ -236,7 +232,7 @@ The [2,000-function WAT benchmark](internal/wat/benchmark_test.go) took **4.91 m
 
 The [size corpus](tests/size_corpus/) produced **30,688 bytes** across 13 programs. The [pinned WebAssembly test suite](tests/specification/README.md) passed all **54,099 commands** in 155 scripts. Install Node.js and fetch the pinned suite to include those checks.
 
-The [scene checks](tests/quality/examples.mjs) compare exported state, draw counts and output buffers for 50 workloads at two input sizes each. They include terrain meshes and ray hit IDs that are absent from the saved state.
+The [scene checks](tests/quality/examples.mjs) compare exported state, draw counts and output buffers for 39 workloads at two input sizes each. They include terrain meshes and ray hit IDs that are absent from the saved state.
 
 ```sh
 go test -count=1 ./...

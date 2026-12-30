@@ -101,7 +101,7 @@ export function writeSlopeCosts(baseCosts, heights, arena, options) {
  * @param {import('./arena.js').Arena} arena
  * @returns {{ positions: Float32Array, vertexCount: number, indices: Uint32Array, indexCount: number, colors: Float32Array }}
  */
-export function createTerrainMesh(heights, baseCosts, goals, arena) {
+export function createTerrainMesh(heights, baseCosts, goals, arena, corridors) {
   const { columns, rows, cellSize, originX, originY } = arena;
   // A triangle takes the color of its last vertex, so every cell gets four vertices of its own.
   const vertexCount = columns * rows * 4;
@@ -117,6 +117,8 @@ export function createTerrainMesh(heights, baseCosts, goals, arena) {
       let color = packColor(0.40 - 0.16 * Math.min(1, slope), 0.56 - 0.2 * Math.min(1, slope), 0.30 - 0.08 * Math.min(1, slope));
       if (baseCosts[cell] === WALL) {
         color = packColor(0.47, 0.455, 0.43);
+      } else if (corridors?.[cell]) {
+        color = packColor(0.96, 0.67, 0.34);
       } else if (goals[cell] !== 0) {
         color = packColor(0.80, 0.74, 0.58);
       }

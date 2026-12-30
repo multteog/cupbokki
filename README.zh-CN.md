@@ -8,7 +8,7 @@
 
 开发 CUPBOKKI 的初衷是把 Web 应用中的计算部分单独编译为 WebAssembly。<br>一个可执行文件即可将 **bokki script** 或 **WAT** 转换为 `.wasm` 文件。
 
-[下载](#下载) · [22 个示例 · 31 个场景](https://multteog.github.io/cupbokki/?lang=zh-CN) · [实测数据](#示例实测数据) · [语言规范](docs/language.md) · [命令行和 Go API](docs/command-line.md)
+[下载](#下载) · [23 个示例](https://multteog.github.io/cupbokki/?lang=zh-CN) · [实测数据](#示例实测数据) · [语言规范](docs/language.md) · [命令行和 Go API](docs/command-line.md)
 
 </div>
 
@@ -64,7 +64,7 @@ console.log(instance.exports.speed(3, 4));
 
 </details>
 
-## 22 个示例 · 31 个场景
+## 23 个示例
 
 | 二维流体 · 16,000 个粒子 | 三维布料 · 16,384 个粒子 |
 | :---: | :---: |
@@ -74,68 +74,64 @@ console.log(instance.exports.speed(3, 4));
 
 **[打开在线示例列表](https://multteog.github.io/cupbokki/?lang=zh-CN)** · 点击预览图或标题，即可在支持 WebGL2 的浏览器中运行，无需安装。
 
-可在列表或场景顶部选择模式。[列表中的倍率](examples/results.json)为预热 50 步、测量 200 步后 JS 与 Wasm 用时中位数之比。范围覆盖各输入规模，不含绘制。
+[列表中的倍率](examples/results.json)为预热 50 步、测量 200 步后 JS 与 Wasm 用时中位数之比。范围覆盖各输入规模，不含绘制。
 
 | 预览 | 运行 | 看点 | JS ÷ Wasm | 源码 |
 | :---: | --- | --- | ---: | :---: |
-| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=zh-CN"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="动态网格体素化"></a> | [▶ 动态网格体素化](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=zh-CN) | 移动网格，观察 128³ 网格的体素切片 | 1.52–2.10× | [bokki](examples/example-mesh-voxels/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=zh-CN"><img src="docs/screenshots/raytracing.png" width="69" alt="光线追踪"></a> <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=zh-CN"><img src="docs/screenshots/pathtracing.png" width="69" alt="路径追踪"></a> | **光线与路径追踪**<br>[▶ 光线追踪](https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=zh-CN)<br>[▶ 路径追踪](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=zh-CN) | 镜面反射和柔和的阴影<br>间接光产生的色溢与噪点的减少 | 4.12–4.15×<br>2.24–2.27× | [Ray tracing](examples/example-raytracing/scene.bokki)<br>[Path tracing](examples/example-pathtracing/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=zh-CN"><img src="docs/screenshots/crowd-2d.png" width="144" alt="二维人群寻路"></a> | [▶ 二维人群寻路](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=zh-CN) | 设置目标，观察人群沿橙色路线移动并相互避让。 | 1.86–2.09× | [bokki](examples/example-crowd-2d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=zh-CN"><img src="docs/screenshots/fluid-2d.png" width="144" alt="二维流体"></a> | [▶ 二维流体](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=zh-CN) | 16,000 个粒子形成的波浪 | 7.25–7.53× | [bokki](examples/example-fluid-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=zh-CN"><img src="docs/screenshots/physics-2d.png" width="144" alt="二维物理"></a> | [▶ 二维物理](https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=zh-CN) | 10,000 个刚体的碰撞 | 2.75–2.88× | [bokki](examples/example-physics-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=zh-CN"><img src="docs/screenshots/raycasting-2d.png" width="144" alt="二维光影"></a> | [▶ 二维光影](https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=zh-CN) | 65,536 条射线勾勒阴影边缘 | 2.60–2.65× | [bokki](examples/example-raycasting-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-hills-3d/index.html?lang=zh-CN"><img src="docs/screenshots/hills-3d.png" width="144" alt="三维山地寻路"></a> | [▶ 三维山地寻路](https://multteog.github.io/cupbokki/example-hills-3d/index.html?lang=zh-CN) | 行人沿山路行走，鸟群在路线的上方飞翔。 | 1.69–1.87× | [bokki](examples/example-hills-3d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=zh-CN"><img src="docs/screenshots/cloth-3d.png" width="144" alt="三维布料"></a> | [▶ 三维布料](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=zh-CN) | 风力、张力与球体碰撞 | 5.09–5.38× | [bokki](examples/example-cloth-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=zh-CN"><img src="docs/screenshots/physics-2d.png" width="69" alt="二维物理"></a> <a href="https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=zh-CN"><img src="docs/screenshots/physics-3d.png" width="69" alt="三维物理"></a> | **刚体物理**<br>[▶ 二维物理](https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=zh-CN)<br>[▶ 三维物理](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=zh-CN) | 10,000 个刚体的碰撞<br>4,000 个球体和箱子的掉落与堆叠 | 2.75–2.88×<br>2.92–3.36× | [2D](examples/example-physics-2d/scene.bokki)<br>[3D](examples/example-physics-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=zh-CN"><img src="docs/screenshots/crowd-2d.png" width="69" alt="二维人群"></a> <a href="https://multteog.github.io/cupbokki/example-crowd-3d/index.html?lang=zh-CN"><img src="docs/screenshots/crowd-3d.png" width="69" alt="三维群集"></a> | **群体移动**<br>[▶ 二维人群](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=zh-CN)<br>[▶ 三维群集](https://multteog.github.io/cupbokki/example-crowd-3d/index.html?lang=zh-CN) | 20,000 个智能体在交叉路口相互避让<br>群体绕开障碍物和捕食者 | 2.00–2.41×<br>4.17–4.93× | [2D](examples/example-crowd-2d/scene.bokki)<br>[3D](examples/example-crowd-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=zh-CN&amp;variant=mesh"><img src="docs/screenshots/pathfinding-2d.png" width="69" alt="二维寻路"></a> <a href="https://multteog.github.io/cupbokki/example-pathfinding-3d/index.html?lang=zh-CN"><img src="docs/screenshots/pathfinding-3d.png" width="69" alt="三维寻路"></a> | **寻路**<br>[▶ 二维寻路](https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=zh-CN&variant=mesh)<br>[▶ 三维寻路](https://multteog.github.io/cupbokki/example-pathfinding-3d/index.html?lang=zh-CN) | 绘制墙壁，观察导航网格上的路径变化<br>穿越起伏地形的路线 | 1.15–1.17×<br>1.15–1.20× | [2D](examples/example-pathfinding-2d/scene.bokki)<br>[3D](examples/example-pathfinding-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=zh-CN"><img src="docs/screenshots/raycasting-2d.png" width="69" alt="二维光影"></a> <a href="https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=zh-CN"><img src="docs/screenshots/raycasting-3d.png" width="69" alt="三维光线追踪"></a> | **射线投射**<br>[▶ 二维光影](https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=zh-CN)<br>[▶ 三维光线追踪](https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=zh-CN) | 65,536 条射线勾勒阴影边缘<br>用 CPU 追踪运动物体及其阴影 | 2.60–2.65×<br>2.11–3.20× | [2D](examples/example-raycasting-2d/scene.bokki)<br>[3D](examples/example-raycasting-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=zh-CN"><img src="docs/screenshots/physics-3d.png" width="144" alt="三维物理"></a> | [▶ 三维物理](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=zh-CN) | 4,000 个球体和箱子的掉落与堆叠 | 2.92–3.36× | [bokki](examples/example-physics-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=zh-CN"><img src="docs/screenshots/raycasting-3d.png" width="144" alt="三维光线追踪"></a> | [▶ 三维光线追踪](https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=zh-CN) | 用 CPU 追踪运动物体及其阴影 | 2.11–3.20× | [bokki](examples/example-raycasting-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-culling/index.html?lang=zh-CN"><img src="docs/screenshots/culling.png" width="144" alt="城市剔除"></a> | [▶ 城市剔除](https://multteog.github.io/cupbokki/example-culling/index.html?lang=zh-CN) | 调整视野角度，在小地图上查看建筑的可见性 | 1.10–4.23× | [bokki](examples/example-culling/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=zh-CN"><img src="docs/screenshots/pathtracing.png" width="144" alt="光线与路径追踪"></a> | [▶ 光线与路径追踪](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=zh-CN) | 拖动球体或光源查看反射，松开后观察间接光逐渐收敛。 | 2.35–2.60× | [bokki](examples/example-pathtracing/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=zh-CN"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · 距离场"></a> | [▶ SDFGI · 距离场](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=zh-CN) | 根据到表面的距离调整光线步长 | 1.84–2.42× | [bokki](examples/example-sdfgi/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=zh-CN"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="动态网格体素化"></a> | [▶ 动态网格体素化](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=zh-CN) | 移动网格，观察 128³ 网格的体素切片 | 1.60–1.95× | [bokki](examples/example-mesh-voxels/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=zh-CN"><img src="docs/screenshots/rasterizer.png" width="144" alt="软件光栅化"></a> | [▶ 软件光栅化](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=zh-CN) | 拖动旋转带纹理和 CPU 阴影贴图的网格 | 1.01–1.16× | [bokki](examples/example-rasterizer/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=zh-CN"><img src="docs/screenshots/terrain-3d.png" width="144" alt="三维地形"></a> | [▶ 三维地形](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=zh-CN) | 用分形噪声生成平滑地形 | 2.49–2.58× | [bokki](examples/example-terrain-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-template/index.html?lang=zh-CN"><img src="docs/screenshots/template.png" width="69" alt="二维引力"></a> <a href="https://multteog.github.io/cupbokki/example-template-3d/index.html?lang=zh-CN"><img src="docs/screenshots/template-3d.png" width="69" alt="三维立体"></a> | **入门场景**<br>[▶ 二维引力](https://multteog.github.io/cupbokki/example-template/index.html?lang=zh-CN)<br>[▶ 三维立体](https://multteog.github.io/cupbokki/example-template-3d/index.html?lang=zh-CN) | 以 2,000 个粒子的引力相互作用为入门示例<br>以弹跳的立体为入门示例 | 6.04–6.12×<br>2.01–3.51× | [2D](examples/example-template/scene.bokki)<br>[3D](examples/example-template-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-voxels/index.html?lang=zh-CN"><img src="docs/screenshots/voxels.png" width="144" alt="体素地形"></a> | [▶ 体素地形](https://multteog.github.io/cupbokki/example-voxels/index.html?lang=zh-CN) | 改变地形高度并提取外露面 | 1.20–1.24× | [bokki](examples/example-voxels/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-smoke/index.html?lang=zh-CN"><img src="docs/screenshots/smoke.png" width="144" alt="三维流体 · 烟雾"></a> | [▶ 三维流体 · 烟雾](https://multteog.github.io/cupbokki/example-smoke/index.html?lang=zh-CN) | 在压力投影后的三维速度场中拖动烟源 | 1.29–1.36× | [bokki](examples/example-smoke/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-image/index.html?lang=zh-CN"><img src="docs/screenshots/image.png" width="144" alt="图像滤镜"></a> | [▶ 图像滤镜](https://multteog.github.io/cupbokki/example-image/index.html?lang=zh-CN) | 拖入照片并拖动对比 3×3 滤镜效果 | 2.11–2.48× | [bokki](examples/example-image/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-fractal/index.html?lang=zh-CN"><img src="docs/screenshots/fractal.png" width="144" alt="曼德勃罗与朱利亚"></a> | [▶ 曼德勃罗与朱利亚](https://multteog.github.io/cupbokki/example-fractal/index.html?lang=zh-CN) | 拖动和缩放探索逃逸时间分形 | 1.03–1.13× | [bokki](examples/example-fractal/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-reaction/index.html?lang=zh-CN"><img src="docs/screenshots/reaction.png" width="144" alt="反应扩散"></a> | [▶ 反应扩散](https://multteog.github.io/cupbokki/example-reaction/index.html?lang=zh-CN) | 绘制反应区域并调节供给和衰减速率 | 1.27–1.32× | [bokki](examples/example-reaction/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=zh-CN"><img src="docs/screenshots/rasterizer.png" width="144" alt="软件光栅化"></a> | [▶ 软件光栅化](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=zh-CN) | 拖动旋转带纹理和 CPU 阴影贴图的网格 | 1.01–1.16× | [bokki](examples/example-rasterizer/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-neural/index.html?lang=zh-CN"><img src="docs/screenshots/neural.png" width="144" alt="神经网络分类器"></a> | [▶ 神经网络分类器](https://multteog.github.io/cupbokki/example-neural/index.html?lang=zh-CN) | 添加带标签的点并观察决策边界的变化 | 1.19–1.82× | [bokki](examples/example-neural/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-fft/index.html?lang=zh-CN"><img src="docs/screenshots/fft.png" width="144" alt="音频频谱 · FFT"></a> | [▶ 音频频谱 · FFT](https://multteog.github.io/cupbokki/example-fft/index.html?lang=zh-CN) | 调节信号频率并观察基 2 FFT 峰值 | 1.30–1.61× | [bokki](examples/example-fft/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-compression/index.html?lang=zh-CN"><img src="docs/screenshots/compression.png" width="144" alt="字节压缩"></a> | [▶ 字节压缩](https://multteog.github.io/cupbokki/example-compression/index.html?lang=zh-CN) | 改变输入模式并比较游程编码与 LZ 引用 | 1.04–1.07× | [bokki](examples/example-compression/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-sorting/index.html?lang=zh-CN"><img src="docs/screenshots/sorting.png" width="144" alt="整数排序"></a> | [▶ 整数排序](https://multteog.github.io/cupbokki/example-sorting/index.html?lang=zh-CN) | 改变输入分布并比较基数排序和归并排序 | 1.51–1.71× | [bokki](examples/example-sorting/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-voxels/index.html?lang=zh-CN"><img src="docs/screenshots/voxels.png" width="144" alt="体素地形"></a> | [▶ 体素地形](https://multteog.github.io/cupbokki/example-voxels/index.html?lang=zh-CN) | 改变地形高度并提取外露面 | 1.20–1.24× | [bokki](examples/example-voxels/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-culling/index.html?lang=zh-CN"><img src="docs/screenshots/culling.png" width="144" alt="城市剔除"></a> | [▶ 城市剔除](https://multteog.github.io/cupbokki/example-culling/index.html?lang=zh-CN) | 调整视野角度，在小地图上查看建筑的可见性 | 1.10–4.23× | [bokki](examples/example-culling/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=zh-CN"><img src="docs/screenshots/vxgi.png" width="69" alt="VXGI · 体素锥追踪"></a> <a href="https://multteog.github.io/cupbokki/example-svogi/index.html?lang=zh-CN"><img src="docs/screenshots/svogi.png" width="69" alt="SVOGI · 稀疏八叉树"></a> <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=zh-CN"><img src="docs/screenshots/sdfgi.png" width="69" alt="SDFGI · 距离场"></a> <a href="https://multteog.github.io/cupbokki/example-probe-gi/index.html?lang=zh-CN"><img src="docs/screenshots/probe-gi.png" width="69" alt="体素光照探针"></a> | **体素全局光照**<br>[▶ VXGI · 体素锥追踪](https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=zh-CN)<br>[▶ SVOGI · 稀疏八叉树](https://multteog.github.io/cupbokki/example-svogi/index.html?lang=zh-CN)<br>[▶ SDFGI · 距离场](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=zh-CN)<br>[▶ 体素光照探针](https://multteog.github.io/cupbokki/example-probe-gi/index.html?lang=zh-CN) | 在两层体素中追踪反射光<br>跳过空区域，查找体素表面<br>根据到表面的距离调整光线步长<br>插值网格点存储的方向光照 | 1.21–1.40×<br>1.91–1.95×<br>1.84–2.42×<br>1.48–1.82× | [VXGI](examples/example-vxgi/scene.bokki)<br>[SVOGI](examples/example-svogi/scene.bokki)<br>[SDFGI](examples/example-sdfgi/scene.bokki)<br>[Probes](examples/example-probe-gi/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-smoke/index.html?lang=zh-CN"><img src="docs/screenshots/smoke.png" width="144" alt="三维流体 · 烟雾"></a> | [▶ 三维流体 · 烟雾](https://multteog.github.io/cupbokki/example-smoke/index.html?lang=zh-CN) | 在压力投影后的三维速度场中拖动烟源 | 1.29–1.36× | [bokki](examples/example-smoke/scene.bokki) |
 
 ## 示例实测数据
 
 ### [▶ 动态网格体素化](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=zh-CN)
 
-拖动旋转的网格，调整三角形数量和切片深度。点击**比较三种方式**，在工作线程中测量相同的旋转轨迹。每帧清空 128³ 网格，变换三角形并标记相交单元。SIMD 同时变换四个三角形的顶点并计算网格范围。对需要相交检测的单元，并行检查各边在 YZ、ZX 和 XY 平面上的投影。多个三角形可能写入同一数据字，因此逐次更新位图。
+拖动网格、调节切片，点击**比较三种方式**。三种方式都在 128³ 网格中先标记顶点所在单元，跳过已覆盖范围，最后统计置位数。SIMD 每次变换四个三角形，并在 YZ、ZX 和 XY 平面上并行计算相同的相交表达式。
 
 | 三角形数量 | JS | Wasm | Wasm SIMD |
 | ---: | ---: | ---: | ---: |
-| 32,768 | 4.899 / 0.24 | 3.085 / 0.38 | 2.532 / 0.47 |
-| 65,536 | 5.409 / 0.44 | 3.106 / 0.76 | 2.262 / 1.04 |
-| 131,072 | 7.922 / 0.60 | 4.253 / 1.11 | 2.886 / 1.63 |
-| 262,144 | 11.710 / 0.81 | 5.966 / 1.58 | 3.348 / 2.82 |
-| 524,288 | 18.553 / 1.02 | 8.928 / 2.11 | 4.351 / 4.34 |
+| 32,768 | 4.698 / 0.25 | 2.421 / 0.49 | 2.267 / 0.52 |
+| 65,536 | 4.874 / 0.48 | 2.464 / 0.96 | 2.170 / 1.09 |
+| 131,072 | 6.307 / 0.75 | 3.344 / 1.41 | 2.723 / 1.73 |
+| 262,144 | 7.885 / 1.20 | 4.596 / 2.05 | 3.289 / 2.87 |
+| 524,288 | 11.282 / 1.67 | 7.128 / 2.65 | 4.608 / 4.10 |
 
-在 524,288 个三角形下，SIMD 每秒处理的三角形数量是普通 Wasm 的 **2.05 倍**。上方示例列表中的倍数比较的是 JS 和普通 Wasm。
+普通 Wasm 耗时除以 SIMD 耗时为 **1.07–1.55×**。上表比较 JS 和普通 Wasm。 两种 Wasm 实现共用以 `--inline-limit 512` 构建的模块。
 
 每格显示**时间 (ms) / 有效输入吞吐量 (GB/s)**。按每个三角形 36 字节除以总计算时间，不计工作缓冲区访问，与物理 RAM 带宽有区别。[测试程序](examples/tools/mesh-voxels.js)轮换执行顺序并逐步校验占用网格。预热 12 步后测量 50 步取中位数，不含网格生成和绘制。 Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1 · [测量数据](docs/mesh-voxels.json)
 
-在光线追踪和路径追踪示例中，拖动球体或发光的光源，反射和阴影会实时更新。拖动背景旋转视角，按住 Shift 拖动平移，滚轮或双指捏合缩放。双击或按 `Home` 仅重置视角，选择**重置场景**还会还原球体和光源的位置。
+拖动球体或光源查看反射，松开后观察间接光逐渐收敛。 拖动背景旋转视角，按住 Shift 拖动平移，滚轮缩放。
 在**城市剔除**中，左右拖动旋转视角，上下拖动前进或后退。小地图标出视野以及显示、被遮挡和视野外的建筑。可分别切换视锥、遮挡和背面剔除。
 
-在**四个 GI 示例**中拖动光源或方块时，阴影和一次漫反射产生的间接光会实时更新。拖动背景或按住 Shift 拖动可旋转视角，滚轮缩放，双击重置视角。地面直接光分辨率为 160×160，间接光默认为 32×32。软阴影采用近似计算。SVOGI、SDFGI 和探针仍按体素判断占用状态。
+在 **SDFGI** 中可拖动光源或方块。移动方块时重建距离场，更新阴影和一次反射的间接光。
 
 **移动方块的性能 · GI 分辨率 32**
 
-下方示例表中的倍率在物体静止时测得。单独的[移动基准测试](examples/tools/lighting-motion.js)包括移动方块、重建体素数据以及更新可见性和光照。Wasm 耗时包含共用的 JS 场景处理。Node.js 预热 50 次后测量 200 次，取中位数。最后一列为 [Chromium](tests/browser/lighting.mjs) 单独预热 15 帧后测量 60 帧的中位数，包括 960×540 绘制和像素回读。
+上方示例表中的倍率在物体静止时测得。单独的[移动基准测试](examples/tools/lighting-motion.js)包括移动方块、重建体素数据以及更新可见性和光照。Wasm 耗时包含共用的 JS 场景处理。Node.js 预热 50 次后测量 200 次，取中位数。最后一列为 [Chromium](tests/browser/lighting.mjs) 单独预热 15 帧后测量 60 帧的中位数，包括 960×540 绘制和像素回读。
 
 | GI | Wasm 计算 | JS 计算 | Chromium 帧时间 |
 | --- | ---: | ---: | ---: |
-| VXGI | 0.3540 ms | 0.4515 ms | 8.75 ms |
-| SVOGI | 0.988 ms | 1.262 ms | 9.1 ms |
-| SDFGI | 3.082 ms | 3.137 ms | 11.5 ms |
-| Voxel probes | 0.341 ms | 0.482 ms | 8.0 ms |
-
-[VXGI 测量](examples/tools/vxgi-motion.js)取 6 轮的中位数。
+| SDFGI | 2.207 ms | 2.252 ms | 7.5 ms |
 
 ### RGBA 测试图案的高斯模糊
 
@@ -153,16 +149,16 @@ console.log(instance.exports.speed(3, 4));
 
 ### 默认构建的运行时间
 
-| 三维物理 · 4,000 个刚体 | 二维寻路 · 导航网格 |
+| 三维物理 · 4,000 个刚体 | 二维人群寻路 · 20,000 个智能体 |
 | :---: | :---: |
-| [![三维物理 · 4,000 个刚体](docs/screenshots/physics-3d.png)](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=zh-CN) | [![二维寻路 · 导航网格](docs/screenshots/pathfinding-2d.png)](https://multteog.github.io/cupbokki/example-pathfinding-2d/index.html?lang=zh-CN&variant=mesh) |
+| [![三维物理 · 4,000 个刚体](docs/screenshots/physics-3d.png)](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=zh-CN) | [![二维人群寻路](docs/screenshots/crowd-2d.png)](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=zh-CN) |
 
 | 示例 | 每步工作量 | Wasm 大小（字节） | 中位数 | 第 95 百分位数 |
 | --- | ---: | ---: | ---: | ---: |
-| [二维流体](examples/example-fluid-2d/scene.bokki) | 16,000 个粒子 | 6,568 | 4.060 ms | 4.278 ms |
-| [三维布料](examples/example-cloth-3d/scene.bokki) | 16,384 个粒子 | 8,766 | 0.941 ms | 0.955 ms |
-| [三维物理](examples/example-physics-3d/scene.bokki) | 4,000 个刚体 | 19,664 | 2.077 ms | 2.885 ms |
-| [二维寻路](examples/example-pathfinding-2d/scene.bokki) | 512 次路径查询 | 18,035 | 9.068 ms | 10.322 ms |
+| [二维流体](examples/example-fluid-2d/scene.bokki) | 16,000 个粒子 | 6,568 | 4.275 ms | 4.620 ms |
+| [三维布料](examples/example-cloth-3d/scene.bokki) | 16,384 个粒子 | 8,766 | 0.983 ms | 1.342 ms |
+| [三维物理](examples/example-physics-3d/scene.bokki) | 4,000 个刚体 | 19,664 | 2.466 ms | 2.977 ms |
+| [二维人群寻路](examples/example-crowd-2d/scene.bokki) | 20,000 个智能体 | 17,317 | 5.287 ms | 6.245 ms |
 
 本次测量使用 AMD Ryzen AI Max+ 395、Windows x64 和 Node.js 26.12.1。随机种子为 1，预热 50 步后测量 200 步。表中时间为单步模拟耗时，不含初始化和渲染。实际结果因运行环境而异。[原始数据](docs/benchmarks.json)
 
@@ -236,7 +232,7 @@ go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.2
 
 [体积回归测试](tests/size_corpus/)中 13 个程序的编译产物共 **30,688 字节**。[WebAssembly 官方测试套件](tests/specification/README.md)中选取的 155 个文件共 **54,099 条命令**，全部通过。复现测试需要安装 Node.js 并获取指定版本的测试套件。
 
-[示例验证](tests/quality/examples.mjs)使用两种输入规模分别运行 50 项工作负载，比较导出的状态、绘制元素数量和输出缓冲区。检查范围包括未保存在状态中的地形网格和射线命中的三角形 ID。
+[示例验证](tests/quality/examples.mjs)使用两种输入规模分别运行 39 项工作负载，比较导出的状态、绘制元素数量和输出缓冲区。检查范围包括未保存在状态中的地形网格和射线命中的三角形 ID。
 
 ```sh
 go test -count=1 ./...
