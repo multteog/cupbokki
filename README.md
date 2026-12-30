@@ -74,6 +74,8 @@ The fluid simulation fits in **6,568 bytes** of Wasm. The cloth simulation takes
 
 **[Open the gallery](https://multteog.github.io/cupbokki/?lang=en)** · Select a preview or title to run the example in a WebGL2 browser. No installation required.
 
+Press **B** to switch engines and compare their step times. Click the ratio to measure again without switching, even while paused. A worker starts both engines from the same settings and seed. It excludes drawing and live edits. **JS ÷ Wasm** above 1 means Wasm took less time.
+
 The [gallery ratios](examples/results.json) divide median JS time by Wasm time after 50 warm-up and 200 measured steps. Ranges cover the tested sizes and exclude drawing.
 
 | Preview | Run | What to watch | JS ÷ Wasm | Source |
@@ -89,7 +91,7 @@ The [gallery ratios](examples/results.json) divide median JS time by Wasm time a
 | <a href="https://multteog.github.io/cupbokki/example-culling/index.html?lang=en"><img src="docs/screenshots/culling.png" width="144" alt="City culling"></a> | [▶ City culling](https://multteog.github.io/cupbokki/example-culling/index.html?lang=en) | Turn the camera and compare the view with the visibility map. | 1.10–4.23× | [bokki](examples/example-culling/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=en"><img src="docs/screenshots/pathtracing.png" width="144" alt="Ray and path tracing"></a> | [▶ Ray and path tracing](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=en) | Drag a sphere or the lamp to see reflections, then watch indirect light converge. | 2.35–2.60× | [bokki](examples/example-pathtracing/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=en"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · Distance field"></a> | [▶ SDFGI · Distance field](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=en) | Trace indirect light using distances to the nearest surface. | 1.84–2.42× | [bokki](examples/example-sdfgi/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=en"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="Dynamic mesh voxelization"></a> | [▶ Dynamic mesh voxelization](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=en) | Drag a mesh through a 128³ grid and inspect a slice. | 1.60–1.95× | [bokki](examples/example-mesh-voxels/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=en"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="Dynamic mesh voxelization"></a> | [▶ Dynamic mesh voxelization](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=en) | Drag a mesh through a 128³ grid and inspect a slice. | 1.59–1.90× | [bokki](examples/example-mesh-voxels/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=en"><img src="docs/screenshots/rasterizer.png" width="144" alt="Software rasterizer"></a> | [▶ Software rasterizer](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=en) | Drag to orbit a textured mesh with a CPU shadow map. | 1.01–1.16× | [bokki](examples/example-rasterizer/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=en"><img src="docs/screenshots/terrain-3d.png" width="144" alt="3D terrain"></a> | [▶ 3D terrain](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=en) | Fractal noise becomes a smooth surface | 2.49–2.58× | [bokki](examples/example-terrain-3d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-voxels/index.html?lang=en"><img src="docs/screenshots/voxels.png" width="144" alt="Voxel landscape"></a> | [▶ Voxel landscape](https://multteog.github.io/cupbokki/example-voxels/index.html?lang=en) | Raise terrain and extract exposed cube faces. | 1.20–1.24× | [bokki](examples/example-voxels/scene.bokki) |
@@ -110,15 +112,15 @@ Drag the mesh, move the slice and select **Compare three engines**. JS, Wasm and
 
 | Triangles | JS | Wasm | Wasm SIMD |
 | ---: | ---: | ---: | ---: |
-| 32,768 | 4.698 / 0.25 | 2.421 / 0.49 | 2.267 / 0.52 |
-| 65,536 | 4.874 / 0.48 | 2.464 / 0.96 | 2.170 / 1.09 |
-| 131,072 | 6.307 / 0.75 | 3.344 / 1.41 | 2.723 / 1.73 |
-| 262,144 | 7.885 / 1.20 | 4.596 / 2.05 | 3.289 / 2.87 |
-| 524,288 | 11.282 / 1.67 | 7.128 / 2.65 | 4.608 / 4.10 |
+| 32,768 | 7.550 / 0.16 | 4.045 / 0.29 | 3.687 / 0.32 |
+| 65,536 | 8.129 / 0.29 | 4.234 / 0.56 | 3.646 / 0.65 |
+| 131,072 | 10.382 / 0.45 | 5.603 / 0.84 | 4.500 / 1.05 |
+| 262,144 | 13.134 / 0.72 | 7.783 / 1.21 | 5.339 / 1.77 |
+| 524,288 | 18.942 / 1.00 | 12.024 / 1.57 | 7.342 / 2.57 |
 
-Scalar Wasm time divided by SIMD time ranges from **1.07–1.55×**. The gallery compares JS with scalar Wasm. Both Wasm paths share one module built with `--inline-limit 512`.
+Scalar Wasm time divided by SIMD time ranges from **1.10–1.64×**. The gallery compares JS with scalar Wasm. Both paths share one 5,025-byte module. The SIMD path extracts triangle coordinates only for lanes that need a grid scan.
 
-Each cell shows **ms / GB/s**. Effective input throughput is 36 bytes per triangle divided by elapsed time. It excludes working data and does not measure physical RAM bandwidth. The [runner](examples/tools/mesh-voxels.js) rotates execution order, checks the occupancy grid after every step and reports the median of 50 steps after 12 warm-ups. Mesh generation and drawing are excluded. Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1 · [Data](docs/mesh-voxels.json)
+Each cell shows **ms / GB/s**. Effective input throughput is 36 bytes per triangle divided by elapsed time. It excludes working data and does not measure physical RAM bandwidth. The [runner](examples/tools/mesh-voxels.js) rotates execution order, checks the occupancy grid after every step and reports the median of 50 steps after 12 warm-ups. Mesh generation and drawing are excluded. Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1 · [Data](docs/mesh-voxels.json) The Node process ran on logical CPU 2.
 
 Drag a sphere or the lamp to see reflections, then watch indirect light converge. Drag the background to orbit, Shift-drag to pan and scroll to zoom.
 In **City culling**, drag sideways to turn and vertically to travel. The minimap shows the viewing cone, submitted buildings, occluded buildings and those outside the view. Toggle frustum, occlusion and backface tests independently.

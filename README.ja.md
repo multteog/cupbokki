@@ -74,6 +74,8 @@ console.log(instance.exports.speed(3, 4));
 
 **[サンプル一覧を開く](https://multteog.github.io/cupbokki/?lang=ja)** · 画像またはタイトルを選ぶと、WebGL2 対応ブラウザでそのまま実行できます。インストールは不要です。
 
+**B** で実行エンジンを切り替えて処理時間を比較します。速度比のボタンを押すと、一時停止中でも切り替えずに測定できます。ワーカーが同じ設定とシードから両方を初期化し、描画と実行中の手動編集を除いて計測します。**JS ÷ Wasm** が 1 を超えると Wasm の処理時間が短いことを示します。
+
 [一覧の倍率](examples/results.json)は 50 回の予備実行後に 200 回計測した JS と Wasm の中央値の比です。描画を除き、入力サイズごとの範囲を示します。
 
 | プレビュー | 実行 | 見どころ | JS ÷ Wasm | ソース |
@@ -89,7 +91,7 @@ console.log(instance.exports.speed(3, 4));
 | <a href="https://multteog.github.io/cupbokki/example-culling/index.html?lang=ja"><img src="docs/screenshots/culling.png" width="144" alt="都市のカリング"></a> | [▶ 都市のカリング](https://multteog.github.io/cupbokki/example-culling/index.html?lang=ja) | 視野角を変えてミニマップで建物の可視性を確認 | 1.10–4.23× | [bokki](examples/example-culling/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ja"><img src="docs/screenshots/pathtracing.png" width="144" alt="レイ・パストレーシング"></a> | [▶ レイ・パストレーシング](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ja) | 球や光源をドラッグすると反射が変化し、離すと間接光が収束します。 | 2.35–2.60× | [bokki](examples/example-pathtracing/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ja"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · 距離場"></a> | [▶ SDFGI · 距離場](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ja) | 表面までの距離に応じて光線の歩幅を調整 | 1.84–2.42× | [bokki](examples/example-sdfgi/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ja"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="動的メッシュのボクセル化"></a> | [▶ 動的メッシュのボクセル化](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ja) | メッシュを動かし 128³ 格子の断面を確認 | 1.60–1.95× | [bokki](examples/example-mesh-voxels/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ja"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="動的メッシュのボクセル化"></a> | [▶ 動的メッシュのボクセル化](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ja) | メッシュを動かし 128³ 格子の断面を確認 | 1.59–1.90× | [bokki](examples/example-mesh-voxels/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ja"><img src="docs/screenshots/rasterizer.png" width="144" alt="ソフトウェアラスタライザー"></a> | [▶ ソフトウェアラスタライザー](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ja) | ドラッグでテクスチャとCPUシャドウマップ付きのメッシュを回転 | 1.01–1.16× | [bokki](examples/example-rasterizer/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ja"><img src="docs/screenshots/terrain-3d.png" width="144" alt="3D 地形"></a> | [▶ 3D 地形](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ja) | フラクタルノイズから滑らかな地形を生成 | 2.49–2.58× | [bokki](examples/example-terrain-3d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-voxels/index.html?lang=ja"><img src="docs/screenshots/voxels.png" width="144" alt="ボクセル地形"></a> | [▶ ボクセル地形](https://multteog.github.io/cupbokki/example-voxels/index.html?lang=ja) | 地形の高さを変えて露出面を抽出 | 1.20–1.24× | [bokki](examples/example-voxels/scene.bokki) |
@@ -110,15 +112,15 @@ console.log(instance.exports.speed(3, 4));
 
 | 三角形数 | JS | Wasm | Wasm SIMD |
 | ---: | ---: | ---: | ---: |
-| 32,768 | 4.698 / 0.25 | 2.421 / 0.49 | 2.267 / 0.52 |
-| 65,536 | 4.874 / 0.48 | 2.464 / 0.96 | 2.170 / 1.09 |
-| 131,072 | 6.307 / 0.75 | 3.344 / 1.41 | 2.723 / 1.73 |
-| 262,144 | 7.885 / 1.20 | 4.596 / 2.05 | 3.289 / 2.87 |
-| 524,288 | 11.282 / 1.67 | 7.128 / 2.65 | 4.608 / 4.10 |
+| 32,768 | 7.550 / 0.16 | 4.045 / 0.29 | 3.687 / 0.32 |
+| 65,536 | 8.129 / 0.29 | 4.234 / 0.56 | 3.646 / 0.65 |
+| 131,072 | 10.382 / 0.45 | 5.603 / 0.84 | 4.500 / 1.05 |
+| 262,144 | 13.134 / 0.72 | 7.783 / 1.21 | 5.339 / 1.77 |
+| 524,288 | 18.942 / 1.00 | 12.024 / 1.57 | 7.342 / 2.57 |
 
-通常の Wasm の時間を SIMD の時間で割った値は **1.07–1.55×** です。一覧では JS と通常の Wasm を比較しています。 両方の Wasm 実装は `--inline-limit 512` でビルドした同じモジュールを使います。
+通常の Wasm の時間を SIMD の時間で割った値は **1.10–1.64×** です。一覧では JS と通常の Wasm を比較しています。 両方の処理が 5,025 バイトのモジュールを共有します。SIMD は格子の走査が必要な三角形の座標だけをベクトルから取り出します。
 
-各欄は **時間 (ms) / 実効入力スループット (GB/s)** です。三角形あたり 36 バイトを計算時間で割った値で、作業領域へのアクセスを含まず、物理 RAM 帯域幅とは異なります。[計測コード](examples/tools/mesh-voxels.js)は実行順を変え、毎回格子の一致を確認します。12 回の予備実行後に 50 回測定した中央値で、メッシュ生成と描画は除外します。 Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1 · [測定データ](docs/mesh-voxels.json)
+各欄は **時間 (ms) / 実効入力スループット (GB/s)** です。三角形あたり 36 バイトを計算時間で割った値で、作業領域へのアクセスを含まず、物理 RAM 帯域幅とは異なります。[計測コード](examples/tools/mesh-voxels.js)は実行順を変え、毎回格子の一致を確認します。12 回の予備実行後に 50 回測定した中央値で、メッシュ生成と描画は除外します。 Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1 · [測定データ](docs/mesh-voxels.json) Node プロセスを論理 CPU 2 に固定して計測しました。
 
 球や光源をドラッグすると反射が変化し、離すと間接光が収束します。 背景ドラッグで回転、Shift とドラッグで移動、ホイールで拡大縮小できます。
 **都市のカリング**では左右のドラッグで回転し、上下で前後に移動します。ミニマップで視野と表示・遮蔽・視野外の建物を確認し、視錐台・遮蔽・裏面の判定を個別に切り替えられます。

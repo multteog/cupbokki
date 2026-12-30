@@ -23,8 +23,10 @@ The three engines use the same non-indexed mesh and fixed-point coordinates.
 Each triangle seeds its vertex cells before scanning uncovered candidates. All three
 paths skip boxes spanning at most one grid plane, use the same centered projection
 tests and count set bits after the last write. SIMD transforms four triangles at
-a time and tests YZ, ZX and XY together. Grid writes stay in input order. Both Wasm paths use the same module and
-`--inline-limit 512` so the small scalar and SIMD helpers can be inlined.
+a time and tests YZ, ZX and XY together. Grid writes stay in input order.
+Both Wasm paths share one cell scan. The build uses explicit `inline` on
+the hot helpers and a low automatic inlining limit to keep a single copy of
+the three vertex writes. SIMD extracts coordinates only for lanes that need a scan.
 **Compare three engines** runs all three in a worker at the selected count using
 a fixed rotation. It checks every occupancy word after each step. Input GB/s is
 36 bytes per triangle divided by elapsed time. It excludes scratch traffic and
@@ -58,7 +60,7 @@ runs on initialization or goal changes, outside the steady-state step benchmark.
 
 ## Compute examples
 
-Press B to switch engines without changing the data. Use the gallery's benchmark link to run a fixed workload in a worker. Interaction and drawing are excluded from the timing. Images stay on the device.
+Press B to switch engines without changing the live data and run a paired comparison. Use the gallery's benchmark link to run a fixed workload in a worker. Interaction and drawing are excluded from the timing. Images stay on the device.
 
 | Example | Interaction | Timed step |
 | --- | --- | --- |
@@ -263,6 +265,13 @@ backends and their ratio, entity count, then the values of the example, then its
 a `values` getter may read from WASM memory without costing step time.
 
 ## Measuring
+
+The ratio button compares JS and Wasm without switching, even when paused.
+A worker creates fresh instances at the current count, configuration and seed.
+Manual edits to live buffers are excluded. After three warm-up steps the worker
+calibrates a shared batch size (up to 256), alternates the first engine and
+reports median milliseconds per step over ten batches. A ratio above 1 means
+Wasm took less time. Changing settings cancels any outstanding comparison.
 
 Step time is `performance.now()` around `backend.step()` only. Browsers coarsen that
 clock (Chrome 100 µs, Firefox 1 ms) unless the page is cross-origin isolated;

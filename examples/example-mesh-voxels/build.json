@@ -1,1 +1,1 @@
-{ "flags": ["--inline-limit", "512"] }
+{ "flags": ["--inline-limit", "1"] }

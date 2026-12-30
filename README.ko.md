@@ -74,6 +74,8 @@ console.log(instance.exports.speed(3, 4));
 
 **[웹 예제 모음 열기](https://multteog.github.io/cupbokki/?lang=ko)** · 미리보기나 제목을 누르면 WebGL2를 지원하는 브라우저에서 바로 실행됩니다. 설치할 필요가 없습니다.
 
+**B**를 누르면 실행 엔진을 전환하고 두 방식의 처리 시간을 비교합니다. 속도 비율 버튼을 누르면 일시 정지 중에도 엔진을 바꾸지 않고 측정합니다. 별도 워커가 같은 설정과 시드로 새로 시작하며, 화면 그리기와 실행 중 직접 편집한 상태는 제외합니다. **JS ÷ Wasm**이 1보다 크면 Wasm의 처리 시간이 더 짧습니다.
+
 [갤러리 배수](examples/results.json)는 50회 예열 후 200회 측정한 JS 시간 중앙값을 Wasm 시간 중앙값으로 나눈 값입니다. 표에는 입력 크기별 범위를 표시하며 그리기는 제외합니다.
 
 | 미리보기 | 실행 | 관찰할 내용 | JS ÷ Wasm | 소스 |
@@ -89,7 +91,7 @@ console.log(instance.exports.speed(3, 4));
 | <a href="https://multteog.github.io/cupbokki/example-culling/index.html?lang=ko"><img src="docs/screenshots/culling.png" width="144" alt="도시 컬링"></a> | [▶ 도시 컬링](https://multteog.github.io/cupbokki/example-culling/index.html?lang=ko) | 시야각을 바꾸며 미니맵에서 건물의 가시성 확인 | 1.10–4.23× | [bokki](examples/example-culling/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ko"><img src="docs/screenshots/pathtracing.png" width="144" alt="레이·패스 트레이싱"></a> | [▶ 레이·패스 트레이싱](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ko) | 구체나 조명을 드래그해 반사를 확인하고 손을 떼면 간접광이 누적됩니다. | 2.35–2.60× | [bokki](examples/example-pathtracing/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ko"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · 거리장"></a> | [▶ SDFGI · 거리장](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ko) | 표면까지의 거리로 광선 이동 폭 조절 | 1.84–2.42× | [bokki](examples/example-sdfgi/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ko"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="동적 메시 복셀화"></a> | [▶ 동적 메시 복셀화](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ko) | 메시를 움직이며 128³ 격자의 복셀 단면 확인 | 1.60–1.95× | [bokki](examples/example-mesh-voxels/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ko"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="동적 메시 복셀화"></a> | [▶ 동적 메시 복셀화](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ko) | 메시를 움직이며 128³ 격자의 복셀 단면 확인 | 1.59–1.90× | [bokki](examples/example-mesh-voxels/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ko"><img src="docs/screenshots/rasterizer.png" width="144" alt="소프트웨어 래스터라이저"></a> | [▶ 소프트웨어 래스터라이저](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ko) | 드래그로 CPU 그림자 맵과 텍스처를 적용한 메시 회전 | 1.01–1.16× | [bokki](examples/example-rasterizer/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ko"><img src="docs/screenshots/terrain-3d.png" width="144" alt="3D 지형"></a> | [▶ 3D 지형](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ko) | 프랙털 노이즈로 만든 부드러운 지형 | 2.49–2.58× | [bokki](examples/example-terrain-3d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-voxels/index.html?lang=ko"><img src="docs/screenshots/voxels.png" width="144" alt="복셀 지형"></a> | [▶ 복셀 지형](https://multteog.github.io/cupbokki/example-voxels/index.html?lang=ko) | 지형의 높이를 바꾸며 노출된 복셀 면 추출 | 1.20–1.24× | [bokki](examples/example-voxels/scene.bokki) |
@@ -110,15 +112,15 @@ console.log(instance.exports.speed(3, 4));
 
 | 삼각형 수 | JS | Wasm | Wasm SIMD |
 | ---: | ---: | ---: | ---: |
-| 32,768 | 4.698 / 0.25 | 2.421 / 0.49 | 2.267 / 0.52 |
-| 65,536 | 4.874 / 0.48 | 2.464 / 0.96 | 2.170 / 1.09 |
-| 131,072 | 6.307 / 0.75 | 3.344 / 1.41 | 2.723 / 1.73 |
-| 262,144 | 7.885 / 1.20 | 4.596 / 2.05 | 3.289 / 2.87 |
-| 524,288 | 11.282 / 1.67 | 7.128 / 2.65 | 4.608 / 4.10 |
+| 32,768 | 7.550 / 0.16 | 4.045 / 0.29 | 3.687 / 0.32 |
+| 65,536 | 8.129 / 0.29 | 4.234 / 0.56 | 3.646 / 0.65 |
+| 131,072 | 10.382 / 0.45 | 5.603 / 0.84 | 4.500 / 1.05 |
+| 262,144 | 13.134 / 0.72 | 7.783 / 1.21 | 5.339 / 1.77 |
+| 524,288 | 18.942 / 1.00 | 12.024 / 1.57 | 7.342 / 2.57 |
 
-일반 Wasm 시간을 SIMD 시간으로 나눈 값은 **1.07–1.55×**입니다. 위 목록은 JS와 일반 Wasm을 비교합니다. 두 Wasm 경로는 `--inline-limit 512`로 빌드한 모듈 하나를 공유합니다.
+일반 Wasm 시간을 SIMD 시간으로 나눈 값은 **1.10–1.64×**입니다. 위 목록은 JS와 일반 Wasm을 비교합니다. 두 경로가 5,025바이트 모듈 하나를 공유합니다. SIMD는 격자 순회가 필요한 삼각형만 벡터에서 좌표를 꺼냅니다.
 
-각 칸은 **시간(ms) / 유효 입력 처리량(GB/s)**입니다. 처리량은 삼각형당 36바이트를 전체 계산 시간으로 나눈 값으로, 작업 버퍼 접근은 제외하며 실제 RAM 대역폭과 구분됩니다. [측정 코드](examples/tools/mesh-voxels.js)는 실행 순서를 바꾸며 매 단계 점유 격자의 일치를 검사합니다. 12회 예열 후 50회 측정한 중앙값이며 메시 생성과 그리기는 제외합니다. Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1 · [측정 데이터](docs/mesh-voxels.json)
+각 칸은 **시간(ms) / 유효 입력 처리량(GB/s)**입니다. 처리량은 삼각형당 36바이트를 전체 계산 시간으로 나눈 값으로, 작업 버퍼 접근은 제외하며 실제 RAM 대역폭과 구분됩니다. [측정 코드](examples/tools/mesh-voxels.js)는 실행 순서를 바꾸며 매 단계 점유 격자의 일치를 검사합니다. 12회 예열 후 50회 측정한 중앙값이며 메시 생성과 그리기는 제외합니다. Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1 · [측정 데이터](docs/mesh-voxels.json) Node 프로세스는 논리 CPU 2에 고정해 측정했습니다.
 
 구체나 조명을 드래그해 반사를 확인하고 손을 떼면 간접광이 누적됩니다. 배경 드래그로 회전하고 Shift를 누른 채 드래그해 이동하며 휠로 확대합니다.
 **도시 컬링**은 좌우로 드래그하면 회전하고 위아래로 움직이면 전후로 이동합니다. 미니맵에서 시야각과 표시·가림·시야 밖 상태를 확인하고 시야, 가림, 뒷면 검사를 각각 전환할 수 있습니다.

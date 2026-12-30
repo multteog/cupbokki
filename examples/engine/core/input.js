@@ -75,8 +75,10 @@ export function createInput(element) {
 
   window.addEventListener('keydown', (event) => {
     const target = event.target;
-    const isTyping = target instanceof HTMLInputElement || target instanceof HTMLSelectElement
-      || target instanceof HTMLTextAreaElement;
+    const shortcut = event.code === 'KeyB' && (target instanceof HTMLSelectElement
+      || (target instanceof HTMLInputElement && target.type === 'range'));
+    const isTyping = !shortcut && (target instanceof HTMLInputElement || target instanceof HTMLSelectElement
+      || target instanceof HTMLTextAreaElement || target?.isContentEditable);
     if (isTyping || event.ctrlKey || event.metaKey || event.altKey) {
       return;
     }

@@ -72,8 +72,8 @@ for (const engine of engines) {
       if (url.origin !== 'http://localhost') return route.abort();
       if (url.pathname === '/') return route.fulfill({contentType:'text/html',body:'<!doctype html><title>Wasm tests</title>'});
       const path = resolve(root,'.'+url.pathname);
-      if (!path.startsWith(root+sep) || !/\.(js|wasm)$/.test(path)) return route.abort();
-      return route.fulfill({path,contentType:path.endsWith('.js')?'text/javascript':'application/wasm'});
+      if (!path.startsWith(root+sep) || !/\.(js|wasm|html|css)$/.test(path)) return route.abort();
+      return route.fulfill({path});
     });
     await page.goto('http://localhost/');
     console.log(engine.name(), 'wrapping addresses, SIMD tails and checked indices');
@@ -124,6 +124,21 @@ for (const engine of engines) {
       },name);
     }
     assert.equal(checked,39);
+
+    // An immediate switch while paused used to lose the outgoing timing and
+    // leave the panel waiting for twenty live steps from each backend.
+    await page.goto('http://localhost/example-mesh-voxels/index.html?lang=ko&paused=1');
+    await page.waitForFunction(() => window.example !== undefined);
+    await page.keyboard.press('b');
+    const verdict = page.locator('.status-verdict');
+    await page.waitForFunction(() => window.example.comparison.js > 0);
+    assert.match(await verdict.textContent(), /JS ÷ Wasm .*×/);
+    assert.deepEqual(await page.evaluate(() => [window.example.switcher.activeName, window.example.state.stepIndex]), ['js', 0]);
+    await page.evaluate(() => window.example.setVariant('simd'));
+    assert.equal(await verdict.textContent(), '비교 (B)');
+    await verdict.click();
+    await page.waitForFunction(() => window.example.comparison.wasm > 0);
+    assert.deepEqual(await page.evaluate(() => [window.example.switcher.activeName, window.example.state.stepIndex]), ['js', 0]);
     console.log(engine.name(),browser.version(),names.length,'scenes',checked,'agreements, SIMD and safety probes passed');
   } finally {
     await browser.close();

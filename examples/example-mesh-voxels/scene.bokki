@@ -11,7 +11,7 @@ export i32* allocate(u32 length) {
 // Coordinates use 32 ticks per voxel. All triangles are small patches of
 // the bounded knot, so the cross products fit in signed 32-bit integers.
 // Center each cyclic edge's projection interval at zero, as in intersects.
-i32 axis(i32 a, i32 b, i32 u, i32 v, i32 s, i32 t, i32 n) {
+inline i32 axis(i32 a, i32 b, i32 u, i32 v, i32 s, i32 t, i32 n) {
     i32 ab = a * v - b * u;
     i32 ca = b * s - a * t;
     i32 bc = n - ab - ca;
@@ -21,7 +21,7 @@ i32 axis(i32 a, i32 b, i32 u, i32 v, i32 s, i32 t, i32 n) {
          & (i32.abs((bc << 1) - n) <= width + ((i32.abs(s-u) + i32.abs(t-v)) << 5));
 }
 
-i32 touches(i32 ax, i32 ay, i32 az, i32 bx, i32 by, i32 bz, i32 cx, i32 cy, i32 cz) {
+inline i32 touches(i32 ax, i32 ay, i32 az, i32 bx, i32 by, i32 bz, i32 cx, i32 cy, i32 cz) {
     i32 ux = bx - ax;
     i32 uy = by - ay;
     i32 uz = bz - az;
@@ -36,7 +36,8 @@ i32 touches(i32 ax, i32 ay, i32 az, i32 bx, i32 by, i32 bz, i32 cx, i32 cy, i32 
          & axis(ax, ay, ux, uy, vx, vy, nz);
 }
 
-void mark(i32* d, i32 ax, i32 ay, i32 az, i32 bx, i32 by, i32 bz, i32 cx, i32 cy, i32 cz) {
+// The two projection kernels share clipping, visitation order and bit writes.
+void mark(i32* d, i32 vector, i32 ax, i32 ay, i32 az, i32 bx, i32 by, i32 bz, i32 cx, i32 cy, i32 cz) {
     i32 x0 = i32.max(0, i32.min(ax, i32.min(bx, cx)) >> 5);
     i32 y0 = i32.max(0, i32.min(ay, i32.min(by, cy)) >> 5);
     i32 z0 = i32.max(0, i32.min(az, i32.min(bz, cz)) >> 5);
@@ -55,7 +56,10 @@ void mark(i32* d, i32 ax, i32 ay, i32 az, i32 bx, i32 by, i32 bz, i32 cx, i32 cy
                     i32 a = x * 32 + 16;
                     i32 b = y * 32 + 16;
                     i32 c = z * 32 + 16;
-                    if (touches(ax-a, ay-b, az-c, bx-a, by-b, bz-c, cx-a, cy-b, cz-c)) {
+                    i32 hit = 0;
+                    if (vector != 0) { hit = intersects(ax-a, ay-b, az-c, bx-a, by-b, bz-c, cx-a, cy-b, cz-c); }
+                    else { hit = touches(ax-a, ay-b, az-c, bx-a, by-b, bz-c, cx-a, cy-b, cz-c); }
+                    if (hit != 0) {
                         d[slot] |= mask;
                     }
                 }
@@ -67,11 +71,11 @@ void mark(i32* d, i32 ax, i32 ay, i32 az, i32 bx, i32 by, i32 bz, i32 cx, i32 cy
     }
 }
 
-i32 span(i32 x, i32 y, i32 z) {
+inline i32 span(i32 x, i32 y, i32 z) {
     return i32.max(x, i32.max(y, z)) - i32.min(x, i32.min(y, z));
 }
 
-i32 seedCells(i32* d, i32 ax, i32 ay, i32 az, i32 bx, i32 by, i32 bz, i32 cx, i32 cy, i32 cz) {
+inline i32 seedCells(i32* d, i32 ax, i32 ay, i32 az, i32 bx, i32 by, i32 bz, i32 cx, i32 cy, i32 cz) {
     i32 x = ax >> 5;
     i32 y = ay >> 5;
     i32 z = az >> 5;
@@ -87,7 +91,7 @@ i32 seedCells(i32* d, i32 ax, i32 ay, i32 az, i32 bx, i32 by, i32 bz, i32 cx, i3
     return span(x, u, p) + span(y, v, q) + span(z, w, r) > 1;
 }
 
-void setCell(i32* d, i32 key) {
+inline void setCell(i32* d, i32 key) {
     d[16 + (key >> 5)] |= 1 << (key & 31);
 }
 
@@ -125,13 +129,13 @@ void scalar(i32* d, u32 n) {
         i32 c2 = oz + ((h2 * tilt + z2 * up) >> 12);
         if (((a0 | b0 | c0 | a1 | b1 | c1 | a2 | b2 | c2) >> 12) != 0
             || seedCells(d, a0, b0, c0, a1, b1, c1, a2, b2, c2)) {
-            mark(d, a0, b0, c0, a1, b1, c1, a2, b2, c2);
+            mark(d, 0, a0, b0, c0, a1, b1, c1, a2, b2, c2);
         }
         i += 1;
     }
 }
 
-i32x4 triple(i32 x, i32 y, i32 z) {
+inline i32x4 triple(i32 x, i32 y, i32 z) {
     i32x4 v = i32x4.splat(x);
     v[1] = y;
     v[2] = z;
@@ -141,7 +145,7 @@ i32x4 triple(i32 x, i32 y, i32 z) {
 // Project onto YZ, ZX and XY in parallel. The last lane repeats YZ.
 // For a cyclic edge with projection e, the opposite vertex projects
 // to e - normal. Centering that interval avoids two signed comparisons.
-i32 intersects(i32 ax, i32 ay, i32 az, i32 bx, i32 by, i32 bz, i32 cx, i32 cy, i32 cz) {
+inline i32 intersects(i32 ax, i32 ay, i32 az, i32 bx, i32 by, i32 bz, i32 cx, i32 cy, i32 cz) {
     i32 ux = bx - ax;
     i32 uy = by - ay;
     i32 uz = bz - az;
@@ -170,50 +174,15 @@ i32 intersects(i32 ax, i32 ay, i32 az, i32 bx, i32 by, i32 bz, i32 cx, i32 cy, i
         | (i32x4.abs((ca << 1) - n) > r1) | (i32x4.abs((bc << 1) - n) > r2));
 }
 
-void cover(i32* d, i32 ax, i32 ay, i32 az, i32 bx, i32 by, i32 bz, i32 cx, i32 cy, i32 cz) {
-    i32 x0 = i32.max(0, i32.min(ax, i32.min(bx, cx)) >> 5);
-    i32 y0 = i32.max(0, i32.min(ay, i32.min(by, cy)) >> 5);
-    i32 z0 = i32.max(0, i32.min(az, i32.min(bz, cz)) >> 5);
-    i32 x1 = i32.min(127, i32.max(ax, i32.max(bx, cx)) >> 5);
-    i32 y1 = i32.min(127, i32.max(ay, i32.max(by, cy)) >> 5);
-    i32 z1 = i32.min(127, i32.max(az, i32.max(bz, cz)) >> 5);
-    i32 z = z0;
-    while (z <= z1) {
-        i32 y = y0;
-        while (y <= y1) {
-            i32 x = x0;
-            while (x <= x1) {
-                i32 slot = 16 + (x >> 5) + y * 4 + z * 512;
-                i32 mask = 1 << (x & 31);
-                if ((d[slot] & mask) == 0) {
-                    i32 a = x * 32 + 16;
-                    i32 b = y * 32 + 16;
-                    i32 c = z * 32 + 16;
-                    if (intersects(ax-a, ay-b, az-c, bx-a, by-b, bz-c, cx-a, cy-b, cz-c)) {
-                        d[slot] |= mask;
-                    }
-                }
-                x += 1;
-            }
-            y += 1;
-        }
-        z += 1;
-    }
-}
-
-i32x4 extent(i32x4 a, i32x4 b, i32x4 c) {
+inline i32x4 extent(i32x4 a, i32x4 b, i32x4 c) {
     return i32x4.max(a, i32x4.max(b, c)) - i32x4.min(a, i32x4.min(b, c));
 }
 
-void visit(i32* d, i32 clipped, i32 scan, i32 k0, i32 k1, i32 k2,
-           i32 ax, i32 ay, i32 az, i32 bx, i32 by, i32 bz, i32 cx, i32 cy, i32 cz) {
-    if (clipped == 0) {
-        setCell(d, k0);
-        setCell(d, k1);
-        setCell(d, k2);
-        if (scan == 0) { return; }
-    }
-    cover(d, ax, ay, az, bx, by, bz, cx, cy, cz);
+// Keep a single copy of these three writes for all four lanes.
+void seed(i32* d, i32 a, i32 b, i32 c) {
+    setCell(d, a);
+    setCell(d, b);
+    setCell(d, c);
 }
 
 // Four independent triangles per vector. Grid writes are scalar because
@@ -259,21 +228,31 @@ void batch(i32* d, u32 n) {
         i32x4 cd1 = c1 >> 5;
         i32x4 cd2 = c2 >> 5;
         i32x4 bounds = ad0 | ad1 | ad2 | bd0 | bd1 | bd2 | cd0 | cd1 | cd2;
-        // Visit lanes in input order, including clipped triangles.
-        i32x4 clipped = bounds >> 7;
+        // Seeding and scanning stay in triangle order. Resolve the masks
+        // before extracting coordinates: most fine triangles need keys only.
+        // A clipped triangle cannot safely seed any of the three packed keys.
         i32x4 spans = extent(ad0, ad1, ad2) + extent(bd0, bd1, bd2) + extent(cd0, cd1, cd2);
-        i32x4 scan = spans > i32x4.splat(1);
+        u32 scan = i32x4.bitmask(spans > i32x4.splat(1));
+        u32 clipped = i32x4.bitmask((bounds >> 7) != i32x4.splat(0));
         i32x4 k0 = ad0 + (bd0 << 7) + (cd0 << 14);
         i32x4 k1 = ad1 + (bd1 << 7) + (cd1 << 14);
         i32x4 k2 = ad2 + (bd2 << 7) + (cd2 << 14);
-        visit(d, clipped[0], scan[0], k0[0], k1[0], k2[0],
-              a0[0], b0[0], c0[0], a1[0], b1[0], c1[0], a2[0], b2[0], c2[0]);
-        visit(d, clipped[1], scan[1], k0[1], k1[1], k2[1],
-              a0[1], b0[1], c0[1], a1[1], b1[1], c1[1], a2[1], b2[1], c2[1]);
-        visit(d, clipped[2], scan[2], k0[2], k1[2], k2[2],
-              a0[2], b0[2], c0[2], a1[2], b1[2], c1[2], a2[2], b2[2], c2[2]);
-        visit(d, clipped[3], scan[3], k0[3], k1[3], k2[3],
-              a0[3], b0[3], c0[3], a1[3], b1[3], c1[3], a2[3], b2[3], c2[3]);
+        if ((clipped & 1) == 0) { seed(d, k0[0], k1[0], k2[0]); }
+        if (((clipped | scan) & 1) != 0) {
+            mark(d, 1, a0[0], b0[0], c0[0], a1[0], b1[0], c1[0], a2[0], b2[0], c2[0]);
+        }
+        if ((clipped & 2) == 0) { seed(d, k0[1], k1[1], k2[1]); }
+        if (((clipped | scan) & 2) != 0) {
+            mark(d, 1, a0[1], b0[1], c0[1], a1[1], b1[1], c1[1], a2[1], b2[1], c2[1]);
+        }
+        if ((clipped & 4) == 0) { seed(d, k0[2], k1[2], k2[2]); }
+        if (((clipped | scan) & 4) != 0) {
+            mark(d, 1, a0[2], b0[2], c0[2], a1[2], b1[2], c1[2], a2[2], b2[2], c2[2]);
+        }
+        if ((clipped & 8) == 0) { seed(d, k0[3], k1[3], k2[3]); }
+        if (((clipped | scan) & 8) != 0) {
+            mark(d, 1, a0[3], b0[3], c0[3], a1[3], b1[3], c1[3], a2[3], b2[3], c2[3]);
+        }
         i += 4;
     }
 }

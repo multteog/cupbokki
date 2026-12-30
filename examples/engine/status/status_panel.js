@@ -115,6 +115,7 @@ export function formatValue(value) {
  * @property {string} title
  * @property {string} entityLabel what the count counts
  * @property {number[]} counts the counts − and + step through; typed values are kept inside their range
+ * @property {() => void} onCompare
  * @property {string[]} backendNames available backends, in button order
  * @property {(name: string) => void} onBackend
  * @property {(count: number) => void} onCount
@@ -142,7 +143,7 @@ export function formatValue(value) {
  * @property {number} renderMilliseconds
  * @property {number} count
  * @property {boolean} paused
- * @property {Record<string, number | undefined>} comparison last mean step time of each backend
+ * @property {{ wasm?: number, js?: number, pending?: boolean, failed?: string }} comparison paired step medians
  * @property {import('./rolling_statistics.js').RollingStatistics} stepSamples
  */
 
@@ -281,8 +282,11 @@ export function createStatusPanel(container, options) {
   sparkline.title = t('Simulation time of the last steps');
   panel.appendChild(sparkline);
   const comparisonTimes = addRow('wasm · js');
-  const comparisonVerdict = addRow('ratio');
-  comparisonVerdict.classList.add('status-verdict');
+  const comparisonVerdict = addRow('ratio', createElement('button', 'status-verdict'));
+  comparisonVerdict.type = 'button';
+  comparisonVerdict.addEventListener('click', options.onCompare);
+  comparisonTimes.title = t('Median step times at current settings');
+  comparisonVerdict.setAttribute('aria-live', 'polite');
 
   panel.appendChild(createElement('hr', 'status-rule'));
   addRow(options.entityLabel, countGroup);
@@ -461,16 +465,20 @@ export function createStatusPanel(container, options) {
       stepButton.disabled = !snapshot.paused;
       drawSparkline(snapshot.stepSamples);
 
-      const wasmMean = snapshot.comparison.wasm;
-      const jsMean = snapshot.comparison.js;
-      const hasBoth = wasmMean !== undefined && jsMean !== undefined && wasmMean > 0 && jsMean > 0;
-      comparisonTimes.textContent = `${wasmMean !== undefined ? formatMilliseconds(wasmMean) : '—'} · ${jsMean !== undefined ? formatMilliseconds(jsMean) : '—'} ms`;
+      const wasmMedian = snapshot.comparison.wasm;
+      const jsMedian = snapshot.comparison.js;
+      const hasBoth = wasmMedian !== undefined && jsMedian !== undefined && wasmMedian > 0 && jsMedian > 0;
+      comparisonTimes.textContent = `${wasmMedian !== undefined ? formatMilliseconds(wasmMedian) : '—'} · ${jsMedian !== undefined ? formatMilliseconds(jsMedian) : '—'} ms`;
+      const unavailable = options.backendNames.length < 2;
+      comparisonVerdict.disabled = unavailable || !!snapshot.comparison.pending;
+      comparisonVerdict.title = snapshot.comparison.failed || t('Median step times at current settings');
       if (hasBoth) {
-        const ratio = jsMean / wasmMean;
-        comparisonVerdict.textContent = ratio >= 1.05 ? `WASM ${ratio.toFixed(1)}${t('× faster')}`
-          : ratio <= 0.95 ? `JS ${(1 / ratio).toFixed(1)}${t('× faster')}` : t('about equal');
+        const ratio = jsMedian / wasmMedian;
+        comparisonVerdict.textContent = 'JS ÷ Wasm ' + (ratio < 0.01 ? '<0.01' : ratio.toFixed(2)) + '×';
       } else {
-        comparisonVerdict.textContent = t(options.backendNames.length < 2 ? 'one backend only' : 'press B to compare');
+        const label = unavailable ? 'one backend only' : snapshot.comparison.pending ? 'Measuring…'
+          : snapshot.comparison.failed ? 'Retry comparison' : 'Compare (B)';
+        comparisonVerdict.textContent = t(label);
       }
     },
 

@@ -32,7 +32,6 @@ const DEFAULT_MAXIMUM_STEPS_PER_FRAME = 4;
 const MAXIMUM_FRAME_SECONDS = 0.25;
 const PANEL_REFRESH_MILLISECONDS = 200;
 const STATISTICS_WINDOW = 120;
-const MINIMUM_SAMPLES_FOR_COMPARISON = 20;
 
 /**
  * @typedef {Object} ExampleContext
@@ -164,8 +163,45 @@ async function startScene(description, container, parameters, backends, errors) 
   const stepSamples = new RollingStatistics(STATISTICS_WINDOW);
   const frameSamples = new RollingStatistics(60);
   const renderSamples = new RollingStatistics(60);
-  /** @type {Record<string, number | undefined>} */
   const comparison = {};
+  let job;
+  let deadline;
+
+  function clearComparison() {
+    clearTimeout(deadline);
+    job?.terminate();
+    job = undefined;
+    for (const key of Object.keys(comparison)) delete comparison[key];
+  }
+
+  function compare() {
+    if (job || switcher.availableNames().length < 2) return;
+    clearComparison();
+    comparison.pending = true;
+    refreshPanel();
+    let worker;
+    const finish = result => {
+      if (job !== worker) return;
+      clearComparison();
+      Object.assign(comparison, result);
+      refreshPanel();
+    };
+    try {
+      worker = new Worker(new URL('../status/compare_worker.js', import.meta.url), { type: 'module' });
+      job = worker;
+      deadline = setTimeout(() => finish({ failed: t('Comparison timed out') }), 60000);
+      worker.onmessage = event => finish(event.data);
+      worker.onerror = event => finish({ failed: event.message || 'Worker error' });
+      worker.onmessageerror = () => finish({ failed: 'Worker message error' });
+      worker.postMessage({
+        sceneUrl: new URL('scene.js', description.baseUrl).href,
+        wasmUrl: new URL(definition.wasmFile ?? 'scene.wasm', description.baseUrl).href,
+        config: configuration, dt: fixedDeltaSeconds,
+      });
+    } catch (error) {
+      finish({ failed: String(error) });
+    }
+  }
   const state = {
     paused: parameters.paused,
     accumulatorSeconds: 0,
@@ -223,6 +259,7 @@ async function startScene(description, container, parameters, backends, errors) 
           hooks.onBackendChange(switcher.active);
         }
         refreshPanel();
+        compare();
       }
     },
     toggleBackend() {
@@ -238,8 +275,7 @@ async function startScene(description, container, parameters, backends, errors) 
       const merged = { ...configuration, ...changes };
       merged.count = snapCount(baseDefinition, merged.count, merged);
       configuration = Object.freeze(merged);
-      delete comparison.wasm;
-      delete comparison.js;
+      clearComparison();
       initialize();
       refreshPanel();
     },
@@ -309,6 +345,7 @@ async function startScene(description, container, parameters, backends, errors) 
       };
     },
     stop() {
+      clearComparison();
       state.running = false;
     },
   };
@@ -318,6 +355,7 @@ async function startScene(description, container, parameters, backends, errors) 
     entityLabel: definition.entityLabel ?? 'entities',
     counts: definition.counts,
     backendNames: switcher.availableNames(),
+    onCompare: compare,
     onBackend: (name) => application.setBackend(name),
     onCount: (count) => application.setCount(count),
     onPause: () => application.setPaused(!state.paused),
@@ -365,9 +403,6 @@ async function startScene(description, container, parameters, backends, errors) 
 
   function refreshPanel() {
     const stepSummary = stepSamples.summary();
-    if (stepSummary.count >= MINIMUM_SAMPLES_FOR_COMPARISON) {
-      comparison[switcher.activeName] = stepSummary.mean;
-    }
     const frameSummary = frameSamples.summary();
     panel.update({
       backendName: switcher.activeName,

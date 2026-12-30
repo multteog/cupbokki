@@ -74,6 +74,8 @@ console.log(instance.exports.speed(3, 4));
 
 **[打开在线示例列表](https://multteog.github.io/cupbokki/?lang=zh-CN)** · 点击预览图或标题，即可在支持 WebGL2 的浏览器中运行，无需安装。
 
+按 **B** 切换引擎并比较单步耗时。点击速度比按钮即可在不切换引擎的情况下测量，暂停时也可使用。工作线程以相同配置和种子初始化两个引擎，不计绘制和运行时手动编辑的状态。**JS ÷ Wasm** 大于 1 表示 Wasm 耗时更短。
+
 [列表中的倍率](examples/results.json)为预热 50 步、测量 200 步后 JS 与 Wasm 用时中位数之比。范围覆盖各输入规模，不含绘制。
 
 | 预览 | 运行 | 看点 | JS ÷ Wasm | 源码 |
@@ -89,7 +91,7 @@ console.log(instance.exports.speed(3, 4));
 | <a href="https://multteog.github.io/cupbokki/example-culling/index.html?lang=zh-CN"><img src="docs/screenshots/culling.png" width="144" alt="城市剔除"></a> | [▶ 城市剔除](https://multteog.github.io/cupbokki/example-culling/index.html?lang=zh-CN) | 调整视野角度，在小地图上查看建筑的可见性 | 1.10–4.23× | [bokki](examples/example-culling/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=zh-CN"><img src="docs/screenshots/pathtracing.png" width="144" alt="光线与路径追踪"></a> | [▶ 光线与路径追踪](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=zh-CN) | 拖动球体或光源查看反射，松开后观察间接光逐渐收敛。 | 2.35–2.60× | [bokki](examples/example-pathtracing/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=zh-CN"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · 距离场"></a> | [▶ SDFGI · 距离场](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=zh-CN) | 根据到表面的距离调整光线步长 | 1.84–2.42× | [bokki](examples/example-sdfgi/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=zh-CN"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="动态网格体素化"></a> | [▶ 动态网格体素化](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=zh-CN) | 移动网格，观察 128³ 网格的体素切片 | 1.60–1.95× | [bokki](examples/example-mesh-voxels/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=zh-CN"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="动态网格体素化"></a> | [▶ 动态网格体素化](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=zh-CN) | 移动网格，观察 128³ 网格的体素切片 | 1.59–1.90× | [bokki](examples/example-mesh-voxels/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=zh-CN"><img src="docs/screenshots/rasterizer.png" width="144" alt="软件光栅化"></a> | [▶ 软件光栅化](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=zh-CN) | 拖动旋转带纹理和 CPU 阴影贴图的网格 | 1.01–1.16× | [bokki](examples/example-rasterizer/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=zh-CN"><img src="docs/screenshots/terrain-3d.png" width="144" alt="三维地形"></a> | [▶ 三维地形](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=zh-CN) | 用分形噪声生成平滑地形 | 2.49–2.58× | [bokki](examples/example-terrain-3d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-voxels/index.html?lang=zh-CN"><img src="docs/screenshots/voxels.png" width="144" alt="体素地形"></a> | [▶ 体素地形](https://multteog.github.io/cupbokki/example-voxels/index.html?lang=zh-CN) | 改变地形高度并提取外露面 | 1.20–1.24× | [bokki](examples/example-voxels/scene.bokki) |
@@ -110,15 +112,15 @@ console.log(instance.exports.speed(3, 4));
 
 | 三角形数量 | JS | Wasm | Wasm SIMD |
 | ---: | ---: | ---: | ---: |
-| 32,768 | 4.698 / 0.25 | 2.421 / 0.49 | 2.267 / 0.52 |
-| 65,536 | 4.874 / 0.48 | 2.464 / 0.96 | 2.170 / 1.09 |
-| 131,072 | 6.307 / 0.75 | 3.344 / 1.41 | 2.723 / 1.73 |
-| 262,144 | 7.885 / 1.20 | 4.596 / 2.05 | 3.289 / 2.87 |
-| 524,288 | 11.282 / 1.67 | 7.128 / 2.65 | 4.608 / 4.10 |
+| 32,768 | 7.550 / 0.16 | 4.045 / 0.29 | 3.687 / 0.32 |
+| 65,536 | 8.129 / 0.29 | 4.234 / 0.56 | 3.646 / 0.65 |
+| 131,072 | 10.382 / 0.45 | 5.603 / 0.84 | 4.500 / 1.05 |
+| 262,144 | 13.134 / 0.72 | 7.783 / 1.21 | 5.339 / 1.77 |
+| 524,288 | 18.942 / 1.00 | 12.024 / 1.57 | 7.342 / 2.57 |
 
-普通 Wasm 耗时除以 SIMD 耗时为 **1.07–1.55×**。上表比较 JS 和普通 Wasm。 两种 Wasm 实现共用以 `--inline-limit 512` 构建的模块。
+普通 Wasm 耗时除以 SIMD 耗时为 **1.10–1.64×**。上表比较 JS 和普通 Wasm。 两种实现共用一个 5,025 字节的模块。SIMD 仅提取需要扫描网格的三角形坐标。
 
-每格显示**时间 (ms) / 有效输入吞吐量 (GB/s)**。按每个三角形 36 字节除以总计算时间，不计工作缓冲区访问，与物理 RAM 带宽有区别。[测试程序](examples/tools/mesh-voxels.js)轮换执行顺序并逐步校验占用网格。预热 12 步后测量 50 步取中位数，不含网格生成和绘制。 Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1 · [测量数据](docs/mesh-voxels.json)
+每格显示**时间 (ms) / 有效输入吞吐量 (GB/s)**。按每个三角形 36 字节除以总计算时间，不计工作缓冲区访问，与物理 RAM 带宽有区别。[测试程序](examples/tools/mesh-voxels.js)轮换执行顺序并逐步校验占用网格。预热 12 步后测量 50 步取中位数，不含网格生成和绘制。 Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1 · [测量数据](docs/mesh-voxels.json) 测量时将 Node 进程固定在逻辑 CPU 2 上。
 
 拖动球体或光源查看反射，松开后观察间接光逐渐收敛。 拖动背景旋转视角，按住 Shift 拖动平移，滚轮缩放。
 在**城市剔除**中，左右拖动旋转视角，上下拖动前进或后退。小地图标出视野以及显示、被遮挡和视野外的建筑。可分别切换视锥、遮挡和背面剔除。
