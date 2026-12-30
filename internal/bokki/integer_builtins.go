@@ -31,9 +31,9 @@ func (generator *generator) generateIntegerExtreme(namespace typeKind, isMinimum
 	wanted := plainType(namespace)
 	wasmType := kindTable[namespace].wasmType
 	left := generator.generateExpression(arguments[0], wanted)
-	isValid := generator.expectType(left.valueType, wanted, generator.tree.Expressions[arguments[0]].Span, "argument 1 of '"+spelling+"'")
+	isValid := generator.expectArgument(left.valueType, wanted, generator.tree.Expressions[arguments[0]].Span, spelling, 0)
 	right := generator.generateExpression(arguments[1], wanted)
-	isValid = generator.expectType(right.valueType, wanted, generator.tree.Expressions[arguments[1]].Span, "argument 2 of '"+spelling+"'") && isValid
+	isValid = generator.expectArgument(right.valueType, wanted, generator.tree.Expressions[arguments[1]].Span, spelling, 1) && isValid
 	if !isValid {
 		return value{}
 	}
@@ -81,10 +81,10 @@ func (generator *generator) generateSelect(namespace typeKind, arguments []Expre
 	}
 	wanted := plainType(namespace)
 	whenTrue := generator.generateExpression(arguments[0], wanted)
-	isValid := generator.expectType(whenTrue.valueType, wanted, generator.tree.Expressions[arguments[0]].Span, "argument 1 of '"+spelling+"'")
+	isValid := generator.expectArgument(whenTrue.valueType, wanted, generator.tree.Expressions[arguments[0]].Span, spelling, 0)
 	start := generator.body.Length()
 	whenFalse := generator.generateExpression(arguments[1], wanted)
-	isValid = generator.expectType(whenFalse.valueType, wanted, generator.tree.Expressions[arguments[1]].Span, "argument 2 of '"+spelling+"'") && isValid
+	isValid = generator.expectArgument(whenFalse.valueType, wanted, generator.tree.Expressions[arguments[1]].Span, spelling, 1) && isValid
 	middle := generator.body.Length()
 	condition := generator.generateTruth(arguments[2], false)
 	if condition.valueType.isValid() && condition.valueType != plainType(kindI32) {
@@ -143,7 +143,7 @@ func (generator *generator) generateIntegerAbsolute(namespace typeKind, argument
 	wanted := plainType(namespace)
 	wasmType := kindTable[namespace].wasmType
 	operand := generator.generateExpression(arguments[0], wanted)
-	if !generator.expectType(operand.valueType, wanted, generator.tree.Expressions[arguments[0]].Span, "argument 1 of '"+spelling+"'") {
+	if !generator.expectArgument(operand.valueType, wanted, generator.tree.Expressions[arguments[0]].Span, spelling, 0) {
 		return value{}
 	}
 	if operand.isConstant {

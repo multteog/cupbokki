@@ -114,7 +114,7 @@ func (g *generator) checkedAccessAt(code []byte, first loopInstruction, buf []lo
 		if !ok {
 			break
 		}
-		buf[i] = loopInstruction{d, code[end:next]}
+		buf[i] = loopOp(&d, code[end:next])
 		if buf[1].Opcode != wasm.OpLocalTee {
 			if !checkLeaf(buf[1].Opcode) || (i == 2 && d.Opcode != wasm.OpLocalSet) || (i == 3 && d.Opcode != wasm.OpLocalTee) {
 				break
@@ -154,7 +154,7 @@ func (g *generator) simplifyCheckedAccesses(code []byte) []byte {
 			continue
 		}
 		if checkLeaf(op.Opcode) && next < len(code) && (code[next] == byte(wasm.OpLocalTee) || checkLeaf(wasm.Opcode(code[next]))) {
-			if a, size := g.checkedAccessAt(code[at:], loopInstruction{op, code[at:next]}, buf[:]); size > 0 {
+			if a, size := g.checkedAccessAt(code[at:], loopOp(&op, code[at:next]), buf[:]); size > 0 {
 				previous = a
 				next = at + size
 				last = code[at:next]

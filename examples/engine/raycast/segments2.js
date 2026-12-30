@@ -61,10 +61,11 @@ export function closestHit(set, originX, originY, directionX, directionY, limit)
         const offsetX = startX[index] - originX;
         const offsetY = startY[index] - originY;
         const inverse = 1 / (directionX * segmentY - directionY * segmentX);
-        const distance = (offsetX * segmentY - offsetY * segmentX) * inverse;
-        if (distance > 0 && distance < best) {
-            const across = (offsetX * directionY - offsetY * directionX) * inverse;
-            if (across >= 0 && across <= 1) {
+        const across = (offsetX * directionY - offsetY * directionX) * inverse;
+        // Reject distant intersections on either side before the sign test.
+        if (Math.abs(across) <= 1 && across >= 0) {
+            const distance = (offsetX * segmentY - offsetY * segmentX) * inverse;
+            if (distance > 0 && distance < best) {
                 best = distance;
                 bestIndex = index;
             }

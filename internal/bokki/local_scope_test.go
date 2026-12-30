@@ -157,3 +157,42 @@ func TestLocalScopeDiagnostics(test *testing.T) {
 		}
 	}
 }
+
+// These identifiers share the same first byte and length. The scope filter
+// must never let one declaration stand in for another, even across kinds.
+func TestScopeFilterCollisions(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"geo.bokki": "export u32 bump(u32 x) { return x+1; }"}
+	const source = `
+import gmod "geo.bokki";
+struct gvec { u32 x; }
+u32 gone = 11;
+u32 gval = 7;
+u32 gfun(u32 x) { return x+gval; }
+u32 gdel(u32 x) { return x+gone; }
+export u32 gsum(u32 gdel) {
+    u32 gone = gdel+1;
+    u32 gtmp = gmod.bump(gone);
+    { u32 gmod = 3; gtmp += gmod; }
+    return gfun(gtmp);
+}
+`
+	opts := Options{Path: "main.bokki", ReadFile: fileReader(files)}
+	module := compileModule(t, source, opts)
+	if names := globalNames(module); names != "gval" {
+		t.Fatalf("live globals: %s", names)
+	}
+	if names := functionNames(module); len(names) != 3 || !strings.Contains(strings.Join(names, " "), "bump") {
+		t.Fatalf("live functions: %v", names)
+	}
+	for _, decl := range []string{
+		"export u32 bad(u32 gvec) { return gvec; }",
+		"export u32 bad() { u32 gvec = 1; return gvec; }",
+	} {
+		_, found := Compile([]byte(source+decl), opts)
+		errs := errorsAmong(found)
+		if len(errs) != 1 || errs[0].Code != CodeShadowedName {
+			t.Fatalf("expected a type shadow diagnostic for %s: %v", decl, found)
+		}
+	}
+}

@@ -150,6 +150,44 @@ func TestDataSegmentForms(test *testing.T) {
 	}
 }
 
+func TestDirectSectionBoundaries(t *testing.T) {
+	// Check the declared section lengths against independently appended bytes,
+	// including multi-byte vector sizes, body prefixes and explicit memories.
+	module := &Module{Types: []FunctionType{{}}}
+	for i := 0; i < 130; i++ {
+		n := []int{0, 1, 125, 126, 127, 128, 16381, 16382, 16383, 16384}[i%10]
+		fn := Function{Code: bytes.Repeat([]byte{byte(OpNop)}, n)}
+		if i >= 10 {
+			for j := 0; j < i; j++ {
+				fn.Locals = append(fn.Locals, []ValueType{I32, I64}[j%2])
+			}
+		}
+		module.Functions = append(module.Functions, fn)
+		segment := DataSegment{Mode: SegmentActive, MemoryIndex: uint32(i), Offset: constantI32(int32(i)), Bytes: bytes.Repeat([]byte{byte(i)}, n)}
+		if i%3 == 0 {
+			segment.Mode = SegmentPassive
+		}
+		module.Data = append(module.Data, segment)
+	}
+	var expected, vector binary.Writer
+	expected.Raw(moduleHeader)
+	writeVectorSection(&expected, &vector, sectionType, 1, func(int) { writeFunctionType(&vector, &module.Types[0]) })
+	writeVectorSection(&expected, &vector, sectionFunction, len(module.Functions), func(int) { vector.Unsigned(0) })
+	writeVectorSection(&expected, &vector, sectionCode, len(module.Functions), func(i int) { vector.Raw(encodeFunctionBody(&module.Functions[i])) })
+	writeVectorSection(&expected, &vector, sectionData, len(module.Data), func(i int) { writeDataSegment(&vector, &module.Data[i]) })
+	for _, pool := range []*parallel.Pool{nil, parallel.NewPool(8)} {
+		if !bytes.Equal(encodeStandardSections(module, pool), expected.Bytes) {
+			t.Fatal("section length or offset mismatch")
+		}
+	}
+}
+
+func encodeFunctionBody(function *Function) []byte {
+	var writer binary.Writer
+	layoutBody(function, 0).write(&writer, function)
+	return writer.Bytes
+}
+
 func TestFunctionBodyCompressesLocals(test *testing.T) {
 	cases := []struct {
 		name     string

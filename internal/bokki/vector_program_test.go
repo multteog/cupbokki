@@ -397,3 +397,25 @@ func TestCompileSurvivesVectorMutations(test *testing.T) {
 		test.Errorf("only %d damaged programs compile, so the valid ones were hardly checked", compiled.Load())
 	}
 }
+
+func TestParenthesizedPlacesAndValues(t *testing.T) {
+	const source = `
+export i32 update(i32* p, i32 x) {
+    ((x)) += 1;
+    i32x4 v = i32x4.splat(((x)));
+    ((v[2])) = ((*p));
+    i32x4 twice = ((v)) + v;
+    ((*p)) = ((twice[2])) + twice[0];
+    return ((*p)) - v[1];
+}
+`
+	for _, opts := range []Options{{}, {OptimizeLoops: true}, {Safe: true, OptimizeLoops: true}} {
+		opts.MemoryPages = testMemoryPages
+		runProgramWith(t, source, opts, "", `
+const dst = new Int32Array(exports.memory.buffer, 1024, 1);
+dst[0] = -4;
+assert.equal(exports.update(1024, 10), 3);
+assert.equal(dst[0], 14);
+`)
+	}
+}

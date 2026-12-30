@@ -88,9 +88,15 @@ func EncodeChecked(module *Module, options EncodeOptions, pool *parallel.Pool) (
 }
 
 func encodeStandardSections(module *Module, pool *parallel.Pool) []byte {
-	bodies := encodeFunctionBodies(module.Functions, pool)
+	bodies := make([]bodyLayout, len(module.Functions))
+	bodyBytes := 0
+	for i := range module.Functions {
+		bodies[i] = layoutBody(&module.Functions[i], bodyBytes)
+		bodyBytes += bodies[i].size()
+	}
 
-	output := &binary.Writer{Bytes: make([]byte, 0, estimatedModuleLength(module, bodies))}
+	dataBytes := dataSectionLength(module.Data)
+	output := &binary.Writer{Bytes: make([]byte, 0, estimatedModuleLength(module, bodyBytes+dataBytes))}
 	output.Raw([]byte{0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00})
 	scratch := &binary.Writer{}
 
@@ -133,23 +139,28 @@ func encodeStandardSections(module *Module, pool *parallel.Pool) []byte {
 		scratch.Unsigned(uint64(len(module.Data)))
 		writeSection(output, sectionDataCount, scratch.Bytes)
 	}
-	writeCodeSection(output, bodies)
-	writeVectorSection(output, scratch, sectionData, len(module.Data), func(position int) {
-		writeDataSegment(scratch, &module.Data[position])
-	})
+	writeCodeSection(output, module.Functions, bodies, bodyBytes, pool)
+	if dataBytes != 0 {
+		output.Byte(sectionData)
+		output.Unsigned(uint64(dataBytes))
+		output.Unsigned(uint64(len(module.Data)))
+		for i := range module.Data {
+			writeDataSegment(output, &module.Data[i])
+		}
+	}
 	return output.Bytes
 }
 
-func estimatedModuleLength(module *Module, bodies [][]byte) int {
-	length := 1024
-	for _, body := range bodies {
-		length += len(body)
+// Code entries and data are sized exactly. Allow room for section headers
+// and typical type and index widths. The writer can grow for larger metadata.
+func estimatedModuleLength(module *Module, payload int) int {
+	length := 128 + payload + 8*len(module.Types) + 3*len(module.Functions) + 12*len(module.Globals) + 64*len(module.Elements)
+	for i := range module.Imports {
+		length += 16 + len(module.Imports[i].Module) + len(module.Imports[i].Name)
 	}
-	for position := range module.Data {
-		length += len(module.Data[position].Bytes) + 16
+	for i := range module.Exports {
+		length += 8 + len(module.Exports[i].Name)
 	}
-	length += 16 * (len(module.Types) + len(module.Functions) + len(module.Globals))
-	length += 64 * (len(module.Imports) + len(module.Exports) + len(module.Elements))
 	return length
 }
 
@@ -289,6 +300,26 @@ func elementKindOrType(element *Element, isFunctionReference bool) byte {
 	return byte(element.Type)
 }
 
+// Size the data vector before writing, avoiding a second copy of assets.
+func dataSectionLength(data []DataSegment) int {
+	if len(data) == 0 {
+		return 0
+	}
+	size := binary.UnsignedLength(uint64(len(data)))
+	for i := range data {
+		s := &data[i]
+		// All three flags occupy one byte.
+		size += 1 + binary.UnsignedLength(uint64(len(s.Bytes))) + len(s.Bytes)
+		if s.Mode == SegmentActive {
+			if s.MemoryIndex != 0 {
+				size += binary.UnsignedLength(uint64(s.MemoryIndex))
+			}
+			size += len(s.Offset) + 1 // end of expression
+		}
+	}
+	return size
+}
+
 func writeDataSegment(writer *binary.Writer, segment *DataSegment) {
 	isActive := segment.Mode == SegmentActive
 	switch {
@@ -306,17 +337,17 @@ func writeDataSegment(writer *binary.Writer, segment *DataSegment) {
 	writer.Sized(segment.Bytes)
 }
 
-// encodeFunctionBodies returns, for every function, its complete code section entry:
-// byte size, local declarations, instructions and the final end.
-func encodeFunctionBodies(functions []Function, pool *parallel.Pool) [][]byte {
-	bodies := make([][]byte, len(functions))
-	pool.Each(len(functions), func(position int) {
-		bodies[position] = encodeFunctionBody(&functions[position])
-	})
-	return bodies
+// Offsets include preceding entries and their size prefixes. Computing them
+// before writing lets workers append directly into disjoint output slices.
+type bodyLayout struct {
+	offset, contentLength, runCount int
 }
 
-func encodeFunctionBody(function *Function) []byte {
+func (b bodyLayout) size() int {
+	return binary.UnsignedLength(uint64(b.contentLength)) + b.contentLength
+}
+
+func layoutBody(function *Function, offset int) bodyLayout {
 	locals := function.Locals
 	runCount := 0
 	runsLength := 0
@@ -328,17 +359,20 @@ func encodeFunctionBody(function *Function) []byte {
 	}
 	contentLength := binary.UnsignedLength(uint64(runCount)) + runsLength + len(function.Code) + 1
 
-	writer := binary.Writer{Bytes: make([]byte, 0, binary.UnsignedLength(uint64(contentLength))+contentLength)}
-	writer.Unsigned(uint64(contentLength))
-	writer.Unsigned(uint64(runCount))
+	return bodyLayout{offset: offset, contentLength: contentLength, runCount: runCount}
+}
+
+func (b bodyLayout) write(writer *binary.Writer, function *Function) {
+	locals := function.Locals
+	writer.Unsigned(uint64(b.contentLength))
+	writer.Unsigned(uint64(b.runCount))
 	for start := 0; start < len(locals); {
 		end := localRunEnd(locals, start)
 		writer.Unsigned(uint64(end - start))
 		writer.Byte(byte(locals[start]))
 		start = end
 	}
-	writeExpression(&writer, function.Code)
-	return writer.Bytes
+	writeExpression(writer, function.Code)
 }
 
 // localRunEnd returns the position after the run of equal types that begins at start.
@@ -350,18 +384,21 @@ func localRunEnd(locals []ValueType, start int) int {
 	return end
 }
 
-func writeCodeSection(output *binary.Writer, bodies [][]byte) {
+func writeCodeSection(output *binary.Writer, functions []Function, bodies []bodyLayout, bodyBytes int, pool *parallel.Pool) {
 	if len(bodies) == 0 {
 		return
 	}
-	contentLength := binary.UnsignedLength(uint64(len(bodies)))
-	for _, body := range bodies {
-		contentLength += len(body)
-	}
 	output.Byte(sectionCode)
-	output.Unsigned(uint64(contentLength))
+	output.Unsigned(uint64(binary.UnsignedLength(uint64(len(bodies))) + bodyBytes))
 	output.Unsigned(uint64(len(bodies)))
-	for _, body := range bodies {
-		output.Raw(body)
-	}
+	output.Grow(bodyBytes)
+	start := output.Length()
+	output.Bytes = output.Bytes[:start+bodyBytes]
+	code := output.Bytes[start:]
+	pool.Each(len(bodies), func(i int) {
+		b := bodies[i]
+		end := b.offset + b.size()
+		writer := binary.Writer{Bytes: code[b.offset:b.offset:end]}
+		b.write(&writer, &functions[i])
+	})
 }

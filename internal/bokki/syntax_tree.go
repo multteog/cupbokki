@@ -274,9 +274,13 @@ type Tree struct {
 }
 
 func newTree(tokenCount int) *Tree {
+	expressions := tokenCount/2 + 4
+	// Arithmetic-heavy modules often need just over one expression
+	// per two tokens. Bound the extra reservation for large inputs.
+	expressions += min(tokenCount, 32768) / 16
 	tree := &Tree{
 		Types:       make([]TypeNode, 1, tokenCount/8+4),
-		Expressions: make([]ExpressionNode, 1, tokenCount/2+4),
+		Expressions: make([]ExpressionNode, 1, expressions),
 		Statements:  make([]StatementNode, 1, tokenCount/8+4),
 	}
 	return tree

@@ -9,58 +9,79 @@ export u32* allocate(u32 length) {
 
 // Byte values in word slots. RLE pairs or LZ tokens (0,literal) / (length,offsetLo,offsetHi).
 export void step(u32 n) {
-    u32 outPos = 4+n;
-    u32 table = 4+4*n;
-    u32 i = 0;
-    if (d[0] != 0) {
-        while (i < 65536) { d[table+i] = 0; i += 1; }
+    u32 end = 4+n;
+    u32 outPos = end;
+    u32 lz = d[0];
+    u32 start = 4+3*n;
+    u32* table = d+(start+n);
+    if (lz != 0) {
+        memory.fill(table, 0, 65536*size(u32));
     }
-    i = 4;
-    while (i < n+4) {
+    u32 i = 4;
+    while (i < end) {
         u32 run = 1;
-        if (d[0] == 0) {
-            while (run < 255 && i+run < n+4 && d[i+run] == d[i]) { run += 1; }
-            d[outPos] = run;
-            d[outPos+1] = d[i];
-            outPos += 2;
-        } else {
-            u32 key = d[i]*256;
-            if (i+1 < n+4) { key += d[i+1]; }
-            u32 prev = d[table+key];
-            d[table+key] = i;
-            u32 offset = i-prev;
-            if (prev != 0 && offset < 65536) {
-                while (run < 255 && i+run < n+4 && d[i+run] == d[prev+run]) { run += 1; }
+        u32 first = d[i];
+        u32 tag = 0;
+        if (lz == 0) {
+            if (i+1 < end && d[i+1] == first) {
+                u32 limit = u32.min(255,end-i);
+                run = 2;
+                while (run < limit && d[i+run] == first) { run += 1; }
             }
-            if (run < 3) {
-                run = 1;
-                d[outPos] = 0;
-                d[outPos+1] = d[i];
-                outPos += 2;
-            } else {
+            tag = run;
+        } else {
+            u32 key = first*256;
+            if (i+1 < end) { key += d[i+1]; }
+            u32 prev = table[key];
+            table[key] = i;
+            u32 offset = i-prev;
+            // The key already matches two bytes. Test the third before branching on
+            // the table hit. A miss reads the in-bounds header at index 2 and is rejected.
+            if (end-i >= 3 && d[i+2] == d[prev+2] && prev != 0 && offset < 65536) {
+                u32 limit = u32.min(255,end-i);
+                run = 3;
+                while (run < limit && d[i+run] == d[prev+run]) { run += 1; }
                 d[outPos] = run;
                 d[outPos+1] = offset & 255;
                 d[outPos+2] = offset >> 8;
                 outPos += 3;
+                i += run;
+                continue;
             }
         }
+        d[outPos] = tag;
+        d[outPos+1] = first;
+        outPos += 2;
         i += run;
     }
-    d[1] = outPos-4-n;
-    i = 4+n;
-    u32 dest = 4+3*n;
+    d[1] = outPos-end;
+    i = end;
+    u32 dest = start;
     while (i < outPos) {
         u32 run = d[i];
         u32 v = d[i+1];
         i += 2;
-        if (d[0] != 0 && run != 0) {
+        if (run <= 1) {
+            d[dest] = v;
+            dest += 1;
+            continue;
+        }
+        if (lz != 0) {
             u32 offset = v+256*d[i];
             i += 1;
-            while (run > 0) { d[dest] = d[dest-offset]; dest += 1; run -= 1; }
-        } else {
-            if (run == 0) { run = 1; }
-            while (run > 0) { d[dest] = v; dest += 1; run -= 1; }
+            // Overlapping matches must read newly written bytes in forward order.
+            if (offset >= run) {
+                memory.copy(d+dest, d+(dest-offset), run*size(u32));
+                dest += run;
+                continue;
+            }
+            if (offset != 1) {
+                while (run > 0) { d[dest] = d[dest-offset]; dest += 1; run -= 1; }
+                continue;
+            }
+            v = d[dest-1];
         }
+        while (run > 0) { d[dest] = v; dest += 1; run -= 1; }
     }
-    d[2] = dest-4-3*n;
+    d[2] = dest-start;
 }

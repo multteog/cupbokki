@@ -17,12 +17,32 @@ type localNameScan struct {
 	visible []Span
 }
 
+// Reject impossible matches before hashing every local name. All names
+// sharing a bit still go through the ordinary exact scope lookup.
+func nameBit(name []byte) uint64 {
+	if len(name) == 0 {
+		return 1
+	}
+	return 1 << ((uint(name[0])*17 + uint(len(name))) & 63)
+}
+
+func (file *fileInformation) declaresType(name []byte) bool {
+	if (file.nameBits[symbolStructure]|file.nameBits[symbolFunctionType])&nameBit(name) == 0 {
+		return false
+	}
+	return file.scope[string(name)].kind.isTypeName()
+}
+
 // markHiddenNames fills file.isLocalName for the functions that hide a name of the file.
 func (file *fileInformation) markHiddenNames() {
 	tree := file.tree
 	var hides []bool
 	note := func(name Span) {
-		if _, exists := file.scope[string(name.Text(file.source))]; !exists {
+		text := name.Text(file.source)
+		if file.nameBits[0]&nameBit(text) == 0 {
+			return
+		}
+		if _, exists := file.scope[string(text)]; !exists {
 			return
 		}
 		owner := file.functionAt(name.Offset)

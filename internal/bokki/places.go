@@ -155,6 +155,13 @@ func (generator *generator) addressOfPlace(target place, pointerType Type) value
 func (generator *generator) loadPlace(target place, span Span) value {
 	compilation := generator.compilation
 	placeType := target.placeType
+	// An ordinary scalar or vector local occupies exactly one slot.
+	// Lane reads and aggregates still require their full layout.
+	if target.kind == placeLocal && !target.isLane && placeType.isPlainKind() &&
+		placeType.kind >= kindI32 && placeType.kind <= kindF64x2 {
+		generator.body.OpIndex(wasm.OpLocalGet, target.index)
+		return value{valueType: placeType}
+	}
 	if !placeType.isValid() {
 		return value{}
 	}

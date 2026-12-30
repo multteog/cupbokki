@@ -1,3 +1,4 @@
+import {isDeepStrictEqual} from 'node:util';
 import assert from 'node:assert/strict';
 
 // exportState contains what is needed to resume a simulation. Derived data
@@ -6,7 +7,16 @@ import assert from 'node:assert/strict';
 export function checkSceneOutputs(scene, reference, actual, label) {
   const state = reference.exportState();
   const other = actual.exportState();
-  assert.deepStrictEqual(other, state, label + '/state');
+  // A structural assertion can allocate a multi-gigabyte text diff for
+  // divergent simulations. Compare state views as bytes before checking
+  // the remaining metadata, and bound the diagnostic to one difference.
+  const {buffers: expectedState, ...metadata} = state;
+  const {buffers: actualState, ...otherMetadata} = other;
+  assert.ok(isDeepStrictEqual(otherMetadata, metadata), label + '/state');
+  assert.deepStrictEqual(Object.keys(actualState).sort(), Object.keys(expectedState).sort(), label + '/state/buffers');
+  for (const name of Object.keys(expectedState)) {
+    compareView(expectedState[name], actualState[name], label + '/state/' + name);
+  }
   assert.deepStrictEqual({...actual.counts}, {...reference.counts}, label + '/counts');
   if (scene === 'example-raycasting-3d') {
     for (const name of ['pixels', 'pixelTriangle', 'vertices']) {
@@ -18,16 +28,19 @@ export function checkSceneOutputs(scene, reference, actual, label) {
   for (const name of names) {
     const expected = reference.buffers[name];
     const found = actual.buffers[name];
-    const path = label + '/' + name;
-    assert.ok(ArrayBuffer.isView(expected) && ArrayBuffer.isView(found), path);
-    assert.equal(found.constructor, expected.constructor, path);
-    assert.equal(found.byteLength, expected.byteLength, path);
-    if (state.buffers[name] === expected && other.buffers[name] === found) continue;
-    const bytes = Buffer.from(found.buffer, found.byteOffset, found.byteLength);
-    const baseline = Buffer.from(expected.buffer, expected.byteOffset, expected.byteLength);
-    if (!bytes.equals(baseline)) {
-      const offset = bytes.findIndex((byte, i) => byte !== baseline[i]);
-      assert.fail(`${path} differs at byte ${offset}: ${bytes[offset]} vs ${baseline[offset]}`);
-    }
+    if (expectedState[name] === expected && actualState[name] === found && expected !== undefined) continue;
+    compareView(expected, found, label + '/' + name);
+  }
+}
+
+function compareView(expected, found, path) {
+  assert.ok(ArrayBuffer.isView(expected) && ArrayBuffer.isView(found), path);
+  assert.equal(found.constructor, expected.constructor, path);
+  assert.equal(found.byteLength, expected.byteLength, path);
+  const bytes = Buffer.from(found.buffer, found.byteOffset, found.byteLength);
+  const baseline = Buffer.from(expected.buffer, expected.byteOffset, expected.byteLength);
+  if (!bytes.equals(baseline)) {
+    const offset = bytes.findIndex((byte, i) => byte !== baseline[i]);
+    assert.fail(`${path} differs at byte ${offset}: ${bytes[offset]} vs ${baseline[offset]}`);
   }
 }

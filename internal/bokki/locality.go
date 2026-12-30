@@ -12,10 +12,8 @@ import (
 // arithmetic, unknown writes or floating-point reductions.
 func (g *generator) orderForLocality(code []byte) []byte {
 	opts := g.compilation.options
-	// Cheap prefilter only. Real matches start on instruction boundaries.
-	reset := []byte{byte(wasm.OpIf), 0x40, byte(wasm.OpI32Const), 0, byte(wasm.OpLocalSet)}
 	if !opts.OptimizeLoops || opts.Unoptimized || opts.Safe || opts.Shrink ||
-		len(code) < 50 || !bytes.Contains(code, reset) {
+		len(code) < 50 || int(g.parameterValueCount)+len(g.wasmLocals) >= 127 || !hasRowReset(code) {
 		return code
 	}
 	var out wasm.Body
@@ -43,9 +41,30 @@ func (g *generator) orderForLocality(code []byte) []byte {
 	return out.Bytes()
 }
 
+// Only scan a function if it can contain "row = 0; while (row < ...)".
+// The local budget above guarantees single-byte indices in generated code.
+// Matches inside immediates are harmless: exchangeColumns still requires
+// the complete pair of loops at a decoded instruction boundary.
+func hasRowReset(code []byte) bool {
+	prefix := []byte{byte(wasm.OpIf), 0x40, byte(wasm.OpI32Const), 0, byte(wasm.OpLocalSet)}
+	for len(code) >= len(prefix)+5 {
+		at := bytes.Index(code, prefix)
+		if at < 0 {
+			return false
+		}
+		code = code[at+len(prefix):]
+		if len(code) >= 5 && code[1] == byte(wasm.OpLoop) && code[2] == 0x40 && code[3] == byte(wasm.OpLocalGet) && code[0] == code[4] {
+			return true
+		}
+	}
+	return false
+}
+
 type matrixLoop struct {
 	column, row   uint32
 	width, height loopInstruction
+	whole         bool
+	linear        uint64 // starts of row*width+column terms in a collapsible nest
 }
 
 func (m *matrixLoop) invariant(op loopInstruction) bool {
@@ -64,7 +83,7 @@ func (g *generator) exchangeColumns(out *wasm.Body, code []byte, at, copied int)
 		if !ok {
 			return 0
 		}
-		ops[count] = loopInstruction{d, code[end:next]}
+		ops[count] = loopOp(&d, code[end:next])
 		end = next
 		count++
 		if count == 8 && !hasOpcodes(ops[4:8], wasm.OpIf, wasm.OpI32Const, wasm.OpLocalSet, wasm.OpLoop) {
@@ -92,7 +111,7 @@ func (g *generator) exchangeColumns(out *wasm.Body, code []byte, at, copied int)
 	if !valid(outer, p[tail+7:]) || !valid(inner, p[tail:tail+7]) {
 		return 0
 	}
-	m := matrixLoop{outer[1].Index, inner[1].Index, outer[2], inner[2]}
+	m := matrixLoop{column: outer[1].Index, row: inner[1].Index, width: outer[2], height: inner[2]}
 	if m.row == m.column || !m.invariant(m.width) || !m.invariant(m.height) || p[5].I32 != 0 || p[6].Index != m.row {
 		return 0
 	}
@@ -101,22 +120,28 @@ func (g *generator) exchangeColumns(out *wasm.Body, code []byte, at, copied int)
 		return 0
 	}
 	body := p[12:tail]
-	if !m.reduction(body) && !(outer[3].Opcode == wasm.OpI32LtU && m.staticStore(body, g.compilation.heapStart)) {
-		return 0
+	// A signed start can be negative. Only a fresh column counter
+	// or an unsigned comparison guarantees a nonnegative write index.
+	zero := at == 0 && m.column >= g.parameterValueCount
+	if !m.reduction(body) {
+		if (!zero && outer[3].Opcode != wasm.OpI32LtU) || !m.staticStore(body, g) {
+			return 0
+		}
 	}
 
-	// The outer guard leaves both counters untouched on zero columns.
-	// Save even a nonzero first column, reset it once per row, and reuse
-	// the guard's proof of a nonempty row for a compact bottom test.
 	put := func(seq []loopInstruction) {
 		for _, op := range seq {
 			out.Raw(op.raw)
 		}
 	}
 	out.Raw(code[copied:at])
-	// At function entry all non-parameter locals are known zero. Fixed
-	// bounds surviving the cost check are positive for both comparisons.
-	zero := at == 0 && m.column >= g.parameterValueCount
+	if zero && m.linear != 0 {
+		g.markInterchanged(out.Length())
+		m.emitLinear(out, outer, body, p[tail+7:])
+		return end
+	}
+	// Preserve both counters on zero columns. Save any nonzero first
+	// column and reuse the guard for a compact bottom test.
 	guard := !zero || m.width.Opcode != wasm.OpI32Const
 	var first uint32
 	switch {
@@ -141,12 +166,7 @@ func (g *generator) exchangeColumns(out *wasm.Body, code []byte, at, copied int)
 		out.OpIndex(wasm.OpLocalGet, first)
 	}
 	out.OpIndex(wasm.OpLocalSet, m.column)
-	if g.compilation.options.ReportLoop != nil {
-		if g.interchangedLoops == nil {
-			g.interchangedLoops = make(map[int]bool)
-		}
-		g.interchangedLoops[out.Length()] = true
-	}
+	g.markInterchanged(out.Length())
 	out.Raw(outer[0].raw)
 	put(body)
 	put(p[tail+7 : tail+10])
@@ -164,6 +184,59 @@ func (g *generator) exchangeColumns(out *wasm.Body, code []byte, at, copied int)
 		out.Op(wasm.OpEnd)
 	}
 	return end
+}
+
+func (m *matrixLoop) emitLinear(out *wasm.Body, outer, body, step []loopInstruction) {
+	// A full static traversal needs no row boundary. Expose a
+	// single counted loop to the ordinary SIMD and bulk passes.
+	total := m.width.I32 * m.height.I32
+	out.Raw(outer[0].raw)
+	if m.whole {
+		out.Raw(outer[1].raw)
+		out.OpI32(wasm.OpI32Const, total)
+		// The full cell count can exceed MaxInt32 even for signed dimensions.
+		out.Op(wasm.OpI32LtU)
+		out.Raw(outer[4].raw)
+	}
+	for i := 0; i < len(body); {
+		if m.linear&(uint64(1)<<i) != 0 {
+			out.Raw(outer[1].raw)
+			i += 5 // row, width, mul or shift, column, add (or commuted)
+		} else {
+			out.Raw(body[i].raw)
+			i++
+		}
+	}
+	if m.whole {
+		for _, op := range step {
+			out.Raw(op.raw)
+		}
+	} else {
+		// The static range is nonempty. Keep a single scalar loop
+		// for partial batches and streams without a static base.
+		for _, op := range step[:3] {
+			out.Raw(op.raw)
+		}
+		out.OpIndex(wasm.OpLocalTee, m.column)
+		out.OpI32(wasm.OpI32Const, total)
+		out.Op(wasm.OpI32LtU)
+		out.OpIndex(wasm.OpBrIf, 0)
+		out.Op(wasm.OpEnd)
+	}
+	// The original final values can be used after the nest.
+	out.Raw(m.width.raw)
+	out.OpIndex(wasm.OpLocalSet, m.column)
+	out.Raw(m.height.raw)
+	out.OpIndex(wasm.OpLocalSet, m.row)
+}
+
+func (g *generator) markInterchanged(at int) {
+	if g.compilation.options.ReportLoop != nil {
+		if g.interchangedLoops == nil {
+			g.interchangedLoops = make(map[int]bool)
+		}
+		g.interchangedLoops[at] = true
+	}
 }
 
 // Match the complete element address, including the byte scale. Permit
@@ -230,7 +303,11 @@ func (m *matrixLoop) reduction(p []loopInstruction) bool {
 	default:
 		return false
 	}
-	p = p[1 : len(p)-2]
+	// Record the start of each complete address without the accumulator.
+	end := len(p) - 2
+	var indices uint64
+	wide := true
+	p = p[1:end]
 	for i := 0; i < 2; i++ {
 		if len(p) < 8 {
 			return false
@@ -253,18 +330,36 @@ func (m *matrixLoop) reduction(p []loopInstruction) bool {
 		if m.address(p, shift) != n || (p[n-2].Opcode == wasm.OpLocalGet && p[n-2].Index == acc) {
 			return false
 		}
+		wide = wide && p[n-2].Opcode == wasm.OpI32Const && shift == 2
+		indices |= uint64(1) << (end - len(p))
 		p = p[n+1:]
 		if i == 0 && len(p) == 0 {
-			return true
+			break
+		}
+		// Two streams must leave exactly one nontrapping binary operation.
+		if i == 1 && (len(p) != 1 || p[0].Opcode < wasm.OpI32Add || p[0].Opcode > wasm.OpI32Rotr || !isPureInstruction(p[0].Opcode)) {
+			return false
 		}
 	}
-	return len(p) == 1 && p[0].Opcode >= wasm.OpI32Add && p[0].Opcode <= wasm.OpI32Rotr && isPureInstruction(p[0].Opcode)
+	// The address may wrap but the iteration count must not. Static
+	// i32 streams can use the normal SIMD range proof. Keep pointer
+	// and narrow loads scalar to avoid duplicating the loop for guards.
+	if m.width.Opcode != wasm.OpI32Const || m.height.Opcode != wasm.OpI32Const {
+		return true
+	}
+	cells := uint64(m.width.I32) * uint64(m.height.I32)
+	if cells <= uint64(^uint32(0)) {
+		m.linear = indices
+		m.whole = wide && cells%4 == 0
+	}
+	return true
 }
 
 // A write requires a stronger proof: a unique cell per iteration and no
 // possible trap, including in the value expression. heapStart is covered
 // by the minimum memory, even before the host grows it.
-func (m *matrixLoop) staticStore(p []loopInstruction, heapStart uint32) bool {
+func (m *matrixLoop) staticStore(p []loopInstruction, g *generator) bool {
+	heapStart := g.compilation.heapStart
 	if len(p) < 9 || m.width.Opcode != wasm.OpI32Const || m.height.Opcode != wasm.OpI32Const {
 		return false
 	}
@@ -287,13 +382,52 @@ func (m *matrixLoop) staticStore(p []loopInstruction, heapStart uint32) bool {
 		return false
 	}
 	base := uint32(p[n-2].I32)
-	if base > heapStart || uint64(m.width.I32)*uint64(m.height.I32) > uint64(heapStart-base)>>shift {
+	cells := uint64(m.width.I32) * uint64(m.height.I32)
+	if base > heapStart || cells > uint64(heapStart-base)>>shift {
 		return false
 	}
 	// The pure expression must supply just the value, not consume and
 	// modify a prefix that happened to look like a matrix address.
 	depth := 0
-	for _, op := range p[n : len(p)-1] {
+	size := uint32(cells) << shift
+	// The nest is limited to 64 instructions. Track each proven index
+	// and retain the two counters if the value uses either separately.
+	indices := uint64(1)
+	flat := true
+	value := p[n : len(p)-1]
+	// Compound assignments use an unnamed temporary to read the
+	// destination cell. Neither the counters nor live locals may change.
+	if len(value) >= 3 && value[0].Opcode == wasm.OpLocalTee {
+		temp := value[0].Index
+		if value[1].Opcode != wasm.OpLocalGet || value[1].Index != temp ||
+			!g.compoundAddress(p, temp) || !cellLoad(value[2], shift) {
+			return false
+		}
+		depth++
+		value = value[3:]
+	}
+	for len(value) > 0 {
+		// An input must visit exactly the same cell or a disjoint
+		// static range. Both spans must fit even before memory grows.
+		if len(value) > n && cellLoad(value[n], shift) && m.address(value, shift) == n {
+			src := value[n-2]
+			if src.Opcode != wasm.OpI32Const {
+				return false
+			}
+			start := uint32(src.I32)
+			if start > heapStart-size || (start != base && start < base+size && base < start+size) {
+				return false
+			}
+			depth++
+			indices |= uint64(1) << (len(p) - 1 - len(value))
+			value = value[n+1:]
+			continue
+		}
+		op := value[0]
+		value = value[1:]
+		if op.Opcode == wasm.OpLocalGet && (op.Index == m.column || op.Index == m.row) {
+			flat = false
+		}
 		if !isPureInstruction(op.Opcode) {
 			return false
 		}
@@ -308,5 +442,27 @@ func (m *matrixLoop) staticStore(p []loopInstruction, heapStart uint32) bool {
 			depth += 1 - len(sig.Parameters)
 		}
 	}
+	if flat && depth == 1 {
+		m.linear = indices
+		m.whole = size%16 == 0
+	}
 	return depth == 1
+}
+
+// The width must match the byte scale proved by matrixLoop.address.
+func cellLoad(op loopInstruction, shift int32) bool {
+	if op.Offset != 0 {
+		return false
+	}
+	switch op.Opcode {
+	case wasm.OpI32Load8U, wasm.OpI32Load8S:
+		return shift == 0
+	case wasm.OpI32Load16U, wasm.OpI32Load16S:
+		return shift == 1
+	case wasm.OpI32Load, wasm.OpF32Load:
+		return shift == 2
+	case wasm.OpI64Load, wasm.OpF64Load:
+		return shift == 3
+	}
+	return false
 }

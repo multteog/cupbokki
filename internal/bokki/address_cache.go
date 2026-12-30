@@ -14,10 +14,10 @@ func (g *generator) shareAddressParts(b *ssaBlock) {
 			continue
 		}
 		j := n.consumer
-		for j >= 0 && j-i <= 12 && (b.nodes[j].Opcode == wasm.OpI32Add || b.nodes[j].Opcode == wasm.OpI32Shl || b.nodes[j].Opcode == wasm.OpI32Mul) {
+		for j >= 0 && int(j)-i <= 12 && (b.nodes[j].Opcode == wasm.OpI32Add || b.nodes[j].Opcode == wasm.OpI32Shl || b.nodes[j].Opcode == wasm.OpI32Mul) {
 			j = b.nodes[j].consumer
 		}
-		if j < 0 || b.nodes[j].Opcode < wasm.OpI32Load || b.nodes[j].Opcode > wasm.OpI64Store32 || b.nodes[j].args[0] < i {
+		if j < 0 || b.nodes[j].Opcode < wasm.OpI32Load || b.nodes[j].Opcode > wasm.OpI64Store32 || b.nodes[j].args[0] < int16(i) {
 			continue
 		}
 		next[i] = head[n.id]

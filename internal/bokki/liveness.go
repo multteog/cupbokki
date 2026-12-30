@@ -13,23 +13,30 @@ func (compilation *compilation) scanBodies() {
 		loops := outermostLoops(tree)
 		for index := range tree.Expressions {
 			node := &tree.Expressions[index]
-			if global, isGlobal := compilation.globalOf(file, ExpressionIndex(index)); isGlobal {
+			switch node.Kind {
+			case ExpressionName, ExpressionMember:
+				global, ok := compilation.globalOf(file, ExpressionIndex(index))
+				if !ok {
+					continue
+				}
 				if owner := file.functionAt(node.Offset); owner >= 0 {
 					user := compilation.functions[owner]
 					user.referencedGlobals = append(user.referencedGlobals, global)
 				}
-			}
-			switch {
-			case node.Kind == ExpressionCall:
-				callee, isKnown := compilation.calleeOf(file, node)
-				owner := file.functionAt(node.Offset)
-				if isKnown && owner >= 0 {
+			case ExpressionCall:
+				callee, ok := compilation.calleeOf(file, node)
+				if !ok {
+					continue
+				}
+				if owner := file.functionAt(node.Offset); owner >= 0 {
 					caller := compilation.functions[owner]
 					caller.callees = append(caller.callees, callee)
 					caller.calleeInLoop = append(caller.calleeInLoop, isInsideLoop(loops, node.Offset))
 				}
-			case node.Kind == ExpressionUnary && node.Operator == TokenAmpersand:
-				compilation.markGlobalAddress(file, node.Left)
+			case ExpressionUnary:
+				if node.Operator == TokenAmpersand {
+					compilation.markGlobalAddress(file, node.Left)
+				}
 			}
 		}
 		if len(compilation.functionTypes) > 0 {
@@ -126,7 +133,7 @@ func (compilation *compilation) resolveReference(file *fileInformation, index Ex
 	scope := file.scope
 	switch node.Kind {
 	case ExpressionName:
-		if file.namesLocal(index) {
+		if file.namesLocal(index) || file.nameBits[want]&nameBit(node.Name.Text(file.source)) == 0 {
 			return 0, false
 		}
 	case ExpressionMember:
@@ -134,7 +141,11 @@ func (compilation *compilation) resolveReference(file *fileInformation, index Ex
 		if owner.Kind != ExpressionName || file.namesLocal(node.Left) {
 			return 0, false
 		}
-		imported := file.scope[string(owner.Name.Text(file.source))]
+		name := owner.Name.Text(file.source)
+		if file.nameBits[symbolImport]&nameBit(name) == 0 {
+			return 0, false
+		}
+		imported := file.scope[string(name)]
 		if imported.kind != symbolImport {
 			return 0, false
 		}

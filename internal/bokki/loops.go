@@ -26,29 +26,66 @@ func (g *generator) recordLoop(start, moved int, reason string) {
 	}
 }
 
+// Only a loop at function entry can assume zero-valued nonparameter
+// locals. A complete rewrite needs neither fallback nor scalar remainder.
+type loopOutput struct {
+	body            *wasm.Body
+	entry, complete bool
+}
+
 // Analyze the final typed instruction stream so that inlined code and ordinary
 // expressions share the same rules. Only retain one innermost loop, with a
 // bounded scratch space independent of the nesting depth.
 type loopInstruction struct {
-	wasm.Decoded
-	raw []byte
+	// Only keep the fields used by pattern matching. The original encoding
+	// remains authoritative for every instruction emitted unchanged.
+	raw           []byte
+	Instruction   *wasm.Instruction
+	I64           int64
+	Opcode        wasm.Opcode
+	Index, Offset uint32
+	I32           int32
+	F32Bits       uint32
+}
+
+func loopOp(d *wasm.Decoded, raw []byte) loopInstruction {
+	return loopInstruction{
+		raw: raw, Instruction: d.Instruction, Opcode: d.Opcode,
+		Index: d.Index, Offset: d.Offset, I32: d.I32, I64: d.I64, F32Bits: d.F32Bits,
+	}
 }
 
 // One bounded buffer per active analysis. Clear the populated prefix
 // before pooling so no input bytecode or decoded operands are retained.
 const maxLoopInstructions = 512
 
-var loopScratch = sync.Pool{New: func() any { return new([maxLoopInstructions]loopInstruction) }}
+type loopBuffer struct {
+	ops     [maxLoopInstructions]loopInstruction
+	rewrite wasm.Body
+}
+
+var loopScratch = sync.Pool{New: func() any { return new(loopBuffer) }}
 
 func (g *generator) optimizeLoops(code []byte) []byte {
-	buf := loopScratch.Get().(*[maxLoopInstructions]loopInstruction)
-	ops := buf[:0]
+	buf := loopScratch.Get().(*loopBuffer)
+	rewrite := &buf.rewrite
+	ops := buf.ops[:0]
 	high := 0
-	defer func() { clear(buf[:high]); loopScratch.Put(buf) }()
+	defer func() {
+		clear(buf.ops[:high])
+		if cap(rewrite.Bytes()) > 8192 {
+			*rewrite = wasm.Body{}
+		} else {
+			clear(rewrite.Bytes()[:cap(rewrite.Bytes())])
+			rewrite.Reset()
+		}
+		loopScratch.Put(buf)
+	}()
 	var out wasm.Body
 	start, depth, copied := 0, 0, 0
 	budget := 128
 	distributionBudget := 288
+	hasSelect := false
 	for at := 0; at < len(code); {
 		d, next, ok := wasm.Decode(code, at)
 		if !ok {
@@ -59,8 +96,11 @@ func (g *generator) optimizeLoops(code []byte) []byte {
 				g.recordLoop(start, 0, "nested-loop")
 			}
 			start, depth, ops = at, 1, ops[:0]
+			hasSelect = false
 		} else if depth > 0 {
 			switch d.Opcode {
+			case wasm.OpV128Bitselect:
+				hasSelect = true
 			case wasm.OpIf, wasm.OpBlock:
 				depth++
 			case wasm.OpEnd:
@@ -76,13 +116,15 @@ func (g *generator) optimizeLoops(code []byte) []byte {
 			at = next
 			continue
 		}
-		ops = append(ops, loopInstruction{d, code[at:next]})
+		ops = append(ops, loopOp(&d, code[at:next]))
 		high = max(high, len(ops))
 		if depth == 0 {
-			if copied == 0 {
-				out.Grow(len(code))
-			}
-			out.Raw(code[copied:start])
+			// Stage only new instructions. Most loops stay scalar, so wait
+			// for an actual change before allocating a second function body.
+			rewrite.Reset()
+			target := loopOutput{body: rewrite}
+			moved := 0
+			reordered := false
 			opts := g.compilation.options
 			switch {
 			case opts.Unoptimized || !opts.OptimizeLoops:
@@ -90,15 +132,22 @@ func (g *generator) optimizeLoops(code []byte) []byte {
 			case budget <= 0:
 				g.recordLoop(start, 0, "budget")
 			default:
-				moved := g.moveInvariants(&out, &ops, budget)
+				moved = g.moveInvariants(rewrite, &ops, budget)
 				budget -= moved
+				reordered = hasSelect && delayMaskDependency(ops)
 				var reason string
 				if opts.Safe {
-					reason = g.vectorizeChecked(&out, ops)
+					reason = g.vectorizeChecked(rewrite, ops)
 				} else {
-					reason = g.vectorize(&out, ops)
+					target.entry = start == 0 && moved == 0
+					reason = g.vectorize(&target, ops)
+					if reason == "expression" && !opts.Shrink && moved == 0 {
+						if plain := g.recordTemps(ops, code[:start], code[next:]); plain != nil {
+							reason = g.vectorize(&target, plain)
+						}
+					}
 					if reason == "expression" && !opts.Shrink && distributionBudget > 0 {
-						if cost := g.distribute(&out, ops, distributionBudget); cost > 0 {
+						if cost := g.distribute(&target, ops, distributionBudget); cost > 0 {
 							distributionBudget -= cost
 							reason = ""
 						}
@@ -112,15 +161,38 @@ func (g *generator) optimizeLoops(code []byte) []byte {
 				}
 				g.recordLoop(start, moved, reason)
 			}
-			// The original loop handles the tail, failed guards and all scalar traps.
-			if opts.OptimizeLoops && !opts.Unoptimized && !opts.Safe && !opts.Shrink && budget > 0 && g.emitInduction(&out, ops) {
+			induced := !target.complete && opts.OptimizeLoops && !opts.Unoptimized && !opts.Safe && !opts.Shrink && budget > 0 && g.emitInduction(rewrite, ops)
+			if induced {
 				budget--
-			} else {
-				for _, op := range ops {
-					out.Raw(op.raw)
+			}
+			minimum := -1
+			if hasSelect && !target.complete && !induced && opts.OptimizeLoops && !opts.Unoptimized && !opts.Shrink && budget > 0 {
+				minimum = maskedMinAt(ops)
+				if minimum >= 0 {
+					budget--
 				}
 			}
-			copied = next
+			if rewrite.Length() != 0 || reordered || minimum >= 0 {
+				if copied == 0 {
+					size := len(code) + rewrite.Length()
+					if target.complete || induced {
+						size -= next - start
+					}
+					out.Grow(size)
+				}
+				out.Raw(code[copied:start])
+				out.Raw(rewrite.Bytes())
+				// Scalar tails and failed guards still need the original loop,
+				// with hoisted expressions replaced by local reads.
+				if !target.complete && !induced {
+					if moved == 0 && !reordered && minimum < 0 {
+						out.Raw(code[start:next])
+					} else {
+						emitLoopOps(&out, ops, minimum)
+					}
+				}
+				copied = next
+			}
 		}
 		at = next
 	}
@@ -249,7 +321,7 @@ func (g *generator) moveInvariants(out *wasm.Body, instructions *[]loopInstructi
 			recent[used%len(recent)] = cachedInvariant{key, get, index}
 			used++
 		}
-		dst = append(dst, loopInstruction{wasm.Decoded{Opcode: wasm.OpLocalGet, Index: index}, get})
+		dst = append(dst, loopInstruction{Opcode: wasm.OpLocalGet, Index: index, raw: get})
 		from = t.last + 1
 	}
 	*instructions = append(dst, ops[from:]...)
@@ -286,4 +358,122 @@ func loopReason(ops []loopInstruction, fallback string) string {
 		return "multiple-stores"
 	}
 	return fallback
+}
+
+// A vector select that updates one of its own operands can depend on
+// the previous iteration through its mask. Combine independent tests
+// first, leaving only the last bitwise operation on that dependency path.
+// Move only comparisons of two local reads. Each group is stack neutral
+// after combining with the preceding mask. No memory accesses, traps or
+// floating-point arithmetic change order.
+func delayMaskDependency(p []loopInstruction) bool {
+	changed := false
+	// One initial mask, two four-instruction comparisons with their
+	// combining operators, then the mask assignment and three reads.
+	for i := 1 + 2*4 + 4; i+1 < len(p); i++ {
+		if p[i].Opcode != wasm.OpV128Bitselect {
+			continue
+		}
+		// mask = ...; dst = bitselect(a, dst, mask) or its reverse.
+		s := p[i-4 : i+2]
+		if !hasOpcodes(s, wasm.OpLocalSet, wasm.OpLocalGet, wasm.OpLocalGet, wasm.OpLocalGet, wasm.OpV128Bitselect, wasm.OpLocalSet) ||
+			s[0].Index != s[3].Index || s[0].Index == s[5].Index || (s[1].Index != s[5].Index && s[2].Index != s[5].Index) {
+			continue
+		}
+		end := i - 4
+		combine := p[end-1].Opcode
+		if combine != wasm.OpV128And && combine != wasm.OpV128Or && combine != wasm.OpV128Xor {
+			continue
+		}
+		carried := s[5].Index
+		for j := end - 4; j >= 0 && p[j+3].Opcode == combine; j -= 4 {
+			cmp := p[j+2].Opcode
+			// SIMD 1.0 groups the 8/16/32-bit integer and float comparisons
+			// together, with a separate opcode range for i64x2.
+			if p[j].Opcode != wasm.OpLocalGet || p[j+1].Opcode != wasm.OpLocalGet ||
+				!(cmp >= wasm.OpI8x16Eq && cmp <= wasm.OpF64x2Ge || cmp >= wasm.OpI64x2Eq && cmp <= wasm.OpI64x2GeS) {
+				break
+			}
+			if p[j].Index != carried && p[j+1].Index != carried {
+				continue
+			}
+			if j < end-4 {
+				group := [4]loopInstruction(p[j : j+4])
+				copy(p[j:end-4], p[j+4:end])
+				copy(p[end-4:end], group[:])
+				changed = true
+			}
+			break
+		}
+	}
+	return changed
+}
+
+// Match a strict masked minimum whose mask is saved in a separate local:
+// hit = valid & (value < best); best = bitselect(value, best, hit).
+// Require whole 32-bit lane masks. A partial mask could splice two floats.
+func maskedMinAt(p []loopInstruction) int {
+	for i := 3; i+10 <= len(p); i++ {
+		if p[i+8].Opcode != wasm.OpV128Bitselect {
+			continue
+		}
+		t := p[i : i+10]
+		if !hasOpcodes(t, wasm.OpLocalGet, wasm.OpLocalGet, wasm.OpF32x4Lt, wasm.OpV128And,
+			wasm.OpLocalSet, wasm.OpLocalGet, wasm.OpLocalGet, wasm.OpLocalGet, wasm.OpV128Bitselect, wasm.OpLocalSet) {
+			continue
+		}
+		value, best, hit := t[0].Index, t[1].Index, t[4].Index
+		if value != t[5].Index || best != t[6].Index || hit != t[7].Index || best != t[9].Index ||
+			hit == value || hit == best || best == value {
+			continue
+		}
+		for j := i; j >= 3; j -= 4 {
+			and := p[j-1].Opcode == wasm.OpV128And
+			end := j
+			if and {
+				end--
+			}
+			if end < 3 || p[end-3].Opcode != wasm.OpLocalGet || p[end-2].Opcode != wasm.OpLocalGet {
+				break
+			}
+			op := p[end-1].Opcode
+			if op < wasm.OpI32x4Eq || op > wasm.OpF32x4Ge {
+				break
+			}
+			if !and {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+func emitLoopOps(out *wasm.Body, ops []loopInstruction, minimum int) {
+	if minimum >= 0 {
+		for _, op := range ops[:minimum] {
+			out.Raw(op.raw)
+		}
+		emitMaskedMin(out, ops[minimum:minimum+10])
+		ops = ops[minimum+10:]
+	}
+	for _, op := range ops {
+		out.Raw(op.raw)
+	}
+}
+
+// The valid mask is on the stack. Ineligible candidates become all-ones
+// NaNs, so the comparison is false and pmin keeps its first argument.
+// Save the comparison under the new minimum to preserve both outputs.
+func emitMaskedMin(out *wasm.Body, t []loopInstruction) {
+	out.Raw(t[0].raw)
+	out.Op(wasm.OpV128Andnot)
+	out.Op(wasm.OpV128Not)
+	out.OpIndex(wasm.OpLocalTee, t[4].Index)
+	out.Raw(t[1].raw)
+	out.Op(wasm.OpF32x4Lt)
+	out.Raw(t[1].raw)
+	out.Raw(t[7].raw)
+	out.Op(wasm.OpF32x4Pmin)
+	out.Raw(t[9].raw)
+	out.Raw(t[4].raw)
 }

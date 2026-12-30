@@ -68,7 +68,7 @@ export const AGENT_FLOAT_BUFFER_NAMES = [
 /** The state buffers of a planar crowd that hold one u32 per agent. */
 export const AGENT_UNSIGNED_BUFFER_NAMES = ['groups', 'routes', 'states'];
 /** Every state buffer of a planar crowd. */
-export const STATE_BUFFER_NAMES = [...AGENT_FLOAT_BUFFER_NAMES, ...AGENT_UNSIGNED_BUFFER_NAMES, 'baseCosts', 'goals', 'parameters'];
+export const STATE_BUFFER_NAMES = [...AGENT_FLOAT_BUFFER_NAMES, ...AGENT_UNSIGNED_BUFFER_NAMES, 'baseCosts', 'goals', 'parameters', 'integration'];
 
 /**
  * @param {number} count
@@ -227,6 +227,15 @@ export function createPlanarCrowd() {
     crowd.rebuildWalls();
     for (let field = 0; field < crowd.fieldCount; field += 1) {
       rebuildField(field, true);
+    }
+  };
+
+  // Preserve the per-route integration snapshots across backend switches.
+  crowd.restoreFields = () => {
+    crowd.rebuildWalls();
+    for (let field = 0; field < crowd.fieldCount; field += 1) {
+      flowField.directions(integrationOfField[field], directionXOfField[field], directionYOfField[field],
+        crowd.layout.columns, crowd.layout.rows);
     }
   };
 

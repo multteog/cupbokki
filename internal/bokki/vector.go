@@ -182,18 +182,27 @@ func (generator *generator) emitVectorConstant(bytes [16]byte) {
 	// A repeated bit pattern needs only a scalar constant and a splat.
 	// Use integer lanes even for floating-point data to preserve NaN payloads
 	// and signed zeros. Keep global initializers on the constant-only path.
-	// Avoid extra splats in loops on engines that don't fold them.
-	if options := generator.compilation.options; !options.Unoptimized && generator.loopDepth == 0 && (options.Shrink || options.OptimizeLoops) {
+	// Only the outermost loop in a size build can use a short splat.
+	// Materializing a wide scalar and broadcasting it can cost more than
+	// a vector literal on every iteration of a SIMD kernel.
+	if options := generator.compilation.options; !options.Unoptimized && (options.Shrink || (generator.loopDepth == 0 && options.OptimizeLoops)) {
 		low := binary.LittleEndian.Uint64(bytes[:])
 		if low == binary.LittleEndian.Uint64(bytes[8:]) {
-			if uint32(low) == uint32(low>>32) {
-				generator.emitInteger(uint32(low))
-				generator.body.Op(wasm.OpI32x4Splat)
-			} else {
-				generator.body.OpI64(wasm.OpI64Const, int64(low))
-				generator.body.Op(wasm.OpI64x2Splat)
+			lane32 := uint32(low) == uint32(low>>32)
+			value := int64(low)
+			if lane32 {
+				value = int64(int32(low))
 			}
-			return
+			if generator.loopDepth == 0 || (generator.loopDepth == 1 && value >= -64 && value <= 63) {
+				if lane32 {
+					generator.emitInteger(uint32(low))
+					generator.body.Op(wasm.OpI32x4Splat)
+				} else {
+					generator.body.OpI64(wasm.OpI64Const, value)
+					generator.body.Op(wasm.OpI64x2Splat)
+				}
+				return
+			}
 		}
 	}
 	generator.body.OpBytes16(wasm.OpV128Const, bytes)
@@ -381,7 +390,7 @@ func (generator *generator) checkBoundarySignature(checked *signature, result Ty
 		if !parameter.parameterType.isValid() || !compilation.holdsVector(parameter.parameterType) {
 			continue
 		}
-		name := generator.text(parameter.name)
+		name := parameter.text
 		generator.report(CodeVectorBoundary, "the parameter '"+name+"' of "+owner+" has "+describe(parameter.parameterType), help, generator.tree.Types[declared[position].Type].Span)
 	}
 }

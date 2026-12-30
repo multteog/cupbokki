@@ -276,9 +276,44 @@ func (v *vectorLoop) expression(g *generator, loop, p []loopInstruction) bool {
 	return v.values(p, depth)
 }
 
+// A final 32-bit conversion preserves lane count and address scale.
+// Match the expression in its input type and convert only the result.
+func (v *vectorLoop) storeConversion(op wasm.Opcode) wasm.Opcode {
+	switch {
+	case v.load == wasm.OpI32Load && op == wasm.OpI32TruncSatF32U:
+		v.laneShape = laneShapes[wasm.OpF32Store]
+		return wasm.OpI32x4TruncSatF32x4U
+	case v.load == wasm.OpI32Load && op == wasm.OpI32TruncSatF32S:
+		v.laneShape = laneShapes[wasm.OpF32Store]
+		return wasm.OpI32x4TruncSatF32x4S
+	case v.load == wasm.OpF32Load && op == wasm.OpF32ConvertI32U:
+		v.laneShape = laneShapes[wasm.OpI32Store]
+		return wasm.OpF32x4ConvertI32x4U
+	case v.load == wasm.OpF32Load && op == wasm.OpF32ConvertI32S:
+		v.laneShape = laneShapes[wasm.OpI32Store]
+		return wasm.OpF32x4ConvertI32x4S
+	}
+	return 0
+}
+
 func (v *vectorLoop) values(p []loopInstruction, depth int) bool {
+	// Compound assignments already have a destination-typed operand.
+	var convert wasm.Opcode
+	if v.affine && depth == 0 && v.reduce == 0 && len(p) > 1 {
+		convert = v.storeConversion(p[len(p)-1].Opcode)
+		if convert != 0 {
+			p = p[:len(p)-1]
+		}
+	}
 	for len(p) > 0 {
 		d := p[0]
+		// Unsigned SIMD saturation maps negatives, both zeros and NaN
+		// to zero, even after a final min with an arbitrary upper bound.
+		if convert == wasm.OpI32x4TruncSatF32x4U && depth > 0 && d.Opcode == wasm.OpF32Const && d.F32Bits<<1 == 0 &&
+			(len(p) == 2 || (len(p) == 4 && (v.fixed(p[2]) || p[2].Opcode == wasm.OpF32Const) && p[3].Opcode == wasm.OpF32Min)) && p[1].Opcode == wasm.OpF32Max {
+			p = p[2:]
+			continue
+		}
 		if n := v.address(p); n > 0 {
 			p = p[n:]
 			if len(p) == 0 || p[0].Offset != 0 || (p[0].Opcode != v.load && p[0].Opcode != v.signedLoad) {
@@ -327,17 +362,61 @@ func (v *vectorLoop) values(p []loopInstruction, depth int) bool {
 		}
 		p = p[1:]
 	}
+	if convert != 0 {
+		v.body.Op(convert)
+	}
 	if v.reduce == 0 {
 		v.body.OpMemory(wasm.OpV128Store, 0, 0)
 	}
 	return depth == 1
 }
 
-// Widen before computing the exclusive end. A wrapping or trapping scalar
-// access must retain all earlier side effects. A write less than 16 bytes
-// ahead of an input can affect another lane in the same batch. Dependencies
-// between batches are safe because batches execute in increasing order.
-func (v *vectorLoop) guards(g *generator, out *wasm.Body, comparison wasm.Opcode) {
+// Accept a single constant, never a constant prefix of a dynamic address.
+func constantAddress(raw []byte) (uint64, bool) {
+	if len(raw) == 0 || raw[0] != byte(wasm.OpI32Const) {
+		return 0, false
+	}
+	d, end, ok := wasm.Decode(raw, 0)
+	return uint64(uint32(d.I32)), ok && end == len(raw)
+}
+
+// Vector batches run in scalar order. Only forward dependencies within
+// the same 16-byte batch need the alias fallback. Full-range proofs also
+// rule out traps before partially completed scalar writes.
+func (v *vectorLoop) staticRanges(g *generator, out *wasm.Body) bool {
+	if v.soa != nil {
+		return v.soaStatic(g, out)
+	}
+	if len(v.bases) == 0 {
+		return false
+	}
+	minimum := g.compilation.minimumMemoryBytes()
+	capacity := minimum
+	var dst uint64
+	for i, b := range v.bases {
+		base, ok := constantAddress(b.expression)
+		if !ok || b.cached || base >= minimum {
+			return false
+		}
+		capacity = min(capacity, minimum-base)
+		if i == 0 {
+			dst = base
+		} else if v.reduce == 0 && dst > base && dst-base < 16 {
+			return false
+		}
+	}
+	limit := min(capacity>>v.shift, uint64(^uint32(0)))
+	if v.limit.Opcode == wasm.OpI32Const {
+		return uint64(uint32(v.limit.I32)) <= limit
+	}
+	out.Raw(v.limit.raw)
+	out.OpI32(wasm.OpI32Const, int32(limit))
+	out.Op(wasm.OpI32LeU)
+	out.Op(wasm.OpI32And)
+	return true
+}
+
+func (v *vectorLoop) nonempty(out *wasm.Body, comparison wasm.Opcode) {
 	out.Raw(v.counter.raw)
 	out.Raw(v.limit.raw)
 	out.Op(comparison)
@@ -347,25 +426,66 @@ func (v *vectorLoop) guards(g *generator, out *wasm.Body, comparison wasm.Opcode
 		out.Op(wasm.OpI32GeS)
 		out.Op(wasm.OpI32And)
 	}
-	if v.soa != nil && v.soaGuards(g, out) {
-		return
-	}
-	// Compute the largest legal base once for all inputs. A negative
-	// result means even base zero would exceed the current memory.
+}
+
+// Use i64 for exclusive ends. A 65536-page memory has 2^32 bytes.
+func emitMemoryBytes(out *wasm.Body) {
 	out.OpIndex(wasm.OpMemorySize, 0)
 	out.Op(wasm.OpI64ExtendI32U)
 	out.OpI64(wasm.OpI64Const, 16)
 	out.Op(wasm.OpI64Shl)
-	if v.limit.Opcode == wasm.OpI32Const {
-		out.OpI64(wasm.OpI64Const, int64(uint32(v.limit.I32))<<v.shift)
+}
+
+func emitByteCount(out *wasm.Body, count loopInstruction, shift int32) {
+	if count.Opcode == wasm.OpI32Const {
+		out.OpI64(wasm.OpI64Const, int64(uint32(count.I32))<<shift)
 	} else {
-		out.Raw(v.limit.raw)
+		out.Raw(count.raw)
 		out.Op(wasm.OpI64ExtendI32U)
-		if v.shift != 0 {
-			out.OpI64(wasm.OpI64Const, int64(v.shift))
+		if shift != 0 {
+			out.OpI64(wasm.OpI64Const, int64(shift))
 			out.Op(wasm.OpI64Shl)
 		}
 	}
+}
+
+// Widen before computing the exclusive end. A wrapping or trapping scalar
+// access must retain all earlier side effects. A write less than 16 bytes
+// ahead of an input can affect another lane in the same batch. Dependencies
+// between batches are safe because batches execute in increasing order.
+func (v *vectorLoop) rangeGuards(g *generator, out *wasm.Body) {
+	if v.soa != nil {
+		if v.soaGuards(g, out) {
+			return
+		}
+	} else if v.staticRanges(g, out) {
+		return
+	}
+	// A read-only reduction over a contiguous i32 stream changes only
+	// locals. Each vector load covers exactly four scalar loads, so an
+	// out-of-bounds trap has the same observable state. Only prove that
+	// no lane address wraps: limit-1 <= (MaxUint32-base)/4.
+	if v.soa == nil && v.reduce != 0 && v.shift == 2 && len(v.bases) == 1 && !v.bases[0].cached {
+		out.Raw(v.bases[0].read)
+		out.OpI32(wasm.OpI32Const, -1)
+		out.Op(wasm.OpI32Xor)
+		out.OpI32(wasm.OpI32Const, v.shift)
+		out.Op(wasm.OpI32ShrU)
+		if v.limit.Opcode == wasm.OpI32Const {
+			out.OpI32(wasm.OpI32Const, v.limit.I32-1)
+		} else {
+			out.Raw(v.limit.raw)
+			out.OpI32(wasm.OpI32Const, 1)
+			out.Op(wasm.OpI32Sub)
+		}
+		out.Op(wasm.OpI32GeU)
+		out.Op(wasm.OpI32And)
+		return
+	}
+	// Compute the largest legal base once for all inputs. A negative
+	// result means even base zero would exceed the current memory.
+	emitMemoryBytes(out)
+	emitByteCount(out, v.limit, v.shift)
 	out.Op(wasm.OpI64Sub)
 	for _, b := range v.bases {
 		if b.cached {
@@ -416,7 +536,8 @@ func hasOpcodes(p []loopInstruction, pattern ...wasm.Opcode) bool {
 
 // Match the generator's unit-stride loop, including the exact back edge.
 // Any additional assignment, early exit or unsupported operation rejects it.
-func (g *generator) vectorize(out *wasm.Body, p []loopInstruction) string {
+func (g *generator) vectorize(target *loopOutput, p []loopInstruction) string {
+	out := target.body
 	const header, trailer = 5, 8
 	if len(p) <= header+trailer {
 		return "short-loop"
@@ -468,6 +589,13 @@ func (g *generator) vectorize(out *wasm.Body, p []loopInstruction) string {
 	if !v.fixed(v.limit) && v.limit.Opcode != wasm.OpI32Const {
 		return "expression"
 	}
+	// Products add an identity splat and a horizontal fold. Estimate
+	// setup before allocating locals and charge actual bytes thereafter.
+	// Record streams already have their own shuffle and growth budget.
+	product := v.reduce == wasm.OpI32Mul && v.soa == nil
+	if product && g.productGrowth+v.body.Length()+112+16*len(v.bases) > 400 {
+		return "cost"
+	}
 	if v.soa != nil && !v.soaProfitable(g.soaGrowth) {
 		return "cost"
 	}
@@ -477,6 +605,9 @@ func (g *generator) vectorize(out *wasm.Body, p []loopInstruction) string {
 		// for the guards and a complete SIMD batch.
 		trips := uint32(v.limit.I32)
 		lanes := uint32(16) >> v.shift
+		if v.reduce == wasm.OpI32Mul && trips < 2*lanes {
+			return "cost"
+		}
 		work := uint64(trips/lanes) * uint64(lanes-1) * uint64(end-header+trailer)
 		setup := 12 + 12*len(v.bases) + 8*(len(v.bases)-1)
 		if reduce {
@@ -496,7 +627,18 @@ func (g *generator) vectorize(out *wasm.Body, p []loopInstruction) string {
 		return "memory.fill"
 	}
 	start := out.Length()
-	v.emit(g, out, comparison)
+	if target.entry && v.wholeBatches(g) && v.staticRanges(g, out) {
+		if v.soa != nil {
+			v.soaLocals(g)
+		}
+		v.emitRun(g, out, true, true)
+		target.complete = true
+	} else {
+		v.emit(g, out, comparison, target.entry)
+	}
+	if product {
+		g.productGrowth += out.Length() - start
+	}
 	if v.soa != nil {
 		g.soaGrowth += out.Length() - start
 		if g.compilation.options.ReportLoop != nil {
@@ -506,28 +648,110 @@ func (g *generator) vectorize(out *wasm.Body, p []loopInstruction) string {
 	return ""
 }
 
-func (v *vectorLoop) emit(g *generator, out *wasm.Body, comparison wasm.Opcode) {
+// Used only at function entry with proven, nonwrapping array ranges.
+func (v *vectorLoop) wholeBatches(g *generator) bool {
 	lanes := int32(16) >> v.shift
-	v.guards(g, out, comparison)
+	return v.counter.Index >= g.parameterValueCount && v.limit.Opcode == wasm.OpI32Const && v.limit.I32 > 0 && v.limit.I32%lanes == 0
+}
+
+// For guarded reductions over constant ranges some engines prefer a
+// top test. Proven complete static batches need no fallback at all.
+func (v *vectorLoop) bottomTest() bool {
+	return v.limit.Opcode != wasm.OpI32Const || v.reduce == 0 || v.reduce == wasm.OpI32Mul
+}
+
+func (v *vectorLoop) emit(g *generator, out *wasm.Body, comparison wasm.Opcode, entry bool) {
+	minimum := int32(16) >> v.shift
+	// The product's identity splat and horizontal multiplies need
+	// two batches to amortize setup. Keep the batch stride unchanged.
+	if v.reduce == wasm.OpI32Mul {
+		minimum *= 2
+	}
+	// Fold the first batch check into the existing entry test when
+	// either operand is known. Only subtract the minimum after ruling out
+	// underflow. A signed negative start fails the unsigned upper bound
+	// for a positive signed constant limit.
+	fixed := v.limit.Opcode == wasm.OpI32Const && uint32(v.limit.I32) >= uint32(minimum)
+	zero := entry && v.counter.Index >= g.parameterValueCount
+	bottom := (fixed || zero) && v.bottomTest()
+	switch {
+	case !bottom:
+		v.nonempty(out, comparison)
+		if v.reduce == wasm.OpI32Mul {
+			out.Raw(v.limit.raw)
+			out.Raw(v.counter.raw)
+			out.Op(wasm.OpI32Sub)
+			out.OpI32(wasm.OpI32Const, minimum)
+			out.Op(wasm.OpI32GeU)
+			out.Op(wasm.OpI32And)
+			bottom = true
+		}
+	case fixed:
+		out.Raw(v.counter.raw)
+		out.OpI32(wasm.OpI32Const, v.limit.I32-minimum)
+		out.Op(wasm.OpI32LeU)
+	default:
+		out.Raw(v.limit.raw)
+		out.OpI32(wasm.OpI32Const, minimum)
+		if comparison == wasm.OpI32LtS {
+			out.Op(wasm.OpI32GeS)
+		} else {
+			out.Op(wasm.OpI32GeU)
+		}
+	}
+	v.rangeGuards(g, out)
 	out.OpBlock(wasm.OpIf, wasm.BlockType{})
+	v.emitRun(g, out, bottom, entry && bottom)
+	out.Op(wasm.OpEnd)
+}
+
+// Use the same entry and range proofs for stores and integer reductions.
+// At function entry a fresh v128 local already contains four zero lanes.
+func (v *vectorLoop) emitRun(g *generator, out *wasm.Body, bottom, entry bool) {
 	var partial uint32
 	if v.reduce != 0 {
 		partial = g.newLocal(wasm.V128, "")
 		identity := int32(0)
-		if v.reduce == wasm.OpI32And {
+		switch v.reduce {
+		case wasm.OpI32And:
 			identity = -1
+		case wasm.OpI32Mul:
+			identity = 1
 		}
-		out.OpI32(wasm.OpI32Const, identity)
-		out.Op(wasm.OpI32x4Splat)
-		out.OpIndex(wasm.OpLocalSet, partial)
+		if identity != 0 || !entry {
+			out.OpI32(wasm.OpI32Const, identity)
+			out.Op(wasm.OpI32x4Splat)
+			out.OpIndex(wasm.OpLocalSet, partial)
+		}
 	}
+	v.batchLoop(out, bottom, 0, partial)
+	if v.reduce != 0 {
+		out.OpIndex(wasm.OpLocalGet, v.accumulator)
+		for lane := byte(0); lane < 4; lane++ {
+			out.OpIndex(wasm.OpLocalGet, partial)
+			out.OpLane(wasm.OpI32x4ExtractLane, lane)
+			out.Op(v.reduce)
+		}
+		out.OpIndex(wasm.OpLocalSet, v.accumulator)
+	}
+}
+
+// Distributed stores always have a complete batch and no accumulator.
+func (v *vectorLoop) emitBatches(out *wasm.Body, last uint32) {
+	v.batchLoop(out, true, last, 0)
+}
+
+func (v *vectorLoop) batchLoop(out *wasm.Body, bottom bool, last, partial uint32) {
+	lanes := int32(16) >> v.shift
 	out.OpBlock(wasm.OpLoop, wasm.BlockType{})
-	out.Raw(v.limit.raw)
-	out.Raw(v.counter.raw)
-	out.Op(wasm.OpI32Sub)
-	out.OpI32(wasm.OpI32Const, lanes)
-	out.Op(wasm.OpI32GeU)
-	out.OpBlock(wasm.OpIf, wasm.BlockType{})
+	if !bottom {
+		out.Raw(v.limit.raw)
+		out.Raw(v.counter.raw)
+		out.Op(wasm.OpI32Sub)
+		out.OpI32(wasm.OpI32Const, lanes)
+		out.Op(wasm.OpI32GeU)
+		out.OpBlock(wasm.OpIf, wasm.BlockType{})
+	}
 	if v.reduce != 0 {
 		out.OpIndex(wasm.OpLocalGet, partial)
 	}
@@ -539,19 +763,27 @@ func (v *vectorLoop) emit(g *generator, out *wasm.Body, comparison wasm.Opcode) 
 	out.Raw(v.counter.raw)
 	out.OpI32(wasm.OpI32Const, lanes)
 	out.Op(wasm.OpI32Add)
-	out.OpIndex(wasm.OpLocalSet, v.counter.Index)
-	out.OpIndex(wasm.OpBr, 1)
-	out.Op(wasm.OpEnd)
-	out.Op(wasm.OpEnd)
-	if v.reduce != 0 {
-		out.OpIndex(wasm.OpLocalGet, v.accumulator)
-		for lane := byte(0); lane < 4; lane++ {
-			out.OpIndex(wasm.OpLocalGet, partial)
-			out.OpLane(wasm.OpI32x4ExtractLane, lane)
-			out.Op(v.reduce)
-		}
-		out.OpIndex(wasm.OpLocalSet, v.accumulator)
+	if !bottom {
+		out.OpIndex(wasm.OpLocalSet, v.counter.Index)
+		out.OpIndex(wasm.OpBr, 1)
+		out.Op(wasm.OpEnd)
+		out.Op(wasm.OpEnd)
+		return
 	}
+	// The caller proved at least one complete batch. A distributed loop
+	// reuses its saved last start instead of repeating the subtraction.
+	out.OpIndex(wasm.OpLocalTee, v.counter.Index)
+	if v.limit.Opcode == wasm.OpI32Const {
+		out.OpI32(wasm.OpI32Const, v.limit.I32-lanes)
+	} else if last != 0 {
+		out.OpIndex(wasm.OpLocalGet, last)
+	} else {
+		out.Raw(v.limit.raw)
+		out.OpI32(wasm.OpI32Const, lanes)
+		out.Op(wasm.OpI32Sub)
+	}
+	out.Op(wasm.OpI32LeU)
+	out.OpIndex(wasm.OpBrIf, 0)
 	out.Op(wasm.OpEnd)
 }
 
@@ -563,7 +795,7 @@ func (v *vectorLoop) reduction(p []loopInstruction, local uint32) bool {
 	}
 	v.accumulator, v.reduce = local, p[len(p)-1].Opcode
 	switch v.reduce {
-	case wasm.OpI32Add, wasm.OpI32And, wasm.OpI32Or, wasm.OpI32Xor:
+	case wasm.OpI32Add, wasm.OpI32Mul, wasm.OpI32And, wasm.OpI32Or, wasm.OpI32Xor:
 		return v.values(p[1:len(p)-1], 0) && (len(v.bases) > 0 || v.soa != nil)
 	}
 	return false
@@ -573,7 +805,8 @@ func (v *vectorLoop) reduction(p []loopInstruction, local uint32) bool {
 // for a proven range and a representable byte count; otherwise the scalar
 // loop must perform every write preceding the first failing access.
 func (v *vectorLoop) emitFill(g *generator, out *wasm.Body, comparison wasm.Opcode) {
-	v.guards(g, out, comparison)
+	v.nonempty(out, comparison)
+	v.rangeGuards(g, out)
 	if v.shift > 0 && (v.limit.Opcode != wasm.OpI32Const || uint32(v.limit.I32) > ^uint32(0)>>v.shift) {
 		out.Raw(v.limit.raw)
 		out.OpI32(wasm.OpI32Const, int32(^uint32(0)>>v.shift))

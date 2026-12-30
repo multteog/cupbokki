@@ -25,7 +25,7 @@ func (generator *generator) warn(code string, message string, help string, span 
 // warningScan reads one function body.
 type warningScan struct {
 	generator *generator
-	unused    map[string]bool
+	unused    map[string]int32
 	// declared lists the local variables whose initial value calls nothing: a call may be
 	// written for what it does, and then its variable is not meant to be read.
 	declared  []Span
@@ -37,9 +37,11 @@ func (generator *generator) reportWarnings() {
 	declaration := &generator.tree.Functions[generator.function.declaration]
 	// All declared locals, including parameters and names from closed
 	// scopes, are available after generation. Track only those candidates.
-	scan := warningScan{generator: generator, unused: make(map[string]bool, len(generator.locals))}
+	// Name lookup is finished. Reuse its table as a set for this last pass.
+	clear(generator.localByName)
+	scan := warningScan{generator: generator, unused: generator.localByName}
 	for _, local := range generator.locals {
-		scan.unused[generator.text(local.name)] = true
+		scan.unused[generator.text(local.name)] = 1
 	}
 	scan.statement(declaration.Body)
 	hasFreeSignature := !generator.function.isExported && !generator.function.isNamedAsValue
@@ -51,14 +53,14 @@ func (generator *generator) reportWarnings() {
 		}
 	}
 	for _, parameter := range generator.function.parameters {
-		text := generator.text(parameter.name)
-		if hasFreeSignature && scan.unused[text] {
+		text := parameter.text
+		if hasFreeSignature && scan.unused[text] != 0 {
 			generator.warn(CodeUnusedParameter, "the parameter '"+text+"' of the function '"+generator.function.name+"' is never used", "remove the parameter and the argument of every call", parameter.name)
 		}
 	}
 	for _, name := range scan.declared {
 		text := generator.text(name)
-		if scan.unused[text] {
+		if scan.unused[text] != 0 {
 			generator.warn(CodeUnusedVariable, "the variable '"+text+"' is never used", "remove the declaration, or use the variable", name)
 		}
 	}

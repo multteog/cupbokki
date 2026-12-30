@@ -52,15 +52,15 @@ func (a *aliasAddress) add(b *ssaBlock, at int, scale uint32) bool {
 	case wasm.OpI32Const:
 		a.offset += uint32(n.I32) * scale
 	case wasm.OpI32Add, wasm.OpI32Sub:
-		if !a.add(b, n.args[0], scale) {
+		if !a.add(b, int(n.args[0]), scale) {
 			return false
 		}
 		if n.Opcode == wasm.OpI32Sub {
 			scale = -scale
 		}
-		return a.add(b, n.args[1], scale)
+		return a.add(b, int(n.args[1]), scale)
 	case wasm.OpI32Shl, wasm.OpI32Mul:
-		x, y := n.args[0], n.args[1]
+		x, y := int(n.args[0]), int(n.args[1])
 		if x < 0 || y < 0 {
 			return false
 		}
@@ -116,7 +116,7 @@ func (g *generator) optimizeSSAAddresses(b *ssaBlock) {
 		if !store && op > wasm.OpF64Load {
 			continue
 		}
-		addr, ok := aliasOf(b, n.args[0])
+		addr, ok := aliasOf(b, int(n.args[0]))
 		if !ok || b.changed(i, i) {
 			if store {
 				reads = reads[:0]
@@ -180,10 +180,10 @@ func (g *generator) forwardRead(b *ssaBlock, r *availableRead, at int) bool {
 		if producer.Opcode >= wasm.OpI32Store {
 			value := &b.nodes[producer.args[1]]
 			if len(value.raw) < saved && ((value.Opcode >= wasm.OpI32Const && value.Opcode <= wasm.OpF64Const) ||
-				(value.Opcode == wasm.OpLocalGet && int(b.locals[value.Index])-1 <= producer.args[1])) {
+				(value.Opcode == wasm.OpLocalGet && int(b.locals[value.Index])-1 <= int(producer.args[1]))) {
 				return b.replace(first, at, value.raw)
 			}
-		} else if j := producer.consumer; j >= 0 && j < first && !b.changed(j, j) {
+		} else if j := int(producer.consumer); j >= 0 && j < first && !b.changed(j, j) {
 			dst := &b.nodes[j]
 			if (dst.Opcode == wasm.OpLocalSet || dst.Opcode == wasm.OpLocalTee) && int(b.locals[dst.Index]) == j+1 {
 				var get wasm.Body

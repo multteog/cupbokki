@@ -14,6 +14,9 @@ const n = check ? 131 : 262144;
 const side = check ? 33 : Number(process.argv[4] ?? 2048);
 assert.ok(Number.isInteger(side) && side > 0 && side <= 4096);
 const base = 65536;
+// A non-power-of-two width and complete four-lane batches.
+const width = check ? 17 : 257, height = check ? 8 : 256;
+const cells = width*height;
 const cases = [
   ['soa', `
     struct Particle { f32 x; f32 y; }
@@ -33,6 +36,44 @@ const cases = [
       }
       return i;
     }`, e => () => e.motion(base, base+n*4, base+n*8, base+n*12, 0, n, 1/60)],
+  ['paired', `
+    export void integrate(f32* v, f32* x, f32* a, u32 n, f32 dt) {
+      u32 i=0;
+      while (i<n) {
+        v[i]+=a[i]*dt;
+        x[i]+=v[i]*dt;
+        i+=1;
+      }
+    }`, e => () => e.integrate(base, base+n*4, base+n*8, n, 1/60)],
+  ['texture', `
+    u32[${cells}] color;
+    u32[${cells}] light;
+    export void blend(u32 k) {
+      u32 x=0;
+      while (x<${width}) {
+        u32 y=0;
+        while (y<${height}) {
+          color[y*${width}+x]+=light[y*${width}+x]*k;
+          y+=1;
+        }
+        x+=1;
+      }
+    }`, e => () => e.blend(17)],
+  ['weighted', `
+    u32[${cells}] pixels;
+    u32[${cells}] weights;
+    export u32 weighted() {
+      u32 x=0; u32 s=0;
+      while (x<${width}) {
+        u32 y=0;
+        while (y<${height}) {
+          s+=pixels[y*${width}+x]*weights[x+y*${width}];
+          y+=1;
+        }
+        x+=1;
+      }
+      return s;
+    }`, e => () => e.weighted()],
   ['interchanged', `
     export i32 sum(i32* a, u32 rows, u32 cols) {
       u32 x=0; i32 s=0;
@@ -47,13 +88,18 @@ const cases = [
 
 const dir = mkdtempSync(join(tmpdir(), 'cupbokki-layout-'));
 const input = join(dir, 'kernel.bokki'), output = join(dir, 'kernel.wasm');
+const plane = key => key === 'texture' || key === 'weighted';
 function build(key, index, makeRun) {
-  const pages = 1 + Math.ceil((key === 'interchanged' ? side*side*4 : n*16)/65536);
+  const pages = 1 + Math.ceil((key === 'interchanged' ? side*side*4 : plane(key) ? cells*8 : n*16)/65536);
   const report = execFileSync(resolve(compilers[index] ?? compilers[0]), [input,
     '--optimize', check && !index ? '1' : '2', '--validate', '--opt-report',
     '--memory-pages', String(pages), '--output', output], {encoding:'utf8'});
   const loops = report.trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
-  if (index) assert.ok(loops.some(d => d[key]), key + ' was not applied');
+  if (index) assert.ok(loops.some(d => {
+    if (plane(key)) return d.interchanged && d.vectorized;
+    if (key === 'paired') return d.vectorized && !d.distributed;
+    return d[key];
+  }), key + ' was not applied');
   const bytes = readFileSync(output);
   const e = new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;
   const values = new Float32Array(e.memory.buffer, base);
@@ -83,7 +129,7 @@ try {
       }
       assert.ok(arms[0].memory.equals(arms[1].memory),key);
     }
-    console.log(JSON.stringify({key, elements:key==='interchanged'?side*side:n,
+    console.log(JSON.stringify({key, elements:key==='interchanged'?side*side:plane(key)?cells:n,
       arms:arms.map(({bytes,gzip,times})=>({bytes,gzip,times}))}));
   }
 } finally {

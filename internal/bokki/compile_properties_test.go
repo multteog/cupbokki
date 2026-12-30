@@ -230,6 +230,30 @@ export u32 caller(u32 a) { u32[2] pair; pair[0] = small(a); return even(pair[0])
 	}
 }
 
+// The lookup used by the type checker and builtins must agree with every entry
+// in the type table, including the boundary before user-defined names.
+func TestPredefinedTypeLookup(t *testing.T) {
+	want := make(map[string]typeKind)
+	for k := kindVoid; k < kindStructure; k++ {
+		want[kindTable[k].name] = k
+	}
+	check := func(name string) {
+		t.Helper()
+		if got := kindByName([]byte(name)); got != want[name] {
+			t.Fatalf("kindByName(%q) = %d, want %d", name, got, want[name])
+		}
+	}
+	check("")
+	for _, info := range kindTable {
+		check(info.name)
+		check(info.name + "x")
+		for i := range info.name {
+			check(info.name[:i])
+			check(info.name[:i] + "_" + info.name[i+1:])
+		}
+	}
+}
+
 // The vector types are 16 bytes that are one v128, wherever a type may stand.
 func TestVectorTypesAreKnown(test *testing.T) {
 	for _, name := range []string{"v128", "i8x16", "u8x16", "i16x8", "u16x8", "i32x4", "u32x4", "f32x4", "i64x2", "u64x2", "f64x2"} {

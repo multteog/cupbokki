@@ -32,7 +32,6 @@ function createJsBackend() {
     for (const name of crowdModule.STATE_BUFFER_NAMES) {
       buffers[name] = crowd[name];
     }
-    buffers.integration = crowd.integration;
     buffers.clearance = crowd.clearance;
   };
 
@@ -74,7 +73,8 @@ function createJsBackend() {
     importState(state) {
       copyBuffers(state.buffers, buffers, STATE_BUFFER_NAMES);
       host.importJsScalars(crowd, state.scalars ?? {});
-      backend.rebuild();
+      crowd.restoreFields();
+      refreshCircles();
     },
 
     dispose() {},
@@ -115,7 +115,7 @@ function createWasmSceneBackend(module) {
     exportScalars: host.exportWasmScalars,
     importScalars: host.importWasmScalars,
     afterImport(exports) {
-      exports.rebuild();
+      exports.restore();
     },
   });
   const allocate = backend.initialize;

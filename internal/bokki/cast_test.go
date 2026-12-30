@@ -128,3 +128,107 @@ assert.strictEqual(exports.nullPointer(), 0);
 console.log(checked);
 `)
 }
+
+func TestVectorStoreConversions(t *testing.T) {
+	const source = `
+ export void pack(u32* d,f32* s,u32 n,f32 hi){
+  u32 i=0;while(i<n){d[i]=cast(u32,f32.min(f32.max(s[i],0.0),hi));i+=1;}
+ }
+ export void keep(u32* d,f32* s,u32 n){
+  u32 i=0;while(i<n){d[i]=cast(u32,f32.max(s[i],0.0)+4.0);i+=1;}
+ }
+ export void signedPack(i32* d,f32* s,u32 n){
+  u32 i=0;while(i<n){d[i]=cast(i32,s[i]);i+=1;}
+ }
+ export void unpack(f32* d,u32* s,u32 n){
+  u32 i=0;while(i<n){d[i]=cast(f32,s[i]);i+=1;}
+ }
+ export void signedUnpack(f32* d,i32* s,u32 n){
+  u32 i=0;while(i<n){d[i]=cast(f32,s[i]);i+=1;}
+ }
+ `
+	opts := Options{OptimizeLoops: true, MemoryPages: testMemoryPages}
+	code := listingsOf(t, source, opts)
+	if strings.Contains(code["pack"], "f32x4.max") || !strings.Contains(code["keep"], "f32x4.max") {
+		t.Fatal("unexpected zero clamp elimination")
+	}
+	for name, op := range map[string]string{"pack": "i32x4.trunc_sat_f32x4_u", "signedPack": "i32x4.trunc_sat_f32x4_s", "unpack": "f32x4.convert_i32x4_u", "signedUnpack": "f32x4.convert_i32x4_s"} {
+		if !strings.Contains(code[name], op) {
+			t.Errorf("%s: %s", name, code[name])
+		}
+	}
+	runProgramWith(t, source, opts, "", `
+const mem=exports.memory.buffer;
+const f=new Float32Array(mem,1024,20), u=new Uint32Array(mem,1024,20);
+const d=new Uint32Array(mem,2048,20),out=new Float32Array(mem,2048,20);
+for(const n of [0,1,3,4,5,8,11,16,17]){
+ f.set([NaN,Infinity,-Infinity,0,-0,7.75,-1.25,2**31,2**32,-(2**31),1e20,-1e20,2**24+2,-6.5,0.9,22.5,-15.2]);
+ for(const hi of [NaN,-1,13.5,Infinity]){
+  exports.pack(2048,1024,n,hi);
+  for(let i=0;i<n;i++)assert.equal(d[i],Math.min(4294967295,Math.max(0,Math.min(f[i],hi)))>>>0);
+ }
+ exports.keep(2048,1024,n);
+ for(let i=0;i<n;i++)assert.equal(d[i],Math.min(4294967295,Math.fround(Math.max(0,f[i])+4))>>>0);
+ exports.signedPack(2048,1024,n);
+ for(let i=0;i<n;i++)assert.equal(d[i]|0,Math.max(-2147483648,Math.min(2147483647,f[i]))|0);
+ exports.unpack(2048,1024,n);
+ for(let i=0;i<n;i++)assert.equal(out[i],Math.fround(u[i]));
+ exports.signedUnpack(2048,1024,n);
+ for(let i=0;i<n;i++)assert.equal(out[i],Math.fround(u[i]|0));
+}
+u[0]=12;
+exports.unpack(1028,1024,16);
+for(let i=1;i<=16;i++)assert.equal(f[i],Math.fround(u[i-1]));
+const end=mem.byteLength;
+new Float32Array(mem,end-12,3).set([3.2,-5.25,7.5]);
+d.fill(99);
+assert.throws(()=>exports.signedPack(2048,end-12,8),WebAssembly.RuntimeError);
+assert.deepEqual([...d.slice(0,4)],[3,(-5)>>>0,7,99]);
+`)
+}
+
+func TestUnsignedSaturatingClamp(t *testing.T) {
+	const source = `
+export u32 cell(f32 x, f32 hi){return cast(u32,f32.min(f32.max(x,0.0),hi));}
+export u64 wide(f64 x, f64 hi){return cast(u64,f64.min(f64.max(x,-0.0),hi));}
+export u32 loaded(f64* x){return cast(u32,f64.max(*x,0.0));}
+export u64 widen(f32 x){return cast(u64,f32.max(x,0.0));}
+export i32 signedCell(f32 x){return cast(i32,f32.max(x,0.0));}
+export u32 shifted(f32 x){return cast(u32,f32.max(x,0.0)+7.0);}
+export u32 floorCell(f32 x){return cast(u32,f32.max(x,2.0));}
+`
+	opts := Options{OptimizeLoops: true, MemoryPages: testMemoryPages}
+	code := listingsOf(t, source, opts)
+	for _, name := range []string{"cell", "wide", "loaded", "widen"} {
+		if strings.Contains(code[name], ".max") {
+			t.Errorf("redundant clamp in %s: %s", name, code[name])
+		}
+	}
+	for _, name := range []string{"signedCell", "shifted", "floorCell"} {
+		if !strings.Contains(code[name], ".max") {
+			t.Errorf("missing clamp in %s: %s", name, code[name])
+		}
+	}
+	runProgramWith(t, source, opts, "", `
+const values=[-Infinity,-5,-0,0,0.75,7.5,2**32,2**64,Infinity,NaN];
+function sat(x,bits) {
+ if(!(x>0))return 0n;
+ if(x>=2**bits)return (1n<<BigInt(bits))-1n;
+ return BigInt(Math.trunc(x));
+}
+for(const x of values){
+ for(const hi of values){
+  const y=Math.min(Math.max(Math.fround(x),0),Math.fround(hi));
+  assert.equal(exports.cell(x,hi)>>>0,Number(sat(y,32)));
+  assert.equal(BigInt.asUintN(64,exports.wide(x,hi)),sat(Math.min(Math.max(x,0),hi),64));
+ }
+ assert.equal(BigInt.asUintN(64,exports.widen(x)),sat(Math.fround(x),64));
+ new Float64Array(exports.memory.buffer,1024,1)[0]=x;
+ assert.equal(exports.loaded(1024)>>>0,Number(sat(x,32)));
+}
+assert.throws(()=>exports.loaded(exports.memory.buffer.byteLength-4),WebAssembly.RuntimeError);
+assert.equal(exports.signedCell(-3),0);
+assert.equal(exports.shifted(-3),7);
+assert.equal(exports.floorCell(-3),2);
+`)
+}

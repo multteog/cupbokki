@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"math"
 
+	"github.com/multteog/cupbokki/internal/binary"
+
 	"github.com/multteog/cupbokki/internal/wasm"
 )
 
@@ -97,18 +99,31 @@ func (generator *generator) storesOnlyZero(start int, first uint32, count int) b
 	return len(isZeroOnStack) == 0 && stored == count
 }
 
+// Keep common shift prefixes available to shareShifts in size builds.
+// Combine multiplication with a following shift only after inlining: a
+// scaled address may already be folded into the load by the runtime.
+type scaleMode uint8
+
+const (
+	deferShifts scaleMode = iota
+	foldShifts
+	foldScales
+)
+
 // finishBody measures the cost for inlining while folding adjacent
-// local.set/get pairs and consecutive constant shifts. A branch cannot enter
+// local.set/get pairs, SIMD memory accesses and consecutive constant shifts. A branch cannot enter
 // the middle of the pair.
 // Copy whole runs between matches so an unchanged body needs no writes.
-func finishBody(code []byte, optimize, foldShifts bool) ([]byte, int) {
+func finishBody(code []byte, optimize bool, mode scaleMode) ([]byte, int) {
 	const simdPrefix = 0xfd
 	hasWork := optimize && (bytes.IndexByte(code, byte(wasm.OpLocalSet)) >= 0 ||
-		(foldShifts && bytes.IndexByte(code, byte(wasm.OpI32Shl)) >= 0))
+		(mode != deferShifts && bytes.IndexByte(code, byte(wasm.OpI32Shl)) >= 0))
 	if !hasWork && bytes.IndexByte(code, simdPrefix) < 0 {
 		return code, len(code)
 	}
-	var setIndex uint32
+	var setIndex, source uint32
+	var previous localInstruction
+	previousAt := 0
 	setAt := -1
 	start, written, discount := 0, 0, 0
 	for at := 0; at < len(code); {
@@ -116,7 +131,7 @@ func finishBody(code []byte, optimize, foldShifts bool) ([]byte, int) {
 		if !ok {
 			return code, len(code)
 		}
-		if op.Opcode == wasm.OpLocalGet && setAt >= 0 && setIndex == op.Index {
+		if op.Opcode == wasm.OpLocalGet && setAt >= 0 && (setIndex == op.Index || source == op.Index) {
 			code[setAt] = byte(wasm.OpLocalTee)
 			written += copy(code[written:], code[start:at])
 			start = next
@@ -126,21 +141,62 @@ func finishBody(code []byte, optimize, foldShifts bool) ([]byte, int) {
 		case wasm.OpLocalSet:
 			if optimize {
 				setAt, setIndex = at, op.Index
+				// After get/tee A and set B, both locals hold the same bits.
+				// A read of either can consume the value left by tee B.
+				source = setIndex
+				if previous.Opcode == wasm.OpLocalGet || previous.Opcode == wasm.OpLocalTee {
+					source = previous.Index
+				}
 			}
 		case wasm.OpI32Const:
 			// Array indexing often scales a pre-scaled index. Fold two
-			// constant shifts without touching the producing expression.
+			// scale factors without touching the producing expression.
 			// A sum >= 32 would wrap the Wasm shift count, so leave it alone.
-			if optimize && foldShifts && len(code)-at >= 6 && code[at+2] == byte(wasm.OpI32Shl) &&
-				code[at+3] == byte(wasm.OpI32Const) && code[at+5] == byte(wasm.OpI32Shl) &&
-				int(code[at+1])+int(code[at+4]) < 32 {
+			if !optimize || mode == deferShifts || next != at+2 || len(code)-at < 6 ||
+				code[at+3] != byte(wasm.OpI32Const) || code[at+5] != byte(wasm.OpI32Shl) {
+				break
+			}
+			switch {
+			case code[at+2] == byte(wasm.OpI32Shl) && int(code[at+1])+int(code[at+4]) < 32:
 				written += copy(code[written:], code[start:at])
 				code[at+4] += code[at+1]
 				start, next = at+3, at+3
+			case mode == foldScales && code[at+2] == byte(wasm.OpI32Mul) && code[at+4] <= 6:
+				// Combine an element stride with the byte scale. Both operations
+				// wrap modulo 2^32. A signed 7-bit stride shifted by at most 6
+				// still fits a two-byte signed LEB.
+				scale := op.I32 << code[at+4]
+				written += copy(code[written:], code[start:at+1])
+				written = len(binary.AppendSigned(code[:written], int64(scale)))
+				code[written] = byte(wasm.OpI32Mul)
+				written++
+				start, next = at+6, at+6
+			}
+		case wasm.OpI8x16Splat, wasm.OpI16x8Splat, wasm.OpI32x4Splat, wasm.OpI64x2Splat, wasm.OpF64x2Splat:
+			if fused := splatMemory(previous.Opcode, op.Opcode); optimize && fused != 0 {
+				written += copy(code[written:], code[start:previousAt])
+				// Copy the exact alignment and offset before expanding
+				// the one-byte load opcode to a two-byte SIMD opcode.
+				size := copy(code[written+2:], code[previousAt+1:at])
+				code[written], code[written+1] = simdPrefix, byte(fused)
+				written += 2 + size
+				start = next
+			}
+		case wasm.OpI32Store16, wasm.OpI32Store, wasm.OpI64Store, wasm.OpF64Store:
+			if fused := laneMemory(previous.Opcode, op.Opcode); optimize && fused != 0 {
+				lane := code[at-1]
+				written += copy(code[written:], code[start:previousAt])
+				code[written], code[written+1] = simdPrefix, byte(fused)
+				written += 2
+				written += copy(code[written:], code[at+1:next])
+				code[written] = lane
+				written++
+				start = next
 			}
 		case wasm.OpV128Const, wasm.OpI8x16Shuffle:
 			discount += next - at - wideImmediateCost
 		}
+		previous, previousAt = op, at
 		at = next
 	}
 	if start != 0 {
@@ -528,4 +584,33 @@ func (generator *generator) foldAddressOffset(start int, end int) uint32 {
 	generator.truncate(constantStart)
 	generator.body.Raw(rest)
 	return offset
+}
+
+// Keep f32 accesses and byte stores scalar: their fused forms can be
+// slower on WebKit. The scalar access and the lane must have the same width.
+// A wider load could trap, and a narrower one needs scalar extension.
+func splatMemory(load, splat wasm.Opcode) wasm.Opcode {
+	switch {
+	case (load == wasm.OpI32Load8S || load == wasm.OpI32Load8U) && splat == wasm.OpI8x16Splat:
+		return wasm.OpV128Load8Splat
+	case (load == wasm.OpI32Load16S || load == wasm.OpI32Load16U) && splat == wasm.OpI16x8Splat:
+		return wasm.OpV128Load16Splat
+	case load == wasm.OpI32Load && splat == wasm.OpI32x4Splat:
+		return wasm.OpV128Load32Splat
+	case load == wasm.OpI64Load && splat == wasm.OpI64x2Splat, load == wasm.OpF64Load && splat == wasm.OpF64x2Splat:
+		return wasm.OpV128Load64Splat
+	}
+	return 0
+}
+
+func laneMemory(extract, store wasm.Opcode) wasm.Opcode {
+	switch {
+	case (extract == wasm.OpI16x8ExtractLaneS || extract == wasm.OpI16x8ExtractLaneU) && store == wasm.OpI32Store16:
+		return wasm.OpV128Store16Lane
+	case extract == wasm.OpI32x4ExtractLane && store == wasm.OpI32Store:
+		return wasm.OpV128Store32Lane
+	case extract == wasm.OpI64x2ExtractLane && store == wasm.OpI64Store, extract == wasm.OpF64x2ExtractLane && store == wasm.OpF64Store:
+		return wasm.OpV128Store64Lane
+	}
+	return 0
 }

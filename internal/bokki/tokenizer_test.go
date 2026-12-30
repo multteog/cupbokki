@@ -129,6 +129,37 @@ func TestTokenizerLongestMatch(test *testing.T) {
 	}
 }
 
+// Adjacent punctuation need not be a compound operator. Check the
+// longest valid prefix even when the following byte starts another
+// operator or could complete a three-byte shift assignment.
+func TestTokenizerAdjacentOperators(t *testing.T) {
+	const starters = "(){}[];,.=+-*/%&|^!~<>"
+	for _, a := range starters {
+		for _, b := range starters {
+			pair := string([]rune{a, b})
+			switch pair {
+			case "++", "--", "->", "//", "/*":
+				// These start diagnostics or a comment, covered separately.
+				continue
+			}
+			for _, source := range []string{pair, pair + "=", pair + "x"} {
+				longest := ""
+				want := TokenInvalid
+				for k := TokenLeftParenthesis; k <= TokenTilde; k++ {
+					spelling := k.String()
+					if len(spelling) > len(longest) && strings.HasPrefix(source, spelling) {
+						longest, want = spelling, k
+					}
+				}
+				tokens, found := tokenizeText(source)
+				if len(found) != 0 || len(tokens) < 2 || tokens[0].Kind != want || tokens[0].Offset != 0 || int(tokens[0].Length) != len(longest) || int(tokens[1].Offset) != len(longest) {
+					t.Fatalf("%q: tokens %v, diagnostics %v, want first token %q", source, tokens, found, longest)
+				}
+			}
+		}
+	}
+}
+
 func TestTokenizerErrors(test *testing.T) {
 	cases := []struct {
 		source string

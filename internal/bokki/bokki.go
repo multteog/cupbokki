@@ -86,6 +86,7 @@ func Compile(source []byte, options Options) (*wasm.Module, []diagnostic.Diagnos
 		return nil, limitDiagnostics(diagnostics.Sorted(program.Paths()))
 	}
 	compilation := declareProgram(program, diagnostics, options)
+	defer compilation.releaseDeclarations()
 	generated := compilation.generateFunctions()
 	compilation.checkFixedExportNames(generated)
 	initialPages, maximumPages, hasMaximum := compilation.memoryLimits()
@@ -231,7 +232,10 @@ func declareProgram(program *Program, diagnostics *diagnostic.List, options Opti
 // A function with a syntax error inside is passed over: what is left of its body would only
 // give errors that follow from the first one.
 func (compilation *compilation) generateFunctions() []generatedFunction {
-	generated := make([]generatedFunction, len(compilation.functions))
+	if len(compilation.functions) == 0 {
+		return nil
+	}
+	generated := compilation.scratch.generated[:len(compilation.functions)]
 	compilation.options.Pool.Each(len(compilation.functions), func(index int) {
 		information := compilation.functions[index]
 		file := compilation.files[information.file]
@@ -289,6 +293,45 @@ const (
 	signatureKeySeparator = "\x00"
 )
 
+// The final live set is known after inlining. Reserve the emitted rows
+// and put fixed exports before user exports without copying the latter.
+func (c *compilation) prepareSections(module *wasm.Module, generated []generatedFunction) bool {
+	functions, exports := 0, 1 // memory is always exported
+	callsValues, usesStack := false, false
+	for i, f := range c.functions {
+		if !f.isLive {
+			continue
+		}
+		functions++
+		if f.isExported && f.file == 0 {
+			exports++
+		}
+		callsValues = callsValues || generated[i].usesFunctionTypes
+		usesStack = usesStack || generated[i].usesStackPointer
+	}
+	c.addFunctionTable(module, callsValues)
+	globals := c.wasmGlobalCount
+	if usesStack {
+		globals++
+		exports++
+	}
+	if globals > 0 {
+		module.Globals = make([]wasm.Global, 0, globals)
+	}
+	if functions > 0 {
+		module.Functions = make([]wasm.Function, 0, functions)
+	}
+	module.Exports = make([]wasm.Export, 0, exports+len(module.Tables))
+	module.Exports = append(module.Exports, wasm.Export{Name: memoryExportName, Kind: wasm.ExternalMemory})
+	if len(module.Tables) > 0 {
+		module.Exports = append(module.Exports, wasm.Export{Name: functionTableName, Kind: wasm.ExternalTable})
+	}
+	if usesStack {
+		module.Exports = append(module.Exports, wasm.Export{Name: stackPointerName, Kind: wasm.ExternalGlobal, Index: c.stackPointerGlobal})
+	}
+	return usesStack
+}
+
 // buildModule puts the module together: imports, functions and globals in the order of their numbers.
 func (compilation *compilation) buildModule(generated []generatedFunction, limits wasm.Limits) *wasm.Module {
 	module := &wasm.Module{}
@@ -316,8 +359,7 @@ func (compilation *compilation) buildModule(generated []generatedFunction, limit
 			Identifier: importName,
 		})
 	}
-	usesStackPointer := false
-	callsValues := false
+	usesStackPointer := compilation.prepareSections(module, generated)
 	for index, information := range compilation.functions {
 		if !information.isLive {
 			continue
@@ -334,7 +376,6 @@ func (compilation *compilation) buildModule(generated []generatedFunction, limit
 		code := generated[index].code
 		if generated[index].usesFunctionTypes {
 			code = compilation.retypeIndirectCalls(code, typeIndexOf)
-			callsValues = true
 		}
 		if !compilation.options.Unoptimized && len(generated[index].locals) != 0 {
 			if compilation.options.OptimizeLoops && !compilation.options.Shrink {
@@ -343,11 +384,14 @@ func (compilation *compilation) buildModule(generated []generatedFunction, limit
 			code = compactLocals(code, &generated[index], len(information.parameterTypes))
 		}
 		if !compilation.options.Unoptimized && (compilation.options.Shrink || (compilation.options.OptimizeLoops && bytes.IndexByte(code, 0xfd) >= 0)) {
-			code = shareShifts(code, &generated[index], len(information.parameterTypes))
+			code = shareShifts(code, &generated[index], len(information.parameterTypes), compilation.options.Shrink)
 			// Preserve common shift prefixes until shareShifts has cached them.
-			// Skip another instruction walk if no consecutive shifts can remain.
-			if bytes.Contains(code, []byte{byte(wasm.OpI32Shl), byte(wasm.OpI32Const)}) {
-				code, _ = finishBody(code, true, true)
+			// Only the size pass trades a scaled address for a shorter multiply.
+			scales := compilation.options.Shrink && bytes.Contains(code, []byte{byte(wasm.OpI32Mul), byte(wasm.OpI32Const)})
+			if scales {
+				code, _ = finishBody(code, true, foldScales)
+			} else if bytes.Contains(code, []byte{byte(wasm.OpI32Shl), byte(wasm.OpI32Const)}) {
+				code, _ = finishBody(code, true, foldShifts)
 			}
 		}
 		if compilation.options.OptimizeLoops && information.hotLoops {
@@ -360,19 +404,11 @@ func (compilation *compilation) buildModule(generated []generatedFunction, limit
 			Identifier: identifier,
 			LocalNames: generated[index].localNames,
 		})
-		usesStackPointer = usesStackPointer || generated[index].usesStackPointer
 		if information.isExported && information.file == 0 {
 			module.Exports = append(module.Exports, wasm.Export{Name: information.name, Kind: wasm.ExternalFunction, Index: information.wasmIndex})
 		}
 	}
 	module.Memories = []wasm.Memory{{Limits: limits, Identifier: memoryExportName}}
-	compilation.addFunctionTable(module, callsValues)
-	fixedExports := []wasm.Export{{Name: memoryExportName, Kind: wasm.ExternalMemory, Index: 0}}
-	if len(module.Tables) > 0 {
-		fixedExports = append(fixedExports, wasm.Export{Name: functionTableName, Kind: wasm.ExternalTable, Index: 0})
-	}
-	fixedExportCount := len(fixedExports)
-	module.Exports = append(fixedExports, module.Exports...)
 	for _, information := range compilation.globals {
 		if information.inMemory || !information.isLive || !information.variableType.isValid() {
 			continue
@@ -408,9 +444,6 @@ func (compilation *compilation) buildModule(generated []generatedFunction, limit
 			Initializer: initializer.Bytes(),
 			Identifier:  stackPointerName,
 		})
-		stackPointerExport := wasm.Export{Name: stackPointerName, Kind: wasm.ExternalGlobal, Index: uint32(len(module.Globals) - 1)}
-		functionExports := append([]wasm.Export(nil), module.Exports[fixedExportCount:]...)
-		module.Exports = append(append(module.Exports[:fixedExportCount], stackPointerExport), functionExports...)
 	}
 	module.Data = compilation.dataSegments()
 	return module

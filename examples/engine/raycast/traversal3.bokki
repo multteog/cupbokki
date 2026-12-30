@@ -17,6 +17,8 @@ import hierarchy3 "raycast/hierarchy3.bokki";
 // directly, keeping all three SIMD loads relative to the node base.
 // The reciprocal sign (including -0 directions) determines the lane order
 // for the entire ray. After a swap, lanes 0 and 1 enter, lanes 2 and 3 exit.
+// When exactly one child survives, branch before loading its reference.
+// The next node address depends on it. An eager select would load both.
 // Start both reductions with the ray interval. A parallel ray on a slab
 // produces 0 * infinity, which pmin/pmax ignore in their second operand.
 struct Node {
@@ -110,7 +112,11 @@ export Hit closestHit(hierarchy3.Hierarchy3* hierarchy, f32 originX, f32 originY
                 continue;
             }
             if (reached != 0) {
-                current = i32.select(node.left, node.right, reached == 1);
+                if (reached == 1) {
+                    current = node.left;
+                } else {
+                    current = node.right;
+                }
                 continue;
             }
         } else {
@@ -226,7 +232,11 @@ export i32 anyHitWithReciprocals(hierarchy3.Hierarchy3* hierarchy, f32 originX, 
                 continue;
             }
             if (reached != 0) {
-                current = i32.select(node.left, node.right, reached == 1);
+                if (reached == 1) {
+                    current = node.left;
+                } else {
+                    current = node.right;
+                }
                 continue;
             }
         } else {

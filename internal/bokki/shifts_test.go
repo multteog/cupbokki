@@ -82,7 +82,7 @@ func TestShiftRunBoundaries(t *testing.T) {
 		emit(1, 3)
 		emit(1, 3)
 		f := generatedFunction{localNames: []string{"a", "b"}}
-		if !bytes.Equal(shareShifts(b.Bytes(), &f, 2), b.Bytes()) || len(f.locals) != 0 {
+		if !bytes.Equal(shareShifts(b.Bytes(), &f, 2, true), b.Bytes()) || len(f.locals) != 0 {
 			t.Fatal(op)
 		}
 	}
@@ -91,7 +91,7 @@ func TestShiftRunBoundaries(t *testing.T) {
 		emit(0, 2)
 	}
 	f := generatedFunction{localNames: make([]string, 127)}
-	if !bytes.Equal(shareShifts(b.Bytes(), &f, 127), b.Bytes()) {
+	if !bytes.Equal(shareShifts(b.Bytes(), &f, 127, true), b.Bytes()) {
 		t.Fatal("wide local budget")
 	}
 }
@@ -115,5 +115,28 @@ assert.throws(()=>exports.scaled(exports.memory.buffer.byteLength, 1), WebAssemb
 assert.equal(exports.wide(1), 0);
 assert.equal(exports.chain(0x1ffff), 0x1ffff << 15);
 `)
+	}
+}
+
+func TestSharedIndexCostByMode(t *testing.T) {
+	for _, shrink := range []bool{false, true} {
+		for n := 2; n <= 7; n++ {
+			var b wasm.Body
+			for i := 0; i < n; i++ {
+				b.OpIndex(wasm.OpLocalGet, 0)
+				b.OpI32(wasm.OpI32Const, 2)
+				b.Op(wasm.OpI32Shl)
+				b.Op(wasm.OpDrop)
+			}
+			f := generatedFunction{localNames: []string{"i"}}
+			got := shareShifts(b.Bytes(), &f, 1, shrink)
+			want := n >= 5 || (shrink && n >= 3)
+			if (len(got) < len(b.Bytes())) != want || (len(f.locals) == 1) != want {
+				t.Fatalf("shrink=%t uses=%d bytes=%d", shrink, n, len(got))
+			}
+			if want && len(got) != len(b.Bytes())-3*(n-1)+2 {
+				t.Fatal("incorrect replacement count")
+			}
+		}
 	}
 }

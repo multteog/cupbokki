@@ -18,19 +18,16 @@ const ssaLimit = 256
 // definition. A use list links subsequent local reads through first/next.
 // The stack consumes a result at most once. Its consumer is recorded separately.
 type ssaNode struct {
-	Opcode                         wasm.Opcode
-	Index, Offset                  uint32
-	I32                            int32
-	I64                            int64
-	F32Bits                        uint32
-	F64Bits                        uint64
-	Instruction                    *wasm.Instruction
-	raw                            []byte
-	args                           [3]int
-	id, start, uses                int
-	version, first, next, consumer int
+	raw       []byte
+	id, start int
+	localInstruction
+	// Links are -1 or an index in the current block (at most 255).
+	args                           [3]int16
+	version, first, next, consumer int16
 	typ                            wasm.ValueType
 	pure                           bool
+	uses                           uint8
+	arity                          uint8
 }
 
 type ssaBlock struct {
@@ -90,7 +87,7 @@ func (g *generator) optimizeSSA(code []byte) []byte {
 	start, copied, high := 0, 0, 0
 	at := 0
 	for at < len(code) {
-		d, next, ok := wasm.Decode(code, at)
+		d, next, ok := scanLocal(code, at)
 		if !ok {
 			break
 		}
@@ -157,7 +154,7 @@ func (b *ssaBlock) finish(g *generator, code []byte, start, end int, out *wasm.B
 	clear(b.values[:])
 }
 
-func (b *ssaBlock) add(g *generator, d wasm.Decoded, raw []byte) bool {
+func (b *ssaBlock) add(g *generator, d localInstruction, raw []byte) bool {
 	i := len(b.nodes)
 	kind := d.Opcode
 	local := kind >= wasm.OpLocalGet && kind <= wasm.OpLocalTee
@@ -198,7 +195,7 @@ func (b *ssaBlock) add(g *generator, d wasm.Decoded, raw []byte) bool {
 	case kind == wasm.OpSelect:
 		arity = 3
 	case load || store || isPureInstruction(kind):
-		sig := d.Instruction
+		sig, _ := wasm.Describe(kind)
 		if sig == nil || !sig.HasSignature || len(sig.Parameters) > 3 || len(sig.Results) > 1 {
 			return false
 		}
@@ -216,13 +213,13 @@ func (b *ssaBlock) add(g *generator, d wasm.Decoded, raw []byte) bool {
 		return false
 	}
 	start := i
-	args := [3]int{-1, -1, -1}
+	args := [3]int16{-1, -1, -1}
 	for j := arity - 1; j >= 0; j-- {
 		a := b.stack[base+j]
 		if a+1 != start {
 			return false
 		}
-		args[j] = a
+		args[j] = int16(a)
 		start = b.nodes[a].start
 		pure = pure && b.nodes[a].pure
 	}
@@ -231,27 +228,27 @@ func (b *ssaBlock) add(g *generator, d wasm.Decoded, raw []byte) bool {
 	}
 	b.stack = b.stack[:base]
 	for _, a := range args[:arity] {
-		b.nodes[a].consumer = i
+		b.nodes[a].consumer = int16(i)
 		b.nodes[a].uses++
 	}
 	b.nodes = b.nodes[:i+1]
 	n := &b.nodes[i]
 	*n = ssaNode{
-		Opcode: kind, Index: d.Index, Offset: d.Offset, I32: d.I32, I64: d.I64,
-		F32Bits: d.F32Bits, F64Bits: d.F64Bits, Instruction: d.Instruction,
-		raw: raw, typ: typ, args: args, start: start, id: i, pure: pure,
+		localInstruction: d,
+		arity:            uint8(arity),
+		raw:              raw, typ: typ, args: args, start: start, id: i, pure: pure,
 		version: -1, first: -1, next: -1, consumer: -1,
 	}
 	switch {
 	case local:
 		if kind != wasm.OpLocalGet {
-			n.version = int(b.locals[d.Index]) - 1
+			n.version = int16(b.locals[d.Index]) - 1
 			n.id = b.nodes[args[0]].id
 			b.locals[d.Index] = uint16(i + 1)
 		} else if prior := int(b.locals[d.Index]) - 1; prior >= 0 {
 			def := &b.nodes[prior]
-			n.id, n.version, n.next = def.id, prior, def.first
-			def.first = i
+			n.id, n.version, n.next = def.id, int16(prior), def.first
+			def.first = int16(i)
 		} else {
 			b.locals[d.Index] = uint16(i + 1)
 		}

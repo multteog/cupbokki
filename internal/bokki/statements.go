@@ -15,8 +15,13 @@ func (generator *generator) generateBlock(index StatementIndex, isFunctionBody b
 	ends := false
 	for position, child := range children {
 		isTail := isFunctionBody && position == len(children)-1
+		start := generator.body.Length()
 		if generator.generateStatement(child, isTail) {
 			ends = true
+		} else if generator.loopDepth != 0 && position+1 < len(children) &&
+			generator.tree.Statements[children[position+1]].Kind == StatementContinue &&
+			generator.tree.Statements[child].Kind == StatementAssignment {
+			generator.selectNext(start)
 		}
 	}
 	generator.endScope(firstLocal)
@@ -315,7 +320,7 @@ func (generator *generator) checkLocalName(name Span) bool {
 		generator.report(CodeDuplicateName, "'"+string(text)+"' is declared twice in the function '"+generator.function.name+"'", "the earlier variable or parameter is still visible here; only blocks that lie next to each other can use the same name", name)
 		return false
 	}
-	if found, exists := generator.file.scope[string(text)]; exists && found.kind.isTypeName() {
+	if generator.file.declaresType(text) {
 		generator.report(CodeShadowedName, "the variable '"+string(text)+"' has the name of a type of the file", "the name of a type cannot be hidden; choose another name", name)
 	}
 	return true

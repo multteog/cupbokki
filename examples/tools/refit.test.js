@@ -8,6 +8,15 @@ import { setLookAt } from '../engine/raycast/camera_rays.js';
 import { createTracer, render } from '../engine/raycast/tracer.js';
 import { sceneDefinition as scene } from '../example-raycasting-3d/scene.js';
 
+test('packed leaf planes keep SIMD padding across stride boundaries', () => {
+  for (const count of [0, 1, 27, 28, 29, 31, 32, 63, 64, 92, 93, 4096]) {
+    const {packedStride, packed} = createHierarchy(count);
+    assert.equal(packedStride % 64, 32);
+    assert.ok(packedStride >= count + 4 && packedStride < count + 68);
+    assert.equal(packed.length, 9 * packedStride);
+  }
+});
+
 test('refit preserves slots, updates packed edges and encloses every leaf exactly', () => {
   for (const count of [0, 1, 4, 5, 117]) {
     const h = createHierarchy(count);

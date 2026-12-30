@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { loadWasmModule } from '../engine/core/wasm_loader.js';
+import { createConfiguration, resolveVariant } from '../engine/core/backend.js';
+import { sceneDefinition as scene } from '../example-raycasting-2d/scene.js';
 import * as segments from '../engine/raycast/segments2.js';
 import * as bvh from '../engine/raycast/hierarchy2.js';
 
@@ -67,4 +69,38 @@ test('SIMD segment ties prefer the lowest ID across lanes and ignore padding', a
   assert.equal(cast(bruteForce, 2, 2, 1, 0, 10), 1);
   assert.equal(cast(bruteForce, 2, 2, 1, 0, 2), -1);
   assert.equal(cast(bruteForce, 2, 5, 1, 0, 10), -1);
+});
+
+test('brute force recovers every lane after a rejected group and includes endpoints', async () => {
+  // The first group contains parallel segments and line intersections
+  // outside [0, 1]. The final group can have one to four active lanes.
+  const miss = [[3, 2, 2, 0], [4, 4, 0, 1], [5, 0, 0, 1], [6, 5, 1, 0]];
+  for (let lane = 0; lane < 4; lane++) {
+    const walls = [...miss, ...miss.slice(0, lane), [7, 2, 0, 1]];
+    const cast = await caster(walls);
+    for (const zero of [0, -0]) {
+      for (const y of [2, 3]) {
+        assert.equal(cast(bruteForce, 1, y, 1, zero, 7), 4 + lane);
+        assert.equal(cast(bruteForce, 1, y, 1, zero, 6), -1);
+      }
+    }
+  }
+});
+
+test('releasing a boolean pointer resumes light motion on both backends', async () => {
+  const bytes = readFileSync(new URL('../example-raycasting-2d/scene.wasm', import.meta.url));
+  const config = createConfiguration(resolveVariant(scene, 'brute-force'), {count: 4096, seed: 37});
+  const js = scene.createJsBackend();
+  const wasm = scene.createWasmBackend(await loadWasmModule(bytes));
+  for (const engine of [js, wasm]) {
+    engine.initialize(config);
+    engine.setPointer(8.5, 9.5, true);
+    engine.step(1 / 60);
+    assert.deepEqual([...engine.buffers.lights.slice(0, 2)], [8.5, 9.5]);
+    engine.setPointer(40, 20, false);
+    engine.step(1 / 60);
+    assert.equal(engine.exportState().scalars.pointerActive, 0);
+    assert.notEqual(engine.buffers.lights[0], 40);
+  }
+  assert.deepEqual(js.buffers.lights, wasm.buffers.lights);
 });

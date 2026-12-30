@@ -93,6 +93,12 @@ func TestCountdownFill(t *testing.T) {
  export u32 fill(u32* d,u32 i,u32 n,u32 v){
   while(n>0){d[i]=v;i+=1;n-=1;}return i+n;
  }
+ export u32 bytes(u8* d,u32 i,u32 n,u32 v){
+  while(n>0){d[i]=v;i+=1;n-=1;}return i+n;
+ }
+ export u32 doubles(f64* d,u32 i,u32 n,f64 v){
+  while(n>0){d[i]=v;i+=1;n-=1;}return i+n;
+ }
  export void changing(u32* d,u32 i,u32 n){
   while(n>0){d[i]=n;i+=1;n-=1;}
  }
@@ -102,7 +108,13 @@ func TestCountdownFill(t *testing.T) {
  `
 	opts := Options{OptimizeLoops: true, MemoryPages: testMemoryPages}
 	code := listingsOf(t, source, opts)
-	if !strings.Contains(code["fill"], "v128.store") || strings.Contains(code["changing"], "v128") || strings.Contains(code["signed"], "v128") {
+	for _, name := range []string{"fill", "bytes", "doubles"} {
+		body := code[name]
+		if !strings.Contains(body, "v128.store") || strings.Count(body, "memory.size") != 1 || strings.Index(body, "memory.size") > strings.Index(body, "loop") {
+			t.Errorf("%s: expected one span check before the loop: %s", name, body)
+		}
+	}
+	if strings.Contains(code["changing"], "v128") || strings.Contains(code["signed"], "v128") {
 		t.Error(code)
 	}
 	runProgramWith(t, source, opts, "", `
@@ -119,5 +131,75 @@ exports.fill(-4,257,8,11);assert.ok(a.slice(0,8).every(x=>x===11));
 const tail=new Uint32Array(buf,buf.byteLength-28,7);tail.fill(0);
 assert.throws(()=>exports.fill(buf.byteLength-28,0,12,7),WebAssembly.RuntimeError);
 assert.ok(tail.every(v=>v===7));
+// One byte short of a second batch. Scalar stores must reach the end.
+const last=new Uint8Array(buf,buf.byteLength-31,31);
+last.fill(0);
+assert.throws(()=>exports.bytes(last.byteOffset,0,32,0x1fe),WebAssembly.RuntimeError);
+assert.ok(last.every(x=>x===254));
+const edge=new Float64Array(buf,buf.byteLength-40,5);
+assert.equal(exports.doubles(edge.byteOffset,0,5,-3.25),5);
+assert.ok(edge.every(x=>x===-3.25));
+// A huge count must not truncate to a short span.
+assert.throws(()=>exports.doubles(edge.byteOffset,0,0x20000004,5),WebAssembly.RuntimeError);
+assert.ok(edge.every(x=>x===5));
+const oldEnd=buf.byteLength;
+exports.memory.grow(1);
+assert.equal(exports.bytes(oldEnd-31,0,33,42),33);
+assert.ok(new Uint8Array(exports.memory.buffer,oldEnd-31,33).every(x=>x===42));
 `)
+}
+
+// The high field must trap even when the predicate chooses the low one.
+func TestSelectNext(t *testing.T) {
+	const src = `
+struct Node {i32 left; i32 right;}
+export i32 walk(Node* p, i32 x, u32 n) {
+ while(n>0){n-=1; x=i32.select(p.left,p.right,x==1); continue;}
+ return x;
+}
+export i32 reverse(Node* p, i32 x, u32 n) {
+ while(n>0){n-=1; x=i32.select(p.right,p.left,x); continue;}
+ return x;
+}
+export i32 separate(Node* p,Node* q,i32 x,u32 n) {
+ while(n>0){n-=1; x=i32.select(p.left,q.right,x); continue;}
+ return x;
+}
+export i32 side(Node* p,i32 x,u32 n) {
+ while(n>0){n-=1; x=i32.select(p.left,p.right,11/x); continue;}
+ return x;
+}
+`
+	for _, opts := range []Options{{}, {OptimizeLoops: true}, {Shrink: true}, {Unoptimized: true}, {OptimizeLoops: true, Safe: true}} {
+		opts.MemoryPages = testMemoryPages
+		code := listingsOf(t, src, opts)
+		for _, name := range []string{"walk", "reverse", "separate", "side"} {
+			want := opts.Unoptimized || opts.Safe || opts.Shrink || name == "separate" || name == "side"
+			if strings.Contains(code[name], "select") != want {
+				t.Errorf("%s: want select=%t: %s", name, want, code[name])
+			}
+		}
+		if opts.Safe || opts.Shrink || opts.Unoptimized {
+			continue
+		}
+		runProgramWith(t, src, opts, "", `
+const buf=exports.memory.buffer, data=new DataView(buf), p=buf.byteLength-8;
+for(const base of [p,p-1]){
+ data.setInt32(base,0,true);
+ data.setInt32(base+4,1,true);
+ assert.equal(exports.walk(base,1,1),0);
+ assert.equal(exports.walk(base,1,2),1);
+ assert.equal(exports.walk(base,-1,1),1);
+ assert.equal(exports.reverse(base,0,1),0);
+ assert.equal(exports.reverse(base,-1,1),1);
+}
+for(const bad of [p+1,p+4,-4,-1]){
+ assert.equal(exports.walk(bad,1,0),1);
+ assert.throws(()=>exports.walk(bad,1,1),WebAssembly.RuntimeError);
+ assert.throws(()=>exports.reverse(bad,0,1),WebAssembly.RuntimeError);
+ assert.throws(()=>exports.separate(p,bad,1,1),WebAssembly.RuntimeError);
+}
+assert.throws(()=>exports.side(p,0,1),WebAssembly.RuntimeError);
+`)
+	}
 }

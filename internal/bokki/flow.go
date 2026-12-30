@@ -19,9 +19,13 @@ type flowFrame struct {
 	kind         wasm.Opcode
 	entry, edges flowRow
 }
+
+// The pass accepts at most 32768 bytes of code and stops creating
+// definitions well before a 16-bit ID can overflow. Phi nodes have
+// no instruction range and therefore use end == 0.
 type flowDef struct {
 	left, right uint16
-	start, end  int
+	start, end  uint16
 	live, drop  bool
 }
 type flowGraph struct {
@@ -35,6 +39,18 @@ var flowPool = sync.Pool{New: func() any { return new(flowGraph) }}
 func (f *flowGraph) add(d flowDef) uint16 {
 	f.defs = append(f.defs, d)
 	return uint16(len(f.defs) - 1)
+}
+
+// A concrete definition has no dependencies. Enqueue only phi nodes,
+// once per node, and defer following them until all back edges are known.
+func (f *flowGraph) mark(id uint16) {
+	if id == 0 || f.defs[id].live {
+		return
+	}
+	f.defs[id].live = true
+	if f.defs[id].end == 0 {
+		f.work = append(f.work, id)
+	}
 }
 
 func (f *flowGraph) merge(dst, src []uint16) {
@@ -72,15 +88,13 @@ func eliminateDeadDefinitions(code []byte, locals int) []byte {
 		}
 		switch op.Opcode {
 		case wasm.OpLocalGet:
-			if id := current[op.Index]; id != 0 {
-				f.work = append(f.work, id)
-			}
+			f.mark(current[op.Index])
 		case wasm.OpLocalSet, wasm.OpLocalTee:
-			d := flowDef{start: at, end: next, drop: op.Opcode == wasm.OpLocalSet}
+			d := flowDef{start: uint16(at), end: uint16(next), drop: op.Opcode == wasm.OpLocalSet}
 			if d.drop && prev >= 0 {
 				switch wasm.Opcode(code[prev]) {
 				case wasm.OpLocalGet, wasm.OpGlobalGet, wasm.OpI32Const, wasm.OpF32Const, wasm.OpI64Const, wasm.OpF64Const:
-					d.start = prev
+					d.start = uint16(prev)
 					d.drop = false
 				}
 			}
@@ -136,14 +150,8 @@ func eliminateDeadDefinitions(code []byte, locals int) []byte {
 		last := len(f.work) - 1
 		id := f.work[last]
 		f.work = f.work[:last]
-		if id == 0 || f.defs[id].live {
-			continue
-		}
-		d := &f.defs[id]
-		d.live = true
-		if d.end == 0 {
-			f.work = append(f.work, d.left, d.right)
-		}
+		f.mark(f.defs[id].left)
+		f.mark(f.defs[id].right)
 	}
 	// A dead set still has to evaluate a potentially trapping or effectful
 	// operand. A tee leaves its operand on the stack.
@@ -157,7 +165,7 @@ func eliminateDeadDefinitions(code []byte, locals int) []byte {
 			code[written] = byte(wasm.OpDrop)
 			written++
 		}
-		copied = d.end
+		copied = int(d.end)
 	}
 	if copied == 0 {
 		return code

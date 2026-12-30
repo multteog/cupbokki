@@ -99,15 +99,22 @@ var kindTable = [...]kindInformation{
 	kindMemory:    {name: "memory"},
 }
 
-// kindByName returns the kind a predefined type name stands for, or kindInvalid.
+// Derive the lookup from the type table. The zero value is kindInvalid.
+var builtinKinds = func() map[string]typeKind {
+	names := make(map[string]typeKind, kindStructure-1)
+	for k := kindVoid; k < kindStructure; k++ {
+		names[kindTable[k].name] = k
+	}
+	return names
+}()
+
 func kindByName(name []byte) typeKind {
 	if len(name) < 2 || len(name) > 5 {
 		return kindInvalid
 	}
-	for kind := kindVoid; kind < kindStructure; kind++ {
-		if kindTable[kind].name == string(name) {
-			return kind
-		}
+	switch name[0] {
+	case 'i', 'u', 'f', 'v':
+		return builtinKinds[string(name)]
 	}
 	return kindInvalid
 }
@@ -121,11 +128,12 @@ func (valueType Type) isValid() bool {
 }
 
 func (valueType Type) isVoid() bool {
-	return valueType.kind == kindVoid && valueType.shape == shapePlain && valueType.pointers == 0
+	return valueType.kind == kindVoid && valueType.isPlainKind()
 }
 
 func (valueType Type) isPlainKind() bool {
-	return valueType.shape == shapePlain && valueType.pointers == 0
+	// shapePlain and a zero pointer depth are both encoded as zero.
+	return uint8(valueType.shape)|valueType.pointers == 0
 }
 
 func (valueType Type) isPointer() bool {
@@ -173,7 +181,7 @@ func (valueType Type) isSigned() bool {
 
 // isNumber reports whether arithmetic operators apply: an integer or a real.
 func (valueType Type) isNumber() bool {
-	return valueType.isInteger() || valueType.isReal()
+	return valueType.isPlainKind() && valueType.kind >= kindI32 && valueType.kind <= kindF64
 }
 
 // element returns the type of one element of a slice or an array.

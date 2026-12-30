@@ -17,7 +17,7 @@ if (!cli || !Number.isSafeInteger(steps) || steps < 1 || steps > 100000)
 const dir = mkdtempSync(join(tmpdir(), 'cupbokki-stability-'));
 const output = join(dir, 'scene.wasm');
 try {
-  for (const id of ['crowd-2d','physics-2d','physics-3d','raycasting-2d','raycasting-3d']) {
+  for (const id of ['crowd-2d','hills-3d','physics-2d','physics-3d','raycasting-2d','raycasting-3d']) {
     const name = 'example-' + id;
     const scene = await loadSceneDefinition(name);
     const folder = join('examples', name);
@@ -45,11 +45,29 @@ try {
         const compare = i => checkSceneOutputs(name, engines[0], engines[1], [name,variant,i].join('/'));
         compare(0);
         for (let i=0; i<steps; i++) {
+          const checkpoint = i === 7 && (id === 'crowd-2d' || id === 'hills-3d')
+            ? engines[0].exportState() : null;
+          if (checkpoint) {
+            checkpoint.buffers = Object.fromEntries(Object.entries(checkpoint.buffers).map(([k, v]) => [k, v.slice()]));
+          }
           for (let j=0; j<2; j++) {
             const k = (i+j)%2;
             const start = performance.now();
             engines[k].step(delta);
             samples[k][i] = performance.now()-start;
+          }
+          // A backend switch between staggered route updates must preserve
+          // earlier density snapshots. Keep both timed trajectories intact.
+          if (checkpoint) {
+            const resumed = await scene.createWasmBackend(await loadWasmModule(programs[1]));
+            try {
+              resumed.initialize(createConfiguration(def, {count, seed: 37}));
+              resumed.importState(checkpoint);
+              resumed.step(delta);
+              checkSceneOutputs(name, engines[0], resumed, [name,variant,'resume'].join('/'));
+            } finally {
+              resumed.dispose?.();
+            }
           }
           if ((i+1)%60===0 || i+1===steps) compare(i+1);
         }

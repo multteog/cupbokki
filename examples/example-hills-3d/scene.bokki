@@ -51,6 +51,12 @@ export void rebuild() {
     refresh();
 }
 
+export void restore() {
+    flock.parkUnused();
+    crowd.restoreFields();
+    refresh();
+}
+
 export void step(f32 deltaSeconds) {
     flock.step(deltaSeconds);
     crowd.step(deltaSeconds);

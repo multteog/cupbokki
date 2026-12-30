@@ -39,7 +39,7 @@ test('BVH handles collapsed axes, signed zero, shared slab boundaries and finite
     const src = join(dir, 'probe.bokki');
     const out = join(dir, 'probe.wasm');
     writeFileSync(src, probe);
-    for (const flags of [['--shrink'], ['--safe', '--optimize', '2']]) {
+    for (const flags of [[], ['--optimize', '2'], ['--shrink'], ['--safe', '--optimize', '2']]) {
       execFileSync(compilerPath(), [src, ...libraryFolders.flatMap(path => ['--library', path]),
         ...flags, '--validate', '--output', out]);
       const { exports: w } = await loadWasmModule(readFileSync(out));
@@ -60,7 +60,16 @@ test('BVH handles collapsed axes, signed zero, shared slab boundaries and finite
               assert.equal(w.hit(x, 0, side, zero, zero, -side, 0.5), -1);
             }
             assert.equal(w.hit(-1, 0, side, zero, zero, -side, 2), -1);
-            if (gap) assert.equal(w.hit(30.25, 0.25, side, zero, zero, -side, 2), 15);
+            if (gap) {
+              // Visit both child references at every level. Primary and
+              // shadow rays must agree at the strict distance cutoff.
+              for (let i = 0; i < 16; i++) {
+                const x = gap * i + 0.25;
+                assert.equal(w.hit(x, 0.25, side, zero, zero, -side, 2), i);
+                assert.equal(w.hit(x, 0.25, side, zero, zero, -side, 1), -1);
+                assert.equal(w.hit(x + 1, 0.25, side, zero, zero, -side, 2), -1);
+              }
+            }
           }
         }
       }

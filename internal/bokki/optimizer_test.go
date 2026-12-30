@@ -1,6 +1,7 @@
 package bokki
 
 import (
+	"encoding/binary"
 	"strings"
 	"testing"
 
@@ -409,7 +410,7 @@ export i32 repeated(i32 n) {
 			"payload":  "i32x4.splat",
 			"pair":     "i64x2.splat",
 			"mixed":    "v128.const",
-			"repeated": "v128.const",
+			"repeated": "i32x4.splat",
 		} {
 			if mode.Unoptimized || !mode.Shrink {
 				want = "v128.const"
@@ -506,4 +507,64 @@ for (const index of [0, 1, 2, 3, 99999, 3]) {
 }
 console.log(Array.from(new Uint8Array(exports.memory.buffer)).reduce((sum, byte, at) => (sum + byte * (at % 251 + 1)) % 1000000007, 0));
 `)
+}
+
+func TestShrinkVectorLoopConstants(t *testing.T) {
+	const source = `export void put(f32x4* dst,u32 n) {
+  u32 i=0;
+  while(i<n){dst[i]=f32x4.make(-0.0,1.0,-0.0,1.0); i+=1;}
+}`
+	opts := Options{MemoryPages: testMemoryPages, Shrink: true}
+	if !strings.Contains(listingsOf(t, source, opts)["put"], "v128.const") {
+		t.Fatal("expected a single wide literal in the loop")
+	}
+	runProgramWith(t, source, opts, "", `
+exports.put(1024,3);
+const bits=new Uint32Array(exports.memory.buffer,1024,12);
+for(let i=0;i<bits.length;i++) assert.equal(bits[i],i%2 ? 0x3f800000 : 0x80000000);
+`)
+	opts.Shrink = false
+	opts.OptimizeLoops = true
+	if strings.Contains(listingsOf(t, source, opts)["put"], "i64x2.splat") {
+		t.Fatal("speed build introduced a loop splat")
+	}
+}
+
+func TestLoopSplatImmediateBoundary(t *testing.T) {
+	for _, width := range []int{4, 8} {
+		for _, n := range []int64{-65, -64, -1, 0, 1, 63, 64, 0x3d800000} {
+			var literal [16]byte
+			for i := 0; i < 16; i += width {
+				if width == 4 {
+					binary.LittleEndian.PutUint32(literal[i:], uint32(n))
+				} else {
+					binary.LittleEndian.PutUint64(literal[i:], uint64(n))
+				}
+			}
+			for _, depth := range []int{1, 2} {
+				for _, opts := range []Options{{Shrink: true}, {OptimizeLoops: true}, {Shrink: true, Unoptimized: true}} {
+					g := generator{compilation: &compilation{options: opts}, loopDepth: depth}
+					g.emitVectorConstant(literal)
+					d, next, ok := wasm.Decode(g.body.Bytes(), 0)
+					if !ok {
+						t.Fatal("invalid literal")
+					}
+					if depth == 1 && opts.Shrink && !opts.Unoptimized && n >= -64 && n <= 63 {
+						last, end, valid := wasm.Decode(g.body.Bytes(), next)
+						// All-zero and all-one bit patterns also fit a 32-bit splat.
+						short32 := width == 4 || n == 0 || n == -1
+						exact := d.Opcode == wasm.OpI64Const && d.I64 == n && last.Opcode == wasm.OpI64x2Splat
+						if short32 {
+							exact = d.Opcode == wasm.OpI32Const && int64(d.I32) == n && last.Opcode == wasm.OpI32x4Splat
+						}
+						if !valid || !exact || next != 2 || end != g.body.Length() {
+							t.Fatalf("width %d, %d: expected a short splat", width, n)
+						}
+					} else if d.Opcode != wasm.OpV128Const || d.Bytes16 != literal || next != g.body.Length() {
+						t.Fatalf("width %d, %d: literal changed", width, n)
+					}
+				}
+			}
+		}
+	}
 }

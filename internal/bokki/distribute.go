@@ -6,11 +6,12 @@ import (
 	"github.com/multteog/cupbokki/internal/wasm"
 )
 
-// Split a pair of independent array updates into two SIMD loops. The
+// Vectorize a pair of array updates in one or two SIMD loops. The
 // ordinary vectorizer has already verified the header, unit stride and
 // back edge before returning "expression". Keep its original scalar loop
-// for tails, aliases and faults. Only emit a bounded amount of extra code.
-func (g *generator) distribute(out *wasm.Body, p []loopInstruction, budget int) int {
+// for tails, aliases and faults unless all three are ruled out statically.
+func (g *generator) distribute(target *loopOutput, p []loopInstruction, budget int) int {
+	out := target.body
 	counter, limit, cmp := p[1], p[2], p[3].Opcode
 	if cmp == wasm.OpI32GtS || cmp == wasm.OpI32GtU {
 		counter, limit = limit, counter
@@ -73,13 +74,24 @@ func (g *generator) distribute(out *wasm.Body, p []loopInstruction, budget int) 
 	if stores != 2 || first != len(body) {
 		return 0
 	}
-	for i := 0; i < 2; i++ {
-		for _, b := range bases[i+1 : count] {
-			if bytes.Equal(bases[i], b) {
-				return 0
-			}
-		}
+	if bytes.Equal(bases[0], bases[1]) {
+		return 0
 	}
+	// A statement may read the other destination at the same index.
+	// Preserve statement order and check each distinct range only once.
+	unique := 2
+	for _, b := range bases[2:count] {
+		if bytes.Equal(bases[0], b) || bytes.Equal(bases[1], b) {
+			continue
+		}
+		bases[unique] = b
+		unique++
+	}
+	// Adjacent 32-bit updates often consume the freshly computed
+	// velocity or position. Keep the two stores together in a batch.
+	// For other lane widths two tight loops cost less in our kernels.
+	tied := count != unique && ops[0].shift == 2
+	count = unique
 	shift := ops[0].shift
 	lanes := int32(16) >> shift
 	if limit.Opcode == wasm.OpI32Const && (uint32(limit.I32) < uint32(4*lanes) || uint32(limit.I32) > 0x7fffffff>>shift) {
@@ -92,69 +104,165 @@ func (g *generator) distribute(out *wasm.Body, p []loopInstruction, budget int) 
 	// Reserve numbers only. A rejected rewrite must leave no locals behind.
 	start, last := bound+1, bound+2
 	var fast wasm.Body
-	ops[0].distributionGuards(&fast, bases[:count], bound, start, last)
-	fast.OpBlock(wasm.OpIf, wasm.BlockType{})
-	fast.Raw(counter.raw)
-	fast.OpIndex(wasm.OpLocalSet, start)
-	fast.Raw(limit.raw)
-	fast.OpI32(wasm.OpI32Const, lanes)
-	fast.Op(wasm.OpI32Sub)
-	fast.OpIndex(wasm.OpLocalSet, last)
-	for i := range ops {
-		if i > 0 {
-			fast.OpIndex(wasm.OpLocalGet, start)
-			fast.OpIndex(wasm.OpLocalSet, counter.Index)
+	capacity := ops[0].distributionCapacity(g, bases[:count])
+	fixed := limit.Opcode == wasm.OpI32Const
+	static := capacity >= uint32(4*lanes) && (!fixed || uint32(limit.I32) <= capacity)
+	if static {
+		start, last = bound, bound+1
+	}
+	forwarded := false
+	if tied {
+		forwarded = ops[0].appendUpdate(&ops[1], start)
+	}
+	zero := target.entry && counter.Index >= g.parameterValueCount
+	guard := !(static && fixed && zero)
+	if guard {
+		switch {
+		case static && zero:
+			ops[0].zeroGuard(&fast, capacity)
+		case static && fixed:
+			// The positive limit and minimum trip count were checked above.
+			// An unsigned test also sends negative signed starts to the scalar loop.
+			fast.Raw(counter.raw)
+			fast.OpI32(wasm.OpI32Const, limit.I32-4*lanes)
+			fast.Op(wasm.OpI32LeU)
+		case static:
+			// The upper bound proves both memory coverage and separation.
+			// Requiring start < limit prevents the trip count from wrapping.
+			fast.Raw(limit.raw)
+			fast.OpI32(wasm.OpI32Const, int32(capacity))
+			fast.Op(wasm.OpI32LeU)
+			fast.Raw(counter.raw)
+			fast.Raw(limit.raw)
+			fast.Op(wasm.OpI32LtU)
+			fast.Op(wasm.OpI32And)
+			fast.Raw(limit.raw)
+			fast.Raw(counter.raw)
+			fast.Op(wasm.OpI32Sub)
+			fast.OpI32(wasm.OpI32Const, 4*lanes)
+			fast.Op(wasm.OpI32GeU)
+			fast.Op(wasm.OpI32And)
+		default:
+			ops[0].distributionGuards(&fast, bases[:count], bound, start, last, zero, tied)
 		}
-		fast.OpBlock(wasm.OpLoop, wasm.BlockType{})
-		fast.Raw(ops[i].body.Bytes())
+		fast.OpBlock(wasm.OpIf, wasm.BlockType{})
+	}
+	if !tied && !zero {
 		fast.Raw(counter.raw)
+		fast.OpIndex(wasm.OpLocalSet, start)
+	}
+	if tied {
+		last = 0 // One loop needs no saved upper bound.
+	} else if !fixed {
+		fast.Raw(limit.raw)
 		fast.OpI32(wasm.OpI32Const, lanes)
-		fast.Op(wasm.OpI32Add)
-		fast.OpIndex(wasm.OpLocalTee, counter.Index)
-		fast.OpIndex(wasm.OpLocalGet, last)
-		fast.Op(wasm.OpI32LeU)
-		fast.OpIndex(wasm.OpBrIf, 0)
+		fast.Op(wasm.OpI32Sub)
+		fast.OpIndex(wasm.OpLocalSet, last)
+	}
+	ops[0].emitBatches(&fast, last)
+	if !tied {
+		if zero {
+			fast.OpI32(wasm.OpI32Const, 0)
+		} else {
+			fast.OpIndex(wasm.OpLocalGet, start)
+		}
+		fast.OpIndex(wasm.OpLocalSet, counter.Index)
+		ops[1].emitBatches(&fast, last)
+	}
+	if guard {
 		fast.Op(wasm.OpEnd)
 	}
-	fast.Op(wasm.OpEnd)
-	cost := fast.Length() + 4 // at most two extra local declaration groups
+	cost := fast.Length()
+	if guard {
+		cost += 4 // at most two new local declaration groups
+	} else if forwarded {
+		cost += 2
+	}
 	if cost > budget {
 		return 0
 	}
-	g.newLocal(wasm.I64, "")
-	g.newLocal(wasm.I32, "")
-	g.newLocal(wasm.I32, "")
+	if !static {
+		g.newLocal(wasm.I64, "")
+	}
+	if forwarded {
+		g.newLocal(wasm.V128, "")
+	}
+	if guard && !tied {
+		g.newLocal(wasm.I32, "")
+		if !static || !fixed {
+			g.newLocal(wasm.I32, "")
+		}
+	}
+	target.complete = !guard && ops[0].wholeBatches(g)
 	out.Raw(fast.Bytes())
 	if g.compilation.options.ReportLoop != nil {
-		g.loopDistributed = true
+		g.loopDistributed = !tied
 	}
 	return cost
+}
+
+// Unlike a single SIMD loop, distribution needs disjoint ranges for
+// the entire run. The remaining read-only streams may overlap each other.
+func (v *vectorLoop) distributionCapacity(g *generator, bases [][]byte) uint32 {
+	minimum := g.compilation.minimumMemoryBytes()
+	capacity := min(minimum, uint64(0x7fffffff))
+	var writes [2]uint64
+	for i, raw := range bases {
+		base, ok := constantAddress(raw)
+		if !ok || base >= minimum {
+			return 0
+		}
+		capacity = min(capacity, minimum-base)
+		for _, dst := range writes[:min(i, 2)] {
+			capacity = min(capacity, max(dst, base)-min(dst, base))
+		}
+		if i < 2 {
+			writes[i] = base
+		}
+	}
+	return uint32(capacity >> v.shift)
+}
+
+// A fresh counter is zero. Bias the limit to check the minimum trip
+// count and maximum supported range with one unsigned comparison.
+func (v *vectorLoop) zeroGuard(out *wasm.Body, maxCount uint32) {
+	minCount := int32(64) >> v.shift
+	out.Raw(v.limit.raw)
+	out.OpI32(wasm.OpI32Const, minCount)
+	out.Op(wasm.OpI32Sub)
+	out.OpI32(wasm.OpI32Const, int32(maxCount)-minCount)
+	out.Op(wasm.OpI32LeU)
 }
 
 // Fission can move a write over all remaining iterations of the other
 // statement. A one-vector distance check is not enough. Require full
 // non-wrapping ranges within memory and non-overlap for every write pair
 // and every write/read pair other than a stream's own in-place update.
-func (v *vectorLoop) distributionGuards(out *wasm.Body, bases [][]byte, bound, allowed, span uint32) {
-	out.Raw(v.counter.raw)
-	out.Raw(v.limit.raw)
-	out.Op(wasm.OpI32LtU)
-	// Keep the span below 2^31 bytes for the distance test below. With
-	// the unsigned comparison above this excludes signed negative starts
-	// and limits as well.
-	out.Raw(v.limit.raw)
-	out.OpI32(wasm.OpI32Const, 0x7fffffff>>v.shift)
-	out.Op(wasm.OpI32LeU)
-	out.Op(wasm.OpI32And)
+// When both statements stay together only one batch must be disjoint.
+func (v *vectorLoop) distributionGuards(out *wasm.Body, bases [][]byte, bound, allowed, span uint32, zero, tied bool) {
+	if zero {
+		v.zeroGuard(out, 0x7fffffff>>v.shift)
+	} else {
+		out.Raw(v.counter.raw)
+		out.Raw(v.limit.raw)
+		out.Op(wasm.OpI32LtU)
+		// Keep the span below 2^31 bytes for the distance test below. With
+		// the unsigned comparison above this excludes signed negative starts
+		// and limits as well.
+		out.Raw(v.limit.raw)
+		out.OpI32(wasm.OpI32Const, 0x7fffffff>>v.shift)
+		out.Op(wasm.OpI32LeU)
+		out.Op(wasm.OpI32And)
+	}
 	// Compute the largest legal base in i64 so 65536 pages is representable.
-	out.OpIndex(wasm.OpMemorySize, 0)
-	out.Op(wasm.OpI64ExtendI32U)
-	out.OpI64(wasm.OpI64Const, 16)
-	out.Op(wasm.OpI64Shl)
+	emitMemoryBytes(out)
 	out.Raw(v.limit.raw)
 	if v.shift != 0 {
 		out.OpI32(wasm.OpI32Const, v.shift)
 		out.Op(wasm.OpI32Shl)
+	}
+	if zero && !tied {
+		out.OpIndex(wasm.OpLocalTee, span)
 	}
 	out.Op(wasm.OpI64ExtendI32U)
 	out.Op(wasm.OpI64Sub)
@@ -168,33 +276,87 @@ func (v *vectorLoop) distributionGuards(out *wasm.Body, bases [][]byte, bound, a
 		out.Op(wasm.OpI64GeS)
 		out.Op(wasm.OpI32And)
 	}
-	out.Raw(v.limit.raw)
-	out.Raw(v.counter.raw)
-	out.Op(wasm.OpI32Sub)
-	if v.shift != 0 {
-		out.OpI32(wasm.OpI32Const, v.shift)
-		out.Op(wasm.OpI32Shl)
+	if !zero {
+		out.Raw(v.limit.raw)
+		out.Raw(v.counter.raw)
+		out.Op(wasm.OpI32Sub)
+		if v.shift != 0 {
+			out.OpI32(wasm.OpI32Const, v.shift)
+			out.Op(wasm.OpI32Shl)
+		}
+		if !tied {
+			out.OpIndex(wasm.OpLocalTee, span)
+		}
+		out.OpI32(wasm.OpI32Const, 64)
+		out.Op(wasm.OpI32GeU)
+		out.Op(wasm.OpI32And)
 	}
-	out.OpIndex(wasm.OpLocalTee, span)
-	out.OpI32(wasm.OpI32Const, 64)
-	out.Op(wasm.OpI32GeU)
-	out.Op(wasm.OpI32And)
-	// For d = (x - y) mod 2^32, two intervals are disjoint exactly when
-	// span <= d <= 2^32 - span. Biasing by span gives one unsigned check.
-	out.OpIndex(wasm.OpLocalGet, span)
-	out.OpI32(wasm.OpI32Const, -2)
-	out.Op(wasm.OpI32Mul)
-	out.OpIndex(wasm.OpLocalSet, allowed)
+	if !tied {
+		// For d = (x - y) mod 2^32, two intervals are disjoint exactly when
+		// span <= d <= 2^32 - span. Biasing by span gives one unsigned check.
+		out.OpIndex(wasm.OpLocalGet, span)
+		out.OpI32(wasm.OpI32Const, -2)
+		out.Op(wasm.OpI32Mul)
+		out.OpIndex(wasm.OpLocalSet, allowed)
+	}
 	for i := 0; i < 2; i++ {
 		for _, b := range bases[i+1:] {
 			out.Raw(bases[i])
 			out.Raw(b)
 			out.Op(wasm.OpI32Sub)
-			out.OpIndex(wasm.OpLocalGet, span)
-			out.Op(wasm.OpI32Sub)
-			out.OpIndex(wasm.OpLocalGet, allowed)
+			if tied {
+				// Batches execute in order. Only overlapping writes
+				// within this 16-byte batch could change a later read.
+				out.OpI32(wasm.OpI32Const, 16)
+				out.Op(wasm.OpI32Sub)
+				out.OpI32(wasm.OpI32Const, -32)
+			} else {
+				out.OpIndex(wasm.OpLocalGet, span)
+				out.Op(wasm.OpI32Sub)
+				out.OpIndex(wasm.OpLocalGet, allowed)
+			}
 			out.Op(wasm.OpI32LeU)
 			out.Op(wasm.OpI32And)
 		}
 	}
+}
+
+// The second statement reads the just-written vector at the same
+// address. Forward it without a reload, preserving the first store.
+func (v *vectorLoop) appendUpdate(next *vectorLoop, temp uint32) bool {
+	code := next.body.Bytes()
+	if len(next.bases) < 2 || !bytes.Equal(next.bases[1].read, v.bases[0].read) {
+		v.body.Raw(code)
+		return false
+	}
+	var store, load wasm.Body
+	store.OpMemory(wasm.OpV128Store, 0, 0)
+	load.Raw(v.counter.raw)
+	load.OpI32(wasm.OpI32Const, v.shift)
+	load.Op(wasm.OpI32Shl)
+	load.Raw(v.bases[0].read)
+	load.Op(wasm.OpI32Add)
+	load.OpMemory(wasm.OpV128Load, 0, 0)
+	if !bytes.HasSuffix(v.body.Bytes(), store.Bytes()) {
+		v.body.Raw(code)
+		return false
+	}
+	v.body.Truncate(v.body.Length() - store.Length())
+	v.body.OpIndex(wasm.OpLocalTee, temp)
+	v.body.Raw(store.Bytes())
+	for at := 0; at < len(code); {
+		if bytes.HasPrefix(code[at:], load.Bytes()) {
+			v.body.OpIndex(wasm.OpLocalGet, temp)
+			at += load.Length()
+			continue
+		}
+		_, end, ok := scanLocal(code, at)
+		if !ok {
+			v.body.Raw(code[at:])
+			break
+		}
+		v.body.Raw(code[at:end])
+		at = end
+	}
+	return true
 }

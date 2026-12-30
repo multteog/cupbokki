@@ -59,7 +59,7 @@ func TestSLP(t *testing.T) {
 	if strings.Contains(code["fixed"], "memory.size") {
 		t.Error(code["fixed"])
 	}
-	if strings.Count(code["blend"], "i32.shl") != 1 {
+	if strings.Count(code["blend"], "i32.const 2; i32.shl") != 1 || strings.Contains(code["blend"], "i64.extend") {
 		t.Error("did not share the guarded address", code["blend"])
 	}
 	for _, name := range []string{"gap", "partial", "divide"} {
@@ -100,6 +100,10 @@ assert.deepEqual([...tail],[3,5,7]);
 assert.throws(()=>exports.scale(1024,tail.byteOffset,2,1),WebAssembly.RuntimeError);
 assert.deepEqual([...a],[7,11,15,4,5]);
 exports.partial(1024);assert.deepEqual([...a],[7,8,9,10,11]);
+const exact=new Int32Array(buf,buf.byteLength-16,4);
+exact.set([1,2,3,4]);
+exports.blend(exact.byteOffset,0,3,-1);
+assert.deepEqual([...exact],[2,5,8,11]);
 a[2]=0;assert.throws(()=>exports.divide(1024,56),WebAssembly.RuntimeError);
 assert.deepEqual([...a],[8,7,0,10,11]);
 `)

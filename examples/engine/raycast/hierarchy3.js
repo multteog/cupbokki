@@ -28,7 +28,11 @@ const sideBounds = new Float32Array(12);
 export function createHierarchy(triangleCapacity) {
     const nodeCapacity = Math.max(1, triangleCapacity);
     const nodes = new Float32Array(nodeCapacity * NODE_WORDS);
-    const packedStride = (triangleCapacity + 4 + 3) & ~3;
+    // Keep four guard slots for the last leaf. An odd multiple of 128
+    // bytes keeps the nine planes at the same line offset while avoiding
+    // a power-of-two stride for large arrays. Padding costs at most 63
+    // extra floats per plane.
+    const packedStride = ((triangleCapacity + 4 + 31) & ~31) | 32;
     return {
         vertices: new Float32Array(triangleCapacity * TRIANGLE_FLOATS + 4),
         triangleCapacity,

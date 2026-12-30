@@ -337,7 +337,7 @@ func TestInlineCostCountsWideImmediatesAsShortInstructions(test *testing.T) {
 	body.OpBytes16(wasm.OpI8x16Shuffle, [16]byte{})
 	code := body.Bytes()
 	wanted := len(code) - 2*(18-wideImmediateCost)
-	if _, found := finishBody(code, false, true); found != wanted {
+	if _, found := finishBody(code, false, foldShifts); found != wanted {
 		test.Errorf("the cost is %d, wanted %d for %d bytes", found, wanted, len(code))
 	}
 }
@@ -366,7 +366,7 @@ func TestFinishBodyUsesFinalSizeAndInstructionBoundaries(t *testing.T) {
 	}
 	for _, optimize := range []bool{false, true} {
 		want := body(optimize)
-		got, cost := finishBody(body(false), optimize, true)
+		got, cost := finishBody(body(false), optimize, foldShifts)
 		if !bytes.Equal(got, want) || cost != len(want)-4*(18-wideImmediateCost) {
 			t.Fatalf("optimize=%t: cost=%d, body=%x, want %x", optimize, cost, got, want)
 		}

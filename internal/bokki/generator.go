@@ -1,6 +1,8 @@
 package bokki
 
 import (
+	"sync"
+
 	"github.com/multteog/cupbokki/internal/diagnostic"
 	"github.com/multteog/cupbokki/internal/wasm"
 )
@@ -73,52 +75,53 @@ type generator struct {
 	tree                     *Tree
 	source                   []byte
 	decisions                []LoopDecision
-	loopSoA, loopDistributed bool
 	interchangedLoops        map[int]bool
-	soaGrowth                int
+	soaGrowth, productGrowth int
 	found                    []diagnostic.Diagnostic
 
-	// constantOnly makes every construct that needs code an error.
-	constantOnly bool
-	// isSequential is set for the generators of the declaration pass, which may add strings
-	// to the string table.
-	isSequential bool
-
-	function            *functionInformation
-	body                wasm.Body
-	wasmLocals          []wasm.ValueType
-	localNames          []string
-	parameterValueCount uint32
-	locals              []localVariable
-	localByName         map[string]int32
-	freeTemporaries     [temporaryKinds][]uint32
-	blockDepth          int
-	loopDepth           int
-	loops               []loopLabels
-	tailReturned        bool
-	containsWhile       bool
-	// returnsEarly is set when a return that is not the last statement of the function is generated.
-	returnsEarly bool
+	function        *functionInformation
+	body            wasm.Body
+	wasmLocals      []wasm.ValueType
+	localNames      []string
+	locals          []localVariable
+	localByName     map[string]int32
+	spareInline     *inlinedBody
+	freeTemporaries [temporaryKinds][]uint32
+	blockDepth      int
+	loopDepth       int
+	loops           []loopLabels
 	// inline is the body that is generated in place of a call, or nil; see inliner.go.
 	inline        *inlinedBody
 	freeLocalRuns map[string][]uint32
 	// assignedParameters marks the parameters the body assigns to; nil when there is none.
 	assignedParameters []bool
-	// usesFunctionTypes is set when the body calls a value of a function type.
-	usesFunctionTypes bool
 	// precedenceHelp is the help for an error of the binary operator that is being applied.
 	precedenceHelp string
 
+	parameterValueCount uint32
 	// The frame is the stack memory of the function. The first run finds out which variables
 	// need it and how large it is; when it is needed the function is generated a second time
 	// with hasFrame set, so that the size is known from the first instruction on.
-	hasFrame       bool
 	frameSize      uint32
 	frameLocal     uint32
 	frameCursor    uint32
-	needsFrame     bool
 	addressTaken   map[uint32]bool
+	hasFrame       bool
+	needsFrame     bool
 	foundNewFrames bool
+
+	loopSoA, loopDistributed bool
+	// constantOnly makes every construct that needs code an error.
+	constantOnly bool
+	// isSequential is set for the generators of the declaration pass, which may add strings
+	// to the string table.
+	isSequential  bool
+	tailReturned  bool
+	containsWhile bool
+	// returnsEarly is set when a return that is not the last statement of the function is generated.
+	returnsEarly bool
+	// usesFunctionTypes is set when the body calls a value of a function type.
+	usesFunctionTypes bool
 }
 
 func newGenerator(compilation *compilation, file *fileInformation) *generator {
@@ -311,23 +314,38 @@ type generatedFunction struct {
 	assignedParameters []bool
 }
 
+// Only function generation has a bounded lifetime. File declarations retain
+// their own generator. Never recycle slices exposed through generatedFunction.
+var functionScratch = sync.Pool{New: func() any { return new(generator) }}
+
+func (g *generator) resetFunction() {
+	// Retain the numeric local table and bounded, cleared scratch storage. Large
+	// functions should not set the memory floor for every compiler worker.
+	if cap(g.locals) > 128 {
+		*g = generator{}
+		return
+	}
+	clear(g.localByName)
+	*g = generator{locals: g.locals[:0], localByName: g.localByName, spareInline: g.spareInline}
+}
+
 // generateFunction checks one function and generates its body. It depends only on the tables
 // of the compilation, so it may run for different functions at the same time and may be called
 // again for the same function.
 func (compilation *compilation) generateFunction(index int) generatedFunction {
 	information := compilation.functions[index]
 	file := compilation.files[information.file]
-	generator := newGenerator(compilation, file)
-	generator.function = information
-	generator.run()
+	generator := functionScratch.Get().(*generator)
+	defer func() {
+		generator.resetFunction()
+		functionScratch.Put(generator)
+	}()
+	generator.run(compilation, file, information)
 	if generator.needsFrame {
-		second := newGenerator(compilation, file)
-		second.function = information
-		second.hasFrame = true
-		second.frameSize = generator.plannedFrameSize()
-		second.addressTaken = generator.addressTaken
-		generator = second
-		generator.run()
+		size, taken := generator.plannedFrameSize(), generator.addressTaken
+		generator.resetFunction()
+		generator.hasFrame, generator.frameSize, generator.addressTaken = true, size, taken
+		generator.run(compilation, file, information)
 		frameChanged := generator.foundNewFrames || alignUp(generator.frameCursor, frameAlignment) != generator.frameSize
 		if frameChanged && len(generator.found) == 0 {
 			declaration := &file.tree.Functions[information.declaration]
@@ -346,7 +364,11 @@ func (compilation *compilation) generateFunction(index int) generatedFunction {
 	if optimize && compilation.options.OptimizeLoops && !compilation.options.Shrink && len(generator.found) == 0 {
 		code = generator.optimizeSSA(code)
 	}
-	code, inlineCost := finishBody(code, optimize, !compilation.options.Shrink)
+	mode := foldShifts
+	if compilation.options.Shrink {
+		mode = deferShifts
+	}
+	code, inlineCost := finishBody(code, optimize, mode)
 	if information.isInline && compilation.inlinePlans == nil {
 		generator.checkInlineMarker(file)
 	}
@@ -392,15 +414,19 @@ func (generator *generator) reserve(cursor uint32, variableType Type) uint32 {
 	return alignUp(cursor, compilation.alignmentOf(variableType)) + compilation.sizeOf(variableType)
 }
 
-func (generator *generator) run() {
-	information := generator.function
+func (generator *generator) run(compilation *compilation, file *fileInformation, information *functionInformation) {
+	generator.compilation, generator.function = compilation, information
+	generator.file, generator.tree, generator.source = file, file.tree, file.source
 	declaration := &generator.tree.Functions[information.declaration]
-	compilation := generator.compilation
 	localCount := int(declaration.localCount)
 	// All declarations stay in locals for frame planning, but only names
 	// in active scopes need map entries.
-	generator.localByName = make(map[string]int32, len(information.parameters)+min(localCount, 32))
-	generator.locals = make([]localVariable, 0, len(information.parameters)+localCount)
+	if generator.localByName == nil {
+		generator.localByName = make(map[string]int32, len(information.parameters)+min(localCount, 32))
+	}
+	if count := len(information.parameters) + localCount; cap(generator.locals) < count {
+		generator.locals = make([]localVariable, 0, count)
+	}
 	generator.wasmLocals = make([]wasm.ValueType, 0, localCount)
 	generator.parameterValueCount = uint32(len(information.parameterTypes))
 	generator.localNames = make([]string, 0, len(information.parameterTypes)+max(2, localCount))
@@ -410,7 +436,7 @@ func (generator *generator) run() {
 
 	next := uint32(0)
 	for _, parameter := range information.parameters {
-		name := generator.text(parameter.name)
+		name := parameter.text
 		generator.appendLeafNames(name, parameter.parameterType)
 		if name != "" {
 			if _, exists := generator.localByName[name]; !exists {

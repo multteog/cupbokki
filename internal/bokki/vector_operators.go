@@ -81,28 +81,33 @@ func missingVectorOperatorHelp(operator TokenKind, vector Type) string {
 }
 
 // applyVectorBinary generates a binary operator of which at least one operand is a vector.
+func (generator *generator) reportVectorMismatch(operator TokenKind, left, right Type, help string, span Span) {
+	c := generator.compilation
+	message := "the operands of '" + operator.String() + "' have different types: " + c.typeName(left) + " and " + c.typeName(right)
+	generator.report(CodeOperandTypesDiffer, message, help, span)
+}
+
 // The left operand is on the stack; the right one is above it, or a scalar constant.
 func (generator *generator) applyVectorBinary(operator TokenKind, left value, right value, span Span) value {
 	compilation := generator.compilation
 	leftType, rightType := left.valueType, right.valueType
-	spelling := operator.String()
-	differ := "the operands of '" + spelling + "' have different types: " + compilation.typeName(leftType) + " and " + compilation.typeName(rightType)
+
 	if !leftType.isVector() {
 		help := ""
 		if rightType.hasLanes() && leftType == plainType(laneTable[rightType.kind].value) {
 			help = "a scalar and a vector do not combine; write " + compilation.typeName(rightType) + ".splat(…)"
 		}
-		generator.report(CodeOperandTypesDiffer, differ, help, span)
+		generator.reportVectorMismatch(operator, leftType, rightType, help, span)
 		return value{}
 	}
 	opcode := vectorBinaryOpcode(operator, leftType)
 	if opcode == 0 {
-		generator.report(CodeOperatorType, "the operator '"+spelling+"' is not defined for the type "+compilation.typeName(leftType), missingVectorOperatorHelp(operator, leftType), span)
+		generator.report(CodeOperatorType, "the operator '"+operator.String()+"' is not defined for the type "+compilation.typeName(leftType), missingVectorOperatorHelp(operator, leftType), span)
 		return value{}
 	}
 	if isShift(operator) {
 		if rightType != plainType(kindU32) {
-			generator.report(CodeOperandTypesDiffer, differ, "every lane is shifted by the same count, which is a u32", span)
+			generator.reportVectorMismatch(operator, leftType, rightType, "every lane is shifted by the same count, which is a u32", span)
 			return value{}
 		}
 		generator.materialize(&right)
@@ -119,7 +124,7 @@ func (generator *generator) applyVectorBinary(operator TokenKind, left value, ri
 		default:
 			help = compilation.typeName(leftType) + ".reinterpret(…) reads the bits of any vector as " + compilation.typeName(leftType)
 		}
-		generator.report(CodeOperandTypesDiffer, differ, help, span)
+		generator.reportVectorMismatch(operator, leftType, rightType, help, span)
 		return value{}
 	}
 	generator.body.Op(opcode)

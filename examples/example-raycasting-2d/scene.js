@@ -310,7 +310,8 @@ function createJsBackend() {
     setPointer(x, y, active) {
       pointerX = fround(x);
       pointerY = fround(y);
-      pointerActive = active;
+      // Match the i32 conversion at the Wasm boundary for boolean input.
+      pointerActive = active | 0;
     },
 
     exportState() {

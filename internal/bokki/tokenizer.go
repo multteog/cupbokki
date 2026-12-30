@@ -298,6 +298,42 @@ func (state *tokenizer) byteAt(position int) byte {
 	return 0
 }
 
+// Classify ASCII starters once. The single-byte token and both common
+// continuation forms are derived from the operator spellings above.
+// whitespace is an internal class and is never emitted.
+const whitespace = TokenTilde + 1
+
+var firstToken, withEqual, repeated = func() (first, equal, twice [256]TokenKind) {
+	for i := range first {
+		c := byte(i)
+		switch {
+		case isNameStart(c):
+			first[i] = TokenName
+		case isDecimalDigit(c):
+			first[i] = TokenInteger
+		case c == ' ' || c == '\t' || c == '\n' || c == '\r':
+			first[i] = whitespace
+		default:
+			first[i] = TokenInvalid
+		}
+	}
+	first['"'], first['\''] = TokenString, TokenCharacter
+	// TokenEnd marks an absent two-byte spelling. Shift assignments
+	// are handled after recognizing the repeated < or >.
+	for k := TokenLeftParenthesis; k <= TokenTilde; k++ {
+		spelling := k.String()
+		switch {
+		case len(spelling) == 1:
+			first[spelling[0]] = k
+		case len(spelling) == 2 && spelling[1] == '=':
+			equal[spelling[0]] = k
+		case len(spelling) == 2 && spelling[1] == spelling[0]:
+			twice[spelling[0]] = k
+		}
+	}
+	return
+}()
+
 func (state *tokenizer) run() {
 	source := state.source
 	position := 0
@@ -306,25 +342,43 @@ func (state *tokenizer) run() {
 		position = 3
 	}
 	for position < len(source) {
-		character := source[position]
-		switch {
-		case character == ' ' || character == '\t' || character == '\n' || character == '\r':
+		c := source[position]
+		kind := firstToken[c]
+		switch kind {
+		case whitespace:
 			position++
-		case isNameStart(character):
+			for position < len(source) && source[position] == ' ' {
+				position++
+			}
+		case TokenName:
 			start := position
 			position++
-			for position < len(source) && isNamePart(source[position]) {
+			for position < len(source) {
+				k := firstToken[source[position]]
+				if k != TokenName && k != TokenInteger {
+					break
+				}
 				position++
 			}
 			state.add(keywordKind(source[start:position]), start, position)
-		case isDecimalDigit(character):
+		case TokenInteger:
 			position = state.number(position)
-		case character == '"':
+		case TokenString:
 			position = state.stringLiteral(position)
-		case character == '\'':
+		case TokenCharacter:
 			position = state.characterLiteral(position)
+		case TokenInvalid:
+			position = state.invalidPunctuation(position)
 		default:
-			position = state.punctuation(position)
+			if kind >= TokenAssign && position+1 < len(source) {
+				next := source[position+1]
+				if next == '=' || next == c || (c == '/' && next == '*') || (c == '-' && next == '>') {
+					position = state.operator(position, kind, c, next)
+					continue
+				}
+			}
+			state.add(kind, position, position+1)
+			position++
 		}
 	}
 	state.add(TokenEnd, len(source), len(source))
@@ -383,119 +437,44 @@ func (state *tokenizer) blockComment(start int) int {
 	return position
 }
 
-func (state *tokenizer) punctuation(start int) int {
-	next := state.byteAt(start + 1)
-	third := state.byteAt(start + 2)
-	kind := TokenInvalid
-	length := 1
-	switch state.source[start] {
-	case '(':
-		kind = TokenLeftParenthesis
-	case ')':
-		kind = TokenRightParenthesis
-	case '{':
-		kind = TokenLeftBrace
-	case '}':
-		kind = TokenRightBrace
-	case '[':
-		kind = TokenLeftBracket
-	case ']':
-		kind = TokenRightBracket
-	case ';':
-		kind = TokenSemicolon
-	case ',':
-		kind = TokenComma
-	case '.':
+// Only operators with a possible second byte reach this path.
+func (state *tokenizer) operator(start int, kind TokenKind, c, next byte) int {
+	end := start + 2
+	switch {
+	case next == '=' && withEqual[c] != TokenEnd:
+		kind = withEqual[c]
+	case c == '/' && next == '/':
+		return state.lineComment(end)
+	case c == '/' && next == '*':
+		return state.blockComment(start)
+	case c == '+' && next == '+':
+		state.fault(CodeIncrementOperator, "the operator '++' does not exist", "write += 1", start, end)
+		kind = TokenInvalid
+	case c == '-' && next == '-':
+		state.fault(CodeIncrementOperator, "the operator '--' does not exist", "write -= 1", start, end)
+		kind = TokenInvalid
+	case c == '-' && next == '>':
+		state.fault(CodeArrowOperator, "the operator '->' does not exist", "write '.', which also works through a pointer", start, end)
 		kind = TokenDot
-	case '~':
-		kind = TokenTilde
-	case '=':
-		kind = TokenAssign
-		if next == '=' {
-			kind, length = TokenEqual, 2
+	case next == c && repeated[c] != TokenEnd:
+		kind = repeated[c]
+		if (c == '<' || c == '>') && state.byteAt(end) == '=' {
+			if c == '<' {
+				kind = TokenShiftLeftAssign
+			} else {
+				kind = TokenShiftRightAssign
+			}
+			end++
 		}
-	case '!':
-		kind = TokenBang
-		if next == '=' {
-			kind, length = TokenNotEqual, 2
-		}
-	case '+':
-		kind = TokenPlus
-		if next == '=' {
-			kind, length = TokenPlusAssign, 2
-		} else if next == '+' {
-			state.fault(CodeIncrementOperator, "the operator '++' does not exist", "write += 1", start, start+2)
-			kind, length = TokenInvalid, 2
-		}
-	case '-':
-		kind = TokenMinus
-		if next == '=' {
-			kind, length = TokenMinusAssign, 2
-		} else if next == '-' {
-			state.fault(CodeIncrementOperator, "the operator '--' does not exist", "write -= 1", start, start+2)
-			kind, length = TokenInvalid, 2
-		} else if next == '>' {
-			state.fault(CodeArrowOperator, "the operator '->' does not exist", "write '.', which also works through a pointer", start, start+2)
-			kind, length = TokenDot, 2
-		}
-	case '*':
-		kind = TokenStar
-		if next == '=' {
-			kind, length = TokenStarAssign, 2
-		}
-	case '/':
-		if next == '/' {
-			return state.lineComment(start + 2)
-		}
-		if next == '*' {
-			return state.blockComment(start)
-		}
-		kind = TokenSlash
-		if next == '=' {
-			kind, length = TokenSlashAssign, 2
-		}
-	case '%':
-		kind = TokenPercent
-		if next == '=' {
-			kind, length = TokenPercentAssign, 2
-		}
-	case '&':
-		kind = TokenAmpersand
-		if next == '&' {
-			kind, length = TokenAmpersandAmpersand, 2
-		} else if next == '=' {
-			kind, length = TokenAmpersandAssign, 2
-		}
-	case '|':
-		kind = TokenPipe
-		if next == '|' {
-			kind, length = TokenPipePipe, 2
-		} else if next == '=' {
-			kind, length = TokenPipeAssign, 2
-		}
-	case '^':
-		kind = TokenCaret
-		if next == '=' {
-			kind, length = TokenCaretAssign, 2
-		}
-	case '<':
-		kind = TokenLess
-		if next == '<' && third == '=' {
-			kind, length = TokenShiftLeftAssign, 3
-		} else if next == '<' {
-			kind, length = TokenShiftLeft, 2
-		} else if next == '=' {
-			kind, length = TokenLessEqual, 2
-		}
-	case '>':
-		kind = TokenGreater
-		if next == '>' && third == '=' {
-			kind, length = TokenShiftRightAssign, 3
-		} else if next == '>' {
-			kind, length = TokenShiftRight, 2
-		} else if next == '=' {
-			kind, length = TokenGreaterEqual, 2
-		}
+	default:
+		end--
+	}
+	state.add(kind, start, end)
+	return end
+}
+
+func (state *tokenizer) invalidPunctuation(start int) int {
+	switch state.source[start] {
 	case '?', ':':
 		if !state.followsConditional(start) {
 			message, help := "the operator '?:' does not exist", "use if and else, or a built-in function such as f32.max or i32.select(whenTrue, whenFalse, condition)"
@@ -512,8 +491,8 @@ func (state *tokenizer) punctuation(start int) int {
 	default:
 		return state.unexpected(start)
 	}
-	state.add(kind, start, start+length)
-	return start + length
+	state.add(TokenInvalid, start, start+1)
+	return start + 1
 }
 
 // colonConstruct gives the message for a ":" that follows no "?": it ends a label of goto or a

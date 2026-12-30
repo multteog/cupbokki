@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/multteog/cupbokki/internal/wasm"
 )
 
 const localityCases = `
@@ -167,5 +169,184 @@ const ref=a.slice();
 for(let x=0;x<16;x++)for(let y=0;y<8;y++)ref[y*16+x+1]=ref[y*16+x]+1;
 exports.alias(4100,4096);
 assert.deepEqual(a,ref);
+`)
+}
+
+func TestLocalityRowResetFilter(t *testing.T) {
+	var body wasm.Body
+	// A zero assignment in an unrelated branch must not hide a later nest.
+	for _, row := range []uint32{3, 126} {
+		body.OpBlock(wasm.OpIf, wasm.BlockType{})
+		body.OpI32(wasm.OpI32Const, 0)
+		body.OpIndex(wasm.OpLocalSet, row)
+		body.OpBlock(wasm.OpLoop, wasm.BlockType{})
+		body.OpIndex(wasm.OpLocalGet, 126)
+		if got := hasRowReset(body.Bytes()); got != (row == 126) {
+			t.Fatalf("row %d: match %v", row, got)
+		}
+		body.Op(wasm.OpEnd)
+		body.Op(wasm.OpEnd)
+	}
+}
+
+// Column-first texture updates may read their own cell and a separate
+// static plane. A value using x or y separately must keep both counters.
+func TestLocalityStaticUpdates(t *testing.T) {
+	const src = `
+u32[5] prefix;
+u32[128] dst;
+u32[128] src;
+export void init(u32 i,u32 v) { dst[i]=i*17;src[i]=v; }
+export u32 read(u32 i){return dst[i];}
+export u32 blend(u32 k) {
+ u32 x=0;u32 y=0;
+ while(x<16){y=0;while(y<8){dst[y*16+x]=dst[y*16+x]+src[x+y*16]*k;y+=1;}x+=1;}
+ return x*100+y;
+}
+export void bump(u32 k) {
+ i32 x=0;while(x<16){i32 y=0;while(y<8){dst[y*16+x]+=k;y+=1;}x+=1;}
+}
+export u32 partial(u32 x) {
+ u32 y=77;while(x<16){y=0;while(y<8){dst[y*16+x]+=src[y*16+x];y+=1;}x+=1;}
+ return x*100+y;
+}
+export void coords() {
+ u32 x=0;while(x<16){u32 y=0;while(y<8){dst[y*16+x]=src[y*16+x]+x*y;y+=1;}x+=1;}
+}
+export u32 odd(u32 k) {
+ u32 x=0;u32 y=0;
+ while(x<9){y=0;while(y<5){dst[y*9+x]+=k;y+=1;}x+=1;}
+ return x*100+y;
+}
+export void overlap() {
+ u32 x=0;while(x<16){u32 y=0;while(y<8){dst[y*16+x]=prefix[y*16+x];y+=1;}x+=1;}
+}
+export void negative(i32 x) {
+ while(x<16){i32 y=0;while(y<8){dst[y*16+x]+=1;y+=1;}x+=1;}
+}
+export void neighbour() {
+ u32 x=0;while(x<16){u32 y=0;while(y<8){dst[y*16+x]=dst[y*16+x+1];y+=1;}x+=1;}
+}
+export void unknown(u32* p) {
+ u32 x=0;while(x<16){u32 y=0;while(y<8){dst[y*16+x]=p[y*16+x];y+=1;}x+=1;}
+}
+export void trap(u32 d) {
+ u32 x=0;while(x<16){u32 y=0;while(y<8){dst[y*16+x]=src[y*16+x]/(d-y);y+=1;}x+=1;}
+}
+`
+	opts := Options{OptimizeLoops: true, MemoryPages: testMemoryPages}
+	seen := map[string]bool{}
+	opts.ReportLoop = func(d LoopDecision) {
+		if d.Interchanged {
+			seen[d.Function] = d.Vectorized
+		}
+	}
+	code := listingsOf(t, src, opts)
+	want := map[string]bool{"blend": true, "bump": true, "partial": false, "coords": false, "odd": false}
+	if !reflect.DeepEqual(seen, want) {
+		t.Fatalf("layout decisions: %v, want %v", seen, want)
+	}
+	for _, name := range []string{"blend", "bump"} {
+		if !strings.Contains(code[name], "v128.store") || strings.Contains(code[name], "i32.store") {
+			t.Fatal(name, code[name])
+		}
+	}
+	opts.ReportLoop = nil
+	runProgramWith(t, src, opts, "", `
+const n=128, expected=new Uint32Array(n);
+for(let i=0;i<n;i++)exports.init(i,i+2);
+assert.equal(exports.blend(-3),1608);
+exports.bump(9);
+assert.equal(exports.partial(20),2077);
+assert.equal(exports.partial(4),1608);
+for(let i=0;i<n;i++){
+ expected[i]=(i*17-3*(i+2)+9+(i%16>=4?i+2:0));
+ assert.equal(exports.read(i)>>>0,expected[i]);
+}
+exports.coords();
+for(let i=0;i<n;i++){
+ expected[i]=i+2+(i%16)*(i>>4);
+ assert.equal(exports.read(i)>>>0,expected[i]);
+}
+assert.equal(exports.odd(17),905);
+for(let i=0;i<45;i++)expected[i]+=17;
+for(let i=0;i<n;i++)assert.equal(exports.read(i)>>>0,expected[i]);
+assert.throws(()=>exports.trap(2),WebAssembly.RuntimeError);
+expected[0]=1;expected[16]=18;
+for(let i=0;i<n;i++)assert.equal(exports.read(i)>>>0,expected[i]);
+`)
+}
+
+// A read-only matrix can be larger than the memory or even the index
+// space. Only collapse a full traversal whose trip count fits in i32.
+func TestLocalityStaticReductions(t *testing.T) {
+	const src = `
+u32[128] a;
+u32[128] b;
+export void init(u32 i,u32 v) { a[i]=v;b[i]=i+3; }
+export u32 dot() {
+ u32 s=0;u32 x=0;u32 y=0;
+ while(x<16){y=0;while(y<8){s+=a[y*16+x]*b[x+y*16];y+=1;}x+=1;}
+ return s+11*x+y;
+}
+export u32 linear() {
+ u32 s=0;u32 i=0;
+ while(i<128){s+=a[i]*b[i];i+=1;}
+ return s;
+}
+export u32 odd(u32* data) {
+ u32 s=0;u32 x=0;u32 y=0;
+ while(x<9){y=0;while(y<5){s^=data[y*9+x];y+=1;}x+=1;}
+ return s+11*x+y;
+}
+export u32 huge(u8* data) {
+ u32 s=0;u32 x=0;
+ while(x<65536){u32 y=0;while(y<65536){s+=cast(u32,data[y*65536+x]);y+=1;}x+=1;}
+ return s;
+}
+export u32 partial(u32 x) {
+ u32 s=0;
+ while(x<16){u32 y=0;while(y<8){s+=a[y*16+x];y+=1;}x+=1;}
+ return s;
+}
+`
+	opts := Options{OptimizeLoops: true, MemoryPages: testMemoryPages}
+	code := listingsOf(t, src, opts)
+	for name, count := range map[string]int{"dot": 1, "linear": 1, "odd": 1, "huge": 2, "partial": 2} {
+		if strings.Count(code[name], "loop") != count {
+			t.Fatalf("%s: %s", name, code[name])
+		}
+	}
+	for _, name := range []string{"dot", "linear"} {
+		if !strings.Contains(code[name], "i32x4.mul") || strings.Contains(code[name], "i32.load") {
+			t.Errorf("%s: %s", name, code[name])
+		}
+	}
+	runProgramWith(t, src, opts, "", `
+let total=0,partial=0;
+for(let i=0;i<128;i++){
+ const value=Math.imul(i+1,0x9e3779b1);
+ exports.init(i,value);
+ total=(total+Math.imul(value,i+3))|0;
+ if(i%16>=7)partial=(partial+value)|0;
+}
+assert.equal(exports.dot(),(total+184)|0);
+assert.equal(exports.linear(),total);
+assert.equal(exports.partial(7),partial);
+assert.equal(exports.partial(16),0);
+const buf=exports.memory.buffer,p=buf.byteLength-45*4-1;
+const view=new DataView(buf);
+let xor=0;
+for(let i=0;i<45;i++){
+ const v=Math.imul(37+i,0x71234567);
+ view.setInt32(p+i*4,v,true);
+ xor^=v;
+}
+assert.equal(exports.odd(p),(xor+104)|0);
+let aligned=0;
+for(let i=0;i<45;i++)aligned^=view.getInt32(p+1+i*4,true);
+assert.equal(exports.odd(p+1),(aligned+104)|0);
+assert.throws(()=>exports.odd(p+2),WebAssembly.RuntimeError);
+assert.throws(()=>exports.huge(0),WebAssembly.RuntimeError);
 `)
 }

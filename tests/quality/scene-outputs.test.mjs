@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createConfiguration, resolveVariant } from '../../examples/engine/core/backend.js';
+import { sceneDefinition as crowd } from '../../examples/example-crowd-2d/scene.js';
+import { sceneDefinition as hills } from '../../examples/example-hills-3d/scene.js';
 import { checkSceneOutputs } from './scene-outputs.mjs';
 
 function terrain(padding = 0) {
@@ -38,3 +41,40 @@ test('require hit decisions even when both ray casters omit the same buffer', ()
   caster.buffers = { pixels: new Uint32Array(1), vertices: new Float32Array(9) };
   assert.throws(() => checkSceneOutputs('example-raycasting-3d', caster, caster, 'ray'), /ray\/pixelTriangle/);
 });
+
+test('bound diagnostics for a large state-only buffer and check metadata', () => {
+  const source = terrain(), target = terrain();
+  const a = new Uint8Array(1 << 20), b = a.slice();
+  const state = { buffers: { positions: b }, scalars: { tick: 3 } };
+  source.exportState = () => ({ buffers: { positions: a }, scalars: { tick: 3 } });
+  target.exportState = () => state;
+  const check = () => checkSceneOutputs('example-test', source, target, 'game');
+  check();
+  b[12345] = 7;
+  assert.throws(check, /game\/state\/positions differs at byte 12345: 7 vs 0/);
+  b.fill(0);
+  state.scalars.tick++;
+  assert.throws(check, /game\/state/);
+});
+
+for (const [scene, variant] of [[crowd, 'crossing-4'], [hills, 'default']]) {
+  test(scene.name + ' preserves staggered routes on resume', async () => {
+    const def = resolveVariant(scene, variant);
+    const count = (def.benchmarkCounts ?? def.counts)[0];
+    const config = createConfiguration(def, {count, seed: 37});
+    const first = await scene.createJsBackend();
+    const resumed = await scene.createJsBackend();
+    try {
+      first.initialize(config);
+      resumed.initialize(config);
+      for (let i = 0; i < 7; i++) first.step(def.fixedDeltaSeconds);
+      resumed.importState(first.exportState());
+      first.step(def.fixedDeltaSeconds);
+      resumed.step(def.fixedDeltaSeconds);
+      checkSceneOutputs(scene.name, first, resumed, variant);
+    } finally {
+      first.dispose?.();
+      resumed.dispose?.();
+    }
+  });
+}

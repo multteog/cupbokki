@@ -79,7 +79,11 @@ export void allocate(Hierarchy3* hierarchy, u32 triangleCapacity) {
     hierarchy.order = cast(u32*, allocateFloats(triangleCapacity + 4));
     hierarchy.nodes = allocateFloats(nodeCapacity * NODE_WORDS);
     hierarchy.nodeCount = 0;
-    hierarchy.packedStride = (triangleCapacity + 4 + 3) & ~3;
+    // Keep four guard slots for the last leaf. An odd multiple of 128
+    // bytes keeps the nine planes at the same line offset while avoiding
+    // a power-of-two stride for large arrays. Padding costs at most 63
+    // extra floats per plane.
+    hierarchy.packedStride = ((triangleCapacity + 4 + 31) & ~31) | 32;
     hierarchy.packed = allocateFloats(hierarchy.packedStride * PACKED_ARRAYS);
     hierarchy.deepestLevel = 0;
 }

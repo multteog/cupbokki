@@ -2,54 +2,70 @@ package bokki
 
 import "math"
 
-// generateOperand checks one expression and generates its code. expected is the type the
-// context asks for; only literals and null follow it. The result is a place when the expression
-// names one, so that the caller can read it, write it or take its address.
+// generateOperand preserves a place so its caller may read it, assign
+// it or take its address. Constants have not been put on the stack yet.
 func (generator *generator) generateOperand(index ExpressionIndex, expected Type) operand {
+	var result operand
+	result.value = generator.evaluate(index, expected, &result)
+	return result
+}
+
+// generateExpression only needs a value. Read a place immediately.
+func (generator *generator) generateExpression(index ExpressionIndex, expected Type) value {
+	return generator.evaluate(index, expected, nil)
+}
+
+// Only names, dereferences, subscripts and members can produce places.
+// Pass ordinary computed values directly up the expression tree without
+// constructing a full operand for every operator and literal.
+func (generator *generator) evaluate(index ExpressionIndex, expected Type, dst *operand) value {
 	node := &generator.tree.Expressions[index]
+	span := node.Span
+	for node.Kind == ExpressionParenthesized {
+		index = node.Left
+		node = &generator.tree.Expressions[index]
+	}
+	var result operand
 	switch node.Kind {
 	case ExpressionInteger, ExpressionCharacter:
-		return valueOperand(generator.integerLiteral(node, expected, false))
+		return generator.integerLiteral(node, expected, false)
 	case ExpressionReal:
-		return valueOperand(generator.realLiteral(node, expected, false))
+		return generator.realLiteral(node, expected, false)
 	case ExpressionString:
-		return valueOperand(generator.stringLiteral(index, node))
+		return generator.stringLiteral(index, node)
 	case ExpressionName:
-		return generator.nameOperand(node, expected)
-	case ExpressionParenthesized:
-		return generator.generateOperand(node.Left, expected)
+		result = generator.nameOperand(node, expected)
 	case ExpressionUnary:
 		switch node.Operator {
 		case TokenStar:
-			return generator.dereference(node)
+			result = generator.dereference(node)
 		case TokenAmpersand:
-			return valueOperand(generator.addressOf(node))
+			return generator.addressOf(node)
+		default:
+			return generator.generateUnary(node, expected)
 		}
-		return valueOperand(generator.generateUnary(node, expected))
 	case ExpressionBinary:
-		result, _ := generator.generateBinary(node, expected, useValue)
-		return valueOperand(result)
+		v, _ := generator.generateBinary(node, expected, useValue)
+		return v
 	case ExpressionCall:
-		return valueOperand(generator.generateCall(node))
+		return generator.generateCall(node)
 	case ExpressionIndexed:
-		return generator.indexOperand(node)
+		result = generator.indexOperand(node)
 	case ExpressionMember:
-		return generator.memberOperand(node, expected)
+		result = generator.memberOperand(node, expected)
 	case ExpressionSize:
-		return valueOperand(generator.sizeValue(node))
+		return generator.sizeValue(node)
 	case ExpressionCast:
-		return valueOperand(generator.generateCast(node))
+		return generator.generateCast(node)
 	}
-	return operand{}
-}
-
-// generateExpression gives the value of an expression. A constant is not on the stack yet.
-func (generator *generator) generateExpression(index ExpressionIndex, expected Type) value {
-	result := generator.generateOperand(index, expected)
-	if result.isPlace {
-		return generator.loadPlace(result.place, generator.tree.Expressions[index].Span)
+	if !result.isPlace {
+		return result.value
 	}
-	return result.value
+	if dst == nil {
+		return generator.loadPlace(result.place, span)
+	}
+	dst.isPlace, dst.place = true, result.place
+	return value{}
 }
 
 // generateValue gives the value of an expression and puts it on the stack.
@@ -257,12 +273,12 @@ func (generator *generator) sizeValue(node *ExpressionNode) value {
 func (generator *generator) nameOperand(node *ExpressionNode, expected Type) operand {
 	name := node.Name.Text(generator.source)
 	compilation := generator.compilation
-	if variable, isLocal := generator.lookupLocal(name); isLocal {
-		if !variable.variableType.isValid() {
+	if position, isLocal := generator.localByName[string(name)]; isLocal {
+		if !generator.locals[position].variableType.isValid() {
 			// Its declaration was reported already.
 			return operand{}
 		}
-		return placeOperand(generator.localPlace(generator.localByName[string(name)]))
+		return placeOperand(generator.localPlace(position))
 	}
 	switch string(name) {
 	case "true":

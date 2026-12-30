@@ -3,6 +3,7 @@ package bokki
 import (
 	"path"
 	"strings"
+	"sync"
 
 	"github.com/multteog/cupbokki/internal/diagnostic"
 	"github.com/multteog/cupbokki/internal/wasm"
@@ -61,7 +62,9 @@ type fileInformation struct {
 	source     []byte
 	moduleName string
 	scope      map[string]symbol
-	imports    []importInformation
+	// Entry zero covers all declarations, other entries filter by symbol kind.
+	nameBits [symbolFunctionType + 1]uint64
+	imports  []importInformation
 	// strings gives the place in static data of every string literal that is used.
 	strings map[ExpressionIndex]stringSlot
 	// isLocalName marks the name expressions that stand for a parameter or a variable which
@@ -111,6 +114,7 @@ type functionTypeInformation struct {
 }
 
 type parameterInformation struct {
+	text          string
 	name          Span
 	parameterType Type
 }
@@ -171,6 +175,7 @@ type compilation struct {
 	constants     []*constantInformation
 	globals       []*globalInformation
 	functions     []*functionInformation
+	scratch       *functionTable
 	hostFunctions []*hostFunctionInformation
 	functionTypes []*functionTypeInformation
 	// tableFunctions lists the functions whose address a live function or a live global takes,
@@ -213,10 +218,52 @@ func moduleNameOf(location string) string {
 	return strings.TrimSuffix(base, path.Ext(base))
 }
 
+// The declaration count is known before resolution. Keep records contiguous
+// and their addresses stable until parallel generation and linking finish.
+type functionTable struct {
+	records   []functionInformation
+	indices   []*functionInformation
+	generated []generatedFunction
+}
+
+var declarationTables = sync.Pool{New: func() any { return new(functionTable) }}
+
+func (c *compilation) reserveFunctions(n int) {
+	if n == 0 {
+		return
+	}
+	table := declarationTables.Get().(*functionTable)
+	if len(table.records) < n {
+		table.records = make([]functionInformation, n)
+		table.indices = make([]*functionInformation, n)
+		table.generated = make([]generatedFunction, n)
+		for i := range table.records {
+			table.indices[i] = &table.records[i]
+		}
+	}
+	c.functions = table.indices[:0:n]
+	c.scratch = table
+}
+
+func (c *compilation) releaseDeclarations() {
+	table := c.scratch
+	if table != nil && len(table.records) <= 512 {
+		// Never retain a name, signature, call graph or source across jobs.
+		clear(table.records[:len(c.functions)])
+		// Clear the per-function slice headers only. The module owns each body.
+		clear(table.generated[:len(c.functions)])
+		declarationTables.Put(table)
+	}
+}
+
 // declareNames gives every top level name of every file its symbol. Nothing is resolved yet,
 // so the declarations of a file, and the files, may refer to each other in any order.
 func (compilation *compilation) declareNames() {
+	functions, constants, globals := 0, 0, 0
 	for _, file := range compilation.program.Files {
+		functions += len(file.Tree.Functions)
+		constants += len(file.Tree.Constants)
+		globals += len(file.Tree.Variables)
 		for name := range file.Tree.LostNames {
 			if compilation.lostNames == nil {
 				compilation.lostNames = make(map[string]bool)
@@ -224,6 +271,10 @@ func (compilation *compilation) declareNames() {
 			compilation.lostNames[name] = true
 		}
 	}
+	compilation.reserveFunctions(functions)
+	compilation.constants = make([]*constantInformation, 0, constants)
+	compilation.globals = make([]*globalInformation, 0, globals)
+	compilation.files = make([]*fileInformation, 0, len(compilation.program.Files))
 	for fileIndex, file := range compilation.program.Files {
 		information := &fileInformation{
 			index:      fileIndex,
@@ -232,7 +283,7 @@ func (compilation *compilation) declareNames() {
 			source:     file.Source,
 			moduleName: moduleNameOf(usesForwardSlashes(file.Path)),
 			scope:      make(map[string]symbol, len(file.Tree.Declarations)),
-			strings:    make(map[ExpressionIndex]stringSlot),
+			imports:    make([]importInformation, 0, len(file.Tree.Imports)),
 		}
 		information.declarations = newGenerator(compilation, information)
 		information.declarations.constantOnly = true
@@ -240,15 +291,16 @@ func (compilation *compilation) declareNames() {
 		compilation.files = append(compilation.files, information)
 		information.firstFunction = len(compilation.functions)
 		tree := file.Tree
+		compilation.functions = compilation.functions[:information.firstFunction+len(tree.Functions)]
 		for index := range tree.Functions {
 			declaration := &tree.Functions[index]
-			compilation.functions = append(compilation.functions, &functionInformation{
+			*compilation.functions[information.firstFunction+index] = functionInformation{
 				file:        fileIndex,
 				declaration: uint32(index),
 				name:        string(declaration.Name.Text(file.Source)),
 				isExported:  declaration.Exported,
 				isInline:    declaration.Inline,
-			})
+			}
 		}
 		for _, declaration := range tree.Declarations {
 			compilation.declareName(information, declaration)
@@ -301,6 +353,9 @@ func (compilation *compilation) declareName(file *fileInformation, declaration D
 		return
 	}
 	file.scope[string(text)] = declared
+	bit := nameBit(text)
+	file.nameBits[0] |= bit
+	file.nameBits[declared.kind] |= bit
 }
 
 func (compilation *compilation) declareImport(file *fileInformation, index int) importInformation {
@@ -412,23 +467,32 @@ func (generator *generator) resolveSignature(result TypeIndex, parameters Range,
 	compilation := generator.compilation
 	resolved := signature{result: generator.resolveType(result, usageResult)}
 	resolved.resultTypes = compilation.appendWasmTypes(nil, resolved.result)
-	seen := make(map[string]bool, parameters.Count)
+	// Function bodies may be generated several times and inlined at
+	// multiple sites. Share the checked names across all those passes.
+	resolved.parameters = make([]parameterInformation, 0, parameters.Count)
+	var seen map[string]bool
+	if checksNames {
+		seen = make(map[string]bool, parameters.Count)
+	}
 	for _, parameter := range generator.tree.ParameterList(parameters) {
 		parameterType := generator.resolveType(parameter.Type, usageParameter)
 		name := parameter.Name.Text(generator.source)
+		text := string(name)
 		switch {
 		case !checksNames:
 		case isReservedName(name):
-			generator.report(CodeReservedName, "'"+string(name)+"' is a reserved name and cannot be the name of a parameter", "", parameter.Name)
-		case seen[string(name)]:
-			generator.report(CodeDuplicateName, "the parameter '"+string(name)+"' is declared twice", "", parameter.Name)
+			generator.report(CodeReservedName, "'"+text+"' is a reserved name and cannot be the name of a parameter", "", parameter.Name)
+		case seen[text]:
+			generator.report(CodeDuplicateName, "the parameter '"+text+"' is declared twice", "", parameter.Name)
 		default:
-			if found, exists := generator.file.scope[string(name)]; exists && found.kind.isTypeName() {
-				generator.report(CodeShadowedName, "the parameter '"+string(name)+"' has the name of a type of the file", "the name of a type cannot be hidden; choose another name", parameter.Name)
+			if generator.file.declaresType(name) {
+				generator.report(CodeShadowedName, "the parameter '"+text+"' has the name of a type of the file", "the name of a type cannot be hidden; choose another name", parameter.Name)
 			}
 		}
-		seen[string(name)] = true
-		resolved.parameters = append(resolved.parameters, parameterInformation{name: parameter.Name, parameterType: parameterType})
+		if checksNames {
+			seen[text] = true
+		}
+		resolved.parameters = append(resolved.parameters, parameterInformation{name: parameter.Name, text: text, parameterType: parameterType})
 		resolved.parameterTypes = compilation.appendWasmTypes(resolved.parameterTypes, parameterType)
 	}
 	return resolved

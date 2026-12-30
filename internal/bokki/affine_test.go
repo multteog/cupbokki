@@ -39,9 +39,15 @@ export f32 ordered(f32* x,u32 n){
 func TestAffineAndReductionLoops(t *testing.T) {
 	opts := Options{OptimizeLoops: true, MemoryPages: testMemoryPages}
 	code := listingsOf(t, affineSource, opts)
-	for name, op := range map[string]string{"copy": "v128.store", "roundUp": "f32x4.ceil", "dot": "i32x4.mul", "checksum": "v128.xor", "allBits": "v128.and", "anyBits": "v128.or"} {
+	for name, op := range map[string]string{"copy": "v128.store", "roundUp": "f32x4.ceil", "dot": "i32x4.mul", "checksum": "v128.xor"} {
 		if !strings.Contains(code[name], op) || strings.Count(code[name], "memory.size") != 1 {
 			t.Errorf("%s: %s", name, code[name])
+		}
+	}
+	for name, op := range map[string]string{"allBits": "v128.and", "anyBits": "v128.or"} {
+		body := code[name]
+		if !strings.Contains(body, op) || strings.Contains(body, "memory.size") || !strings.Contains(body, "i32.shr_u") || !strings.Contains(body, "i32.ge_u") {
+			t.Errorf("%s: %s", name, body)
 		}
 	}
 	for _, name := range []string{"recurrent", "changingBound", "ordered"} {

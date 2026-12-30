@@ -64,14 +64,13 @@ func (g *generator) optimizeSLP(b *ssaBlock) {
 			continue
 		}
 		for i := range lanes {
-			roots[i] = b.nodes[roots[i]].args[1]
+			roots[i] = int(b.nodes[roots[i]].args[1])
 		}
 		if !p.expression(roots) {
 			continue
 		}
 		p.vector.OpMemory(wasm.OpV128Store, 0, p.ranges[0].immediate)
-		minimum := max(uint64(g.compilation.heapStart), max(1, uint64(options.MemoryPages))*pageSize)
-		p.commit(g, first, last, minimum)
+		p.commit(g, first, last, g.compilation.minimumMemoryBytes())
 	}
 }
 
@@ -88,7 +87,7 @@ func (p *slpPack) address(ids [4]int) bool {
 	var r slpRange
 	for lane, index := range ids[:p.lanes] {
 		node := &p.b.nodes[index]
-		addr := node.args[0]
+		addr := int(node.args[0])
 		a, ok := aliasOf(p.b, addr)
 		if !ok {
 			return false
@@ -119,7 +118,7 @@ func (p *slpPack) address(ids [4]int) bool {
 			n := &p.b.nodes[k]
 			start := p.b.nodes[n.args[0]].start
 			edit := &p.fallback[start-p.base]
-			edit.skip = byte(n.args[0] - start + 1)
+			edit.skip = byte(int(n.args[0]) - start + 1)
 			edit.delta = byte((uint32(i) << p.shift) - (n.Offset - r.immediate))
 		}
 		return true
@@ -174,11 +173,14 @@ func (p *slpPack) expression(ids [4]int) bool {
 				case wasm.OpI32Const:
 					binary.LittleEndian.PutUint32(data[4*i:], uint32(n.I32))
 				case wasm.OpF32Const:
-					binary.LittleEndian.PutUint32(data[4*i:], n.F32Bits)
+					// The encoded float already has the required little-endian bits.
+					copy(data[4*i:], n.raw[1:])
 				case wasm.OpI64Const:
-					binary.LittleEndian.PutUint64(data[8*i:], uint64(n.I64))
+					// Only a nonuniform i64 pack needs the decoded value.
+					d, _, _ := wasm.Decode(n.raw, 0)
+					binary.LittleEndian.PutUint64(data[8*i:], uint64(d.I64))
 				case wasm.OpF64Const:
-					binary.LittleEndian.PutUint64(data[8*i:], n.F64Bits)
+					copy(data[8*i:], n.raw[1:])
 				}
 			}
 			p.vector.OpBytes16(wasm.OpV128Const, data)
@@ -190,10 +192,10 @@ func (p *slpPack) expression(ids [4]int) bool {
 		if !ok {
 			return false
 		}
-		for child := range first.Instruction.Parameters {
+		for child := range first.arity {
 			var args [4]int
 			for i, index := range ids[:p.lanes] {
-				args[i] = b.nodes[index].args[child]
+				args[i] = int(b.nodes[index].args[child])
 			}
 			if !p.expression(args) {
 				return false
@@ -229,14 +231,22 @@ func (p *slpPack) commit(g *generator, first, last int, minimum uint64) {
 			if i == 0 && p.cache {
 				out.OpIndex(wasm.OpLocalTee, p.temp)
 			}
-			out.Op(wasm.OpI64ExtendI32U)
-			out.OpI64(wasm.OpI64Const, int64(r.immediate)+16)
-			out.Op(wasm.OpI64Add)
-			out.OpIndex(wasm.OpMemorySize, 0)
-			out.Op(wasm.OpI64ExtendI32U)
-			out.OpI64(wasm.OpI64Const, 16)
-			out.Op(wasm.OpI64Shl)
-			out.Op(wasm.OpI64LeU)
+			span := uint64(r.immediate) + 16
+			if span <= minimum {
+				// The last valid start fits in u32, even at 65536 pages.
+				out.OpIndex(wasm.OpMemorySize, 0)
+				out.OpI32(wasm.OpI32Const, 16)
+				out.Op(wasm.OpI32Shl)
+				out.OpI32(wasm.OpI32Const, int32(span))
+				out.Op(wasm.OpI32Sub)
+				out.Op(wasm.OpI32LeU)
+			} else {
+				out.Op(wasm.OpI64ExtendI32U)
+				out.OpI64(wasm.OpI64Const, int64(span))
+				out.Op(wasm.OpI64Add)
+				emitMemoryBytes(&out)
+				out.Op(wasm.OpI64LeU)
+			}
 			combine()
 		}
 		if i != 0 && !dst.sameBase(r.aliasAddress) {

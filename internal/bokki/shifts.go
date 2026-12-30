@@ -9,10 +9,17 @@ import (
 // shareShifts caches scaled indices after local compaction. Reuse just one
 // scratch slot per function. The run ends at control flow, at any assignment
 // to the index, or when another shift competes for the scratch slot.
-func shareShifts(code []byte, f *generatedFunction, params int) []byte {
+func shareShifts(code []byte, f *generatedFunction, params int, shrink bool) []byte {
 	// With one-byte indices two replacements save six bytes. That pays
 	// for local.tee and even a new local declaration group.
-	const minUses = 3
+	// In speed builds a short run can extend the lifetime of a scratch
+	// local just to replace shifts that the runtime folds into addresses.
+	// Require at least four replacements before accepting that trade.
+	const speedUses = 5
+	minUses := speedUses
+	if shrink {
+		minUses = 3
+	}
 	n := params + len(f.locals)
 	if n == 0 || n >= 127 || len(code) < 5*minUses || len(f.localNames) != n || bytes.IndexByte(code, byte(wasm.OpI32Shl)) < 0 {
 		return code
@@ -20,7 +27,7 @@ func shareShifts(code []byte, f *generatedFunction, params int) []byte {
 	var out wasm.Body
 	var source uint32
 	var shift byte
-	var offsets [minUses]int
+	var offsets [speedUses]int
 	count, start := 0, 0
 	replace := func(at int) {
 		out.Raw(code[start:at])
@@ -64,7 +71,7 @@ func shareShifts(code []byte, f *generatedFunction, params int) []byte {
 				out.Raw(code[start : offsets[0]+5])
 				out.OpIndex(wasm.OpLocalTee, uint32(n))
 				start = offsets[0] + 5
-				for _, pos := range offsets[1:] {
+				for _, pos := range offsets[1:minUses] {
 					replace(pos)
 				}
 			}

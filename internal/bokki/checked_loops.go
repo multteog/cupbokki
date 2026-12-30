@@ -66,15 +66,15 @@ func (g *generator) vectorizeChecked(out *wasm.Body, p []loopInstruction) string
 			if !ok {
 				return "checked-address"
 			}
-			plain = append(plain, loopInstruction{d, code[:next]})
+			plain = append(plain, loopOp(&d, code[:next]))
 			code = code[next:]
 		}
 		i += n
 	}
 	if len(seen) == 0 {
-		return g.vectorize(out, p)
+		return g.vectorize(&loopOutput{body: out}, p)
 	}
-	if reason := g.vectorize(&vector, plain); reason != "" {
+	if reason := g.vectorize(&loopOutput{body: &vector}, plain); reason != "" {
 		return reason
 	}
 	out.Raw(guards.Bytes())

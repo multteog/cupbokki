@@ -547,10 +547,13 @@ func (generator *generator) inlinedVariableLocals(variableType Type) uint32 {
 
 // inlinedBody is the state of the body that is being generated in place of a call.
 type inlinedBody struct {
+	// The name index belongs to this expansion, independent of its caller.
+	names map[string]int32
+	next  *inlinedBody
 	// hasBlock is set when the body is wrapped in a block, which every return that is not the
 	// last statement branches out of. blockDepth is the number of open blocks outside it.
-	hasBlock   bool
 	blockDepth int
+	hasBlock   bool
 	// usesResultLocals is set for a block with more than one result value: the returns store
 	// the values in results and the block itself has no result, so that no block needs a
 	// function type.
@@ -558,6 +561,19 @@ type inlinedBody struct {
 	results          localRun
 	// runs are the locals of the parameters and of the variables, given back at the end.
 	runs []localRun
+}
+
+// Keep scratch for one call and one nested argument. Drop references to
+// source names, parameter types and result types before reuse.
+func (g *generator) releaseInlineBody(body *inlinedBody, names int) {
+	const limit = 64
+	if names > limit || cap(body.runs) > limit || (g.spareInline != nil && g.spareInline.next != nil) {
+		return
+	}
+	clear(body.names)
+	clear(body.runs)
+	*body = inlinedBody{names: body.names, runs: body.runs[:0], next: g.spareInline}
+	g.spareInline = body
 }
 
 // callerState is what expandCall replaces in the generator while the body of the callee is
@@ -595,13 +611,28 @@ func (generator *generator) expandCall(index int32, name string, arguments []Exp
 	information := compilation.functions[index]
 	signature := &information.signature
 	plan := &compilation.inlinePlans[index]
-	body := &inlinedBody{hasBlock: plan.returnsEarly}
+	// Borrow before evaluating arguments: they can themselves expand
+	// calls while this body already holds runs for earlier arguments.
+	body := generator.spareInline
+	if body != nil {
+		generator.spareInline = body.next
+		body.next = nil
+	} else {
+		body = &inlinedBody{names: make(map[string]int32, len(signature.parameters)+4)}
+	}
+	body.hasBlock = plan.returnsEarly
 
 	// The arguments belong to the caller: they are evaluated before anything of the callee, in
 	// order, and each goes straight into the locals of its parameter.
 	parameterLocals := make([]uint32, len(arguments))
+	// Reuse the signature's flattened types, advancing even for a
+	// forwarded argument which doesn't need a new local run.
+	remaining := signature.parameterTypes
 	for position, argument := range arguments {
 		wanted := signature.parameters[position].parameterType
+		width := len(compilation.leavesOf(wanted))
+		types := remaining[:width:width]
+		remaining = remaining[width:]
 		isAssigned := plan.assignedParameters != nil && plan.assignedParameters[position]
 		if variable, isForwarded := generator.forwardedVariable(argument, wanted); isForwarded && !isAssigned {
 			parameterLocals[position] = variable.index
@@ -609,8 +640,8 @@ func (generator *generator) expandCall(index int32, name string, arguments []Exp
 		}
 		result := generator.generateValue(argument, wanted)
 		span := generator.tree.Expressions[argument].Span
-		generator.expectType(result.valueType, wanted, span, "argument "+unsignedText(uint64(position+1))+" of '"+name+"'")
-		run := generator.takeLocalRun(compilation.appendWasmTypes(nil, wanted))
+		generator.expectArgument(result.valueType, wanted, span, name, position)
+		run := generator.takeLocalRun(types)
 		body.runs = append(body.runs, run)
 		parameterLocals[position] = run.first
 		for leaf := len(run.types) - 1; leaf >= 0; leaf-- {
@@ -635,14 +666,14 @@ func (generator *generator) expandCall(index int32, name string, arguments []Exp
 	generator.tree = file.tree
 	generator.source = file.source
 	generator.function = information
-	generator.localByName = make(map[string]int32, len(signature.parameters)+4)
+	generator.localByName = body.names
 	generator.loops = nil
 	generator.tailReturned = false
 	generator.addressTaken = nil
 	generator.inline = body
 
 	for position, parameter := range signature.parameters {
-		parameterName := generator.text(parameter.name)
+		parameterName := parameter.text
 		if _, exists := generator.localByName[parameterName]; !exists && parameterName != "" {
 			generator.localByName[parameterName] = int32(len(generator.locals))
 		}
@@ -688,6 +719,7 @@ func (generator *generator) expandCall(index int32, name string, arguments []Exp
 	generator.tree = caller.tree
 	generator.source = caller.source
 	generator.function = caller.function
+	generator.releaseInlineBody(body, len(signature.parameters)+int(declaration.localCount))
 	generator.localByName = caller.localByName
 	generator.locals = generator.locals[:caller.localCount]
 	generator.loops = caller.loops

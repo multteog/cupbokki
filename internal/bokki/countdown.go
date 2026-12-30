@@ -3,8 +3,8 @@ package bokki
 import "github.com/multteog/cupbokki/internal/wasm"
 
 // Match while (remaining) { dst[i] = value; i++; remaining--; }.
-// Check one complete batch before writing so wrapping addresses and traps
-// resume at the first unprocessed element in the original loop.
+// Prove the full span before the vector loop. If it could wrap or trap,
+// the scalar loop performs all writes up to the first invalid access.
 func (g *generator) countdown(out *wasm.Body, p []loopInstruction) bool {
 	const head, tail = 3, 11
 	n := len(p) - tail
@@ -39,24 +39,21 @@ func (g *generator) countdown(out *wasm.Body, p []loopInstruction) bool {
 		return false
 	}
 	lanes := int32(16) >> shape.shift
-	addr := g.newLocal(wasm.I32, "")
+	// Check the complete run once. The initial address may wrap, but
+	// advancing from it must not wrap or trap before the last store.
+	out.Raw(v.body.Bytes())
+	out.Op(wasm.OpI64ExtendI32U)
+	emitByteCount(out, p[1], shape.shift)
+	out.Op(wasm.OpI64Add)
+	emitMemoryBytes(out)
+	out.Op(wasm.OpI64LeU)
+	out.OpBlock(wasm.OpIf, wasm.BlockType{})
 	out.OpBlock(wasm.OpLoop, wasm.BlockType{})
 	out.Raw(p[1].raw)
 	out.OpI32(wasm.OpI32Const, lanes)
 	out.Op(wasm.OpI32GeU)
 	out.OpBlock(wasm.OpIf, wasm.BlockType{})
 	out.Raw(v.body.Bytes())
-	out.OpIndex(wasm.OpLocalTee, addr)
-	out.Op(wasm.OpI64ExtendI32U)
-	out.OpI64(wasm.OpI64Const, 16)
-	out.Op(wasm.OpI64Add)
-	out.OpIndex(wasm.OpMemorySize, 0)
-	out.Op(wasm.OpI64ExtendI32U)
-	out.OpI64(wasm.OpI64Const, 16)
-	out.Op(wasm.OpI64Shl)
-	out.Op(wasm.OpI64LeU)
-	out.OpBlock(wasm.OpIf, wasm.BlockType{})
-	out.OpIndex(wasm.OpLocalGet, addr)
 	out.Raw(value.raw)
 	out.Op(shape.splat)
 	out.OpMemory(wasm.OpV128Store, 0, 0)
@@ -68,7 +65,7 @@ func (g *generator) countdown(out *wasm.Body, p []loopInstruction) bool {
 	out.OpI32(wasm.OpI32Const, lanes)
 	out.Op(wasm.OpI32Sub)
 	out.Raw(s[7].raw)
-	out.OpIndex(wasm.OpBr, 2)
+	out.OpIndex(wasm.OpBr, 1)
 	out.Op(wasm.OpEnd)
 	out.Op(wasm.OpEnd)
 	out.Op(wasm.OpEnd)

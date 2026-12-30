@@ -117,12 +117,13 @@ func (generator *generator) generateMemberCall(callee *ExpressionNode, arguments
 		name := owner.Name.Text(generator.source)
 		_, isLocal := generator.lookupLocal(name)
 		symbol, isDeclared := generator.file.scope[string(name)]
+		kind := kindByName(name)
 		switch {
 		case isLocal:
 		case string(name) == "memory":
 			return generator.generateBuiltin(kindMemory, callee.Name, node)
-		case kindByName(name) != kindInvalid && kindByName(name) != kindVoid:
-			return generator.generateBuiltin(kindByName(name), callee.Name, node)
+		case kind != kindInvalid && kind != kindVoid:
+			return generator.generateBuiltin(kind, callee.Name, node)
 		case isDeclared && symbol.kind == symbolStructure:
 			if member != "make" {
 				generator.report(CodeUnknownBuiltin, "a structure has the built-in function make only, not '"+member+"'", "", callee.Name)
@@ -169,7 +170,7 @@ func (generator *generator) callFunction(signature *signature, wasmIndex uint32,
 		wanted := signature.parameters[position].parameterType
 		result := generator.generateValue(argument, wanted)
 		span := generator.tree.Expressions[argument].Span
-		generator.expectType(result.valueType, wanted, span, "argument "+unsignedText(uint64(position+1))+" of '"+name+"'")
+		generator.expectArgument(result.valueType, wanted, span, name, position)
 	}
 	generator.body.OpIndex(wasm.OpCall, wasmIndex)
 	return value{valueType: signature.result}
@@ -225,4 +226,12 @@ func (generator *generator) generateSlice(arguments []ExpressionIndex, node *Exp
 		return value{}
 	}
 	return value{valueType: pointer.valueType.pointee().sliceOf()}
+}
+
+// Format the argument number and the callee name only on a mismatch.
+func (generator *generator) expectArgument(found, wanted Type, span Span, name string, position int) bool {
+	if found == wanted {
+		return found.isValid()
+	}
+	return generator.expectType(found, wanted, span, "argument "+unsignedText(uint64(position+1))+" of '"+name+"'")
 }

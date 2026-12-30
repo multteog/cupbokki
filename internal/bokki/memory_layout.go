@@ -90,6 +90,9 @@ func (compilation *compilation) internString(file *fileInformation, index Expres
 		compilation.stringOffsets[string(content)] = offset
 	}
 	slot := stringSlot{address: compilation.staticBase + offset, length: uint32(len(content))}
+	if file.strings == nil {
+		file.strings = make(map[ExpressionIndex]stringSlot)
+	}
 	file.strings[index] = slot
 	return slot
 }
@@ -293,6 +296,12 @@ func (compilation *compilation) evaluateInitializer(information *globalInformati
 		}
 	}
 	return elements
+}
+
+// minimumMemoryBytes is a lower bound even before the host grows memory.
+// Keep the multiplication wide: 65536 pages occupy 2^32 bytes.
+func (c *compilation) minimumMemoryBytes() uint64 {
+	return max(uint64(c.heapStart), max(1, uint64(c.options.MemoryPages))*pageSize)
 }
 
 // memoryLimits returns the first and the largest size of the memory in pages.

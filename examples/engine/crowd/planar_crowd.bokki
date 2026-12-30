@@ -7,6 +7,7 @@
 // state buffers    positionX positionY velocityX velocityY goalX goalY homeX homeY wanderX wanderY radii maximumSpeeds
 //                  stateTimers (f32, capacity each) · groups routes states (u32, capacity each) · baseCosts (u8 per cell,
 //                  255 = wall, border all wall) · goals (u8 per cell per route) · parameters (f32, PARAMETER_COUNT)
+//                  integration (f32 per cell per route, retained between staggered updates)
 // derived          everything else; rebuildFields makes the fields again after baseCosts, goals or positions were written.
 // capacity is the agent count rounded up to four, plus four. The host allocates with allocate, fills the state buffers and
 // calls rebuildFields. planar_crowd.js is the same crowd in JavaScript.
@@ -262,13 +263,24 @@ export void rebuildWalls() {
     flowField.directions(clearance, wallDirectionX, wallDirectionY, layout.columns, layout.rows);
 }
 
-// Everything derived from the state buffers again: call after the host wrote baseCosts, goals or a whole state.
+// Everything derived from the state buffers again: call after the host wrote baseCosts, goals or the initial positions.
 export void rebuildFields() {
     rebuildWalls();
     u32 field = 0;
     while (field < fieldCount) {
         rebuildField(field, true);
         field += 1;
+    }
+}
+
+// Each route was last integrated at a different step. On resume,
+// derive directions from those saved costs, not today's density.
+export void restoreFields() {
+    rebuildWalls();
+    u32 first = 0;
+    while (first < fieldCount * cellCount) {
+        flowField.directions(integration + first, fieldDirectionX + first, fieldDirectionY + first, layout.columns, layout.rows);
+        first += cellCount;
     }
 }
 

@@ -96,9 +96,8 @@ export Hit closestHit(SegmentSet* set, f32 originX, f32 originY, f32 directionX,
     f32x4 zero = f32x4.splat(0.0);
     f32x4 one = f32x4.splat(1.0);
     f32x4 best = f32x4.splat(limit);
-    i32x4 bestIndex = i32x4.splat(-1);
-    i32x4 indices = i32x4.make(0, 1, 2, 3);
-    i32x4 four = i32x4.splat(4);
+    i32x4 bestGroup = i32x4.splat(-1);
+    i32x4 lanes = i32x4.make(0, 1, 2, 3);
     u32 index = 0;
     while (index < count) {
         f32x4 segmentX = f32x4.load(deltaX + index);
@@ -106,19 +105,25 @@ export Hit closestHit(SegmentSet* set, f32 originX, f32 originY, f32 directionX,
         f32x4 offsetX = f32x4.load(startX + index) - fromX;
         f32x4 offsetY = f32x4.load(startY + index) - fromY;
         f32x4 inverse = one / (alongX * segmentY - alongY * segmentX);
-        f32x4 distance = (offsetX * segmentY - offsetY * segmentX) * inverse;
+
         f32x4 across = (offsetX * alongY - offsetY * alongX) * inverse;
-        i32x4 hit = (distance > zero) & (distance < best) & (across >= zero) & (across <= one);
-        best = v128.bitselect(distance, best, hit);
-        bestIndex = v128.bitselect(indices, bestIndex, hit);
-        indices += four;
+        // Most ray lines miss every segment in a group. Only compute
+        // the distance if some intersection is inside the closed segment.
+        i32x4 valid = (across >= zero) & (across <= one);
+        if (v128.any_true(valid)) {
+            f32x4 distance = (offsetX * segmentY - offsetY * segmentX) * inverse;
+            i32x4 hit = valid & (distance > zero) & (distance < best);
+            best = v128.bitselect(distance, best, hit);
+            bestGroup = v128.bitselect(i32x4.splat(cast(i32, index)), bestGroup, hit);
+        }
         index += 4;
     }
     testedSegments += count;
     f32x4 pairs = f32x4.pmin(best, f32x4.shuffle(best, best, 2, 3, 0, 1));
     f32x4 nearest = f32x4.pmin(pairs, f32x4.shuffle(pairs, pairs, 1, 0, 3, 2));
+    // Each group starts at a multiple of four. Add the lane bits once.
     // A miss and any lane farther away sort last as unsigned indices.
-    i32x4 tied = bestIndex | (best != nearest);
+    i32x4 tied = bestGroup | lanes | (best != nearest);
     return Hit.make(nearest[0], cast(i32, u32x4.reduce_min(cast(u32x4, tied))));
 }
 

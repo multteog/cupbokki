@@ -159,6 +159,26 @@ test('both codecs restore constant, periodic and random inputs exactly', async (
     }
   }
 });
+test('LZ keeps the 16-bit distance limit and expands overlapping matches in order', async () => {
+  const { a, b, n, advance } = await pair('compression', 'lz', { count: 262144 });
+  const end = 4 + n;
+  for (const distance of [65535, 65536]) {
+    a.fill(7, 4, end);
+    a.set([41, 42, 43], end - 3 - distance);
+    a.set([41, 42, 43], end - 3);
+    b.set(a);
+    advance();
+    const expected = distance === 65535 ? [3, 255, 255] : [0, 41, 0, 42, 0, 43];
+    const tail = end + a[1];
+    assert.deepEqual([...a.slice(tail - expected.length, tail)], expected);
+    assert.deepEqual(a.slice(4 + 3 * n, 4 + 4 * n), a.slice(4, end));
+  }
+  // Every match at distance two needs bytes from the current match.
+  for (let i = 4; i < end; i++) a[i] = b[i] = i & 1;
+  advance();
+  assert.deepEqual([...a.slice(end, end + 7)], [0, 0, 0, 1, 255, 2, 0]);
+  assert.deepEqual(a.slice(4 + 3 * n, 4 + 4 * n), a.slice(4, end));
+});
 test('unsigned sorts agree with the platform sort including duplicate keys', async () => {
   for (const method of ['radix', 'merge']) {
     const { a, b, n, advance } = await pair('sorting', method);

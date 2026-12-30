@@ -103,7 +103,7 @@ func (generator *generator) checkVectorArgumentCount(call *vectorCall, wanted in
 func (generator *generator) generateTypedArgument(call *vectorCall, position int, wanted Type) bool {
 	argument := call.arguments[position]
 	found := generator.generateValue(argument, wanted)
-	return generator.expectType(found.valueType, wanted, generator.tree.Expressions[argument].Span, call.role(position))
+	return generator.expectArgument(found.valueType, wanted, generator.tree.Expressions[argument].Span, call.spelling, position)
 }
 
 // generateElementPointer puts a pointer argument on the stack: a pointer to the element kind,
@@ -197,7 +197,7 @@ func (generator *generator) generateSplat(call *vectorCall) value {
 	laneType := plainType(lanes.value)
 	argument := call.arguments[0]
 	found := generator.generateExpression(argument, laneType)
-	if !generator.expectType(found.valueType, laneType, generator.tree.Expressions[argument].Span, call.role(0)) {
+	if !generator.expectArgument(found.valueType, laneType, generator.tree.Expressions[argument].Span, call.spelling, 0) {
 		return value{}
 	}
 	if found.isConstant {

@@ -823,3 +823,57 @@ for (const a of [0, 1, 5, 1000, 0xFFFFFFFF]) {
   assert.strictEqual(exports.run(a) >>> 0, wanted);
 }`)
 }
+
+// Keep the outer argument runs live while the next argument expands a
+// call. The forwarded pair consumes two slots in the flattened signature.
+func TestInlineNestedArgumentScopes(t *testing.T) {
+	const source = `
+struct Pair { u32 x; f64 y; }
+f64 shift(f64 x) { f64 z=x+1.0; return z; }
+f64 mix(Pair p, u32 x, f64 z) {
+    if (x == 0) { return z; }
+    return cast(f64,p.x+x) + p.y*z;
+}
+export f64 nested(Pair p, u32 x, f64 z) {
+    f64 a = mix(p,x+1,shift(z));
+    f64 b = mix(p,x,shift(a));
+    return a + b + shift(z);
+}
+`
+	code := listingsOf(t, source, inlineOptions)
+	if len(code) != 1 || strings.Contains(code["nested"], "call") {
+		t.Fatalf("expected inlined calls: %v", code)
+	}
+	runProgramWith(t, source, inlineOptions, "", `
+for (const x of [0,1,7,0xffffffff]) {
+  const a = x===0xffffffff ? 4 : ((6+x)>>>0)+8;
+  const b = x===0 ? a+1 : ((5+x)>>>0)+2*(a+1);
+  assert.strictEqual(exports.nested(5,2,x,3),a+b+4);
+}
+`)
+}
+
+func TestInlineScratchLifetime(t *testing.T) {
+	var g generator
+	for i := 0; i < 3; i++ {
+		run := localRun{types: []wasm.ValueType{wasm.I32}}
+		g.releaseInlineBody(&inlinedBody{names: map[string]int32{"p": 0}, runs: []localRun{run}, results: run, hasBlock: true}, 1)
+	}
+	g.resetFunction()
+	count := 0
+	for b := g.spareInline; b != nil; b = b.next {
+		count++
+		if count > 2 || len(b.names) != 0 || b.hasBlock || b.results.types != nil || len(b.runs) != 0 || b.runs[:1][0].types != nil {
+			t.Fatal("retained an active scope or an argument type")
+		}
+	}
+	if count != 2 {
+		t.Fatal("missing scratch for nested calls")
+	}
+	g = generator{}
+	g.releaseInlineBody(&inlinedBody{}, 1000)
+	g.releaseInlineBody(&inlinedBody{runs: make([]localRun, 1000)}, 1)
+	if g.spareInline != nil {
+		t.Fatal("retained oversized scope")
+	}
+}
