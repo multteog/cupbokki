@@ -95,3 +95,25 @@ func TestShiftRunBoundaries(t *testing.T) {
 		t.Fatal("wide local budget")
 	}
 }
+
+func TestChainedShiftsWrapAndPreserveTraps(t *testing.T) {
+	const source = `
+export u32 scaled(u32* a, u32 i) { return a[i << 2]; }
+export u32 wide(u32 x) { return (x << 31) << 1; }
+export u32 chain(u32 x) { return ((x << 3) << 4) << 8; }
+`
+	for _, opts := range []Options{{}, {Shrink: true}, {OptimizeLoops: true}} {
+		listing := listingsOf(t, source, opts)
+		if strings.Count(listing["scaled"], "i32.shl") != 1 || strings.Count(listing["chain"], "i32.shl") != 1 {
+			t.Fatal(listing)
+		}
+		runProgramWith(t, source, opts, "", `
+const data = new Uint32Array(exports.memory.buffer, 128, 8);
+data[4] = 37;
+assert.equal(exports.scaled(128, 0x10000001), 37);
+assert.throws(()=>exports.scaled(exports.memory.buffer.byteLength, 1), WebAssembly.RuntimeError);
+assert.equal(exports.wide(1), 0);
+assert.equal(exports.chain(0x1ffff), 0x1ffff << 15);
+`)
+	}
+}

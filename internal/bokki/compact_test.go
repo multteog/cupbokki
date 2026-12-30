@@ -13,7 +13,7 @@ func TestLocalScanMatchesDecoder(t *testing.T) {
 	// Check every one-byte opcode with missing, short and continued
 	// immediates. Start after a prefix so relative offsets are observable.
 	for opcode := 0; opcode < 256; opcode++ {
-		for _, tail := range [][]byte{nil, {0}, {63}, {64}, {127}, {128}, {128, 1}, {255, 255, 255, 255, 15}, {255, 255, 255, 255, 16}} {
+		for _, tail := range [][]byte{nil, {0}, {0, 0}, {2, 127}, {2, 128, 1}, {63}, {64}, {127}, {128}, {128, 1}, {255, 255, 255, 255, 15}, {255, 255, 255, 255, 16}} {
 			code := append([]byte{0, byte(opcode)}, tail...)
 			want, end, valid := wasm.Decode(code, 1)
 			got, next, ok := scanLocal(code, 1)
@@ -128,5 +128,42 @@ export u32 run(u32 a){return mix(a)+mix(a+1)+mix(a+2);}
 	many := strings.Replace(src, "mix(a)+mix(a+1)+mix(a+2)", strings.Repeat("mix(a)+", 32)+"a", 1)
 	if !strings.Contains(listingsOf(t, many, opts)["run"], "call ") {
 		t.Fatal("duplication budget ignored")
+	}
+}
+
+func TestCombineIndexShifts(t *testing.T) {
+	shift := func(count byte) []byte {
+		return []byte{byte(wasm.OpI32Const), count, byte(wasm.OpI32Shl)}
+	}
+	for a := byte(0); a < 32; a++ {
+		for b := byte(0); b < 32; b++ {
+			input := append(shift(a), shift(b)...)
+			want := input
+			if a+b < 32 {
+				want = shift(a + b)
+			}
+			for _, enabled := range []bool{true, false} {
+				got, cost := finishBody(slices.Clone(input), enabled, true)
+				if !enabled {
+					want = input
+				}
+				if !bytes.Equal(got, want) || cost != len(want) {
+					t.Fatalf("%x, optimize=%v: got %x (%d), want %x", input, enabled, got, cost, want)
+				}
+			}
+		}
+	}
+	// Negative constants, continued LEBs and SIMD payloads must not match.
+	var body wasm.Body
+	var data [16]byte
+	copy(data[:], append(shift(1), shift(2)...))
+	body.OpBytes16(wasm.OpV128Const, data)
+	body.Raw(shift(127))
+	body.Raw(shift(2))
+	body.Raw([]byte{byte(wasm.OpI32Const), 128, 116})
+	body.Raw(shift(3))
+	input := body.Bytes()
+	if got, _ := finishBody(slices.Clone(input), true, true); !bytes.Equal(got, input) {
+		t.Fatalf("changed immediates: %x", got)
 	}
 }

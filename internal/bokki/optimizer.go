@@ -98,12 +98,14 @@ func (generator *generator) storesOnlyZero(start int, first uint32, count int) b
 }
 
 // finishBody measures the cost for inlining while folding adjacent
-// local.set n / local.get n into local.tee n. A branch cannot enter
+// local.set/get pairs and consecutive constant shifts. A branch cannot enter
 // the middle of the pair.
 // Copy whole runs between matches so an unchanged body needs no writes.
-func finishBody(code []byte, optimize bool) ([]byte, int) {
+func finishBody(code []byte, optimize, foldShifts bool) ([]byte, int) {
 	const simdPrefix = 0xfd
-	if (!optimize || bytes.IndexByte(code, byte(wasm.OpLocalSet)) < 0) && bytes.IndexByte(code, simdPrefix) < 0 {
+	hasWork := optimize && (bytes.IndexByte(code, byte(wasm.OpLocalSet)) >= 0 ||
+		(foldShifts && bytes.IndexByte(code, byte(wasm.OpI32Shl)) >= 0))
+	if !hasWork && bytes.IndexByte(code, simdPrefix) < 0 {
 		return code, len(code)
 	}
 	var setIndex uint32
@@ -124,6 +126,17 @@ func finishBody(code []byte, optimize bool) ([]byte, int) {
 		case wasm.OpLocalSet:
 			if optimize {
 				setAt, setIndex = at, op.Index
+			}
+		case wasm.OpI32Const:
+			// Array indexing often scales a pre-scaled index. Fold two
+			// constant shifts without touching the producing expression.
+			// A sum >= 32 would wrap the Wasm shift count, so leave it alone.
+			if optimize && foldShifts && len(code)-at >= 6 && code[at+2] == byte(wasm.OpI32Shl) &&
+				code[at+3] == byte(wasm.OpI32Const) && code[at+5] == byte(wasm.OpI32Shl) &&
+				int(code[at+1])+int(code[at+4]) < 32 {
+				written += copy(code[written:], code[start:at])
+				code[at+4] += code[at+1]
+				start, next = at+3, at+3
 			}
 		case wasm.OpV128Const, wasm.OpI8x16Shuffle:
 			discount += next - at - wideImmediateCost

@@ -24,16 +24,27 @@ export function pairedSteps(backends, config, dt, now = () => performance.now())
     if (Math.min(a, b) >= 1 || Math.max(a, b) >= 32) break;
     batch *= 2;
   }
-  const samples = { wasm: [], js: [] };
-  for (let i = 0; i < 10; i++) {
-    const order = i % 2 ? ['js', 'wasm'] : ['wasm', 'js'];
-    for (const key of order) samples[key].push(time(backends[key], batch) / batch);
+  // One calibration interval can straddle a clock tick even when most
+  // batches will read zero. Confirm the resolution on both timed series.
+  for (;;) {
+    const samples = { wasm: [], js: [] };
+    for (let i = 0; i < 10; i++) {
+      const order = i % 2 ? ['js', 'wasm'] : ['wasm', 'js'];
+      for (const key of order) samples[key].push(time(backends[key], batch) / batch);
+    }
+    const resolved = values => values.every(value => value > 0 && Number.isFinite(value));
+    if (resolved(samples.wasm) && resolved(samples.js)) {
+      return { wasm: median(samples.wasm), js: median(samples.js) };
+    }
+    // Retry the whole pair, never discard individual zero samples or
+    // advance one simulation farther than the other.
+    if (batch >= 256 || Math.max(median(samples.wasm), median(samples.js)) * batch >= 32)
+      throw new Error('Insufficient timer resolution');
+    batch *= 2;
   }
+
   function median(values) {
     values.sort((a, b) => a - b);
-    const value = (values[4] + values[5]) / 2;
-    if (!(value > 0 && Number.isFinite(value))) throw new Error('Insufficient timer resolution');
-    return value;
+    return (values[4] + values[5]) / 2;
   }
-  return { wasm: median(samples.wasm), js: median(samples.js) };
 }

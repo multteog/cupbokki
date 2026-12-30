@@ -339,7 +339,7 @@ func (compilation *compilation) generateFunction(index int) generatedFunction {
 	if optimize && compilation.options.Safe && len(generator.found) == 0 {
 		code = generator.simplifyCheckedAccesses(code)
 	}
-	code, inlineCost := finishBody(code, optimize)
+	code, inlineCost := finishBody(code, optimize, !compilation.options.Shrink)
 	if information.isInline && compilation.inlinePlans == nil {
 		generator.checkInlineMarker(file)
 	}
@@ -389,10 +389,14 @@ func (generator *generator) run() {
 	information := generator.function
 	declaration := &generator.tree.Functions[information.declaration]
 	compilation := generator.compilation
-	generator.localByName = make(map[string]int32, len(information.parameters)+8)
-	generator.locals = make([]localVariable, 0, len(information.parameters))
+	localCount := int(declaration.localCount)
+	// All declarations stay in locals for frame planning, but only names
+	// in active scopes need map entries.
+	generator.localByName = make(map[string]int32, len(information.parameters)+min(localCount, 32))
+	generator.locals = make([]localVariable, 0, len(information.parameters)+localCount)
+	generator.wasmLocals = make([]wasm.ValueType, 0, localCount)
 	generator.parameterValueCount = uint32(len(information.parameterTypes))
-	generator.localNames = make([]string, 0, len(information.parameterTypes)+8)
+	generator.localNames = make([]string, 0, len(information.parameterTypes)+max(2, localCount))
 	// Estimate the instruction buffer from the body alone. Limit the
 	// reservation because a large source span may be mostly comments.
 	generator.body.Grow(min(4096, int(generator.tree.Statements[declaration.Body].Length/4)))

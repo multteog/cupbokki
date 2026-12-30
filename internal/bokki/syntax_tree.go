@@ -225,6 +225,8 @@ type Function struct {
 	Body       StatementIndex
 	Exported   bool
 	Inline     bool
+	// Capacity hint for generation, including declarations in nested scopes.
+	localCount uint32
 	// IsIncomplete is set for a function inside which a lexical or a syntax error was
 	// reported: statements of its body are missing, so it is not checked any further.
 	IsIncomplete bool

@@ -17,9 +17,14 @@ type localInstruction struct {
 func scanLocal(code []byte, at int) (localInstruction, int, bool) {
 	op := wasm.Opcode(code[at])
 	switch {
-	case op >= wasm.OpLocalGet && op <= wasm.OpLocalTee:
+	case op >= wasm.OpLocalGet && op <= wasm.OpGlobalSet:
 		if at+1 < len(code) && code[at+1] < 128 {
 			return localInstruction{op, uint32(code[at+1])}, at + 2, true
+		}
+	case op >= wasm.OpI32Load && op <= wasm.OpI64Store32:
+		// The common scalar memarg is two single-byte unsigned LEBs.
+		if at+2 < len(code) && code[at+1]|code[at+2] < 128 {
+			return localInstruction{Opcode: op}, at + 3, true
 		}
 	case op >= wasm.OpI32Eqz && op <= wasm.OpI64Extend32S:
 		return localInstruction{Opcode: op}, at + 1, true

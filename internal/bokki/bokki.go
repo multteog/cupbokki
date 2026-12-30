@@ -2,6 +2,7 @@
 package bokki
 
 import (
+	"bytes"
 	"unicode/utf8"
 
 	"github.com/multteog/cupbokki/internal/diagnostic"
@@ -327,6 +328,11 @@ func (compilation *compilation) buildModule(generated []generatedFunction, limit
 		}
 		if compilation.options.Shrink && !compilation.options.Unoptimized {
 			code = shareShifts(code, &generated[index], len(information.parameterTypes))
+			// Preserve common shift prefixes until shareShifts has cached them.
+			// Skip another instruction walk if no consecutive shifts can remain.
+			if bytes.Contains(code, []byte{byte(wasm.OpI32Shl), byte(wasm.OpI32Const)}) {
+				code, _ = finishBody(code, true, true)
+			}
 		}
 		module.Functions = append(module.Functions, wasm.Function{
 			TypeIndex:  typeIndex,

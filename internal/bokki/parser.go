@@ -634,11 +634,12 @@ func (parser *parser) parseFunctionOrGlobal(start int, exported bool, isInline b
 		parser.fail(CodeFunctionWithoutBody, "a function needs a body", "prototypes appear only inside a host import block; definitions may come in any order")
 		return
 	}
+	firstLocal := len(parser.tree.Variables)
 	body := parser.parseBody("a function")
 	if parser.failed {
 		return
 	}
-	parser.tree.Functions = append(parser.tree.Functions, Function{Span: parser.spanFrom(start), Result: declaredType, Name: name, Parameters: parameters, Body: body, Exported: exported, Inline: isInline})
+	parser.tree.Functions = append(parser.tree.Functions, Function{Span: parser.spanFrom(start), Result: declaredType, Name: name, Parameters: parameters, Body: body, Exported: exported, Inline: isInline, localCount: uint32(len(parser.tree.Variables) - firstLocal)})
 	parser.addDeclaration(DeclarationFunction, len(parser.tree.Functions)-1)
 }
 

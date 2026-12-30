@@ -129,15 +129,26 @@ for (const engine of engines) {
     // leave the panel waiting for twenty live steps from each backend.
     await page.goto('http://localhost/example-mesh-voxels/index.html?lang=ko&paused=1');
     await page.waitForFunction(() => window.example !== undefined);
-    await page.keyboard.press('b');
+    async function waitForComparison() {
+      // A click starts the job synchronously. Distinguish missed input,
+      // cancellation and worker failure from a worker that never finishes.
+      const started = await page.evaluate(() => window.example.comparison);
+      assert.ok(started.pending || started.failed || started.wasm, engine.name() + ': comparison did not start');
+      await page.waitForFunction(() => !window.example.comparison.pending, undefined,
+        { timeout: 65000, polling: 50 }); // the application's own deadline is 60 s
+      const result = await page.evaluate(() => window.example.comparison);
+      assert.ok(!result.failed, engine.name() + ': ' + result.failed);
+      assert.ok(result.wasm > 0 && result.js > 0, engine.name() + ': comparison cancelled');
+      assert.match(await verdict.textContent(), /JS ÷ Wasm .*×/);
+    }
     const verdict = page.locator('.status-verdict');
-    await page.waitForFunction(() => window.example.comparison.js > 0);
-    assert.match(await verdict.textContent(), /JS ÷ Wasm .*×/);
+    await page.keyboard.press('b');
+    await waitForComparison();
     assert.deepEqual(await page.evaluate(() => [window.example.switcher.activeName, window.example.state.stepIndex]), ['js', 0]);
     await page.evaluate(() => window.example.setVariant('simd'));
     assert.equal(await verdict.textContent(), '비교 (B)');
     await verdict.click();
-    await page.waitForFunction(() => window.example.comparison.wasm > 0);
+    await waitForComparison();
     assert.deepEqual(await page.evaluate(() => [window.example.switcher.activeName, window.example.state.stepIndex]), ['js', 0]);
     console.log(engine.name(),browser.version(),names.length,'scenes',checked,'agreements, SIMD and safety probes passed');
   } finally {

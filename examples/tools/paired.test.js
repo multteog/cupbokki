@@ -29,3 +29,18 @@ test('no invented ratio when timers cannot resolve steps or a backend is missing
   assert.throws(() => pairedSteps({ wasm: engine }, {}, 1), /Both backends/);
   assert.throws(() => pairedSteps({ wasm: engine, js: engine }, {}, 1, () => 0), /resolution/);
 });
+
+test('a lucky calibration tick cannot hide unresolved WebKit batches', () => {
+  for (let phase = 0; phase < 100; phase++) {
+    let ticks = phase;
+    const make = cost => ({
+      calls: 0,
+      initialize() {},
+      step() { ticks += cost; this.calls++; },
+    });
+    const wasm = make(40), js = make(80);
+    const times = pairedSteps({ wasm, js }, {}, 1, () => Math.floor(ticks / 100));
+    assert.ok(times.wasm > 0 && times.js > 0);
+    assert.equal(wasm.calls, js.calls);
+  }
+});

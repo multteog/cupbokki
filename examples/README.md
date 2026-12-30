@@ -270,7 +270,8 @@ The ratio button compares JS and Wasm without switching, even when paused.
 A worker creates fresh instances at the current count, configuration and seed.
 Manual edits to live buffers are excluded. After three warm-up steps the worker
 calibrates a shared batch size (up to 256), alternates the first engine and
-reports median milliseconds per step over ten batches. A ratio above 1 means
+reports median milliseconds per step over ten batches. If a batch reads zero,
+both engines repeat the measurement with a larger batch within the same limits. A ratio above 1 means
 Wasm took less time. Changing settings cancels any outstanding comparison.
 
 Step time is `performance.now()` around `backend.step()` only. Browsers coarsen that
