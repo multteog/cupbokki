@@ -37,6 +37,45 @@ test('rasterization covers a known triangle, rejects empty AABB corners and clea
   }
 });
 
+test('SIMD matches scalar on clipped, degenerate and boundary-aligned triangles', async () => {
+  const n = scene.counts[0];
+  const reference = scene.createJsBackend();
+  const simd = scene.createWasmBackend(await loadWasmModule(bytes));
+  reference.initialize({ count: n });
+  simd.initialize({ count: n, vector: true });
+  const d = reference.buffers.data;
+  let seed = 17;
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 16;
+  for (let i = 0; i < n; i++) {
+    for (let axis = 0; axis < 3; axis++) {
+      const base = (random() % 133) * 32 - 2112;
+      const offset = start + i + axis * n;
+      d[offset] = base;
+      d[offset + 3 * n] = base + (random() % 161) - 80;
+      d[offset + 6 * n] = i % 7 === 0 ? base : base + (random() % 161) - 80;
+    }
+  }
+  // Four lanes share a word, including bit 31 and its neighbor across the boundary.
+  for (let i = 0; i < 4; i++) {
+    for (let vertex = 0; vertex < 3; vertex++) {
+      const offset = start + i + vertex * 3 * n;
+      d[offset] = 32 * 32 - 3 + i + vertex;
+      d[offset + n] = 0;
+      d[offset + 2 * n] = 0;
+    }
+  }
+  simd.buffers.data.set(d);
+  for (const [angle, tilt, x] of [[0, 0, 2048], [1024, 1890, 32], [6000, 4096, 4050]]) {
+    for (const backend of [reference, simd]) {
+      backend.buffers.data.set([angle, 0, tilt], 7);
+      backend.buffers.data[2] = x;
+      backend.step();
+    }
+    assert.equal(simd.buffers.data[6], d[6]);
+    assert.deepEqual(simd.buffers.data.subarray(16, start), d.subarray(16, start));
+  }
+});
+
 test('each runnable scene belongs to exactly one gallery item', () => {
   const entries = JSON.parse(readFileSync(new URL('../examples.json', import.meta.url)));
   const grouped = groups.flatMap((g) => g.names);

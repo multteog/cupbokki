@@ -78,7 +78,7 @@ Select a mode in the gallery or in the top navigation of a scene. The [gallery r
 
 | Preview | Run | What to watch | JS ÷ Wasm | Source |
 | :---: | --- | --- | ---: | :---: |
-| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=en"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="Dynamic mesh voxelization"></a> | [▶ Dynamic mesh voxelization](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=en) | Drag a mesh through a 128³ grid and inspect a slice. | 1.60–2.09× | [bokki](examples/example-mesh-voxels/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=en"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="Dynamic mesh voxelization"></a> | [▶ Dynamic mesh voxelization](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=en) | Drag a mesh through a 128³ grid and inspect a slice. | 1.52–2.10× | [bokki](examples/example-mesh-voxels/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=en"><img src="docs/screenshots/raytracing.png" width="69" alt="Ray tracing"></a> <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=en"><img src="docs/screenshots/pathtracing.png" width="69" alt="Path tracing"></a> | **Light transport**<br>[▶ Ray tracing](https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=en)<br>[▶ Path tracing](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=en) | Mirror reflections and soft shadows<br>Indirect light, color bleeding and convergence | 4.12–4.15×<br>2.24–2.27× | [Ray tracing](examples/example-raytracing/scene.bokki)<br>[Path tracing](examples/example-pathtracing/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=en"><img src="docs/screenshots/fluid-2d.png" width="144" alt="2D fluid"></a> | [▶ 2D fluid](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=en) | 16,000 particles form a breaking wave | 7.25–7.53× | [bokki](examples/example-fluid-2d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=en"><img src="docs/screenshots/cloth-3d.png" width="144" alt="3D cloth"></a> | [▶ 3D cloth](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=en) | Wind, tension and collisions with spheres | 5.09–5.38× | [bokki](examples/example-cloth-3d/scene.bokki) |
@@ -105,15 +105,17 @@ Select a mode in the gallery or in the top navigation of a scene. The [gallery r
 
 ### [▶ Dynamic mesh voxelization](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=en)
 
-Drag the rotating mesh, change the triangle count and move the depth slice. Select **Compare three engines** to time the same rotation in a worker. Each frame clears a 128³ grid, transforms the triangles and marks intersected cells. SIMD transforms four triangles at once. Overlap tests and bit writes are scalar.
+Drag the rotating mesh, change the triangle count and move the depth slice. Select **Compare three engines** to time the same rotation in a worker. Each frame clears a 128³ grid, transforms the triangles and marks intersected cells. SIMD transforms four triangles and computes their grid spans together. For cells that need an intersection test, it checks the edge projections on YZ, ZX and XY in parallel. Writes to shared grid words are scalar.
 
 | Triangles | JS | Wasm | Wasm SIMD |
 | ---: | ---: | ---: | ---: |
-| 32,768 | 4.930 / 0.24 | 3.067 / 0.38 | 3.032 / 0.39 |
-| 65,536 | 5.663 / 0.42 | 3.252 / 0.73 | 3.209 / 0.74 |
-| 131,072 | 7.662 / 0.62 | 3.990 / 1.18 | 3.763 / 1.25 |
-| 262,144 | 11.367 / 0.83 | 5.676 / 1.66 | 5.109 / 1.85 |
-| 524,288 | 18.717 / 1.01 | 9.005 / 2.10 | 7.672 / 2.46 |
+| 32,768 | 4.899 / 0.24 | 3.085 / 0.38 | 2.532 / 0.47 |
+| 65,536 | 5.409 / 0.44 | 3.106 / 0.76 | 2.262 / 1.04 |
+| 131,072 | 7.922 / 0.60 | 4.253 / 1.11 | 2.886 / 1.63 |
+| 262,144 | 11.710 / 0.81 | 5.966 / 1.58 | 3.348 / 2.82 |
+| 524,288 | 18.553 / 1.02 | 8.928 / 2.11 | 4.351 / 4.34 |
+
+At 524,288 triangles, the SIMD kernel processes **2.05×** as many triangles per second as scalar Wasm. The gallery ratio compares JS with scalar Wasm.
 
 Each cell shows **ms / GB/s**. Effective input throughput is 36 bytes per triangle divided by elapsed time. It excludes working data and does not measure physical RAM bandwidth. The [runner](examples/tools/mesh-voxels.js) rotates execution order, checks the occupancy grid after every step and reports the median of 50 steps after 12 warm-ups. Mesh generation and drawing are excluded. Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1 · [Data](docs/mesh-voxels.json)
 

@@ -20,8 +20,9 @@ and slice depth. The left view shades the nearest occupied voxel. The diagram sh
 the selected plane in orange over the full silhouette. The grid stores surface cells.
 
 The three engines use the same non-indexed mesh and fixed-point coordinates.
-SIMD transforms four triangles together. Intersection tests and updates to the packed
-128³ occupancy grid are scalar to handle writes targeting the same word.
+SIMD transforms four triangles and finds their cell ranges together. Vertex cells
+are marked directly. The remaining candidates pass a scalar plane test and SIMD
+edge tests on YZ, ZX and XY. Scalar bit updates preserve hits in shared words.
 **Compare three engines** runs all three in a worker at the selected count using
 a fixed rotation. It checks every occupancy word after each step. Input GB/s is
 36 bytes per triangle divided by elapsed time. It excludes scratch traffic and

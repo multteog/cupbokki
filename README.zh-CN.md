@@ -78,7 +78,7 @@ console.log(instance.exports.speed(3, 4));
 
 | 预览 | 运行 | 看点 | JS ÷ Wasm | 源码 |
 | :---: | --- | --- | ---: | :---: |
-| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=zh-CN"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="动态网格体素化"></a> | [▶ 动态网格体素化](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=zh-CN) | 移动网格，观察 128³ 网格的体素切片 | 1.60–2.09× | [bokki](examples/example-mesh-voxels/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=zh-CN"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="动态网格体素化"></a> | [▶ 动态网格体素化](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=zh-CN) | 移动网格，观察 128³ 网格的体素切片 | 1.52–2.10× | [bokki](examples/example-mesh-voxels/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=zh-CN"><img src="docs/screenshots/raytracing.png" width="69" alt="光线追踪"></a> <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=zh-CN"><img src="docs/screenshots/pathtracing.png" width="69" alt="路径追踪"></a> | **光线与路径追踪**<br>[▶ 光线追踪](https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=zh-CN)<br>[▶ 路径追踪](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=zh-CN) | 镜面反射和柔和的阴影<br>间接光产生的色溢与噪点的减少 | 4.12–4.15×<br>2.24–2.27× | [Ray tracing](examples/example-raytracing/scene.bokki)<br>[Path tracing](examples/example-pathtracing/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=zh-CN"><img src="docs/screenshots/fluid-2d.png" width="144" alt="二维流体"></a> | [▶ 二维流体](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=zh-CN) | 16,000 个粒子形成的波浪 | 7.25–7.53× | [bokki](examples/example-fluid-2d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=zh-CN"><img src="docs/screenshots/cloth-3d.png" width="144" alt="三维布料"></a> | [▶ 三维布料](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=zh-CN) | 风力、张力与球体碰撞 | 5.09–5.38× | [bokki](examples/example-cloth-3d/scene.bokki) |
@@ -105,15 +105,17 @@ console.log(instance.exports.speed(3, 4));
 
 ### [▶ 动态网格体素化](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=zh-CN)
 
-拖动旋转的网格，调整三角形数量和切片深度。点击**比较三种方式**，在工作线程中测量相同的旋转轨迹。每帧清空 128³ 网格，变换三角形并标记相交单元。SIMD 同时变换四个三角形，交叉检测和位写入使用标量。
+拖动旋转的网格，调整三角形数量和切片深度。点击**比较三种方式**，在工作线程中测量相同的旋转轨迹。每帧清空 128³ 网格，变换三角形并标记相交单元。SIMD 同时变换四个三角形的顶点并计算网格范围。对需要相交检测的单元，并行检查各边在 YZ、ZX 和 XY 平面上的投影。多个三角形可能写入同一数据字，因此逐次更新位图。
 
 | 三角形数量 | JS | Wasm | Wasm SIMD |
 | ---: | ---: | ---: | ---: |
-| 32,768 | 4.930 / 0.24 | 3.067 / 0.38 | 3.032 / 0.39 |
-| 65,536 | 5.663 / 0.42 | 3.252 / 0.73 | 3.209 / 0.74 |
-| 131,072 | 7.662 / 0.62 | 3.990 / 1.18 | 3.763 / 1.25 |
-| 262,144 | 11.367 / 0.83 | 5.676 / 1.66 | 5.109 / 1.85 |
-| 524,288 | 18.717 / 1.01 | 9.005 / 2.10 | 7.672 / 2.46 |
+| 32,768 | 4.899 / 0.24 | 3.085 / 0.38 | 2.532 / 0.47 |
+| 65,536 | 5.409 / 0.44 | 3.106 / 0.76 | 2.262 / 1.04 |
+| 131,072 | 7.922 / 0.60 | 4.253 / 1.11 | 2.886 / 1.63 |
+| 262,144 | 11.710 / 0.81 | 5.966 / 1.58 | 3.348 / 2.82 |
+| 524,288 | 18.553 / 1.02 | 8.928 / 2.11 | 4.351 / 4.34 |
+
+在 524,288 个三角形下，SIMD 每秒处理的三角形数量是普通 Wasm 的 **2.05 倍**。上方示例列表中的倍数比较的是 JS 和普通 Wasm。
 
 每格显示**时间 (ms) / 有效输入吞吐量 (GB/s)**。按每个三角形 36 字节除以总计算时间，不计工作缓冲区访问，与物理 RAM 带宽有区别。[测试程序](examples/tools/mesh-voxels.js)轮换执行顺序并逐步校验占用网格。预热 12 步后测量 50 步取中位数，不含网格生成和绘制。 Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1 · [测量数据](docs/mesh-voxels.json)
 

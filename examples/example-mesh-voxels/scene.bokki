@@ -105,6 +105,91 @@ void scalar(i32* d, u32 n) {
     }
 }
 
+i32x4 triple(i32 x, i32 y, i32 z) {
+    i32x4 v = i32x4.splat(x);
+    v[1] = y;
+    v[2] = z;
+    return v;
+}
+
+// Project onto YZ, ZX and XY in parallel. The last lane repeats YZ.
+// For a cyclic edge with projection e, the opposite vertex projects
+// to e - normal. Centering that interval avoids two signed comparisons.
+i32 intersects(i32 ax, i32 ay, i32 az, i32 bx, i32 by, i32 bz, i32 cx, i32 cy, i32 cz) {
+    i32 ux = bx - ax;
+    i32 uy = by - ay;
+    i32 uz = bz - az;
+    i32 vx = cx - ax;
+    i32 vy = cy - ay;
+    i32 vz = cz - az;
+    i32 nx = uy * vz - uz * vy;
+    i32 ny = uz * vx - ux * vz;
+    i32 nz = ux * vy - uy * vx;
+    if (i32.abs(ax * nx + ay * ny + az * nz) > 16 * (i32.abs(nx) + i32.abs(ny) + i32.abs(nz))) { return false; }
+    i32x4 n = triple(nx, ny, nz);
+    i32x4 a = triple(ay, az, ax);
+    i32x4 b = triple(az, ax, ay);
+    i32x4 u = triple(uy, uz, ux);
+    i32x4 v = triple(uz, ux, uy);
+    i32x4 s = triple(vy, vz, vx);
+    i32x4 t = triple(vz, vx, vy);
+    i32x4 ab = a * v - b * u;
+    i32x4 ca = b * s - a * t;
+    i32x4 bc = n - ab - ca;
+    i32x4 width = i32x4.abs(n);
+    i32x4 r0 = width + ((i32x4.abs(u) + i32x4.abs(v)) << 5);
+    i32x4 r1 = width + ((i32x4.abs(s) + i32x4.abs(t)) << 5);
+    i32x4 r2 = width + ((i32x4.abs(s-u) + i32x4.abs(t-v)) << 5);
+    return !v128.any_true((i32x4.abs((ab << 1) - n) > r0)
+        | (i32x4.abs((ca << 1) - n) > r1) | (i32x4.abs((bc << 1) - n) > r2));
+}
+
+void cover(i32* d, i32 ax, i32 ay, i32 az, i32 bx, i32 by, i32 bz, i32 cx, i32 cy, i32 cz) {
+    i32 x0 = i32.max(0, i32.min(ax, i32.min(bx, cx)) >> 5);
+    i32 y0 = i32.max(0, i32.min(ay, i32.min(by, cy)) >> 5);
+    i32 z0 = i32.max(0, i32.min(az, i32.min(bz, cz)) >> 5);
+    i32 x1 = i32.min(127, i32.max(ax, i32.max(bx, cx)) >> 5);
+    i32 y1 = i32.min(127, i32.max(ay, i32.max(by, cy)) >> 5);
+    i32 z1 = i32.min(127, i32.max(az, i32.max(bz, cz)) >> 5);
+    i32 z = z0;
+    while (z <= z1) {
+        i32 y = y0;
+        while (y <= y1) {
+            i32 x = x0;
+            while (x <= x1) {
+                i32 slot = 16 + (x >> 5) + y * 4 + z * 512;
+                i32 mask = 1 << (x & 31);
+                if ((d[slot] & mask) == 0) {
+                    i32 a = x * 32 + 16;
+                    i32 b = y * 32 + 16;
+                    i32 c = z * 32 + 16;
+                    if (intersects(ax-a, ay-b, az-c, bx-a, by-b, bz-c, cx-a, cy-b, cz-c)) {
+                        d[slot] |= mask;
+                    }
+                }
+                x += 1;
+            }
+            y += 1;
+        }
+        z += 1;
+    }
+}
+
+i32x4 extent(i32x4 a, i32x4 b, i32x4 c) {
+    return i32x4.max(a, i32x4.max(b, c)) - i32x4.min(a, i32x4.min(b, c));
+}
+
+void setCell(i32* d, i32 key) {
+    d[16 + (key >> 5)] |= 1 << (key & 31);
+}
+
+void setVertices(i32* d, i32x4 keys) {
+    setCell(d, keys[0]);
+    setCell(d, keys[1]);
+    setCell(d, keys[2]);
+    setCell(d, keys[3]);
+}
+
 // Four independent triangles per vector. Grid writes are scalar because
 // multiple lanes may update different bits of the same word.
 void batch(i32* d, u32 n) {
@@ -138,10 +223,31 @@ void batch(i32* d, u32 n) {
         i32x4 a2 = ox + ((x2 * cs - y2 * sn) >> 12);
         i32x4 b2 = oy + ((h2 * up - z2 * tilt) >> 12);
         i32x4 c2 = oz + ((h2 * tilt + z2 * up) >> 12);
-        mark(d, a0[0], b0[0], c0[0], a1[0], b1[0], c1[0], a2[0], b2[0], c2[0]);
-        mark(d, a0[1], b0[1], c0[1], a1[1], b1[1], c1[1], a2[1], b2[1], c2[1]);
-        mark(d, a0[2], b0[2], c0[2], a1[2], b1[2], c1[2], a2[2], b2[2], c2[2]);
-        mark(d, a0[3], b0[3], c0[3], a1[3], b1[3], c1[3], a2[3], b2[3], c2[3]);
+        i32x4 ad0 = a0 >> 5;
+        i32x4 ad1 = a1 >> 5;
+        i32x4 ad2 = a2 >> 5;
+        i32x4 bd0 = b0 >> 5;
+        i32x4 bd1 = b1 >> 5;
+        i32x4 bd2 = b2 >> 5;
+        i32x4 cd0 = c0 >> 5;
+        i32x4 cd1 = c1 >> 5;
+        i32x4 cd2 = c2 >> 5;
+        i32x4 bounds = ad0 | ad1 | ad2 | bd0 | bd1 | bd2 | cd0 | cd1 | cd2;
+        // A clipped batch must use the bounded scan. Otherwise all vertex
+        // cells are hits. If the box spans at most one grid plane, these
+        // hits exhaust the box. Only the remaining lanes need SAT.
+        u32 scan = 15;
+        if (!v128.any_true(bounds >> 7)) {
+            i32x4 span = extent(ad0, ad1, ad2) + extent(bd0, bd1, bd2) + extent(cd0, cd1, cd2);
+            scan = i32x4.bitmask(span > i32x4.splat(1));
+            setVertices(d, ad0 + (bd0 << 7) + (cd0 << 14));
+            setVertices(d, ad1 + (bd1 << 7) + (cd1 << 14));
+            setVertices(d, ad2 + (bd2 << 7) + (cd2 << 14));
+        }
+        if ((scan & 1) != 0) { cover(d, a0[0], b0[0], c0[0], a1[0], b1[0], c1[0], a2[0], b2[0], c2[0]); }
+        if ((scan & 2) != 0) { cover(d, a0[1], b0[1], c0[1], a1[1], b1[1], c1[1], a2[1], b2[1], c2[1]); }
+        if ((scan & 4) != 0) { cover(d, a0[2], b0[2], c0[2], a1[2], b1[2], c1[2], a2[2], b2[2], c2[2]); }
+        if ((scan & 8) != 0) { cover(d, a0[3], b0[3], c0[3], a1[3], b1[3], c1[3], a2[3], b2[3], c2[3]); }
         i += 4;
     }
 }
@@ -153,6 +259,15 @@ export void step(u32 n, u32 mode) {
         i += 1;
     }
     arena[6] = 0;
-    if (mode != 0 && (n & 3) == 0) { batch(arena, n); }
-    else { scalar(arena, n); }
+    if (mode != 0 && (n & 3) == 0) {
+        batch(arena, n);
+        // Count unique hits once after all overlapping writes.
+        i = 16;
+        i32 total = 0;
+        while (i < 65552) {
+            total += i32.popcnt(arena[i]);
+            i += 1;
+        }
+        arena[6] = total;
+    } else { scalar(arena, n); }
 }

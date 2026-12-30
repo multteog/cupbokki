@@ -78,7 +78,7 @@ console.log(instance.exports.speed(3, 4));
 
 | 미리보기 | 실행 | 관찰할 내용 | JS ÷ Wasm | 소스 |
 | :---: | --- | --- | ---: | :---: |
-| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ko"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="동적 메시 복셀화"></a> | [▶ 동적 메시 복셀화](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ko) | 메시를 움직이며 128³ 격자의 복셀 단면 확인 | 1.60–2.09× | [bokki](examples/example-mesh-voxels/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ko"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="동적 메시 복셀화"></a> | [▶ 동적 메시 복셀화](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ko) | 메시를 움직이며 128³ 격자의 복셀 단면 확인 | 1.52–2.10× | [bokki](examples/example-mesh-voxels/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=ko"><img src="docs/screenshots/raytracing.png" width="69" alt="레이 트레이싱"></a> <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ko"><img src="docs/screenshots/pathtracing.png" width="69" alt="패스 트레이싱"></a> | **광선·경로 추적**<br>[▶ 레이 트레이싱](https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=ko)<br>[▶ 패스 트레이싱](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ko) | 거울 구의 반사와 부드러운 그림자<br>간접광의 색 번짐과 노이즈 감소 | 4.12–4.15×<br>2.24–2.27× | [Ray tracing](examples/example-raytracing/scene.bokki)<br>[Path tracing](examples/example-pathtracing/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ko"><img src="docs/screenshots/fluid-2d.png" width="144" alt="2D 유체"></a> | [▶ 2D 유체](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ko) | 입자 16,000개가 만드는 파도 | 7.25–7.53× | [bokki](examples/example-fluid-2d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ko"><img src="docs/screenshots/cloth-3d.png" width="144" alt="3D 천"></a> | [▶ 3D 천](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ko) | 바람과 장력, 구체와의 충돌 | 5.09–5.38× | [bokki](examples/example-cloth-3d/scene.bokki) |
@@ -105,15 +105,17 @@ console.log(instance.exports.speed(3, 4));
 
 ### [▶ 동적 메시 복셀화](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ko)
 
-회전하는 메시를 드래그하고 삼각형 수와 깊이 단면을 바꿔 보세요. **세 방식 비교**를 누르면 워커에서 같은 회전 경로를 측정합니다. 매 프레임 128³ 격자를 비우고 삼각형을 변환한 뒤 교차하는 셀을 표시합니다. SIMD는 삼각형 네 개를 동시에 변환하고, 교차 검사와 비트 기록은 하나씩 처리합니다.
+회전하는 메시를 드래그하고 삼각형 수와 깊이 단면을 바꿔 보세요. **세 방식 비교**를 누르면 워커에서 같은 회전 경로를 측정합니다. 매 프레임 128³ 격자를 비우고 삼각형을 변환한 뒤 교차하는 셀을 표시합니다. SIMD로 삼각형 네 개의 좌표를 변환하고 격자 범위를 함께 계산합니다. 교차 검사가 필요한 셀에서는 각 변을 YZ·ZX·XY 평면에 투영해 동시에 검사합니다. 여러 삼각형이 같은 워드에 기록할 수 있어 비트 쓰기는 하나씩 처리합니다.
 
 | 삼각형 수 | JS | Wasm | Wasm SIMD |
 | ---: | ---: | ---: | ---: |
-| 32,768 | 4.930 / 0.24 | 3.067 / 0.38 | 3.032 / 0.39 |
-| 65,536 | 5.663 / 0.42 | 3.252 / 0.73 | 3.209 / 0.74 |
-| 131,072 | 7.662 / 0.62 | 3.990 / 1.18 | 3.763 / 1.25 |
-| 262,144 | 11.367 / 0.83 | 5.676 / 1.66 | 5.109 / 1.85 |
-| 524,288 | 18.717 / 1.01 | 9.005 / 2.10 | 7.672 / 2.46 |
+| 32,768 | 4.899 / 0.24 | 3.085 / 0.38 | 2.532 / 0.47 |
+| 65,536 | 5.409 / 0.44 | 3.106 / 0.76 | 2.262 / 1.04 |
+| 131,072 | 7.922 / 0.60 | 4.253 / 1.11 | 2.886 / 1.63 |
+| 262,144 | 11.710 / 0.81 | 5.966 / 1.58 | 3.348 / 2.82 |
+| 524,288 | 18.553 / 1.02 | 8.928 / 2.11 | 4.351 / 4.34 |
+
+삼각형 524,288개에서 SIMD의 초당 처리량은 일반 Wasm의 **2.05배**입니다. 위 예제 목록의 배수는 JS와 일반 Wasm을 비교한 값입니다.
 
 각 칸은 **시간(ms) / 유효 입력 처리량(GB/s)**입니다. 처리량은 삼각형당 36바이트를 전체 계산 시간으로 나눈 값으로, 작업 버퍼 접근은 제외하며 실제 RAM 대역폭과 구분됩니다. [측정 코드](examples/tools/mesh-voxels.js)는 실행 순서를 바꾸며 매 단계 점유 격자의 일치를 검사합니다. 12회 예열 후 50회 측정한 중앙값이며 메시 생성과 그리기는 제외합니다. Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1 · [측정 데이터](docs/mesh-voxels.json)
 

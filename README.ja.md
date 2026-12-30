@@ -78,7 +78,7 @@ console.log(instance.exports.speed(3, 4));
 
 | プレビュー | 実行 | 見どころ | JS ÷ Wasm | ソース |
 | :---: | --- | --- | ---: | :---: |
-| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ja"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="動的メッシュのボクセル化"></a> | [▶ 動的メッシュのボクセル化](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ja) | メッシュを動かし 128³ 格子の断面を確認 | 1.60–2.09× | [bokki](examples/example-mesh-voxels/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ja"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="動的メッシュのボクセル化"></a> | [▶ 動的メッシュのボクセル化](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ja) | メッシュを動かし 128³ 格子の断面を確認 | 1.52–2.10× | [bokki](examples/example-mesh-voxels/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=ja"><img src="docs/screenshots/raytracing.png" width="69" alt="レイトレーシング"></a> <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ja"><img src="docs/screenshots/pathtracing.png" width="69" alt="パストレーシング"></a> | **光線・経路追跡**<br>[▶ レイトレーシング](https://multteog.github.io/cupbokki/example-raytracing/index.html?lang=ja)<br>[▶ パストレーシング](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ja) | 鏡面反射と柔らかな影<br>間接光による色移りとノイズの減少 | 4.12–4.15×<br>2.24–2.27× | [Ray tracing](examples/example-raytracing/scene.bokki)<br>[Path tracing](examples/example-pathtracing/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ja"><img src="docs/screenshots/fluid-2d.png" width="144" alt="2D 流体"></a> | [▶ 2D 流体](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ja) | 粒子 16,000 個で表現する波 | 7.25–7.53× | [bokki](examples/example-fluid-2d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ja"><img src="docs/screenshots/cloth-3d.png" width="144" alt="3D クロス"></a> | [▶ 3D クロス](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ja) | 風や張力、球との衝突 | 5.09–5.38× | [bokki](examples/example-cloth-3d/scene.bokki) |
@@ -105,15 +105,17 @@ console.log(instance.exports.speed(3, 4));
 
 ### [▶ 動的メッシュのボクセル化](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ja)
 
-回転するメッシュをドラッグし、三角形数と断面の深さを変えられます。**3 方式を比較**を押すとワーカー内で同じ回転を計測します。毎フレーム 128³ 格子をクリアし、三角形を変換して交差したセルを記録します。SIMD は 4 枚ずつ変換し、交差判定とビット書き込みはスカラーで行います。
+回転するメッシュをドラッグし、三角形数と断面の深さを変えられます。**3 方式を比較**を押すとワーカー内で同じ回転を計測します。毎フレーム 128³ 格子をクリアし、三角形を変換して交差したセルを記録します。SIMD で三角形 4 枚の座標変換と格子範囲の計算をまとめて行います。交差判定が必要なセルでは、各辺の YZ・ZX・XY 平面への投影を並列に調べます。同じワードへの書き込みが重なるため、ビットは順に更新します。
 
 | 三角形数 | JS | Wasm | Wasm SIMD |
 | ---: | ---: | ---: | ---: |
-| 32,768 | 4.930 / 0.24 | 3.067 / 0.38 | 3.032 / 0.39 |
-| 65,536 | 5.663 / 0.42 | 3.252 / 0.73 | 3.209 / 0.74 |
-| 131,072 | 7.662 / 0.62 | 3.990 / 1.18 | 3.763 / 1.25 |
-| 262,144 | 11.367 / 0.83 | 5.676 / 1.66 | 5.109 / 1.85 |
-| 524,288 | 18.717 / 1.01 | 9.005 / 2.10 | 7.672 / 2.46 |
+| 32,768 | 4.899 / 0.24 | 3.085 / 0.38 | 2.532 / 0.47 |
+| 65,536 | 5.409 / 0.44 | 3.106 / 0.76 | 2.262 / 1.04 |
+| 131,072 | 7.922 / 0.60 | 4.253 / 1.11 | 2.886 / 1.63 |
+| 262,144 | 11.710 / 0.81 | 5.966 / 1.58 | 3.348 / 2.82 |
+| 524,288 | 18.553 / 1.02 | 8.928 / 2.11 | 4.351 / 4.34 |
+
+三角形 524,288 枚では、SIMD の 1 秒あたりの処理枚数は通常の Wasm の **2.05 倍**です。上の一覧の倍率は JS と通常の Wasm を比較した値です。
 
 各欄は **時間 (ms) / 実効入力スループット (GB/s)** です。三角形あたり 36 バイトを計算時間で割った値で、作業領域へのアクセスを含まず、物理 RAM 帯域幅とは異なります。[計測コード](examples/tools/mesh-voxels.js)は実行順を変え、毎回格子の一致を確認します。12 回の予備実行後に 50 回測定した中央値で、メッシュ生成と描画は除外します。 Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1 · [測定データ](docs/mesh-voxels.json)
 
