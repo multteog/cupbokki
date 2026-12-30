@@ -77,7 +77,7 @@ The fluid simulation fits in **6,568 bytes** of Wasm. The cloth simulation takes
 In ray tracing and path tracing, drag a sphere or the glowing light to see reflections and shadows update in real time. Drag the background to orbit, Shift-drag to pan, and scroll or pinch to zoom. Double-click or press `Home` to reset the view. **Reset scene** also restores the spheres and light.
 In **City culling**, drag sideways to turn and vertically to travel. The minimap shows the viewing cone, submitted buildings, occluded buildings and those outside the view. Toggle frustum, occlusion and backface tests independently.
 
-In the four **GI rooms**, drag the light or any box. Drag the background or Shift-drag to orbit, scroll to zoom and double-click to reset the camera. Shadows and one diffuse bounce update during a drag. The floor resolves direct light at 160×160. Its separate GI map defaults to 32×32. The light is a soft-shadow approximation and voxel detail remains limited.
+In the four **GI rooms**, drag the light or any box. Drag the background or Shift-drag to orbit, scroll to zoom and double-click to reset the camera. Shadows and one diffuse bounce update during a drag. The floor resolves direct light at 160×160. Its separate GI map defaults to 32×32. Soft shadows are approximate. SVOGI, SDFGI and probes still use discrete occupancy.
 
 **Moving a box at GI resolution 32**
 
@@ -85,10 +85,12 @@ The gallery ratios below measure steady-state steps with fixed geometry. This se
 
 | GI | Wasm step | JS step | Chromium frame |
 | --- | ---: | ---: | ---: |
-| VXGI | 1.406 ms | 1.182 ms | 9.3 ms |
+| VXGI | 0.3540 ms | 0.4515 ms | 8.75 ms |
 | SVOGI | 0.988 ms | 1.262 ms | 9.1 ms |
 | SDFGI | 3.082 ms | 3.137 ms | 11.5 ms |
 | Voxel probes | 0.341 ms | 0.482 ms | 8.0 ms |
+
+In [six paired VXGI runs](examples/tools/vxgi-motion.js) against `056826d`, the median of the step medians fell from 0.5932 to 0.3540 ms for Wasm and from 0.7453 to 0.4515 ms for JS. Execution order rotated every frame. Each backend now deposits moving surfaces into neighboring voxels and filters the lookup. Fixed room paths are cached. Box faces interpolate indirect light between samples. Moving a box in 400 increments of 0.01 reduced the largest single-channel indirect change from 0.2561 to 0.0075. The working buffer grew from 758,592 to 967,856 bytes and the module from 2,750 to 5,004 bytes.
 
 The five new rendering rows use `8d05dda`. The other rows use `v0.1.0-rc.2`. Each size used 50 warm-up steps and 200 measured steps. **JS ÷ Wasm** is the ratio of median step times for the same workload. Each row shows the range across sizes. At 2×, Wasm took half the JS time. Display work is excluded. [Measurements](examples/results.json)
 
@@ -119,7 +121,7 @@ The five new rendering rows use `8d05dda`. The other rows use `v0.1.0-rc.2`. Eac
 | <a href="https://multteog.github.io/cupbokki/example-sorting/index.html?lang=en"><img src="docs/screenshots/sorting.png" width="144" alt="Integer sorting"></a> | [▶ Integer sorting](https://multteog.github.io/cupbokki/example-sorting/index.html?lang=en) | Compare radix and merge sort on adjustable input distributions. | 1.51–1.71× | [bokki](examples/example-sorting/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-voxels/index.html?lang=en"><img src="docs/screenshots/voxels.png" width="144" alt="Voxel landscape"></a> | [▶ Voxel landscape](https://multteog.github.io/cupbokki/example-voxels/index.html?lang=en) | Raise terrain and extract exposed cube faces. | 1.20–1.24× | [bokki](examples/example-voxels/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-culling/index.html?lang=en"><img src="docs/screenshots/culling.png" width="144" alt="City culling"></a> | [▶ City culling](https://multteog.github.io/cupbokki/example-culling/index.html?lang=en) | Turn the camera and compare the view with the visibility map. | 1.10–4.23× | [bokki](examples/example-culling/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=en"><img src="docs/screenshots/vxgi.png" width="144" alt="VXGI · Voxel cones"></a> | [▶ VXGI · Voxel cones](https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=en) | Trace cones through two nested volumes of reflected light. | 1.00–1.26× | [bokki](examples/example-vxgi/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=en"><img src="docs/screenshots/vxgi.png" width="144" alt="VXGI · Voxel cones"></a> | [▶ VXGI · Voxel cones](https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=en) | Trace cones through two nested volumes of reflected light. | 1.21–1.40× | [bokki](examples/example-vxgi/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-svogi/index.html?lang=en"><img src="docs/screenshots/svogi.png" width="144" alt="SVOGI · Sparse octree"></a> | [▶ SVOGI · Sparse octree](https://multteog.github.io/cupbokki/example-svogi/index.html?lang=en) | Follow light through a sparse tree of occupied voxels. | 1.91–1.95× | [bokki](examples/example-svogi/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=en"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · Distance field"></a> | [▶ SDFGI · Distance field](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=en) | Trace indirect light using distances to the nearest surface. | 1.84–2.42× | [bokki](examples/example-sdfgi/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-probe-gi/index.html?lang=en"><img src="docs/screenshots/probe-gi.png" width="144" alt="Voxel probes · Directional light"></a> | [▶ Voxel probes · Directional light](https://multteog.github.io/cupbokki/example-probe-gi/index.html?lang=en) | Interpolate directional light from a grid of probes. | 1.48–1.82× | [bokki](examples/example-probe-gi/scene.bokki) |

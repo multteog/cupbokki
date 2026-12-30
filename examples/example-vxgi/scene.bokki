@@ -9,22 +9,84 @@ export f64* allocate(u32 length) {
     return arena;
 }
 
-// 4096 surface links followed by 4681 premultiplied RGBA voxels.
-void inject(f64* d, u32 base) {
-    u32 src = base + 4096;
+// RGBA is premultiplied. Static room links are followed by five mip levels.
+void reset(f64* d, u32 base) {
+    u32 q = base + 4096;
     u32 i = 0;
     while (i < 4096) {
         f64 hit = d[base + i];
-        if (hit != 0.0) {
-            u32 q = src + 4 * i;
-            u32 p = cast(u32, hit);
+        u32 p = cast(u32, hit);
+        if (p != 0) {
             d[q] = d[p + 10];
             d[q + 1] = d[p + 11];
             d[q + 2] = d[p + 12];
             d[q + 3] = 1.0;
+        } else {
+            d[q] = 0.0;
+            d[q + 1] = 0.0;
+            d[q + 2] = 0.0;
+            d[q + 3] = 0.0;
         }
         i += 1;
+        q += 4;
     }
+}
+
+void deposit(f64* d, u32 q, u32 p, f64 weight) {
+    d[q] += weight * (d[p + 10] - d[q]);
+    d[q + 1] += weight * (d[p + 11] - d[q + 1]);
+    d[q + 2] += weight * (d[p + 12] - d[q + 2]);
+    d[q + 3] += weight * (1.0 - d[q + 3]);
+}
+
+// Deposit a translated surface cell onto its four neighbors. The half-cell
+// shift aligns outer voxel centers to the inner lattice. Clip each tap.
+void splat(f64* d, u32 base, u32 p, f64 x, u32 y, f64 z, f64 area) {
+    if (x <= -1.0 || x >= 16.0 || z <= -1.0 || z >= 16.0) { return; }
+    f64 a = f64.floor(x);
+    f64 b = f64.floor(z);
+    f64 u = x - a;
+    f64 v = z - b;
+    a += 1.0;
+    b += 1.0;
+    u32 q = base + 4 * (cast(u32, a) + 16 * y + 256 * cast(u32, b));
+    if (x >= 0.0 && z >= 0.0) { deposit(d, q - 1028, p, area * (1.0 - u) * (1.0 - v)); }
+    if (x < 15.0 && z >= 0.0) { deposit(d, q - 1024, p, area * u * (1.0 - v)); }
+    if (x >= 0.0 && z < 15.0) { deposit(d, q - 4, p, area * (1.0 - u) * v); }
+    if (x < 15.0 && z < 15.0) { deposit(d, q, p, area * u * v); }
+}
+
+void voxelize(f64* d, u32 base) {
+    reset(d, base);
+    reset(d, base + 22820);
+    f64 start = d[31];
+    u32 k = cast(u32, start);
+    u32 b = 8;
+    while (b < 26) {
+        f64 count = d[k];
+        k += 1;
+        u32 stop = k + 2 * cast(u32, count);
+        while (k < stop) {
+            f64 cell = d[k];
+            f64 hit = d[k + 1];
+            u32 i = cast(u32, cell);
+            u32 p = cast(u32, hit);
+            u32 ix = i & 31;
+            u32 iy = (i >> 5) & 31;
+            u32 iz = i >> 10;
+            f64 x = d[b] + cast(f64, ix);
+            f64 z = d[b + 2] + cast(f64, iz);
+            splat(d, base + 4096, p, x - 8.0, iy, z - 8.0, 1.0);
+            splat(d, base + 26916, p, x * 0.5 - 0.25, iy >> 1, z * 0.5 - 0.25, 0.25);
+            k += 2;
+        }
+        b += 6;
+    }
+}
+
+void mipmaps(f64* d, u32 src) {
+    u32 shift = 3;
+    u32 i = 0;
     u32 w = 16;
     while (w > 1) {
         u32 row = w * 4;
@@ -33,9 +95,9 @@ void inject(f64* d, u32 base) {
         u32 half = w >> 1;
         i = 0;
         while (i < half * half * half) {
-            u32 x = i % half;
-            u32 y = (i / half) % half;
-            u32 z = i / (half * half);
+            u32 x = i & (half - 1);
+            u32 y = (i >> shift) & (half - 1);
+            u32 z = i >> (shift + shift);
             u32 a = src + 8 * (x + w * (y + w * z));
             u32 c = 0;
             while (c < 4) {
@@ -48,62 +110,180 @@ void inject(f64* d, u32 base) {
         }
         src = dst;
         w = half;
+        if (shift > 0) { shift -= 1; }
     }
+}
+
+void room(f64* d, u32 base) {
+    f64 limit = d[30];
+    u16* routes = cast(u16*, d + base + 45640);
+    u32 cursor = 0;
+    u32 p = 128;
+    while (p < cast(u32, limit)) {
+        f64 red = 0.0;
+        f64 green = 0.0;
+        f64 blue = 0.0;
+        u32 ray = 0;
+        while (ray < 5) {
+            u32 count = cast(u32, routes[cursor]);
+            cursor += 1;
+            u32 stop = cursor + count;
+            f64 transmission = 1.0;
+            while (cursor < stop) {
+                u32 q = base + 4 * cast(u32, routes[cursor]);
+                red += transmission * d[q];
+                green += transmission * d[q + 1];
+                blue += transmission * d[q + 2];
+                transmission *= 1.0 - d[q + 3];
+                cursor += 1;
+                if (transmission == 0.0) { break; }
+            }
+            cursor = stop;
+            ray += 1;
+        }
+        d[p + 13] = red * 0.2;
+        d[p + 14] = green * 0.2;
+        d[p + 15] = blue * 0.2;
+        p += 16;
+    }
+}
+
+// Box motion is horizontal. Filter the same two axes during lookup as during
+// deposition. The last four header words accumulate one premultiplied sample.
+void sample(f64* d, u32 q, u32 w, f64 x, f64 y, f64 z, f64 weight) {
+    f64 last = cast(f64, w) - 1.0;
+    x = f64.min(last, f64.max(0.0, x - 0.5));
+    z = f64.min(last, f64.max(0.0, z - 0.5));
+    u32 ix = cast(u32, x);
+    u32 iz = cast(u32, z);
+    f64 fx = x - cast(f64, ix);
+    f64 fz = z - cast(f64, iz);
+    q += 4 * (ix + w * (cast(u32, y) + w * iz));
+    u32 right = 4;
+    u32 back = 4 * w * w;
+    if (ix + 1 == w) { right = 0; }
+    if (iz + 1 == w) { back = 0; }
+    u32 c = 124;
+    while (c < 128) {
+        f64 a = d[q] + (d[q + right] - d[q]) * fx;
+        f64 b = d[q + back] + (d[q + back + right] - d[q + back]) * fx;
+        d[c] += weight * (a + (b - a) * fz);
+        c += 1;
+        q += 1;
+    }
+}
+
+void trace(f64* d, u32 base, u32 p) {
+    f64 first = d[p + 9];
+    u32 r = cast(u32, first);
+    f64 red = 0.0;
+    f64 green = 0.0;
+    f64 blue = 0.0;
+    while (r < cast(u32, first) + 15) {
+        f64 t = 2.0;
+        f64 transmission = 1.0;
+        while (t < 48.0) {
+            f64 x = d[p] + d[r] * t;
+            f64 y = d[p + 1] + d[r + 1] * t;
+            f64 z = d[p + 2] + d[r + 2] * t;
+            f64 border = f64.min(f64.min(x, 32.0 - x), f64.min(z, 32.0 - z));
+            if (border <= 0.0 || y < 0.0 || y >= 32.0) { break; }
+            f64 diameter = t * 0.45;
+            u32 w = 16;
+            u32 q = base + 26916;
+            f64 inv = 0.5;
+            while (diameter * inv >= 1.5 && w > 1) {
+                q += 4 * w * w * w;
+                w >>= 1;
+                inv *= 0.5;
+            }
+            d[124] = 0.0;
+            d[125] = 0.0;
+            d[126] = 0.0;
+            d[127] = 0.0;
+            f64 fine = 0.0;
+            if (border > 8.0 && y < 16.0 && diameter < 3.0) {
+                fine = f64.min(1.0, border - 8.0);
+                if (diameter < 1.5) {
+                    sample(d, base + 4096, 16, x - 8.0, y, z - 8.0, fine);
+                } else {
+                    sample(d, base + 20480, 8, x * 0.5 - 4.0, y * 0.5, z * 0.5 - 4.0, fine);
+                }
+            }
+            if (fine < 1.0) {
+                sample(d, q, w, x * inv, y * inv, z * inv, (1.0 - fine) * f64.min(1.0, border));
+            }
+            red += transmission * d[124];
+            green += transmission * d[125];
+            blue += transmission * d[126];
+            transmission *= 1.0 - d[127];
+            if (transmission == 0.0) { break; }
+            t += f64.max(1.0, diameter * 0.7);
+        }
+        r += 3;
+    }
+    d[p + 13] = red * 0.2;
+    d[p + 14] = green * 0.2;
+    d[p + 15] = blue * 0.2;
+}
+
+void interpolate(f64* d, u32 p, u32 delta) {
+    u32 a = p - delta;
+    u32 b = p + delta;
+    d[p + 13] = (d[a + 13] + d[b + 13]) * 0.5;
+    d[p + 14] = (d[a + 14] + d[b + 14]) * 0.5;
+    d[p + 15] = (d[a + 15] + d[b + 15]) * 0.5;
 }
 
 void solve(f64* d, u32 n) {
     if (n == 0) { return; }
     f64 end = d[4];
     u32 base = cast(u32, end);
-    inject(d, base);
-    inject(d, base + 22820);
-    u32 p = 128;
-    while (p < base) {
-        f64 first = d[p + 9];
-        u32 r = cast(u32, first);
-        f64 red = 0.0;
-        f64 green = 0.0;
-        f64 blue = 0.0;
-        while (r < cast(u32, first) + 15) {
-            f64 t = 2.0;
-            f64 transmission = 1.0;
-            while (transmission > 0.02 && t < 48.0) {
-                f64 x = d[p] + d[r] * t;
-                f64 y = d[p + 1] + d[r + 1] * t;
-                f64 z = d[p + 2] + d[r + 2] * t;
-                if (x < 0.0 || x >= 32.0 || y < 0.0 || y >= 32.0 || z < 0.0 || z >= 32.0) { break; }
-                u32 q = base + 4096;
-                f64 pitch = 1.0;
-                if (x >= 8.0 && x < 24.0 && y < 16.0 && z >= 8.0 && z < 24.0) {
-                    x -= 8.0;
-                    z -= 8.0;
-                } else {
-                    q += 22820;
-                    pitch = 2.0;
+    voxelize(d, base);
+    mipmaps(d, base + 4096);
+    mipmaps(d, base + 26916);
+    room(d, base);
+    // Reconstruct the low-frequency indirect term inside each movable face.
+    // Include both boundary rows and columns to avoid blending across edges.
+    f64 first = d[122];
+    f64 limit = d[123];
+    u32 f = cast(u32, first);
+    while (f < cast(u32, limit)) {
+        f64 offset = d[f];
+        f64 width = d[f + 1];
+        f64 height = d[f + 2];
+        u32 w = cast(u32, width);
+        u32 h = cast(u32, height);
+        u32 row = w * 16;
+        u32 start = cast(u32, offset);
+        u32 j = 0;
+        while (j < h) {
+            if ((j & 1) == 0 || j + 1 == h) {
+                u32 i = 0;
+                while (i < w) {
+                    u32 p = start + row * j + i * 16;
+                    if ((i & 1) == 0 || i + 1 == w) { trace(d, base, p); }
+                    i += 1;
                 }
-                f64 diameter = t * 0.45;
-                u32 w = 16;
-                while (pitch * 1.5 <= diameter && w > 1) {
-                    q += 4 * w * w * w;
-                    w >>= 1;
-                    pitch *= 2.0;
+                i = 1;
+                while (i + 1 < w) {
+                    interpolate(d, start + row * j + i * 16, 16);
+                    i += 2;
                 }
-                x /= pitch;
-                y /= pitch;
-                z /= pitch;
-                q += 4 * (cast(u32, x) + w * (cast(u32, y) + w * cast(u32, z)));
-                red += d[q] * transmission;
-                green += d[q + 1] * transmission;
-                blue += d[q + 2] * transmission;
-                transmission *= 1.0 - d[q + 3];
-                t += f64.max(1.0, diameter * 0.7);
             }
-            r += 3;
+            j += 1;
         }
-        d[p + 13] = red * 0.2;
-        d[p + 14] = green * 0.2;
-        d[p + 15] = blue * 0.2;
-        p += 16;
+        j = 1;
+        while (j + 1 < h) {
+            u32 p = start + j * row;
+            u32 stop = p + row;
+            while (p < stop) {
+                interpolate(d, p, row);
+                p += 16;
+            }
+            j += 2;
+        }
+        f += 3;
     }
 }
 

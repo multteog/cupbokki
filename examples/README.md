@@ -27,24 +27,40 @@ and ray cache sizes separately, excluding the atlas and initialization scratch s
 
 | Scene | Horizontal slice | Update after warm-up |
 | --- | --- | --- |
-| [VXGI](example-vxgi/) | Radiance in two nested 16³ grids with cell widths 1 and 2 | Inject light, downsample five RGBA levels and composite five cones per texel by diameter |
+| [VXGI](example-vxgi/) | Radiance in two nested 16³ grids with cell widths 1 and 2 | Inject light, downsample five RGBA levels and composite five cones per sample by diameter |
 | [SVOGI](example-svogi/) | Occupied leaves and depths of empty octants | Gather radiance using five cached octree hits per texel |
 | [SDFGI](example-sdfgi/) | Signed distance on a 32³ grid, orange inside solids | Gather radiance using five cached distance-field hits per texel |
 | [Voxel probes](example-probe-gi/) | Mean light on an 8³ grid | Update four directional coefficients per channel from six axial links and interpolate eight neighbors |
 
-The box transforms are continuous on the floor. Voxel occupancy snaps to the nearest
-cell, so indirect light can shift in steps. The direct pass uses continuous bounds and
+The box transforms are continuous on the floor. In SVOGI, SDFGI and the probe example,
+occupancy snaps to the nearest cell. The direct pass uses continuous bounds and
 a distance-dependent penumbra. Direct textures use 4 samples per unit on walls, 5 on
 the floor and 6 on boxes. The separately filtered GI atlas is a one-bounce approximation.
 
 Run `node examples/tools/lighting-motion.js` after building to measure a moving box.
-Each timed step includes validation, translation, shared JS voxel updates and lighting.
+Each timed step includes validation, translation, voxel updates and lighting.
 SVOGI rebuilds nodes and retraces rays crossing the swept bounds. SDFGI recomputes
-distances and retraces all links. VXGI clears stale radiance and rebuilds both volumes.
+distances and retraces all links. VXGI rebuilds both radiance volumes inside the selected backend.
 Probes refresh their axial links. The gallery measures fixed geometry after warm-up.
 Neither Node measurement includes Canvas drawing. Camera changes reuse face textures.
 Run `node tests/browser/lighting.mjs` with the browser test dependencies installed to
 include rendering and pixel readback in Chromium and verify pointer interactions.
+
+### VXGI motion
+
+Run `node examples/tools/vxgi-motion.js /path/to/previous-checkout` after building both
+checkouts. The previous directory is optional. At each resolution, the runner rotates
+execution order every frame and reverses it on alternate trials. It reports the
+median of six medians (50 warm-up and 200 timed moves each). Scene initialization
+and drawing are excluded. The separate continuity test scans every indirect RGB
+channel over 400 steps from x = 10 to 14 at z = 20, before filtering for display.
+
+Both backends share JS transforms and initialization. The static cone paths on
+walls and floor store 16-bit indices into the two mip pyramids. During movement,
+each backend deposits translated surface samples with fractional x/z weights.
+Movable receivers filter four neighboring cells and fade between clip levels.
+Indirect light on each box face is reconstructed from alternate rows and columns
+plus the boundaries. This can soften small details. No temporal averaging is used.
 
 ## Compute examples
 

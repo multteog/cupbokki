@@ -162,7 +162,10 @@ export function roomView({ ctx, canvas, data, slider, select }, id) {
       drag = null;
     },
     status(panel, d) {
-      if (d.length > d[5]) panel.setValue('Ray cache', ((d[3] * 5) / 128).toFixed(1) + ' KiB');
+      if (d.length > d[5]) {
+        const words = id === 'example-vxgi' ? d.length - d[5] : d[3] * 5;
+        panel.setValue('Ray cache', (words / 128).toFixed(1) + ' KiB');
+      }
       panel.setValue('Surface samples', d[3]);
       panel.setValue('Volume data', ((d[5] - d[4]) / 128).toFixed(1) + ' KiB');
     },

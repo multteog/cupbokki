@@ -77,7 +77,7 @@ console.log(instance.exports.speed(3, 4));
 在光线追踪和路径追踪示例中，拖动球体或发光的光源，反射和阴影会实时更新。拖动背景旋转视角，按住 Shift 拖动平移，滚轮或双指捏合缩放。双击或按 `Home` 仅重置视角，选择**重置场景**还会还原球体和光源的位置。
 在**城市剔除**中，左右拖动旋转视角，上下拖动前进或后退。小地图标出视野以及显示、被遮挡和视野外的建筑。可分别切换视锥、遮挡和背面剔除。
 
-在**四个 GI 示例**中拖动光源或方块时，阴影和一次漫反射产生的间接光会实时更新。拖动背景或按住 Shift 拖动可旋转视角，滚轮缩放，双击重置视角。地面直接光分辨率为 160×160，间接光默认为 32×32。软阴影采用近似计算，小于体素的变化可能无法立即反映在间接光中。
+在**四个 GI 示例**中拖动光源或方块时，阴影和一次漫反射产生的间接光会实时更新。拖动背景或按住 Shift 拖动可旋转视角，滚轮缩放，双击重置视角。地面直接光分辨率为 160×160，间接光默认为 32×32。软阴影采用近似计算。SVOGI、SDFGI 和探针仍按体素判断占用状态。
 
 **移动方块的性能 · GI 分辨率 32**
 
@@ -85,10 +85,12 @@ console.log(instance.exports.speed(3, 4));
 
 | GI | Wasm 计算 | JS 计算 | Chromium 帧时间 |
 | --- | ---: | ---: | ---: |
-| VXGI | 1.406 ms | 1.182 ms | 9.3 ms |
+| VXGI | 0.3540 ms | 0.4515 ms | 8.75 ms |
 | SVOGI | 0.988 ms | 1.262 ms | 9.1 ms |
 | SDFGI | 3.082 ms | 3.137 ms | 11.5 ms |
 | Voxel probes | 0.341 ms | 0.482 ms | 8.0 ms |
+
+与 `056826d` 的 [VXGI 移动对比](examples/tools/vxgi-motion.js)逐帧轮换执行顺序，重复 6 轮。各轮中位数的中位数为 Wasm 0.5932→0.3540 ms，JS 0.7453→0.4515 ms。各引擎将移动表面按权重写入相邻体素，读取时也进行插值。墙面与地面的锥追踪路径会缓存，方块表面的间接光在采样点间插值。方块每次移动 0.01，共 400 次，间接光单通道最大变化量从 0.2561 降至 0.0075。工作缓冲区从 758,592 增至 967,856 字节，模块从 2,750 增至 5,004 字节。
 
 五个新增渲染示例使用 `8d05dda`，其他示例使用 `v0.1.0-rc.2`。 每种规模预热 50 步，测量 200 步。**JS ÷ Wasm** 表示相同工作量下单步耗时中位数之比，每行列出不同规模的最小值和最大值。2× 表示 Wasm 耗时为 JS 的一半。测量不计屏幕显示耗时。 [测量数据](examples/results.json)
 
@@ -119,7 +121,7 @@ console.log(instance.exports.speed(3, 4));
 | <a href="https://multteog.github.io/cupbokki/example-sorting/index.html?lang=zh-CN"><img src="docs/screenshots/sorting.png" width="144" alt="整数排序"></a> | [▶ 整数排序](https://multteog.github.io/cupbokki/example-sorting/index.html?lang=zh-CN) | 改变输入分布并比较基数排序和归并排序 | 1.51–1.71× | [bokki](examples/example-sorting/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-voxels/index.html?lang=zh-CN"><img src="docs/screenshots/voxels.png" width="144" alt="体素地形"></a> | [▶ 体素地形](https://multteog.github.io/cupbokki/example-voxels/index.html?lang=zh-CN) | 改变地形高度并提取外露面 | 1.20–1.24× | [bokki](examples/example-voxels/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-culling/index.html?lang=zh-CN"><img src="docs/screenshots/culling.png" width="144" alt="城市剔除"></a> | [▶ 城市剔除](https://multteog.github.io/cupbokki/example-culling/index.html?lang=zh-CN) | 调整视野角度，在小地图上查看建筑的可见性 | 1.10–4.23× | [bokki](examples/example-culling/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=zh-CN"><img src="docs/screenshots/vxgi.png" width="144" alt="VXGI · 体素锥追踪"></a> | [▶ VXGI · 体素锥追踪](https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=zh-CN) | 在两层体素中追踪反射光 | 1.00–1.26× | [bokki](examples/example-vxgi/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=zh-CN"><img src="docs/screenshots/vxgi.png" width="144" alt="VXGI · 体素锥追踪"></a> | [▶ VXGI · 体素锥追踪](https://multteog.github.io/cupbokki/example-vxgi/index.html?lang=zh-CN) | 在两层体素中追踪反射光 | 1.21–1.40× | [bokki](examples/example-vxgi/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-svogi/index.html?lang=zh-CN"><img src="docs/screenshots/svogi.png" width="144" alt="SVOGI · 稀疏八叉树"></a> | [▶ SVOGI · 稀疏八叉树](https://multteog.github.io/cupbokki/example-svogi/index.html?lang=zh-CN) | 跳过空区域，查找体素表面 | 1.91–1.95× | [bokki](examples/example-svogi/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=zh-CN"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · 距离场"></a> | [▶ SDFGI · 距离场](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=zh-CN) | 根据到表面的距离调整光线步长 | 1.84–2.42× | [bokki](examples/example-sdfgi/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-probe-gi/index.html?lang=zh-CN"><img src="docs/screenshots/probe-gi.png" width="144" alt="体素光照探针"></a> | [▶ 体素光照探针](https://multteog.github.io/cupbokki/example-probe-gi/index.html?lang=zh-CN) | 插值网格点存储的方向光照 | 1.48–1.82× | [bokki](examples/example-probe-gi/scene.bokki) |

@@ -142,3 +142,35 @@ test('finite emitter produces a continuous penumbra on the floor', () => {
   assert.ok(ratios.filter((v) => v > 0 && v < 1).length >= 10);
   assert.ok(ratios.slice(1).every((v, i) => Math.abs(v - ratios[i]) < 0.16));
 });
+
+test('VXGI receiver and room radiance are continuous across fractional box coordinates', async () => {
+  const run = await pair('vxgi', 32);
+  const first = layout(32).faces[3].start;
+  for (const [index, x, z] of [
+    [0, 5, 6],
+    [1, 20, 7],
+    [2, 12, 20],
+  ]) {
+    for (const axis of [0, 1]) {
+      for (const offset of [0, 0.2, 0.5, 0.75]) {
+        function sample(delta) {
+          const data = run((d) =>
+            assert.ok(moveBox(d, index, x + (axis ? 0 : delta), z + (axis ? delta : 0))),
+          );
+          return data.slice(0, data[4]);
+        }
+        const a = sample(offset - 1e-6),
+          b = sample(offset + 1e-6);
+        for (const [lo, hi] of [
+          [128, first],
+          [first, a[4]],
+        ]) {
+          let peak = 0;
+          for (let p = lo; p < hi; p += 16)
+            for (let c = 13; c < 16; c++) peak = Math.max(peak, Math.abs(a[p + c] - b[p + c]));
+          assert.ok(peak < 1e-5, 'box ' + index + ' at ' + offset + ' jump ' + peak);
+        }
+      }
+    }
+  }
+});

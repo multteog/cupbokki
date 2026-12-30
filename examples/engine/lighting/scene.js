@@ -1,3 +1,4 @@
+import { conePlan, initializeCones } from './cones.js';
 import { lab } from '../lab/scene.js';
 import { direct } from './light.js';
 
@@ -193,28 +194,6 @@ function octree(d, grid) {
   d[5] = next;
 }
 
-function clipmaps(d, grid) {
-  let fine = d[4],
-    coarse = fine + 22820;
-  // A moved surface can leave a previously lit base voxel empty.
-  d.fill(0, fine);
-  for (let z = 0; z < 16; z++)
-    for (let y = 0; y < 16; y++)
-      for (let x = 0; x < 16; x++) {
-        d[fine++] = grid[cell(x + 8, y, z + 8)];
-        const p = cell(x * 2, y * 2, z * 2);
-        d[coarse++] =
-          grid[p] ||
-          grid[p + 1] ||
-          grid[p + 32] ||
-          grid[p + 33] ||
-          grid[p + 1024] ||
-          grid[p + 1025] ||
-          grid[p + 1056] ||
-          grid[p + 1057];
-      }
-}
-
 function distanceField(d, grid) {
   let q = d[4];
   for (let z = 0.5; z < 32; z++)
@@ -271,7 +250,7 @@ function rebuild(d, model, build) {
 }
 
 export function lightingScene(id, title, solve) {
-  const build = { svogi: octree, sdfgi: distanceField, vxgi: clipmaps, 'probe-gi': probes }[id];
+  const build = { svogi: octree, sdfgi: distanceField, 'probe-gi': probes }[id];
   // At most nine layers of occupied 2x2x2 cells below height 18.
   const capacity = {
     svogi: 8 * (1 + 8 + 64 + 512 + 16 * 16 * 9),
@@ -287,16 +266,26 @@ export function lightingScene(id, title, solve) {
     counts: [16, 32, 48],
     tolerance: 1e-8,
     length(n) {
-      if (!models.has(n)) models.set(n, prepare(n));
+      if (!models.has(n)) {
+        const model = prepare(n);
+        if (id === 'vxgi') model.plan = conePlan(model, layout(n).faces);
+        models.set(n, model);
+      }
       const { texels } = models.get(n);
-      return texels.length + capacity + (id === 'svogi' || id === 'sdfgi' ? texels[3] * 5 : 0);
+      return (
+        texels.length +
+        capacity +
+        (models.get(n).plan?.length ?? 0) +
+        (id === 'svogi' || id === 'sdfgi' ? texels[3] * 5 : 0)
+      );
     },
     init(d, n) {
       const model = models.get(n);
       d.set(model.texels);
       d[5] = d[4] + capacity;
       d[29] = d[5];
-      rebuild(d, model, build);
+      if (model.plan) initializeCones(d, model);
+      else rebuild(d, model, build);
     },
     beforeStep(d, n) {
       if (!d[26]) return;
@@ -320,7 +309,7 @@ export function lightingScene(id, title, solve) {
         d[p] = model.texels[p] + dx;
         d[p + 2] = model.texels[p + 2] + dz;
       }
-      rebuild(d, model, build);
+      if (!model.plan) rebuild(d, model, build);
     },
     step(d, n) {
       direct(d);
