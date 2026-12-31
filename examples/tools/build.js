@@ -85,7 +85,7 @@ async function compileEntries(paths) {
     const result = { entryPath, outputPath, succeeded: false, bytes: 0, flags: [], output: '' };
     try {
       result.flags = readExampleFlags(dirname(entryPath));
-      if (process.env.CUPBOKKI_FLAGS && dirname(entryPath) !== join(examplesFolder, 'play')) result.flags.push(...process.env.CUPBOKKI_FLAGS.split(/\s+/).filter(Boolean));
+      if (process.env.CUPBOKKI_FLAGS) result.flags.push(...process.env.CUPBOKKI_FLAGS.split(/\s+/).filter(Boolean));
       const key = JSON.stringify(result.flags);
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(result);
@@ -178,13 +178,12 @@ async function main() {
   const filters = process.argv.slice(2);
   const allNames = listExampleNames();
   const names = allNames.filter((name) => filters.length === 0 || filters.some((filter) => name.includes(filter)));
-  const play = !filters.length || filters.includes('play');
-  if (!play && names.length === 0) {
+  if (names.length === 0) {
     console.error(`no example matches ${filters.join(' ')}; there are: ${allNames.join(', ')}`);
     process.exit(2);
   }
 
-  const entries = play ? [join(examplesFolder, 'play', 'game.bokki')] : [];
+  const entries = [];
   for (const name of names) {
     const folder = join(examplesFolder, name);
     for (const file of readdirSync(folder).sort()) {

@@ -90,18 +90,18 @@
   document.getElementById('readme').href = 'https://github.com/multteog/cupbokki/blob/main/' + readme;
   document.title = t('CUPBOKKI examples');
 const labels = {
-    en:['Examples','Explore 23 WebAssembly examples and a small game. Select a preview to run it in your browser.','Controls and measurements','All','Algorithms','Find an example','Details','Cup Catch','Catch 12 rice cakes and avoid the green chilies. Move with the arrow keys, mouse or touch.','Mini game','45 seconds','Play','No matching examples.'],
-    ko:['예제 모음','WebAssembly 예제 23개와 작은 게임 하나를 담았습니다. 미리보기를 누르면 브라우저에서 바로 실행됩니다.','조작법과 측정 기준','전체','알고리즘','예제 검색','자세히','컵 캐치','풋고추를 피해 떡 12개를 받아 보세요. 방향키, 마우스, 터치로 움직입니다.','미니 게임','45초','게임 시작','검색 결과가 없습니다.'],
-    ja:['サンプル集','WebAssembly のサンプル 23 本とミニゲームです。プレビューを選ぶとブラウザーで実行できます。','操作方法と測定条件','すべて','アルゴリズム','サンプルを検索','詳細','カップキャッチ','青唐辛子を避けておもちを 12 個集めます。矢印キー、マウス、タッチで操作できます。','ミニゲーム','45 秒','遊ぶ','該当するサンプルはありません。'],
-    'zh-CN':['示例集','这里有 23 个 WebAssembly 示例和一个小游戏。点击预览图即可在浏览器中运行。','操作与测量方法','全部','算法','搜索示例','详情','纸杯接接乐','避开青辣椒，接住 12 块年糕。用方向键、鼠标或触摸移动。','小游戏','45 秒','开始游戏','没有匹配的示例。'],
+    en:['Examples','Explore 24 WebAssembly examples. Select a preview to run it in your browser.','Controls and measurements','All','Algorithms','Find an example','Details','No matching examples.'],
+    ko:['예제 모음','WebAssembly 예제 24개를 담았습니다. 미리보기를 누르면 브라우저에서 바로 실행됩니다.','조작법과 측정 기준','전체','알고리즘','예제 검색','자세히','검색 결과가 없습니다.'],
+    ja:['サンプル集','WebAssembly のサンプル 24 本です。プレビューを選ぶとブラウザーで実行できます。','操作方法と測定条件','すべて','アルゴリズム','サンプルを検索','詳細','該当するサンプルはありません。'],
+    'zh-CN':['示例集','这里有 24 个 WebAssembly 示例。点击预览图即可在浏览器中运行。','操作与测量方法','全部','算法','搜索示例','详情','没有匹配的示例。'],
   };
-  const [title,intro,help,all,compute,searchLabel,more,game,goal,type,duration,start,empty] = labels[language];
-  const ui = {all,compute,search:searchLabel,more,game,goal,type,duration,start,empty};
+  const [title,intro,help,all,compute,searchLabel,more,empty] = labels[language];
+  const ui = {all,compute,search:searchLabel,more,empty};
   document.querySelector('h1 span').textContent = title;
   document.querySelector('#help summary').textContent = help;
   document.getElementById('intro').textContent = intro;
   document.getElementById('home').href = localizedUrl('https://multteog.github.io/');
-  document.getElementById('controls').textContent = t('23 examples. Press B to switch between WebAssembly and JavaScript, Space to pause, and H to hide the panel.');
+  document.getElementById('controls').textContent = t('24 examples. Press B to switch between WebAssembly and JavaScript, Space to pause, and H to hide the panel.');
   document.getElementById('timing').textContent = t('JS ÷ Wasm shows the range across input sizes. Each ratio is the median of paired Node.js trials without drawing. These ratios compare JS and Wasm execution in this example. They do not measure a speedup attributable to CUPBOKKI.');
   document.getElementById('list').textContent = t('loading examples…');
 
@@ -197,17 +197,16 @@ const list = document.getElementById('list');
   search.placeholder = ui.search;
   search.setAttribute('aria-label', ui.search);
   const filters = [ui.all, '2D', '3D', ui.compute];
-  const two = new Set(['play','fluid-2d','physics-2d','crowd-2d','raycasting-2d','reaction','fractal']);
+  const two = new Set(['fluid-2d','physics-2d','crowd-2d','raycasting-2d','reaction','fractal']);
   const algorithms = new Set(['compression','fft','image','neural','sorting']);
-  const first = ['play','cloth-3d','fluid-2d','pathtracing','mesh-voxels','crowd-2d'];
-  const items = [{name:'play', title:ui.game, hasPage:true}, ...(examples ?? [])]
+  const first = ['voxel-ao','cloth-3d','fluid-2d','pathtracing','mesh-voxels','crowd-2d'];
+  const items = (examples ?? [])
     .filter(scene => scene.hasPage)
     .map(scene => {
-      const game = scene.name === 'play';
       const id = scene.name.replace(/^example-/, '');
       const category = two.has(id) ? 1 : algorithms.has(id) ? 3 : 2;
-      const title = game ? ui.game : sceneText(scene);
-      const description = game ? ui.goal : sceneText(scene, 'description');
+      const title = sceneText(scene);
+      const description = sceneText(scene, 'description');
       const target = './' + scene.name + '/';
       const row = createElement('article', 'example');
       const preview = createLink(target, '', 'preview');
@@ -221,7 +220,7 @@ const list = document.getElementById('list');
       preview.append(image);
       const heading = createElement('h2');
       heading.append(createLink(target, title));
-      const stats = createElement('div','stats',game ? ui.type : 'JS ÷ Wasm');
+      const stats = createElement('div','stats','JS ÷ Wasm');
       const details = createElement('details');
       details.append(createElement('summary','',ui.more), createElement('p','description',description));
       if (scene.computation) details.append(createElement('p','computation',sceneText(scene,'computation')));
@@ -233,9 +232,8 @@ const list = document.getElementById('list');
         }
         details.append(variants);
       }
-      if (game) stats.append(createElement('span','speedup',ui.duration));
-      else addMeasurement(scene, results, stats, details);
-      const action = createLink(game ? target : target + '?bench=1', game ? ui.start : t('benchmark'), 'action');
+      addMeasurement(scene, results, stats, details);
+      const action = createLink(target + '?bench=1', t('benchmark'), 'action');
       row.append(preview, heading, stats, action, details);
       const keywords = [title, id, description, scene.title, scene.computation, filters[category], details.textContent].join(' ').toLowerCase();
       return {row,category,keywords,rank:first.includes(id) ? first.indexOf(id) : first.length};

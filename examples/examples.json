@@ -363,6 +363,18 @@
     "variants": []
   },
   {
+    "name": "example-voxel-ao",
+    "title": "Voxel ambient occlusion",
+    "description": "Drag the coral sphere and inspect contact darkening and soft shadows.",
+    "computation": "Update a 128³ opacity grid and trace ambient and area light rays at surface vertices.",
+    "hasPage": true,
+    "entityLabel": "AO directions",
+    "defaultCount": 64,
+    "variantLabel": "variant",
+    "defaultVariant": null,
+    "variants": []
+  },
+  {
     "name": "example-voxels",
     "title": "Voxel landscape",
     "description": "Raise terrain and extract exposed cube faces.",

@@ -10,7 +10,7 @@
 
 [下载](#下载) · [在线示例集](https://multteog.github.io/cupbokki/?lang=zh-CN) · [测量结果](#示例运行时间) · [语言规范](docs/language.md) · [命令行和 Go API](docs/command-line.md)
 
-<a href="https://multteog.github.io/cupbokki/play/?lang=zh-CN"><img src="docs/screenshots/play.png" width="31%" alt="纸杯接接乐"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=zh-CN"><img src="docs/screenshots/cloth-3d.png" width="31%" alt="三维布料"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=zh-CN"><img src="docs/screenshots/fluid-2d.png" width="31%" alt="二维流体"></a>
+<a href="https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=zh-CN"><img src="docs/screenshots/voxel-ao.png" width="31%" alt="体素加速环境光遮蔽"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=zh-CN"><img src="docs/screenshots/cloth-3d.png" width="31%" alt="三维布料"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=zh-CN"><img src="docs/screenshots/fluid-2d.png" width="31%" alt="二维流体"></a>
 
 </div>
 
@@ -104,11 +104,11 @@ console.log(math.speed(3, 4));
 
 如需同时生成类型声明，请使用 `--typescript`。开发时使用 `--watch --debug --js` 可自动重新构建受影响的模块，并查看受支持的 Wasm 陷阱对应的源码位置。 [绑定](docs/javascript-host.md#generated-bindings) · [兼容性](docs/compatibility.md)
 
-## 23 个示例和一个小游戏
+## 24 个示例
 
 **[在线示例集 ↗](https://multteog.github.io/cupbokki/?lang=zh-CN)** · 按类别筛选或按名称搜索，点击预览图即可在浏览器中运行。
 
-**[试玩纸杯接接乐](https://multteog.github.io/cupbokki/play/?lang=zh-CN)** · 躲开青辣椒，在 45 秒内接住 12 块年糕。用方向键、鼠标或触摸移动，按空格键暂停。 [游戏源码](examples/play/)
+**[体素加速环境光遮蔽](https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=zh-CN)** · 拖动珊瑚色球体，切换环境光遮蔽（AO）、直接光和合成光照。CPU 每步更新 128³ 网格，采样 32、64 或 128 个环境光方向和 16 个光源方向。计时不含初始化和 WebGL2 绘制。
 
 ### 如何理解 JS 和 Wasm 的运行时间
 
@@ -121,9 +121,9 @@ console.log(math.speed(3, 4));
 <details>
 <summary>示例测量条件与波动</summary>
 
-[示例数据](examples/results.json)来自 Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1，覆盖 23 个示例、39 种配置和 117 种输入条件。种子为 1，每轮预热 18 步、计时 30 步，共 5 轮。每步交替执行 JS 和 Wasm，不计绘制。
+[示例数据](examples/results.json)来自 Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1，覆盖 24 个示例、40 种配置和 120 种输入条件。种子为 1，每轮预热 18 步、计时 30 步，共 5 轮。每步交替执行 JS 和 Wasm，不计绘制。
 
-每轮用 JS 时间中位数除以 Wasm 时间中位数，再取 5 轮倍率的中位数。每行显示默认模式下三种输入规模的倍率范围。可在示例页的**详情**中展开**各轮倍率范围**查看同一输入的波动。117 种条件下，倍率相对极差（最大值与最小值之差除以中位数）的中位数为 2.18%，其中 11 种超过 10%。浏览器 B 键用于单独的快速测试。 每轮开始前的 CPU 使用率均不超过 12%。计入测试本身的负载后，有 13 种配置在至少一轮测量中 CPU 使用率超过了 12%。细微差异可能受负载影响。
+每轮用 JS 时间中位数除以 Wasm 时间中位数，再取 5 轮倍率的中位数。每行显示默认模式下三种输入规模的倍率范围。可在示例页的**详情**中展开**各轮倍率范围**查看同一输入的波动。120 种条件下，倍率相对极差（最大值与最小值之差除以中位数）的中位数为 2.25%，其中 12 种超过 10%。浏览器 B 键用于单独的快速测试。 每轮开始前的 CPU 使用率均不超过 12%。计入测试本身的负载后，有 14 种配置在至少一轮测量中 CPU 使用率超过了 12%。细微差异可能受负载影响。
 
 </details>
 
@@ -140,6 +140,7 @@ console.log(math.speed(3, 4));
 | <a href="https://multteog.github.io/cupbokki/example-culling/index.html?lang=zh-CN"><img src="docs/screenshots/culling.png" width="144" alt="城市剔除"></a> | [▶ 城市剔除](https://multteog.github.io/cupbokki/example-culling/index.html?lang=zh-CN) | 调整视野角度，在小地图上查看建筑的可见性 | 1.09–1.11× | [bokki](examples/example-culling/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=zh-CN"><img src="docs/screenshots/pathtracing.png" width="144" alt="光线与路径追踪"></a> | [▶ 光线与路径追踪](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=zh-CN) | 拖动球体或光源查看反射，松开后观察间接光逐渐收敛。 | 3.25–3.29× | [bokki](examples/example-pathtracing/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=zh-CN"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · 距离场"></a> | [▶ SDFGI · 距离场](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=zh-CN) | 根据到表面的距离调整光线步长 | 1.87–2.09× | [bokki](examples/example-sdfgi/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=zh-CN"><img src="docs/screenshots/voxel-ao.png" width="144" alt="体素加速环境光遮蔽"></a> | [▶ 体素加速环境光遮蔽](https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=zh-CN) | 移动球体，观察接触处的明暗变化和柔和阴影 | 1.32–1.40× | [bokki](examples/example-voxel-ao/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=zh-CN"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="动态网格体素化"></a> | [▶ 动态网格体素化](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=zh-CN) | 移动网格，观察 128³ 网格的体素切片 | 1.58–1.87× | [bokki](examples/example-mesh-voxels/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=zh-CN"><img src="docs/screenshots/rasterizer.png" width="144" alt="软件光栅化"></a> | [▶ 软件光栅化](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=zh-CN) | 拖动旋转带纹理和 CPU 阴影贴图的网格 | 1.07–1.09× | [bokki](examples/example-rasterizer/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=zh-CN"><img src="docs/screenshots/terrain-3d.png" width="144" alt="三维地形"></a> | [▶ 三维地形](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=zh-CN) | 用分形噪声生成平滑地形 | 2.60–2.78× | [bokki](examples/example-terrain-3d/scene.bokki) |
@@ -242,15 +243,15 @@ node examples/tools/serve.js
 
 ## 编译时间和输出大小
 
-下表列出编译并验证全部 23 个示例所需的时间和生成的文件大小，不含示例运行时间。
+下表列出编译并验证全部 24 个示例所需的时间和生成的文件大小，不含示例运行时间。
 
 | 设置 | 编译与验证 | Wasm 字节数 | gzip 字节数 |
 | --- | ---: | ---: | ---: |
-| 示例默认配置 | 18.81 ms | 142,827 | 66,163 |
-| 级别 2 | 26.08 ms | 140,280 | 67,006 |
-| 级别 2 + PGO | 26.86 ms | 139,562 | 67,152 |
+| 示例默认配置 | 24.45 ms | 144,179 | 66,984 |
+| 级别 2 | 33.29 ms | 141,648 | 67,843 |
+| 级别 2 + PGO | 33.14 ms | 140,939 | 68,001 |
 
-测量环境为 Windows x64 · Ryzen AI Max+ 395，使用单个工作线程并将源码缓存在内存中。每轮完整构建 12 次，取 10 轮平均耗时的中位数。大小为 23 个模块的总和，最后一列为逐个文件使用 gzip 级别 9 压缩后的总和。PGO 使用每个模式的最小输入和种子 2 训练 12 步，计时不含训练和读取剖面文件。运行时间和文件大小需分别测量。
+测量环境为 Windows x64 · Ryzen AI Max+ 395，使用单个工作线程并将源码缓存在内存中。每轮完整构建 12 次，取 10 轮平均耗时的中位数。大小为 24 个模块的总和，最后一列为逐个文件使用 gzip 级别 9 压缩后的总和。PGO 使用每个模式的最小输入和种子 2 训练 12 步，计时不含训练和读取剖面文件。运行时间和文件大小需分别测量。
 
 表中的时间来自同一进程内的重复构建。单次运行 CLI 还需要进程启动和文件读写时间。 [编译时间测量方法](docs/loop-benchmarks.md)
 
@@ -306,7 +307,7 @@ go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.6
 
 [体积回归测试](tests/size_corpus/)中 13 个程序的编译产物共 **30,673 字节**。[WebAssembly 官方测试套件](tests/specification/README.md)中选取的 155 个文件共 **54,099 条命令**，全部通过。复现测试需要安装 Node.js 并获取指定版本的测试套件。
 
-[示例验证](tests/quality/examples.mjs)使用两种输入规模分别运行 39 项工作负载，比较导出的状态、绘制元素数量和输出缓冲区。检查范围包括未保存在状态中的地形网格和射线命中的三角形 ID。
+[示例验证](tests/quality/examples.mjs)使用两种输入规模分别运行 40 项工作负载，比较导出的状态、绘制元素数量和输出缓冲区。检查范围包括未保存在状态中的地形网格和射线命中的三角形 ID。
 
 ```sh
 go test -count=1 ./...

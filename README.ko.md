@@ -10,7 +10,7 @@
 
 [실행 파일 다운로드](#실행-파일-다운로드) · [웹 예제 모음](https://multteog.github.io/cupbokki/?lang=ko) · [측정 결과](#예제-실행-시간) · [언어 명세](docs/language.md) · [명령줄과 Go API](docs/command-line.md)
 
-<a href="https://multteog.github.io/cupbokki/play/?lang=ko"><img src="docs/screenshots/play.png" width="31%" alt="컵 캐치"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ko"><img src="docs/screenshots/cloth-3d.png" width="31%" alt="3D 천"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ko"><img src="docs/screenshots/fluid-2d.png" width="31%" alt="2D 유체"></a>
+<a href="https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=ko"><img src="docs/screenshots/voxel-ao.png" width="31%" alt="복셀 가속 주변광 차폐"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ko"><img src="docs/screenshots/cloth-3d.png" width="31%" alt="3D 천"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ko"><img src="docs/screenshots/fluid-2d.png" width="31%" alt="2D 유체"></a>
 
 </div>
 
@@ -104,11 +104,11 @@ console.log(math.speed(3, 4));
 
 타입 선언도 필요하면 `--typescript`를 사용합니다. 개발 중에는 `--watch --debug --js`로 변경된 파일에 의존하는 모듈을 다시 빌드하고, 지원하는 Wasm 오류의 소스 위치를 확인할 수 있습니다. [바인딩](docs/javascript-host.md#generated-bindings) · [호환성](docs/compatibility.md)
 
-## 예제 23개와 미니 게임
+## 예제 24개
 
 **[웹 예제 모음 ↗](https://multteog.github.io/cupbokki/?lang=ko)** · 분류를 고르거나 이름을 검색하고 미리보기를 누르면 브라우저에서 바로 실행됩니다.
 
-**[컵 캐치 플레이](https://multteog.github.io/cupbokki/play/?lang=ko)** · 풋고추를 피하며 45초 안에 떡 12개를 받아 보세요. 방향키, 마우스, 터치로 움직이고 스페이스바로 잠시 멈춥니다. [게임 소스](examples/play/)
+**[복셀 가속 주변광 차폐](https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=ko)** · 산호색 구를 끌고 주변광 차폐(AO), 직접광, 전체 조명을 번갈아 확인할 수 있습니다. 매 단계 CPU에서 128³ 격자를 갱신하고 주변광 32·64·128방향과 광원 16방향을 검사합니다. 초기 설정과 WebGL2 그리기는 측정에서 제외했습니다.
 
 ### JS와 Wasm 실행 시간 읽는 법
 
@@ -121,9 +121,9 @@ console.log(math.speed(3, 4));
 <details>
 <summary>갤러리 측정 조건과 편차</summary>
 
-[갤러리 측정 자료](examples/results.json)는 Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1에서 예제 23개, 구성 39개, 입력 조건 117개를 측정한 결과입니다. 시드 1로 매회 18단계 예열 후 30단계를 측정하고, 이를 5회 반복했습니다. 매 단계 JS와 Wasm의 실행 순서를 바꿨으며 그리기는 제외했습니다.
+[갤러리 측정 자료](examples/results.json)는 Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1에서 예제 24개, 구성 40개, 입력 조건 120개를 측정한 결과입니다. 시드 1로 매회 18단계 예열 후 30단계를 측정하고, 이를 5회 반복했습니다. 매 단계 JS와 Wasm의 실행 순서를 바꿨으며 그리기는 제외했습니다.
 
-같은 회차의 JS 시간 중앙값을 Wasm 시간 중앙값으로 나눈 뒤, 배수 5개의 중앙값을 구했습니다. 각 행은 기본 모드에서 측정한 입력 크기 세 가지의 범위입니다. 같은 입력의 편차는 갤러리의 **자세히** 안에 있는 **회차별 배수 범위**에서 확인할 수 있습니다. 117개 조건에서 배수의 상대 범위(최댓값과 최솟값의 차이 ÷ 중앙값)의 중앙값은 2.18%였습니다. 11개 조건은 10%를 넘었습니다. 브라우저의 B 키는 별도의 간이 측정입니다. 각 회차 시작 직전 CPU 사용률은 12% 이하였습니다. 측정 작업을 포함한 사용률은 13개 설정에서 한 회차 이상 12%를 넘었습니다. 작은 차이에는 이 부하가 영향을 줄 수 있습니다.
+같은 회차의 JS 시간 중앙값을 Wasm 시간 중앙값으로 나눈 뒤, 배수 5개의 중앙값을 구했습니다. 각 행은 기본 모드에서 측정한 입력 크기 세 가지의 범위입니다. 같은 입력의 편차는 갤러리의 **자세히** 안에 있는 **회차별 배수 범위**에서 확인할 수 있습니다. 120개 조건에서 배수의 상대 범위(최댓값과 최솟값의 차이 ÷ 중앙값)의 중앙값은 2.25%였습니다. 12개 조건은 10%를 넘었습니다. 브라우저의 B 키는 별도의 간이 측정입니다. 각 회차 시작 직전 CPU 사용률은 12% 이하였습니다. 측정 작업을 포함한 사용률은 14개 설정에서 한 회차 이상 12%를 넘었습니다. 작은 차이에는 이 부하가 영향을 줄 수 있습니다.
 
 </details>
 
@@ -140,6 +140,7 @@ console.log(math.speed(3, 4));
 | <a href="https://multteog.github.io/cupbokki/example-culling/index.html?lang=ko"><img src="docs/screenshots/culling.png" width="144" alt="도시 컬링"></a> | [▶ 도시 컬링](https://multteog.github.io/cupbokki/example-culling/index.html?lang=ko) | 시야각을 바꾸며 미니맵에서 건물의 가시성 확인 | 1.09–1.11× | [bokki](examples/example-culling/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ko"><img src="docs/screenshots/pathtracing.png" width="144" alt="레이·패스 트레이싱"></a> | [▶ 레이·패스 트레이싱](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ko) | 구체나 조명을 드래그해 반사를 확인하고 손을 떼면 간접광이 누적됩니다. | 3.25–3.29× | [bokki](examples/example-pathtracing/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ko"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · 거리장"></a> | [▶ SDFGI · 거리장](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ko) | 표면까지의 거리로 광선 이동 폭 조절 | 1.87–2.09× | [bokki](examples/example-sdfgi/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=ko"><img src="docs/screenshots/voxel-ao.png" width="144" alt="복셀 가속 주변광 차폐"></a> | [▶ 복셀 가속 주변광 차폐](https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=ko) | 구를 움직이며 접촉부의 음영과 부드러운 그림자 관찰 | 1.32–1.40× | [bokki](examples/example-voxel-ao/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ko"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="동적 메시 복셀화"></a> | [▶ 동적 메시 복셀화](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ko) | 메시를 움직이며 128³ 격자의 복셀 단면 확인 | 1.58–1.87× | [bokki](examples/example-mesh-voxels/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ko"><img src="docs/screenshots/rasterizer.png" width="144" alt="소프트웨어 래스터라이저"></a> | [▶ 소프트웨어 래스터라이저](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ko) | 드래그로 CPU 그림자 맵과 텍스처를 적용한 메시 회전 | 1.07–1.09× | [bokki](examples/example-rasterizer/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ko"><img src="docs/screenshots/terrain-3d.png" width="144" alt="3D 지형"></a> | [▶ 3D 지형](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ko) | 프랙털 노이즈로 만든 부드러운 지형 | 2.60–2.78× | [bokki](examples/example-terrain-3d/scene.bokki) |
@@ -242,15 +243,15 @@ node examples/tools/serve.js
 
 ## 컴파일 시간과 결과 파일 크기
 
-예제 23개를 모두 컴파일하고 검증하는 데 걸린 시간과 생성된 파일 크기입니다. 예제 실행 시간은 포함하지 않습니다.
+예제 24개를 모두 컴파일하고 검증하는 데 걸린 시간과 생성된 파일 크기입니다. 예제 실행 시간은 포함하지 않습니다.
 
 | 설정 | 컴파일 및 검증 | Wasm 바이트 | gzip 바이트 |
 | --- | ---: | ---: | ---: |
-| 갤러리 기본 설정 | 18.81 ms | 142,827 | 66,163 |
-| 레벨 2 | 26.08 ms | 140,280 | 67,006 |
-| 레벨 2 + PGO | 26.86 ms | 139,562 | 67,152 |
+| 갤러리 기본 설정 | 24.45 ms | 144,179 | 66,984 |
+| 레벨 2 | 33.29 ms | 141,648 | 67,843 |
+| 레벨 2 + PGO | 33.14 ms | 140,939 | 68,001 |
 
-Windows x64 · Ryzen AI Max+ 395 환경에서 소스를 메모리에 캐시하고 작업자 1개로 측정했습니다. 예제 전체를 회차마다 12번씩 빌드한 뒤 10회차의 평균 소요 시간 중 중앙값을 구했습니다. 용량은 모듈 23개를 한 번씩 합산했으며 마지막 열은 파일별 gzip 레벨 9 기준입니다. PGO는 모드마다 최소 입력과 시드 2로 12단계씩 학습했습니다. 학습 시간과 프로파일 파일을 읽는 시간은 제외했습니다. 파일 크기와 실행 시간은 별도로 확인해야 합니다.
+Windows x64 · Ryzen AI Max+ 395 환경에서 소스를 메모리에 캐시하고 작업자 1개로 측정했습니다. 예제 전체를 회차마다 12번씩 빌드한 뒤 10회차의 평균 소요 시간 중 중앙값을 구했습니다. 용량은 모듈 24개를 한 번씩 합산했으며 마지막 열은 파일별 gzip 레벨 9 기준입니다. PGO는 모드마다 최소 입력과 시드 2로 12단계씩 학습했습니다. 학습 시간과 프로파일 파일을 읽는 시간은 제외했습니다. 파일 크기와 실행 시간은 별도로 확인해야 합니다.
 
 표의 시간은 한 프로세스 안에서 반복 빌드한 결과입니다. CLI를 한 번 실행할 때는 프로세스 시작과 파일 입출력 시간도 듭니다. [컴파일 시간 측정 방법](docs/loop-benchmarks.md)
 
@@ -306,7 +307,7 @@ go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.6
 
 [크기 회귀 시험](tests/size_corpus/)의 프로그램 13개를 컴파일한 결과는 총 **30,673바이트**입니다. [WebAssembly 공식 시험 묶음](tests/specification/README.md)에서 선정한 155개 파일의 명령 **54,099건**이 모두 통과했습니다. 이 검사를 재현하려면 Node.js와 안내된 버전의 시험 묶음을 준비합니다.
 
-[예제 검증](tests/quality/examples.mjs)에서는 39개 작업을 각각 두 가지 입력 크기로 실행해 내보낸 상태, 그릴 요소 수, 출력 버퍼를 비교합니다. 저장한 상태에 없는 지형 메시와 광선이 맞힌 삼각형 ID도 확인합니다.
+[예제 검증](tests/quality/examples.mjs)에서는 40개 작업을 각각 두 가지 입력 크기로 실행해 내보낸 상태, 그릴 요소 수, 출력 버퍼를 비교합니다. 저장한 상태에 없는 지형 메시와 광선이 맞힌 삼각형 ID도 확인합니다.
 
 ```sh
 go test -count=1 ./...

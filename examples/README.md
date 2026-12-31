@@ -25,6 +25,22 @@ separate macOS checks do not trigger gallery updates.
 Keep preview images in `docs/screenshots/` and update benchmark results when
 the generated Wasm changes. CI checks the recorded hashes against the binaries.
 
+## Voxel-accelerated ambient occlusion
+
+[Open the scene](example-voxel-ao/). Drag the coral sphere to stop its automatic
+motion and move it across the floor. Drag the background to orbit, scroll to
+zoom and change the light angle. Reset view restores motion. Compare the
+combined image with AO alone, direct lighting or lighting without AO.
+
+Each CPU step copies a static 128³ opacity grid, updates the sphere with
+fractional coverage and evaluates 13,894 surface vertices. The normal selects
+the visible hemisphere from 32, 64 or 128 directions. Another 16 directions
+sample a disk light for soft shadows. Each ray samples up to 12 locations
+within 25 voxels, so thin or distant occluders can be missed. The floor is
+filtered separately. All display modes run the same two lighting calculations.
+The timed run includes grid updates, tracing and filtering. It excludes initial
+geometry and static grid construction, input handling and WebGL2 drawing.
+
 ## Dynamic mesh voxelization
 
 [Move a trefoil](example-mesh-voxels/) with the mouse. Change the triangle count, tilt

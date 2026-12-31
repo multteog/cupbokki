@@ -10,7 +10,7 @@
 
 [Download](#download) · [Browse examples](https://multteog.github.io/cupbokki/?lang=en) · [Measurements](#example-execution-times) · [Language](docs/language.md) · [CLI & Go API](docs/command-line.md)
 
-<a href="https://multteog.github.io/cupbokki/play/?lang=en"><img src="docs/screenshots/play.png" width="31%" alt="Cup Catch"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=en"><img src="docs/screenshots/cloth-3d.png" width="31%" alt="3D cloth"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=en"><img src="docs/screenshots/fluid-2d.png" width="31%" alt="2D fluid"></a>
+<a href="https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=en"><img src="docs/screenshots/voxel-ao.png" width="31%" alt="Voxel ambient occlusion"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=en"><img src="docs/screenshots/cloth-3d.png" width="31%" alt="3D cloth"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=en"><img src="docs/screenshots/fluid-2d.png" width="31%" alt="2D fluid"></a>
 
 </div>
 
@@ -104,11 +104,11 @@ console.log(math.speed(3, 4));
 
 Use `--typescript` to also generate type declarations. During development, `--watch --debug --js` rebuilds affected modules and maps supported Wasm traps to source lines. [Bindings](docs/javascript-host.md#generated-bindings) · [Compatibility](docs/compatibility.md)
 
-## 23 examples and a mini game
+## 24 examples
 
 **[Browse examples ↗](https://multteog.github.io/cupbokki/?lang=en)** · Browse the previews by category or search by name. Select an image to run a scene.
 
-**[Play Cup Catch](https://multteog.github.io/cupbokki/play/?lang=en)** · Catch 12 rice cakes in 45 seconds and avoid green chilies. Move with the arrow keys, mouse or touch. Space pauses the game. [Game source](examples/play/)
+**[Voxel ambient occlusion](https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=en)** · Drag the coral sphere and switch between AO, direct light and the combined view. Each CPU step updates a 128³ grid and samples 32, 64 or 128 ambient directions plus 16 light directions. The timing excludes initial setup and WebGL2 drawing.
 
 ### Reading the JS and Wasm timings
 
@@ -121,9 +121,9 @@ In a benchmark scene, press **B** to switch implementations. Click the ratio to 
 <details>
 <summary>Gallery measurements and variation</summary>
 
-The [gallery data](examples/results.json) covers 23 examples, 39 configurations and 117 input cases on Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1. Each case runs five times with seed 1, 18 warm-up steps and 30 timed steps. JS and Wasm take turns going first. Drawing is excluded.
+The [gallery data](examples/results.json) covers 24 examples, 40 configurations and 120 input cases on Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1. Each case runs five times with seed 1, 18 warm-up steps and 30 timed steps. JS and Wasm take turns going first. Drawing is excluded.
 
-For each input, we divide the median JS step time by the median Wasm step time in each trial and take the median of the five ratios. Each row spans the three input sizes in the default mode. Open **Details** and then **Trial ranges** in the gallery to see the spread for a single input. Across 117 cases the median relative spread (maximum minus minimum, divided by the median ratio) was 2.18%. In 11 cases it exceeded 10%. The B key runs a separate quick check in your browser. CPU usage was at most 12% before each trial. Including the benchmark itself, it exceeded 12% during at least one trial in 13 configurations. Small differences may reflect this load.
+For each input, we divide the median JS step time by the median Wasm step time in each trial and take the median of the five ratios. Each row spans the three input sizes in the default mode. Open **Details** and then **Trial ranges** in the gallery to see the spread for a single input. Across 120 cases the median relative spread (maximum minus minimum, divided by the median ratio) was 2.25%. In 12 cases it exceeded 10%. The B key runs a separate quick check in your browser. CPU usage was at most 12% before each trial. Including the benchmark itself, it exceeded 12% during at least one trial in 14 configurations. Small differences may reflect this load.
 
 </details>
 
@@ -140,6 +140,7 @@ For each input, we divide the median JS step time by the median Wasm step time i
 | <a href="https://multteog.github.io/cupbokki/example-culling/index.html?lang=en"><img src="docs/screenshots/culling.png" width="144" alt="City culling"></a> | [▶ City culling](https://multteog.github.io/cupbokki/example-culling/index.html?lang=en) | Turn the camera and compare the view with the visibility map. | 1.09–1.11× | [bokki](examples/example-culling/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=en"><img src="docs/screenshots/pathtracing.png" width="144" alt="Ray and path tracing"></a> | [▶ Ray and path tracing](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=en) | Drag a sphere or the lamp to see reflections, then watch indirect light converge. | 3.25–3.29× | [bokki](examples/example-pathtracing/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=en"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · Distance field"></a> | [▶ SDFGI · Distance field](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=en) | Trace indirect light using distances to the nearest surface. | 1.87–2.09× | [bokki](examples/example-sdfgi/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=en"><img src="docs/screenshots/voxel-ao.png" width="144" alt="Voxel ambient occlusion"></a> | [▶ Voxel ambient occlusion](https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=en) | Watch contact shading and soft shadows move with the sphere. | 1.32–1.40× | [bokki](examples/example-voxel-ao/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=en"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="Dynamic mesh voxelization"></a> | [▶ Dynamic mesh voxelization](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=en) | Drag a mesh through a 128³ grid and inspect a slice. | 1.58–1.87× | [bokki](examples/example-mesh-voxels/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=en"><img src="docs/screenshots/rasterizer.png" width="144" alt="Software rasterizer"></a> | [▶ Software rasterizer](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=en) | Drag to orbit a textured mesh with a CPU shadow map. | 1.07–1.09× | [bokki](examples/example-rasterizer/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=en"><img src="docs/screenshots/terrain-3d.png" width="144" alt="3D terrain"></a> | [▶ 3D terrain](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=en) | Fractal noise becomes a smooth surface | 2.60–2.78× | [bokki](examples/example-terrain-3d/scene.bokki) |
@@ -242,15 +243,15 @@ node examples/tools/serve.js
 
 ## Compiler time and output size
 
-The compiler builds and validates all 23 modules once per build. The times here exclude running the examples.
+The compiler builds and validates all 24 modules once per build. The times here exclude running the examples.
 
 | Build | Compile and validate | Wasm bytes | gzip bytes |
 | --- | ---: | ---: | ---: |
-| Gallery defaults | 18.81 ms | 142,827 | 66,163 |
-| Level 2 | 26.08 ms | 140,280 | 67,006 |
-| Level 2 + PGO | 26.86 ms | 139,562 | 67,152 |
+| Gallery defaults | 24.45 ms | 144,179 | 66,984 |
+| Level 2 | 33.29 ms | 141,648 | 67,843 |
+| Level 2 + PGO | 33.14 ms | 140,939 | 68,001 |
 
-Windows x64 · Ryzen AI Max+ 395 · one compiler worker · cached sources. Each time is the median of 10 runs, each averaging 12 complete builds. Sizes sum the 23 distinct modules, compressed individually at gzip level 9 for the last column. PGO trained on 12 steps per variant at the smallest input with seed 2. Training and reading the profile file are excluded. Measure execution with your own workload, since smaller files may take longer to run.
+Windows x64 · Ryzen AI Max+ 395 · one compiler worker · cached sources. Each time is the median of 10 runs, each averaging 12 complete builds. Sizes sum the 24 distinct modules, compressed individually at gzip level 9 for the last column. PGO trained on 12 steps per variant at the smallest input with seed 2. Training and reading the profile file are excluded. Measure execution with your own workload, since smaller files may take longer to run.
 
 The table measures repeated builds within a process. For a single CLI invocation, process startup and file I/O also contribute to elapsed time. [Compiler benchmark](docs/loop-benchmarks.md)
 
@@ -306,7 +307,7 @@ go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.6
 
 The [size corpus](tests/size_corpus/) produced **30,673 bytes** across 13 programs. The [pinned WebAssembly test suite](tests/specification/README.md) passed all **54,099 commands** in 155 scripts. Install Node.js and fetch the pinned suite to include those checks.
 
-The [scene checks](tests/quality/examples.mjs) compare exported state, draw counts and output buffers for 39 workloads at two input sizes each. They include terrain meshes and ray hit IDs that are absent from the saved state.
+The [scene checks](tests/quality/examples.mjs) compare exported state, draw counts and output buffers for 40 workloads at two input sizes each. They include terrain meshes and ray hit IDs that are absent from the saved state.
 
 ```sh
 go test -count=1 ./...

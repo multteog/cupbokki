@@ -26,13 +26,13 @@ function workerMeasurement(baseUrl) {
     }
   };
 }
-export function show(definition, baseUrl, setup) {
+export function show(definition, baseUrl, setup, context = '2d') {
   return runExample({
     definition: { ...definition, measure: workerMeasurement(baseUrl) },
     baseUrl,
     maximumStepsPerFrame: 1,
     setup({ canvas, panel, getBackend, getConfiguration }) {
-      const ctx = canvas.getContext('2d', { alpha: false });
+      const ctx = canvas.getContext(context, { alpha: false, antialias: true });
       canvas.style.objectFit = 'contain';
       const data = () => getBackend().buffers.data;
       const count = () => getConfiguration().count;
@@ -84,8 +84,8 @@ export function show(definition, baseUrl, setup) {
           view.reset?.(backend.buffers.data, count);
           for (const reset of resets) reset();
         },
-        render({ backend }) {
-          view.draw(backend.buffers.data, count());
+        render(frame) {
+          view.draw(frame.backend.buffers.data, count(), frame);
         },
         onStatus(panel, backend) {
           view.status?.(panel, backend.buffers.data, count());

@@ -32,7 +32,7 @@ test('gallery links open the documented language and ratios use the default vari
   }
   for (const [file, text] of readmes) {
     const lang = file.split('.')[1] === 'md' ? 'en' : file.split('.')[1];
-    assert.ok(text.includes('](https://multteog.github.io/cupbokki/play/?lang=' + lang + ')'), file + '/play');
+    assert.ok(text.includes('](https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=' + lang + ')'), file + '/voxel-ao');
     const rows = text.split(/\r?\n/).filter(l => l.startsWith('| <a ') && l.includes('/scene.bokki'));
     assert.equal(rows.length, gallery.size, file);
     for (const [name, range] of gallery) {

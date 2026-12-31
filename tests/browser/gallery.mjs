@@ -22,7 +22,7 @@ export async function checkGallery(page, url = 'http://localhost/index.html') {
     });
     assert.deepEqual(result,{overflow:false,columns,languages:true,lang});
     await page.locator('.filters button').nth(2).click();
-    assert.equal(await cards.count(),12);
+    assert.equal(await cards.count(),13);
     await page.locator('input').fill('mesh-voxels');
     assert.equal(await cards.count(),1);
     await cards.locator('summary').first().click();

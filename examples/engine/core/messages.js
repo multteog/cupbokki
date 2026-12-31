@@ -11,7 +11,7 @@ export const messages = {
   "Probes": ["프로브","プローブ","探针"],
   "Ray tracing": ["광선 추적","レイトレーシング","光线追踪"],
   "Path tracing": ["경로 추적","パストレーシング","路径追踪"],
-  "23 examples. Press B to switch between WebAssembly and JavaScript, Space to pause, and H to hide the panel.": ["예제 23개. B로 WebAssembly와 JavaScript를 전환하고 스페이스로 일시 정지하며 H로 패널을 숨깁니다.","サンプル 23 件。B で WebAssembly と JavaScript の切り替え、スペースで一時停止、H でパネルを非表示にします。","23 个示例。按 B 切换 WebAssembly 与 JavaScript，按空格暂停，按 H 隐藏面板。"],
+  "24 examples. Press B to switch between WebAssembly and JavaScript, Space to pause, and H to hide the panel.": ["예제 24개. B로 WebAssembly와 JavaScript를 전환하고 스페이스로 일시 정지하며 H로 패널을 숨깁니다.","サンプル 24 件。B で WebAssembly と JavaScript の切り替え、スペースで一時停止、H でパネルを非表示にします。","24 个示例。按 B 切换 WebAssembly 与 JavaScript，按空格暂停，按 H 隐藏面板。"],
   "Light / boxes · background to orbit · wheel to zoom": ["광원·상자 이동 / 배경 회전 / 휠 확대","光源・箱を移動 / 背景で回転 / ホイールで拡大","移动光源或方块 / 拖动背景旋转 / 滚轮缩放"],
   "Slice height": ["단면 높이","断面の高さ","切片高度"],
   "Field of view": ["시야각","視野角","视野角度"],
@@ -70,6 +70,13 @@ export const messages = {
   "Julia imaginary": ["줄리아 허수부","虚部","虚部"],
   "Feed": ["공급률","供給率","供给率"],
   "Decay": ["감소율","減衰率","衰减率"],
+  "AO directions": ["AO 방향 수","AO の方向数","AO 方向数"],
+  "Lighting pass": ["조명 표시","照明表示","光照显示"],
+  "Combined lighting": ["전체 조명","合成照明","合成光照"],
+  "Ambient occlusion": ["주변광 차폐","環境遮蔽","环境光遮蔽"],
+  "Direct lighting": ["직접광","直接光","直接光"],
+  "Without AO": ["AO 끄기","AO なし","关闭 AO"],
+  "Coral sphere · orbit background · wheel zoom": ["산호색 구 이동 · 배경 회전 · 휠 확대","サンゴ色の球を移動 · 背景で回転 · ホイールで拡大","拖动珊瑚色球体 · 拖动背景旋转 · 滚轮缩放"],
   "Light angle": ["광원 각도","光源角度","光源角度"],
   "training points": ["학습 데이터 수","学習点数","训练点数"],
   "Class": ["분류","クラス","类别"],
@@ -313,6 +320,11 @@ export const messages = {
 
 // Keep the original English scene metadata in the scene modules and examples.json.
 export const scenes = {
+  'example-voxel-ao': {
+    title: ["복셀 가속 주변광 차폐","ボクセルを使った環境遮蔽","体素加速环境光遮蔽"],
+    description: ["산호색 구를 움직이며 접촉부의 어두워짐과 부드러운 그림자 확인","サンゴ色の球を動かして接触部の陰影と柔らかな影を観察","拖动珊瑚色球体，观察接触处的明暗和柔和阴影"],
+    computation: ["128³ 불투명도 격자 갱신 후 각 정점에서 주변광과 광원 방향 추적","128³ の不透明度格子を更新し、各頂点から環境光と光源の方向を追跡","更新 128³ 不透明度网格并从各顶点追踪环境光与光源方向"],
+  },
   'example-mesh-voxels': {
     title: ["동적 메시 복셀화","動的メッシュのボクセル化","动态网格体素化"],
     description: ["회전하는 매듭을 드래그하며 복셀 표면의 단면 확인","回転する結び目をドラッグしてボクセルの断面を確認","拖动旋转的三叶结并观察体素截面"],

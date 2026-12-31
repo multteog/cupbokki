@@ -20,7 +20,7 @@ compiler for training and deployment. Rebuild the entire bundle on upgrade.
 2. Run a fixed input replay at the intended optimization level. Compare observable
    state and rendering inputs. Check save and resume separately. The repository
    includes a [continuous run](../tests/quality/game-stability.mjs) and a
-   [browser game](../examples/play/).
+   [voxel lighting scene](../examples/example-voxel-ao/).
 3. Measure startup, memory high-water marks and frame-time percentiles on target
    devices. The gallery times CPU steps and excludes drawing. It cannot certify a
    frame rate for an entire game.

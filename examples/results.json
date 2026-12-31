@@ -1,19 +1,19 @@
 {
-  "timestamp": "2026-12-31T01:06:24.364Z",
+  "timestamp": "2026-12-31T02:45:58.766Z",
   "node": "v26.12.1",
   "arch": "x64",
   "flags": [],
   "trials": 5,
-  "busyShareAfter": 0.076,
+  "busyShareAfter": 0.147,
   "v8": "14.6.202.34-node.40",
   "cpu": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S",
   "logicalProcessors": 32,
   "memoryGigabytes": 56,
   "system": "win32 10.0.26300",
-  "busyShareBefore": 0.245,
+  "busyShareBefore": 0.144,
   "steps": 30,
   "warmup": 18,
-  "seconds": 2015,
+  "seconds": 54,
   "entries": [
     {
       "example": "example-cloth-3d",
@@ -6915,6 +6915,187 @@
       "seed": 1,
       "sha256": "f05c375033d0698aefd88f40947aae2c87f423ba18c6573a1f41405f04af2653",
       "waitForIdle": true
+    },
+    {
+      "example": "example-voxel-ao",
+      "title": "Voxel ambient occlusion",
+      "variant": "default",
+      "variantLabel": "default",
+      "entityLabel": "AO directions",
+      "configuration": {
+        "seed": 1
+      },
+      "wasmBytes": 1352,
+      "steps": 30,
+      "batchSteps": 1,
+      "warmup": 18,
+      "counts": [
+        {
+          "count": 32,
+          "wasm": {
+            "median": 4.5321500000000015,
+            "mean": 4.788596666666975,
+            "p95": 6.010900000000765,
+            "p99": 7.150031999998755,
+            "unitsPerSecond": 7061,
+            "memoryBytes": 4849664
+          },
+          "js": {
+            "median": 6.030749999999898,
+            "mean": 6.231053333332723,
+            "p95": 8.114284999997103,
+            "p99": 9.309024999999838,
+            "unitsPerSecond": 5306,
+            "memoryBytes": null
+          },
+          "trials": {
+            "js": [
+              6.030749999999898,
+              5.997400000001107,
+              5.938650000000052,
+              6.071849999998449,
+              6.0380999999979394
+            ],
+            "wasm": [
+              4.4050499999998465,
+              4.5321500000000015,
+              4.387300000000323,
+              4.625849999998536,
+              4.629349999999249
+            ]
+          },
+          "ratio": 1.323301302913872,
+          "range": [
+            1.304308380225932,
+            1.3690536997310152
+          ],
+          "ratioOfMeans": 1.315644975883952
+        },
+        {
+          "count": 64,
+          "wasm": {
+            "median": 7.171650000000227,
+            "mean": 7.667249999999937,
+            "p95": 9.593525000000316,
+            "p99": 10.228369000000548,
+            "unitsPerSecond": 8924,
+            "memoryBytes": 4849664
+          },
+          "js": {
+            "median": 9.646099999999933,
+            "mean": 10.378393333333346,
+            "p95": 14.44387500000048,
+            "p99": 16.19639300000228,
+            "unitsPerSecond": 6635,
+            "memoryBytes": null
+          },
+          "trials": {
+            "js": [
+              8.995900000000347,
+              9.646099999999933,
+              9.356500000001688,
+              10.081300000001647,
+              11.620999999999185
+            ],
+            "wasm": [
+              6.645950000000084,
+              7.5067999999992026,
+              6.846400000000358,
+              7.171650000000227,
+              8.774549999998271
+            ]
+          },
+          "ratio": 1.3535912849179172,
+          "range": [
+            1.2849816166676824,
+            1.405715560575506
+          ],
+          "ratioOfMeans": 1.3735612814984997
+        },
+        {
+          "count": 128,
+          "wasm": {
+            "median": 12.289700000001176,
+            "mean": 13.249070000000575,
+            "p95": 17.27609499999817,
+            "p99": 19.111533000001476,
+            "unitsPerSecond": 10415,
+            "memoryBytes": 4849664
+          },
+          "js": {
+            "median": 17.046050000000832,
+            "mean": 18.53760333333315,
+            "p95": 25.64176499999666,
+            "p99": 26.87728999999803,
+            "unitsPerSecond": 7509,
+            "memoryBytes": null
+          },
+          "trials": {
+            "js": [
+              22.452500000000327,
+              16.881199999999808,
+              17.046050000000832,
+              19.138950000000477,
+              16.49989999999889
+            ],
+            "wasm": [
+              15.582350000000133,
+              12.042300000000068,
+              12.289700000001176,
+              12.58495000000039,
+              12.235100000001694
+            ]
+          },
+          "ratio": 1.4018252327213,
+          "range": [
+            1.3485709148267364,
+            1.5207807738608325
+          ],
+          "ratioOfMeans": 1.398926672045439
+        }
+      ],
+      "agreement": {
+        "passed": true,
+        "count": 32,
+        "steps": 4
+      },
+      "waitForIdle": true,
+      "primeSteps": 30,
+      "activity": [
+        {
+          "before": 0.116,
+          "attempts": 11,
+          "elapsedMs": 3136,
+          "busyShare": 0.223
+        },
+        {
+          "before": 0.099,
+          "attempts": 7,
+          "elapsedMs": 2967,
+          "busyShare": 0.185
+        },
+        {
+          "before": 0.117,
+          "attempts": 7,
+          "elapsedMs": 2978,
+          "busyShare": 0.202
+        },
+        {
+          "before": 0.073,
+          "attempts": 7,
+          "elapsedMs": 3143,
+          "busyShare": 0.246
+        },
+        {
+          "before": 0.109,
+          "attempts": 70,
+          "elapsedMs": 3260,
+          "busyShare": 0.247
+        }
+      ],
+      "timestamp": "2026-12-31T02:45:06.070Z",
+      "seed": 1,
+      "sha256": "b49638fd45e4b0b68eb4d49a49cc8abdc60dcc2768dbc87a8c342ffc0ac6ddef"
     },
     {
       "example": "example-voxels",

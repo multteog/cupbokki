@@ -29,7 +29,7 @@ function page(folder = '') {
   const html = readFileSync(join(examplesFolder, path), 'utf8')
     .replaceAll(folder ? '../engine/' : './engine/', prefix + 'engine/')
     .replace('src="./main.js"', `src="${prefix}${folder}/main.js"`);
-  assert.ok(html.includes(prefix + (folder === 'play' ? 'play/main.js' : 'engine/')));
+  assert.ok(html.includes(prefix + 'engine/'));
   assert.ok(!html.includes('./engine/'),path);
   if (folder) { assert.ok(html.includes(prefix + folder + '/main.js')); }
   mkdirSync(join(site, folder), { recursive: true });
@@ -41,14 +41,10 @@ function preview(id) {
   copyFileSync(join(repositoryFolder, 'docs', 'screenshots', file), join(site, 'previews', file));
 }
 page();
-preview('play');
-page('play');
-for (const asset of ['main.js', 'game.mjs', 'game.wasm']) copy(join('play', asset));
-assert.ok(WebAssembly.validate(readFileSync(join(assets, 'play', 'game.wasm'))));
 for (const path of ['paper-cup.svg', 'examples.json', 'results.json']) { copy(path, site); }
 for (const folder of ['common', 'engine']) { copyModules(folder); }
 const examples = JSON.parse(readFileSync(join(site, 'examples.json'), 'utf8'));
-assert.equal(examples.length, 23);
+assert.equal(examples.length, 24);
 for (const { name, hasPage } of examples) {
   assert.match(name, /^example-[a-z0-9-]+$/);
   assert.ok(hasPage);

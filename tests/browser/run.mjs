@@ -1,6 +1,5 @@
 // Run the generated modules and their JS references in actual browser engines.
 import { checkGallery } from './gallery.mjs';
-import { checkPlay } from './play.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
@@ -10,7 +9,7 @@ import { chromium, firefox, webkit } from 'playwright';
 import { listBenchmarkNames } from '../../examples/tools/benchmark_runner.js';
 
 const names = listBenchmarkNames();
-assert.equal(names.length,23);
+assert.equal(names.length,24);
 const folder = mkdtempSync(join(tmpdir(),'cupbokki-engine-'));
 const root = resolve('examples');
 const probes = [];
@@ -183,7 +182,7 @@ for (const engine of engines) {
         return variants.length;
       },name);
     }
-    assert.equal(checked,39);
+    assert.equal(checked,40);
 
     // An immediate switch while paused used to lose the outgoing timing and
     // leave the panel waiting for twenty live steps from each backend.
@@ -210,8 +209,29 @@ for (const engine of engines) {
     await verdict.click();
     await waitForComparison();
     assert.deepEqual(await page.evaluate(() => [window.example.switcher.activeName, window.example.state.stepIndex]), ['js', 0]);
+    // Some headless runners have no WebGL2. The CPU comparison above
+    // runs on every engine, including those without a drawing context.
+    if (await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))) {
+      await page.goto('http://localhost/example-voxel-ao/index.html?lang=ko&paused=1');
+      await page.waitForFunction(() => window.example !== undefined);
+      await page.keyboard.press('h');
+      const box = await page.locator('canvas.scene').boundingBox();
+      const scale = Math.min(box.width / 1.6, box.height);
+      const x = box.x + box.width / 2 - 0.286 * scale;
+      const y = box.y + box.height / 2 + 0.100 * scale;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 0.09 * scale, y);
+      await page.mouse.up();
+      const position = () => page.evaluate(() => [...window.example.backend.buffers.data.slice(2, 5)]);
+      const moved = await position();
+      assert.ok(moved[0] > 48 * 16 && moved[2] === 0);
+      await page.keyboard.press('h');
+      await page.keyboard.press('b');
+      await waitForComparison();
+      assert.deepEqual(await position(), moved);
+    }
     await checkGallery(page);
-    await checkPlay(page);
     console.log(engine.name(),browser.version(),names.length,'scenes',checked,'agreements, SIMD and safety probes passed');
   } finally {
     await browser.close();
