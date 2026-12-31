@@ -35,24 +35,35 @@ function fog(d, n) {
     let height = ey + dy * dt * 0.5;
     let transmission = 1.0;
     let scatter = 0.0;
+    let rate = d[17] * dt;
+    let rise = dy * dt;
     let j = 0;
     while (j < 12) {
-      let density = d[17] * dt * Math.max(0.0, Math.min(1.0, 0.72 - height * 0.38));
-      let weight = (transmission * density) / (1.0 + density);
-      if (
-        x < 0.0 ||
-        x >= w ||
-        y < 0.0 ||
-        y >= w ||
-        z <= d[32 + Math.trunc(y) * stride + Math.trunc(x)] + 0.012
-      ) {
-        scatter += weight;
+      let amount = 0.72 - height * 0.38;
+      if (amount > 0.0) {
+        if (amount > 1.0) {
+          amount = 1.0;
+        }
+        let density = rate * amount;
+        let weight = (transmission * density) / (1.0 + density);
+        // The tallest sphere reaches 0.52. Light travels upward, and
+        // the 0.08 margin exceeds a texel at the smallest map size.
+        if (
+          height > 0.6 ||
+          x < 0.0 ||
+          x >= w ||
+          y < 0.0 ||
+          y >= w ||
+          z <= d[32 + Math.trunc(y) * stride + Math.trunc(x)] + 0.012
+        ) {
+          scatter += weight;
+        }
+        transmission -= weight;
       }
-      transmission -= weight;
       x += sx;
       y += sy;
       z += sz;
-      height += dy * dt;
+      height += rise;
       j += 1;
     }
     let p = 32 + 2 * n + 3 * i;
@@ -198,64 +209,148 @@ function floorReflection(d, n, ids) {
   }
   let w = d[0];
   let stride = Math.trunc(w);
-  let i = 0;
-  while (i < n) {
-    let id = i;
-    i += 1;
-    if (d[ids + id] != 1.0) {
+  // Reuse diffusion scratch after the vertical pass. Bounds need four
+  // words per row, and the 3.5-unit march needs at most 36 four-word taps.
+  let bounds = ids + n;
+  let taps = bounds + 4 * stride;
+  let row = 0;
+  while (row < stride) {
+    let nearZ = 99.0;
+    let farZ = 0.0;
+    let left = w;
+    let right = 0.0;
+    let col = 0;
+    while (col < stride) {
+      let point = row * stride + col;
+      if (d[ids + point] > 1.0) {
+        let z = d[32 + n + point];
+        if (z < nearZ) {
+          nearZ = z;
+        }
+        if (z > farZ) {
+          farZ = z;
+        }
+        if (left == w) {
+          left = col;
+        }
+        right = col + 1;
+      }
+      col += 1;
+    }
+    let b = bounds + 4 * row;
+    d[b] = nearZ;
+    d[b + 1] = farZ;
+    d[b + 2] = left;
+    d[b + 3] = right;
+    row += 1;
+  }
+
+  // The floor is horizontal and the camera has no roll. Depth depends
+  // only on the row. Keep the original march distances and refine each
+  // hit with the pixel's actual depth, including at projection boundaries.
+  row = 0;
+  while (row < stride) {
+    let first = row * stride;
+    let v = ((row + 0.5) / w - 0.385) / 1.27;
+    row += 1;
+    let dot = v * d[4] + d[3];
+    if (dot <= 0.0) {
       continue;
     }
-    let u = (((id % stride) + 0.5) / w - 0.5) / 1.27;
-    let v = ((Math.trunc(id / stride) + 0.5) / w - 0.385) / 1.27;
-    let depth = d[32 + n + id];
-    let dot = v * d[4] + d[3];
     let ry = v - 2.0 * dot * d[4];
     let rz = 1.0 - 2.0 * dot * d[3];
-    let distance = 0.025;
-    let previous = 0.0;
-    while (distance < 3.5) {
-      let z = depth + distance * rz;
-      if (z <= 0.1) {
+    let plane = (5.0 * d[3] + 1.0) / dot;
+    let t = 0.025;
+    let last = 0.0;
+    let end = taps;
+    while (t < 3.5) {
+      let viewZ = plane + t * rz;
+      if (viewZ <= 0.1) {
         break;
       }
-      let sx = w * (0.5 + (1.27 * u * (depth + distance)) / z);
-      let sy = w * (0.385 + (1.27 * (v * depth + ry * distance)) / z);
-      if (sx < 0.0 || sy < 0.0 || sx >= w || sy >= w) {
+      let y = w * (0.385 + (1.27 * (v * plane + ry * t)) / viewZ);
+      if (y < -0.000001 || y >= w + 0.000001) {
         break;
       }
-      let sample = Math.trunc(sy) * stride + Math.trunc(sx);
-      let gap = z - d[32 + n + sample];
-      if (d[ids + sample] > 1.0 && gap >= -0.015 && gap < 1.5) {
-        // Refine the first crossing to avoid bands on a glossy floor.
-        let lo = previous;
-        let hi = distance;
-        let k = 0;
-        while (k < 4) {
-          let mid = (lo + hi) * 0.5;
-          let mz = depth + mid * rz;
-          let mx = w * (0.5 + (1.27 * u * (depth + mid)) / mz);
-          let my = w * (0.385 + (1.27 * (v * depth + ry * mid)) / mz);
-          let probe = Math.trunc(my) * stride + Math.trunc(mx);
-          if (d[ids + probe] > 1.0 && mz >= d[32 + n + probe] - 0.015) {
-            sample = probe;
-            hi = mid;
-          } else {
-            lo = mid;
-          }
-          k += 1;
+      let line = Math.floor(y);
+      let low = 0.0;
+      let high = w;
+      if (y - line > 0.000001 && y - line < 0.999999) {
+        let bound = bounds + 4 * Math.trunc(line);
+        low = d[bound + 2];
+        high = d[bound + 3];
+        if (viewZ < d[bound] - 0.015001 || viewZ >= d[bound + 1] + 1.500001) {
+          high = 0.0;
         }
-        distance = hi;
-        let strength = d[19] * (1.0 - distance / 3.5);
-        let p = 32 + 2 * n + 3 * id;
-        let q = 32 + 2 * n + 3 * sample;
-        d[p] += strength * (d[q] - d[p]);
-        d[p + 1] += strength * (d[q + 1] - d[p + 1]);
-        d[p + 2] += strength * (d[q + 2] - d[p + 2]);
-        d[24] += 1.0;
-        break;
       }
-      previous = distance;
-      distance += 0.04 + 0.045 * distance;
+      if (low < high) {
+        d[end] = t;
+        d[end + 1] = last;
+        d[end + 2] = low;
+        d[end + 3] = high;
+        end += 4;
+      }
+      last = t;
+      t += 0.04 + 0.045 * t;
+    }
+    if (end == taps) {
+      continue;
+    }
+    let col = 0;
+    while (col < stride) {
+      let id = first + col;
+      col += 1;
+      if (d[ids + id] != 1.0) {
+        continue;
+      }
+      let u = ((col - 0.5) / w - 0.5) / 1.27;
+      let depth = d[32 + n + id];
+      let tap = taps;
+      while (tap < end) {
+        let distance = d[tap];
+        let previous = d[tap + 1];
+        tap += 4;
+        let z = depth + distance * rz;
+        let sx = w * (0.5 + (1.27 * u * (depth + distance)) / z);
+        if (sx < d[tap - 2] || sx >= d[tap - 1]) {
+          continue;
+        }
+        let sy = w * (0.385 + (1.27 * (v * depth + ry * distance)) / z);
+        if (sy < 0.0 || sy >= w) {
+          break;
+        }
+        let sample = Math.trunc(sy) * stride + Math.trunc(sx);
+        let gap = z - d[32 + n + sample];
+        if (d[ids + sample] > 1.0 && gap >= -0.015 && gap < 1.5) {
+          // Refine the first crossing to avoid bands on a glossy floor.
+          let lo = previous;
+          let hi = distance;
+          let k = 0;
+          while (k < 4) {
+            let mid = (lo + hi) * 0.5;
+            let mz = depth + mid * rz;
+            let mx = w * (0.5 + (1.27 * u * (depth + mid)) / mz);
+            let my = w * (0.385 + (1.27 * (v * depth + ry * mid)) / mz);
+            let probe = Math.trunc(my) * stride + Math.trunc(mx);
+            if (d[ids + probe] > 1.0 && mz >= d[32 + n + probe] - 0.015) {
+              sample = probe;
+              hi = mid;
+            } else {
+              lo = mid;
+            }
+            k += 1;
+          }
+          distance = hi;
+          let strength = d[19] * (1.0 - distance / 3.5);
+          let p = 32 + 2 * n + 3 * id;
+          let q = 32 + 2 * n + 3 * sample;
+          d[p] += strength * (d[q] - d[p]);
+          d[p + 1] += strength * (d[q + 1] - d[p + 1]);
+          d[p + 2] += strength * (d[q + 2] - d[p + 2]);
+          d[24] += 1.0;
+          break;
+        }
+      }
     }
   }
 }
@@ -353,6 +448,14 @@ function step(d, n) {
   while (pass < 2) {
     let base = firstTriangle;
     while (base < end) {
+      // Shade the floor last so foreground samples reject it before PCF.
+      const cursor = base;
+      if (pass == 1) {
+        base += 36;
+        if (base >= end) {
+          base -= end - firstTriangle;
+        }
+      }
       const material = base < firstTriangle + 36 ? 1 : 2 + Math.trunc((base - firstTriangle - 36) / 23040);
       const moveX = material === 2 ? d[21] : 0,
         moveZ = material === 2 ? d[22] : 0;
@@ -399,8 +502,9 @@ function step(d, n) {
       const bx = d[9] - originX;
       const by = d[12] - originY;
       const det = ax * by - ay * bx;
-      if (Math.abs(det) < 0.000001) {
-        base += 18;
+      // Only the closed, outward-wound spheres can discard back faces.
+      if ((material > 1 && det > 0.0) || Math.abs(det) < 0.000001) {
+        base = cursor + 18;
         continue;
       }
       // Clip once per triangle and keep the edge terms constant along a scanline.
@@ -478,15 +582,22 @@ function step(d, n) {
           let shade = 0.52 + 0.53 * Math.max(light, 0.0);
           if (material == 1 && sx >= 1.0 && sy >= 1.0 && sx < width - 1.0 && sy < width - 1.0) {
             let visibility = 0.0;
-            let tap = 0;
-            while (tap < 9) {
-              let line = Math.trunc(sy) + Math.trunc(tap / 3) - 1;
-              let column = Math.trunc(sx) + (tap % 3) - 1;
+            let column = Math.trunc(sx);
+            let line = Math.trunc(sy) - 1;
+            let endLine = line + 3;
+            while (line < endLine) {
+              let mid = 32 + line * stride + column;
               let receiver = ld - ((line + 0.5 - sy) * 4.6875) / width;
-              if (receiver <= d[32 + line * stride + column] + 0.015) {
+              if (receiver <= d[mid - 1] + 0.015) {
                 visibility += 1.0;
               }
-              tap += 1;
+              if (receiver <= d[mid] + 0.015) {
+                visibility += 1.0;
+              }
+              if (receiver <= d[mid + 1] + 0.015) {
+                visibility += 1.0;
+              }
+              line += 1;
             }
             shade = 0.52 + (0.424 * visibility) / 9.0;
           }
@@ -511,7 +622,7 @@ function step(d, n) {
         }
         row += 1.0;
       }
-      base += 18;
+      base = cursor + 18;
     }
     pass += 1;
   }

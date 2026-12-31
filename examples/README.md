@@ -30,22 +30,28 @@ the generated Wasm changes. CI checks the recorded hashes against the binaries.
 [Open the software rasterizer](example-rasterizer/). Drag the coral wax sphere
 or drag the background to orbit. The light angle and four effect controls work
 while paused. Set any effect to zero to disable it. The same CPU pipeline in
-JS and Wasm renders 5,122 triangles and builds camera and light depth maps.
+JS and Wasm processes 5,122 triangles, culls back faces of the closed spheres
+and draws the floor last in the camera pass. The Wasm build uses `--shrink`.
+The profile-guided benchmark omits this incompatible flag.
 
 - **Volumetric fog** integrates height-dependent density and shadow-map visibility
-  at 12 points between the camera and each visible surface.
+  at 12 points between the camera and each visible surface. Samples above
+  the tallest occluder plus a texel margin need no shadow lookup.
 - **Multi-bounce reflections** trace up to six bounces between two mirrors.
   Two bounding spheres group four analytic sphere proxies. Misses sample a
   sky gradient, so the mirrors do not reproduce the entire rasterized scene.
 - **Screen-space reflections (SSR)** march reflected floor rays through camera
-  depth, refine the first crossing and sample the shaded object. Hidden and
+  depth. With a level floor and no camera roll, each scanline shares the same
+  candidate distances. Screen and depth bounds remove empty spans before
+  the per-pixel test and four refinement steps. Hidden and
   off-screen surfaces are unavailable.
 - **Subsurface scattering** approximates wax using analytic thickness and two
   depth-aware diffusion passes. Red diffuses farther than blue.
 
 Live comparison sends a snapshot of the controls to a separate worker. It
-alternates engine order, times three steps per engine and displays the two
-medians in milliseconds and their ratio. An ≈ marks a completed sample whose
+runs three warm-up steps per engine on resize or startup. Each snapshot uses
+four timed steps per engine with alternating order. The panel shows both
+medians in milliseconds and their ratio. The ≈ symbol marks a completed sample whose
 view has already changed. Turn live comparison off to remove this extra CPU
 load. B switches engines and runs the separate default-scene check. The
 published timings use the default camera, all effects enabled and three mirror

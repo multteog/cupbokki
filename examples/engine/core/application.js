@@ -59,6 +59,7 @@ const STATISTICS_WINDOW = 120;
  * @property {number} timeSeconds simulated time since the last restart
  * @property {number} stepIndex steps since the last restart
  * @property {boolean} paused
+ * @property {boolean} [comparisonPending] a separate timing worker is active
  */
 
 /**
@@ -488,6 +489,7 @@ async function startScene(description, container, parameters, backends, errors) 
       timeSeconds: state.timeSeconds,
       stepIndex: state.stepIndex,
       paused: state.paused,
+      comparisonPending: !!comparison.pending,
     });
     renderSamples.add(performance.now() - renderStart);
 

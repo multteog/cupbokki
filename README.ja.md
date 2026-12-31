@@ -108,7 +108,9 @@ console.log(math.speed(3, 4));
 
 **[サンプル集 ↗](https://multteog.github.io/cupbokki/?lang=ja)** · カテゴリで絞り込むか名前で検索して、プレビューを選ぶとブラウザーで実行できます。
 
-**[CPU による照明と反射](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ja)** · サンゴ色の球をドラッグして移動し、背景をドラッグして視点を回転します。各効果は 0 で無効になります。**実測 JS / Wasm** は現在の設定で各エンジンをワーカー上で 3 回ずつ実行し、時間の中央値と倍率を表示します。≈ は直近の変更前の値です。リアルタイム比較を切ると計測分の CPU 負荷がなくなります。
+**[CPU による照明と反射](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ja)** · サンゴ色の球をドラッグして移動し、背景をドラッグして視点を回転します。各効果は 0 で無効になります。**実測 JS / Wasm** は現在の設定で各エンジンをワーカー上で 4 回ずつ実行します。各エンジンが 2 回ずつ先に実行され、時間の中央値と倍率が表示されます。≈ は直近の変更前の値です。リアルタイム比較を切ると計測分の CPU 負荷がなくなります。
+
+4 つの効果をすべて有効にした 256 × 256 のシーンで、CPU の 1 ステップの中央値は JS が 10.28 ms、Wasm が 9.30 ms です。モジュールは 7,974 バイトです。床の反射では走査線ごとに深度の範囲を共有します。両者の差は小さく、ブラウザーや負荷によって順位が変わることがあります。
 
 **[ボクセルを使った環境遮蔽](https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=ja)** · サンゴ色の球をドラッグし、環境遮蔽（AO）、直接光、合成照明を切り替えられます。CPU は各ステップで 128³ の格子を更新し、環境光の 32、64、128 方向と光源の 16 方向を調べます。初期化と WebGL2 描画は計測に含みません。
 
@@ -125,7 +127,7 @@ console.log(math.speed(3, 4));
 
 [一覧の測定データ](examples/results.json)は Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1 で 24 例、40 構成、120 入力条件を計測したものです。シード 1 で 18 ステップ予備実行し、30 ステップ計測する試行を 5 回行いました。JS と Wasm の実行順を交互に変え、描画は除いています。
 
-各回の JS 時間の中央値を Wasm 時間の中央値で割り、5 回分の倍率の中央値を求めました。表には既定モードの入力サイズ 3 種類での範囲を示します。同じ入力でのばらつきはギャラリーの **詳細** にある **試行間の倍率の範囲** で確認できます。120 条件で倍率の相対範囲（最大値と最小値の差を中央値で割った値）の中央値は 2.25% で、12 条件では 10% を超えました。ブラウザーの B キーは別の簡易計測です。 各試行の直前の CPU 使用率は 12% 以下でした。測定処理を含めた使用率は 15 条件で少なくとも 1 回は 12% を超えました。小さな差にはその影響が含まれる可能性があります。
+各回の JS 時間の中央値を Wasm 時間の中央値で割り、5 回分の倍率の中央値を求めました。表には既定モードの入力サイズ 3 種類での範囲を示します。同じ入力でのばらつきはギャラリーの **詳細** にある **試行間の倍率の範囲** で確認できます。120 条件で倍率の相対範囲（最大値と最小値の差を中央値で割った値）の中央値は 2.29% で、12 条件では 10% を超えました。ブラウザーの B キーは別の簡易計測です。 各試行の直前の CPU 使用率は 12% 以下でした。測定処理を含めた使用率は 15 条件で少なくとも 1 回は 12% を超えました。小さな差にはその影響が含まれる可能性があります。
 
 </details>
 
@@ -144,7 +146,7 @@ console.log(math.speed(3, 4));
 | <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ja"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · 距離場"></a> | [▶ SDFGI · 距離場](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ja) | 表面までの距離に応じて光線の歩幅を調整 | 1.87–2.09× | [bokki](examples/example-sdfgi/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=ja"><img src="docs/screenshots/voxel-ao.png" width="144" alt="ボクセルを使った環境遮蔽"></a> | [▶ ボクセルを使った環境遮蔽](https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=ja) | 球を動かして接触部の陰影と柔らかな影を観察 | 1.32–1.40× | [bokki](examples/example-voxel-ao/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ja"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="動的メッシュのボクセル化"></a> | [▶ 動的メッシュのボクセル化](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ja) | メッシュを動かし 128³ 格子の断面を確認 | 1.58–1.87× | [bokki](examples/example-mesh-voxels/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ja"><img src="docs/screenshots/rasterizer.png" width="144" alt="CPU による照明と反射"></a> | [▶ CPU による照明と反射](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ja) | ボリュームフォグ、鏡の多重反射、床のスクリーンスペース反射（SSR）、ワックスの表面下散乱 | 1.02–1.05× | [bokki](examples/example-rasterizer/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ja"><img src="docs/screenshots/rasterizer.png" width="144" alt="CPU による照明と反射"></a> | [▶ CPU による照明と反射](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ja) | ボリュームフォグ、鏡の多重反射、床のスクリーンスペース反射（SSR）、ワックスの表面下散乱 | 1.08–1.10× | [bokki](examples/example-rasterizer/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ja"><img src="docs/screenshots/terrain-3d.png" width="144" alt="3D 地形"></a> | [▶ 3D 地形](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ja) | フラクタルノイズから滑らかな地形を生成 | 2.60–2.78× | [bokki](examples/example-terrain-3d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-voxels/index.html?lang=ja"><img src="docs/screenshots/voxels.png" width="144" alt="ボクセル地形"></a> | [▶ ボクセル地形](https://multteog.github.io/cupbokki/example-voxels/index.html?lang=ja) | 地形の高さを変えて露出面を抽出 | 1.41–1.43× | [bokki](examples/example-voxels/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-smoke/index.html?lang=ja"><img src="docs/screenshots/smoke.png" width="144" alt="3D流体・煙"></a> | [▶ 3D流体・煙](https://multteog.github.io/cupbokki/example-smoke/index.html?lang=ja) | 圧力補正した3D速度場で煙の発生源を移動 | 1.16–1.27× | [bokki](examples/example-smoke/scene.bokki) |
@@ -249,11 +251,11 @@ node examples/tools/serve.js
 
 | 設定 | コンパイルと検証 | Wasm バイト数 | gzip バイト数 |
 | --- | ---: | ---: | ---: |
-| サンプルの既定設定 | 18.94 ms | 149,494 | 69,197 |
-| レベル 2 | 25.34 ms | 146,877 | 70,106 |
-| レベル 2 + PGO | 25.79 ms | 146,186 | 70,271 |
+| サンプルの既定設定 | 19.13 ms | 149,637 | 69,535 |
+| レベル 2 | 25.67 ms | 147,140 | 70,417 |
+| レベル 2 + PGO | 26.27 ms | 147,120 | 70,680 |
 
-Windows x64 · Ryzen AI Max+ 395、ワーカー 1 個でソースをメモリにキャッシュして測定しました。全体を 12 回ビルドした平均時間を 10 組分求め、その中央値を示しています。容量は 24 モジュールの合計で、最後の列は各ファイルを gzip レベル 9 で圧縮した値です。PGO は各モードの最小入力とシード 2 で 12 ステップずつ学習しました。学習とプロファイルの読み込み時間は除外しました。実行時間はサイズとは別に確認してください。
+Windows x64 · Ryzen AI Max+ 395、ワーカー 1 個でソースをメモリにキャッシュして測定しました。全体を 12 回ビルドした平均時間を 10 組分求め、その中央値を示しています。容量は 24 モジュールの合計で、最後の列は各ファイルを gzip レベル 9 で圧縮した値です。PGO は各モードの最小入力とシード 2 で 12 ステップずつ学習しました。学習とプロファイルの読み込み時間は除外しました。実行時間はサイズとは別に確認してください。 照明のサンプルでは PGO ビルドを除いて `--shrink` を使っています。
 
 表の時間は同じプロセス内で繰り返しビルドした結果です。CLI を単発で実行すると、プロセスの起動とファイル入出力の時間もかかります。 [コンパイル時間の測定方法](docs/loop-benchmarks.md)
 

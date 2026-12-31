@@ -55,14 +55,22 @@ func benchmarkCompileExamples(b *testing.B, level2 bool, profiles string) {
 		settings, err := os.ReadFile(filepath.Join(filepath.Dir(path), "build.json"))
 		if err == nil {
 			var build struct{ Flags []string }
-			if json.Unmarshal(settings, &build) != nil || len(build.Flags) != 2 || build.Flags[0] != "--inline-limit" {
-				b.Fatalf("%s: unsupported build settings %s", path, settings)
-			}
-			limit, err := strconv.ParseUint(build.Flags[1], 10, 32)
-			if err != nil {
+			if err := json.Unmarshal(settings, &build); err != nil {
 				b.Fatal(err)
 			}
-			scene.InlineLimit = uint32(limit)
+			switch {
+			case len(build.Flags) == 1 && build.Flags[0] == "--shrink":
+				// Profile-guided inlining and size mode are mutually exclusive.
+				scene.Shrink = profiles == ""
+			case len(build.Flags) == 2 && build.Flags[0] == "--inline-limit":
+				limit, err := strconv.ParseUint(build.Flags[1], 10, 32)
+				if err != nil {
+					b.Fatal(err)
+				}
+				scene.InlineLimit = uint32(limit)
+			default:
+				b.Fatalf("%s: unsupported build settings %s", path, settings)
+			}
 		} else if !os.IsNotExist(err) {
 			b.Fatal(err)
 		}

@@ -108,7 +108,9 @@ console.log(math.speed(3, 4));
 
 **[웹 예제 모음 ↗](https://multteog.github.io/cupbokki/?lang=ko)** · 분류를 고르거나 이름을 검색하고 미리보기를 누르면 브라우저에서 바로 실행됩니다.
 
-**[CPU 조명과 반사](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ko)** · 산호색 구를 끌어 옮기거나 배경을 드래그해 시점을 돌릴 수 있습니다. 각 효과는 값을 0으로 설정하면 꺼집니다. **실시간 JS / Wasm**은 현재 화면의 설정을 별도 워커에 전달해 엔진별로 3회씩 계산한 시간의 중앙값과 배수를 표시합니다. ≈는 마지막 조작 전의 측정값입니다. 실시간 비교를 끄면 추가 CPU 부하가 사라집니다.
+**[CPU 조명과 반사](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ko)** · 산호색 구를 끌어 옮기고 배경을 드래그해 시점을 돌릴 수 있습니다. 각 효과는 값을 0으로 설정하면 꺼집니다. **실시간 JS / Wasm**은 현재 장면을 별도 워커에서 엔진별로 4회씩 측정합니다. 각 엔진이 두 번씩 먼저 실행되며, 엔진별 실행 시간의 중앙값과 배수를 표시합니다. ≈는 마지막 조작 전의 측정값입니다. 실시간 비교를 끄면 추가 CPU 부하가 사라집니다.
+
+네 효과를 모두 켠 256 × 256 장면에서 CPU 한 단계의 중앙값은 JS 10.28ms, Wasm 9.30ms입니다. 모듈 크기는 7,974바이트입니다. 바닥 반사를 계산할 때 화면의 가로줄마다 깊이 범위를 구해 공유합니다. 두 엔진의 차이는 작아 브라우저와 시스템 부하에 따라 순서가 바뀔 수 있습니다.
 
 **[복셀 가속 주변광 차폐](https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=ko)** · 산호색 구를 끌고 주변광 차폐(AO), 직접광, 전체 조명을 번갈아 확인할 수 있습니다. 매 단계 CPU에서 128³ 격자를 갱신하고 주변광 32·64·128방향과 광원 16방향을 검사합니다. 초기 설정과 WebGL2 그리기는 측정에서 제외했습니다.
 
@@ -125,7 +127,7 @@ console.log(math.speed(3, 4));
 
 [갤러리 측정 자료](examples/results.json)는 Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1에서 예제 24개, 구성 40개, 입력 조건 120개를 측정한 결과입니다. 시드 1로 매회 18단계 예열 후 30단계를 측정하고, 이를 5회 반복했습니다. 매 단계 JS와 Wasm의 실행 순서를 바꿨으며 그리기는 제외했습니다.
 
-같은 회차의 JS 시간 중앙값을 Wasm 시간 중앙값으로 나눈 뒤, 배수 5개의 중앙값을 구했습니다. 각 행은 기본 모드에서 측정한 입력 크기 세 가지의 범위입니다. 같은 입력의 편차는 갤러리의 **자세히** 안에 있는 **회차별 배수 범위**에서 확인할 수 있습니다. 120개 조건에서 배수의 상대 범위(최댓값과 최솟값의 차이 ÷ 중앙값)의 중앙값은 2.25%였습니다. 12개 조건은 10%를 넘었습니다. 브라우저의 B 키는 별도의 간이 측정입니다. 각 회차 시작 직전 CPU 사용률은 12% 이하였습니다. 측정 작업을 포함한 사용률은 15개 설정에서 한 회차 이상 12%를 넘었습니다. 작은 차이에는 이 부하가 영향을 줄 수 있습니다.
+같은 회차의 JS 시간 중앙값을 Wasm 시간 중앙값으로 나눈 뒤, 배수 5개의 중앙값을 구했습니다. 각 행은 기본 모드에서 측정한 입력 크기 세 가지의 범위입니다. 같은 입력의 편차는 갤러리의 **자세히** 안에 있는 **회차별 배수 범위**에서 확인할 수 있습니다. 120개 조건에서 배수의 상대 범위(최댓값과 최솟값의 차이 ÷ 중앙값)의 중앙값은 2.29%였습니다. 12개 조건은 10%를 넘었습니다. 브라우저의 B 키는 별도의 간이 측정입니다. 각 회차 시작 직전 CPU 사용률은 12% 이하였습니다. 측정 작업을 포함한 사용률은 15개 설정에서 한 회차 이상 12%를 넘었습니다. 작은 차이에는 이 부하가 영향을 줄 수 있습니다.
 
 </details>
 
@@ -144,7 +146,7 @@ console.log(math.speed(3, 4));
 | <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ko"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · 거리장"></a> | [▶ SDFGI · 거리장](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ko) | 표면까지의 거리로 광선 이동 폭 조절 | 1.87–2.09× | [bokki](examples/example-sdfgi/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=ko"><img src="docs/screenshots/voxel-ao.png" width="144" alt="복셀 가속 주변광 차폐"></a> | [▶ 복셀 가속 주변광 차폐](https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=ko) | 구를 움직이며 접촉부의 음영과 부드러운 그림자 관찰 | 1.32–1.40× | [bokki](examples/example-voxel-ao/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ko"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="동적 메시 복셀화"></a> | [▶ 동적 메시 복셀화](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ko) | 메시를 움직이며 128³ 격자의 복셀 단면 확인 | 1.58–1.87× | [bokki](examples/example-mesh-voxels/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ko"><img src="docs/screenshots/rasterizer.png" width="144" alt="CPU 조명과 반사"></a> | [▶ CPU 조명과 반사](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ko) | 볼류메트릭 안개, 거울의 다중 반사, 바닥의 화면 공간 반사(SSR), 왁스의 표면하 산란 | 1.02–1.05× | [bokki](examples/example-rasterizer/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ko"><img src="docs/screenshots/rasterizer.png" width="144" alt="CPU 조명과 반사"></a> | [▶ CPU 조명과 반사](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ko) | 볼류메트릭 안개, 거울의 다중 반사, 바닥의 화면 공간 반사(SSR), 왁스의 표면하 산란 | 1.08–1.10× | [bokki](examples/example-rasterizer/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ko"><img src="docs/screenshots/terrain-3d.png" width="144" alt="3D 지형"></a> | [▶ 3D 지형](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ko) | 프랙털 노이즈로 만든 부드러운 지형 | 2.60–2.78× | [bokki](examples/example-terrain-3d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-voxels/index.html?lang=ko"><img src="docs/screenshots/voxels.png" width="144" alt="복셀 지형"></a> | [▶ 복셀 지형](https://multteog.github.io/cupbokki/example-voxels/index.html?lang=ko) | 지형의 높이를 바꾸며 노출된 복셀 면 추출 | 1.41–1.43× | [bokki](examples/example-voxels/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-smoke/index.html?lang=ko"><img src="docs/screenshots/smoke.png" width="144" alt="3D 유체 · 연기"></a> | [▶ 3D 유체 · 연기](https://multteog.github.io/cupbokki/example-smoke/index.html?lang=ko) | 압력 보정을 적용한 3D 속도장에서 연기 발생기 이동 | 1.16–1.27× | [bokki](examples/example-smoke/scene.bokki) |
@@ -249,11 +251,11 @@ node examples/tools/serve.js
 
 | 설정 | 컴파일 및 검증 | Wasm 바이트 | gzip 바이트 |
 | --- | ---: | ---: | ---: |
-| 갤러리 기본 설정 | 18.94 ms | 149,494 | 69,197 |
-| 레벨 2 | 25.34 ms | 146,877 | 70,106 |
-| 레벨 2 + PGO | 25.79 ms | 146,186 | 70,271 |
+| 갤러리 기본 설정 | 19.13 ms | 149,637 | 69,535 |
+| 레벨 2 | 25.67 ms | 147,140 | 70,417 |
+| 레벨 2 + PGO | 26.27 ms | 147,120 | 70,680 |
 
-Windows x64 · Ryzen AI Max+ 395 환경에서 소스를 메모리에 캐시하고 작업자 1개로 측정했습니다. 예제 전체를 회차마다 12번씩 빌드한 뒤 10회차의 평균 소요 시간 중 중앙값을 구했습니다. 용량은 모듈 24개를 한 번씩 합산했으며 마지막 열은 파일별 gzip 레벨 9 기준입니다. PGO는 모드마다 최소 입력과 시드 2로 12단계씩 학습했습니다. 학습 시간과 프로파일 파일을 읽는 시간은 제외했습니다. 파일 크기와 실행 시간은 별도로 확인해야 합니다.
+Windows x64 · Ryzen AI Max+ 395 환경에서 소스를 메모리에 캐시하고 작업자 1개로 측정했습니다. 예제 전체를 회차마다 12번씩 빌드한 뒤 10회차의 평균 소요 시간 중 중앙값을 구했습니다. 용량은 모듈 24개를 한 번씩 합산했으며 마지막 열은 파일별 gzip 레벨 9 기준입니다. PGO는 모드마다 최소 입력과 시드 2로 12단계씩 학습했습니다. 학습 시간과 프로파일 파일을 읽는 시간은 제외했습니다. 파일 크기와 실행 시간은 별도로 확인해야 합니다. CPU 조명과 반사 예제에는 PGO 빌드를 제외하고 `--shrink`를 적용했습니다.
 
 표의 시간은 한 프로세스 안에서 반복 빌드한 결과입니다. CLI를 한 번 실행할 때는 프로세스 시작과 파일 입출력 시간도 듭니다. [컴파일 시간 측정 방법](docs/loop-benchmarks.md)
 

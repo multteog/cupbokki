@@ -83,3 +83,52 @@ test('lighting passes have distinct effects and agree after editing the scene', 
   assert.ok(changed(full, moved, 1));
   assert.deepEqual(render(0.12, 3, 0.48, 1.6), full);
 });
+
+// Deliberately ignore the acceleration table. A false negative in row pruning
+// must fail even when the two implementations make the same mistake.
+function exhaustiveHits(d, n) {
+  const size = d[0], ids = materials(n);
+  let hits = 0;
+  for (let id = 0; id < n; id++) {
+    if (d[ids + id] !== 1) continue;
+    const u = (((id % size) + 0.5) / size - 0.5) / 1.27;
+    const v = ((Math.floor(id / size) + 0.5) / size - 0.385) / 1.27;
+    const depth = d[32 + n + id];
+    const dot = v * d[4] + d[3];
+    const ry = v - 2 * dot * d[4], rz = 1 - 2 * dot * d[3];
+    for (let t = 0.025; t < 3.5; t += 0.04 + 0.045 * t) {
+      const z = depth + t * rz;
+      if (z <= 0.1) break;
+      const x = size * (0.5 + 1.27 * u * (depth + t) / z);
+      const y = size * (0.385 + 1.27 * (v * depth + ry * t) / z);
+      if (x < 0 || y < 0 || x >= size || y >= size) break;
+      const pixel = Math.trunc(y) * size + Math.trunc(x);
+      const gap = z - d[32 + n + pixel];
+      if (d[ids + pixel] > 1 && gap >= -0.015 && gap < 1.5) {
+        hits++;
+        break;
+      }
+    }
+  }
+  return hits;
+}
+
+test('scanline bounds preserve exhaustive floor hits at grazing and overhead angles', async () => {
+  const bytes = readFileSync(new URL('../example-rasterizer/scene.wasm', import.meta.url));
+  const wasm = scene.createWasmBackend(await loadWasmModule(bytes));
+  const js = scene.createJsBackend();
+  for (const count of [128 ** 2, 256 ** 2]) {
+    for (const engine of [js, wasm]) engine.initialize({ count });
+    for (const [yaw, pitch] of [[0, 0.16], [1.27, 0.63], [-2.4, 1.38]]) {
+      for (const engine of [js, wasm]) {
+        const d = engine.buffers.data;
+        d.set([Math.sin(yaw), Math.cos(yaw), Math.sin(pitch), Math.cos(pitch)], 1);
+        d.set([-1.4, yaw / 2], 21);
+        engine.step();
+      }
+      const d = wasm.buffers.data;
+      assert.equal(d[24], exhaustiveHits(d, count));
+      assert.equal(d.findIndex((v, i) => !Number.isFinite(v) || v !== js.buffers.data[i]), -1);
+    }
+  }
+});

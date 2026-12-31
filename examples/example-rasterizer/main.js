@@ -137,10 +137,10 @@ function setup({ data, count, ctx, canvas, slider, select, panel }) {
     release() {
       held = null;
     },
-    draw(d, n, { backend, paused, stepIndex }) {
+    draw(d, n, { backend, paused, stepIndex, comparisonPending }) {
       if (dirty && (paused || !stepIndex)) backend.step();
       dirty = false;
-      if (worker && !pending && performance.now() >= next && !document.hidden) {
+      if (worker && !pending && !comparisonPending && performance.now() >= next && !document.hidden) {
         pending = true;
         next = performance.now() + 500;
         worker.postMessage({ count: n, controls: d.slice(0, 23), revision });

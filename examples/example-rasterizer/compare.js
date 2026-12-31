@@ -3,9 +3,7 @@
 import { loadWasmModule } from '../engine/core/wasm_loader.js';
 import { sceneDefinition as scene } from './scene.js';
 
-let engines,
-  size,
-  reverse = false;
+let engines, size;
 self.onmessage = async ({ data: { count, controls, revision } }) => {
   try {
     if (!engines) {
@@ -18,19 +16,27 @@ self.onmessage = async ({ data: { count, controls, revision } }) => {
     for (const engine of engines) {
       if (warmup) engine.initialize({ count });
       engine.buffers.data.set(controls);
-      if (warmup) engine.step();
+    }
+    // Minimize cold-start effects without delaying later snapshots.
+    if (warmup) {
+      for (let i = 0; i < 3; i++) {
+        for (const engine of engines) engine.step();
+      }
     }
     size = count;
     const samples = { js: [], wasm: [] };
-    for (let round = 0; round < 3; round++) {
-      reverse = !reverse;
-      for (const engine of reverse ? [engines[1], engines[0]] : engines) {
+    // Balance first/second position within each snapshot, even during a drag.
+    for (let round = 0; round < 4; round++) {
+      for (const engine of round % 2 ? [engines[1], engines[0]] : engines) {
         const start = performance.now();
         engine.step();
         samples[engine.name].push(performance.now() - start);
       }
     }
-    const median = (values) => values.sort((a, b) => a - b)[1];
+    const median = (values) => {
+      values.sort((a, b) => a - b);
+      return (values[1] + values[2]) / 2;
+    };
     self.postMessage({ revision, js: median(samples.js), wasm: median(samples.wasm) });
   } catch (error) {
     self.postMessage({ revision, error: String(error) });

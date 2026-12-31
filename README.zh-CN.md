@@ -108,7 +108,9 @@ console.log(math.speed(3, 4));
 
 **[在线示例集 ↗](https://multteog.github.io/cupbokki/?lang=zh-CN)** · 按类别筛选或按名称搜索，点击预览图即可在浏览器中运行。
 
-**[CPU 光照与反射](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=zh-CN)** · 拖动珊瑚色球体可移动它，拖动背景可旋转视角。将任一效果设为 0 即可关闭。**实时 JS / Wasm** 在独立工作线程中按当前设置分别运行两个引擎各 3 次，显示耗时中位数及其比值。≈ 表示最近一次操作前的测量值。关闭实时对比可消除额外的 CPU 负载。
+**[CPU 光照与反射](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=zh-CN)** · 拖动珊瑚色球体可移动它，拖动背景可旋转视角。将任一效果设为 0 即可关闭。**实时 JS / Wasm** 在独立工作线程中按当前设置各运行 4 次，每个引擎各有两次先运行。面板显示耗时中位数及其比值。≈ 表示最近一次操作前的测量值。关闭实时对比可消除额外的 CPU 负载。
+
+在启用全部四种效果的 256 × 256 场景中，CPU 单步耗时中位数为 JS 10.28 ms、Wasm 9.30 ms。模块大小为 7,974 字节。计算地面反射时，同一扫描线上的像素共享深度范围。两者的差距较小，浏览器和系统负载可能改变快慢顺序。
 
 **[体素加速环境光遮蔽](https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=zh-CN)** · 拖动珊瑚色球体，切换环境光遮蔽（AO）、直接光和合成光照。CPU 每步更新 128³ 网格，采样 32、64 或 128 个环境光方向和 16 个光源方向。计时不含初始化和 WebGL2 绘制。
 
@@ -125,7 +127,7 @@ console.log(math.speed(3, 4));
 
 [示例数据](examples/results.json)来自 Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1，覆盖 24 个示例、40 种配置和 120 种输入条件。种子为 1，每轮预热 18 步、计时 30 步，共 5 轮。每步交替执行 JS 和 Wasm，不计绘制。
 
-每轮用 JS 时间中位数除以 Wasm 时间中位数，再取 5 轮倍率的中位数。每行显示默认模式下三种输入规模的倍率范围。可在示例页的**详情**中展开**各轮倍率范围**查看同一输入的波动。120 种条件下，倍率相对极差（最大值与最小值之差除以中位数）的中位数为 2.25%，其中 12 种超过 10%。浏览器 B 键用于单独的快速测试。 每轮开始前的 CPU 使用率均不超过 12%。计入测试本身的负载后，有 15 种配置在至少一轮测量中 CPU 使用率超过了 12%。细微差异可能受负载影响。
+每轮用 JS 时间中位数除以 Wasm 时间中位数，再取 5 轮倍率的中位数。每行显示默认模式下三种输入规模的倍率范围。可在示例页的**详情**中展开**各轮倍率范围**查看同一输入的波动。120 种条件下，倍率相对极差（最大值与最小值之差除以中位数）的中位数为 2.29%，其中 12 种超过 10%。浏览器 B 键用于单独的快速测试。 每轮开始前的 CPU 使用率均不超过 12%。计入测试本身的负载后，有 15 种配置在至少一轮测量中 CPU 使用率超过了 12%。细微差异可能受负载影响。
 
 </details>
 
@@ -144,7 +146,7 @@ console.log(math.speed(3, 4));
 | <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=zh-CN"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · 距离场"></a> | [▶ SDFGI · 距离场](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=zh-CN) | 根据到表面的距离调整光线步长 | 1.87–2.09× | [bokki](examples/example-sdfgi/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=zh-CN"><img src="docs/screenshots/voxel-ao.png" width="144" alt="体素加速环境光遮蔽"></a> | [▶ 体素加速环境光遮蔽](https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=zh-CN) | 移动球体，观察接触处的明暗变化和柔和阴影 | 1.32–1.40× | [bokki](examples/example-voxel-ao/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=zh-CN"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="动态网格体素化"></a> | [▶ 动态网格体素化](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=zh-CN) | 移动网格，观察 128³ 网格的体素切片 | 1.58–1.87× | [bokki](examples/example-mesh-voxels/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=zh-CN"><img src="docs/screenshots/rasterizer.png" width="144" alt="CPU 光照与反射"></a> | [▶ CPU 光照与反射](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=zh-CN) | 体积雾、镜面多次反射、地面屏幕空间反射（SSR）和蜡球的次表面散射 | 1.02–1.05× | [bokki](examples/example-rasterizer/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=zh-CN"><img src="docs/screenshots/rasterizer.png" width="144" alt="CPU 光照与反射"></a> | [▶ CPU 光照与反射](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=zh-CN) | 体积雾、镜面多次反射、地面屏幕空间反射（SSR）和蜡球的次表面散射 | 1.08–1.10× | [bokki](examples/example-rasterizer/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=zh-CN"><img src="docs/screenshots/terrain-3d.png" width="144" alt="三维地形"></a> | [▶ 三维地形](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=zh-CN) | 用分形噪声生成平滑地形 | 2.60–2.78× | [bokki](examples/example-terrain-3d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-voxels/index.html?lang=zh-CN"><img src="docs/screenshots/voxels.png" width="144" alt="体素地形"></a> | [▶ 体素地形](https://multteog.github.io/cupbokki/example-voxels/index.html?lang=zh-CN) | 改变地形高度并提取外露面 | 1.41–1.43× | [bokki](examples/example-voxels/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-smoke/index.html?lang=zh-CN"><img src="docs/screenshots/smoke.png" width="144" alt="三维流体 · 烟雾"></a> | [▶ 三维流体 · 烟雾](https://multteog.github.io/cupbokki/example-smoke/index.html?lang=zh-CN) | 在压力投影后的三维速度场中拖动烟源 | 1.16–1.27× | [bokki](examples/example-smoke/scene.bokki) |
@@ -249,11 +251,11 @@ node examples/tools/serve.js
 
 | 设置 | 编译与验证 | Wasm 字节数 | gzip 字节数 |
 | --- | ---: | ---: | ---: |
-| 示例默认配置 | 18.94 ms | 149,494 | 69,197 |
-| 级别 2 | 25.34 ms | 146,877 | 70,106 |
-| 级别 2 + PGO | 25.79 ms | 146,186 | 70,271 |
+| 示例默认配置 | 19.13 ms | 149,637 | 69,535 |
+| 级别 2 | 25.67 ms | 147,140 | 70,417 |
+| 级别 2 + PGO | 26.27 ms | 147,120 | 70,680 |
 
-测量环境为 Windows x64 · Ryzen AI Max+ 395，使用单个工作线程并将源码缓存在内存中。每轮完整构建 12 次，取 10 轮平均耗时的中位数。大小为 24 个模块的总和，最后一列为逐个文件使用 gzip 级别 9 压缩后的总和。PGO 使用每个模式的最小输入和种子 2 训练 12 步，计时不含训练和读取剖面文件。运行时间和文件大小需分别测量。
+测量环境为 Windows x64 · Ryzen AI Max+ 395，使用单个工作线程并将源码缓存在内存中。每轮完整构建 12 次，取 10 轮平均耗时的中位数。大小为 24 个模块的总和，最后一列为逐个文件使用 gzip 级别 9 压缩后的总和。PGO 使用每个模式的最小输入和种子 2 训练 12 步，计时不含训练和读取剖面文件。运行时间和文件大小需分别测量。 除 PGO 构建外，光照示例均使用 `--shrink`。
 
 表中的时间来自同一进程内的重复构建。单次运行 CLI 还需要进程启动和文件读写时间。 [编译时间测量方法](docs/loop-benchmarks.md)
 

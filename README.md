@@ -108,7 +108,9 @@ Use `--typescript` to also generate type declarations. During development, `--wa
 
 **[Browse examples ↗](https://multteog.github.io/cupbokki/?lang=en)** · Browse the previews by category or search by name. Select an image to run a scene.
 
-**[CPU lighting and reflections](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=en)** · Drag the coral sphere or orbit by dragging the background. Set any effect to zero to disable it. **Live JS / Wasm** compares the current view in a worker using three steps per engine. It shows median times and their ratio. A ≈ marks a sample taken before the last edit. Turn off live comparison to avoid the extra CPU load.
+**[CPU lighting and reflections](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=en)** · Drag the coral sphere or drag the background to orbit. Set any effect to zero to disable it. **Live JS / Wasm** times the current view in a worker. Each engine runs four times, going first twice. The panel shows the two medians and their ratio. ≈ marks a sample from before the latest edit. Turn off live comparison to remove its CPU load.
+
+With all four effects enabled at 256 × 256, the median CPU step was 10.28 ms in JS and 9.30 ms in Wasm. The module is 7,974 bytes. Floor reflections reuse depth bounds across each scanline. The small gap between engines can change with the browser and system load.
 
 **[Voxel ambient occlusion](https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=en)** · Drag the coral sphere and switch between AO, direct light and the combined view. Each CPU step updates a 128³ grid and samples 32, 64 or 128 ambient directions plus 16 light directions. The timing excludes initial setup and WebGL2 drawing.
 
@@ -125,7 +127,7 @@ Press **B** to switch implementations or click the ratio to compare without swit
 
 The [gallery data](examples/results.json) covers 24 examples, 40 configurations and 120 input cases on Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1. Each case runs five times with seed 1, 18 warm-up steps and 30 timed steps. JS and Wasm take turns going first. Drawing is excluded.
 
-For each input, we divide the median JS step time by the median Wasm step time in each trial and take the median of the five ratios. Each row spans the three input sizes in the default mode. Open **Details** and then **Trial ranges** in the gallery to see the spread for a single input. Across 120 cases the median relative spread (maximum minus minimum, divided by the median ratio) was 2.25%. In 12 cases it exceeded 10%. The B key runs a separate quick check in your browser. CPU usage was at most 12% before each trial. Including the benchmark itself, it exceeded 12% during at least one trial in 15 configurations. Small differences may reflect this load.
+For each input, we divide the median JS step time by the median Wasm step time in each trial and take the median of the five ratios. Each row spans the three input sizes in the default mode. Open **Details** and then **Trial ranges** in the gallery to see the spread for a single input. Across 120 cases the median relative spread (maximum minus minimum, divided by the median ratio) was 2.29%. In 12 cases it exceeded 10%. The B key runs a separate quick check in your browser. CPU usage was at most 12% before each trial. Including the benchmark itself, it exceeded 12% during at least one trial in 15 configurations. Small differences may reflect this load.
 
 </details>
 
@@ -144,7 +146,7 @@ For each input, we divide the median JS step time by the median Wasm step time i
 | <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=en"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · Distance field"></a> | [▶ SDFGI · Distance field](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=en) | Trace indirect light using distances to the nearest surface. | 1.87–2.09× | [bokki](examples/example-sdfgi/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=en"><img src="docs/screenshots/voxel-ao.png" width="144" alt="Voxel ambient occlusion"></a> | [▶ Voxel ambient occlusion](https://multteog.github.io/cupbokki/example-voxel-ao/index.html?lang=en) | Watch contact shading and soft shadows move with the sphere. | 1.32–1.40× | [bokki](examples/example-voxel-ao/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=en"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="Dynamic mesh voxelization"></a> | [▶ Dynamic mesh voxelization](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=en) | Drag a mesh through a 128³ grid and inspect a slice. | 1.58–1.87× | [bokki](examples/example-mesh-voxels/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=en"><img src="docs/screenshots/rasterizer.png" width="144" alt="CPU lighting and reflections"></a> | [▶ CPU lighting and reflections](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=en) | Volumetric fog, multi-bounce mirrors, screen-space floor reflections (SSR) and subsurface scattering in wax. | 1.02–1.05× | [bokki](examples/example-rasterizer/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=en"><img src="docs/screenshots/rasterizer.png" width="144" alt="CPU lighting and reflections"></a> | [▶ CPU lighting and reflections](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=en) | Volumetric fog, multi-bounce mirrors, screen-space floor reflections (SSR) and subsurface scattering in wax. | 1.08–1.10× | [bokki](examples/example-rasterizer/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=en"><img src="docs/screenshots/terrain-3d.png" width="144" alt="3D terrain"></a> | [▶ 3D terrain](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=en) | Fractal noise becomes a smooth surface | 2.60–2.78× | [bokki](examples/example-terrain-3d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-voxels/index.html?lang=en"><img src="docs/screenshots/voxels.png" width="144" alt="Voxel landscape"></a> | [▶ Voxel landscape](https://multteog.github.io/cupbokki/example-voxels/index.html?lang=en) | Raise terrain and extract exposed cube faces. | 1.41–1.43× | [bokki](examples/example-voxels/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-smoke/index.html?lang=en"><img src="docs/screenshots/smoke.png" width="144" alt="3D fluid · smoke"></a> | [▶ 3D fluid · smoke](https://multteog.github.io/cupbokki/example-smoke/index.html?lang=en) | Drag the smoke source through a projected 3D velocity field. | 1.16–1.27× | [bokki](examples/example-smoke/scene.bokki) |
@@ -249,11 +251,11 @@ The compiler builds and validates all 24 modules once per build. The times here 
 
 | Build | Compile and validate | Wasm bytes | gzip bytes |
 | --- | ---: | ---: | ---: |
-| Gallery defaults | 18.94 ms | 149,494 | 69,197 |
-| Level 2 | 25.34 ms | 146,877 | 70,106 |
-| Level 2 + PGO | 25.79 ms | 146,186 | 70,271 |
+| Gallery defaults | 19.13 ms | 149,637 | 69,535 |
+| Level 2 | 25.67 ms | 147,140 | 70,417 |
+| Level 2 + PGO | 26.27 ms | 147,120 | 70,680 |
 
-Windows x64 · Ryzen AI Max+ 395 · one compiler worker · cached sources. Each time is the median of 10 runs, each averaging 12 complete builds. Sizes sum the 24 distinct modules, compressed individually at gzip level 9 for the last column. PGO trained on 12 steps per variant at the smallest input with seed 2. Training and reading the profile file are excluded. Measure execution with your own workload, since smaller files may take longer to run.
+Windows x64 · Ryzen AI Max+ 395 · one compiler worker · cached sources. Each time is the median of 10 runs, each averaging 12 complete builds. Sizes sum the 24 distinct modules, compressed individually at gzip level 9 for the last column. PGO trained on 12 steps per variant at the smallest input with seed 2. Training and reading the profile file are excluded. Measure execution with your own workload, since smaller files may take longer to run. The lighting scene uses `--shrink` except in the PGO build.
 
 The table measures repeated builds within a process. For a single CLI invocation, process startup and file I/O also contribute to elapsed time. [Compiler benchmark](docs/loop-benchmarks.md)
 

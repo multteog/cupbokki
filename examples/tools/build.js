@@ -80,12 +80,20 @@ async function compileEntries(paths) {
     if (existsSync(folder)) shared.push('--library', folder);
   }
   const groups = new Map();
+  const extra = (process.env.CUPBOKKI_FLAGS ?? '').split(/\s+/).filter(Boolean);
+  const level = extra.indexOf('--optimize');
+  // Explicit options may already select size mode or require it to be off.
+  const overrideShrink = extra.includes('--shrink') || extra.includes('--profile-use') ||
+    (level >= 0 && extra[level + 1] === '0');
   const results = paths.map(entryPath => {
     const outputPath = entryPath.replace(/\.bokki$/, '.wasm');
     const result = { entryPath, outputPath, succeeded: false, bytes: 0, flags: [], output: '' };
     try {
       result.flags = readExampleFlags(dirname(entryPath));
-      if (process.env.CUPBOKKI_FLAGS) result.flags.push(...process.env.CUPBOKKI_FLAGS.split(/\s+/).filter(Boolean));
+      if (overrideShrink) {
+        result.flags = result.flags.filter(flag => flag !== '--shrink');
+      }
+      result.flags.push(...extra);
       const key = JSON.stringify(result.flags);
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(result);

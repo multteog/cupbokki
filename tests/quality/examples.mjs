@@ -47,7 +47,10 @@ try {
       const examples = join(key === 'before' || key.endsWith('Before') ? baseline : '.', 'examples');
       const root = join(examples, name);
       const file = join(root, 'build.json');
-      const flags = existsSync(file) ? JSON.parse(readFileSync(file)).flags : [];
+      const defaults = existsSync(file) ? JSON.parse(readFileSync(file)).flags : [];
+      // PGO requires automatic inlining. An explicit size profile already adds --shrink.
+      const flags = defaults.filter(flag => flag !== '--shrink' ||
+        (!key.startsWith('guided') && !args.includes('--shrink')));
       const output = join(dir, key + '.wasm');
       const input = [join(root, 'scene.bokki'), '--validate',
         '--library', join(examples, 'common'), '--library', join(examples, 'engine'), ...flags];
