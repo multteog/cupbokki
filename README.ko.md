@@ -6,17 +6,19 @@
 
 # CUPBOKKI
 
-웹 앱에서 계산을 맡는 부분만 따로 작성해 WebAssembly로 옮기려고 만든 컴파일러입니다.<br>실행 파일 하나가 **bokki script** 또는 **WAT**를 `.wasm`으로 변환합니다.
+**실행 파일 하나로 WebAssembly 파일을 만듭니다.**<br>CUPBOKKI는 **bokki 스크립트** 또는 **WAT**를 `.wasm` 파일로 변환합니다.
 
-[실행 파일 다운로드](#실행-파일-다운로드) · [웹 예제 모음](https://multteog.github.io/cupbokki/?lang=ko) · [벤치마크](#예제로-측정한-성능) · [언어 명세](docs/language.md) · [명령줄과 Go API](docs/command-line.md)
+[실행 파일 다운로드](#실행-파일-다운로드) · [웹 예제 모음](https://multteog.github.io/cupbokki/?lang=ko) · [측정 결과](#예제-실행-시간) · [언어 명세](docs/language.md) · [명령줄과 Go API](docs/command-line.md)
 
 <a href="https://multteog.github.io/cupbokki/play/?lang=ko"><img src="docs/screenshots/play.png" width="31%" alt="컵 캐치"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ko"><img src="docs/screenshots/cloth-3d.png" width="31%" alt="3D 천"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ko"><img src="docs/screenshots/fluid-2d.png" width="31%" alt="2D 유체"></a>
 
 </div>
 
+별도의 빌드 환경을 준비하지 않고도 Wasm을 간편하게 만들 수 있도록 개발했습니다. Wasm 실행 속도를 높이는 것이 주된 목표는 아닙니다. 예제의 배수는 JavaScript와 WebAssembly 두 구현의 실행 시간을 비교한 값입니다.
+
 ## 실행 파일 다운로드
 
-표준 모듈은 실행 파일에 포함되어 있습니다. Wasm을 만드는 데 Go, C 컴파일러, Node.js는 필요하지 않습니다.
+표준 모듈은 실행 파일에 들어 있습니다. Wasm을 만들 때 Go, C 컴파일러, Node.js를 설치할 필요가 없습니다. 아래 JavaScript 예제를 터미널에서 실행할 때만 Node.js를 사용합니다.
 
 | 운영체제 | 실행 파일 |
 | --- | --- |
@@ -25,8 +27,6 @@
 | macOS Intel | [cupbokki-macos-amd64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-macos-amd64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-macos-amd64.sha256) |
 | macOS Apple Silicon (ARM64) | [cupbokki-macos-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-macos-arm64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-macos-arm64.sha256) |
 | Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-linux-arm64) |
-
-macOS용 다운로드와 체크섬은 각 아키텍처의 실기 검증이 끝나면 이 표에 추가됩니다.
 
 [v0.1.0-rc.6](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.6) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/SHA256SUMS)
 
@@ -94,7 +94,7 @@ console.log(instance.exports.speed(3, 4));
 
 ### JavaScript에서 호출하기
 
-위 명령에 `--typescript`를 붙여 다시 컴파일합니다. 아래 코드를 `run.mjs`로 저장하고 `node run.mjs`를 실행하면 `5`가 출력됩니다.
+컴파일 명령에 `--js`를 붙이면 `speed.mjs`도 생성됩니다. `speed.wasm`과 같은 폴더에 두고 아래 코드를 `run.mjs`로 저장하세요. `node run.mjs`를 실행하면 `5`가 출력됩니다.
 
 ```js
 import createSpeed from './speed.mjs';
@@ -102,26 +102,32 @@ const math = await createSpeed();
 console.log(math.speed(3, 4));
 ```
 
-ES 모듈만 필요하면 `--js`를 사용합니다. 개발 중에는 `--watch --debug --js`로 변경의 영향을 받는 모듈을 다시 빌드하고, 지원하는 Wasm 오류가 발생한 소스 위치를 확인할 수 있습니다. [바인딩](docs/javascript-host.md#generated-bindings) · [호환성](docs/compatibility.md)
+타입 선언도 필요하면 `--typescript`를 사용합니다. 개발 중에는 `--watch --debug --js`로 변경된 파일에 의존하는 모듈을 다시 빌드하고, 지원하는 Wasm 오류의 소스 위치를 확인할 수 있습니다. [바인딩](docs/javascript-host.md#generated-bindings) · [호환성](docs/compatibility.md)
 
-## 예제 23개
+## 예제 23개와 미니 게임
 
 **[웹 예제 모음 ↗](https://multteog.github.io/cupbokki/?lang=ko)** · 분류를 고르거나 이름을 검색하고 미리보기를 누르면 브라우저에서 바로 실행됩니다.
 
 **[컵 캐치 플레이](https://multteog.github.io/cupbokki/play/?lang=ko)** · 풋고추를 피하며 45초 안에 떡 12개를 받아 보세요. 방향키, 마우스, 터치로 움직이고 스페이스바로 잠시 멈춥니다. [게임 소스](examples/play/)
 
-**B**를 누르면 실행 엔진을 전환하고 두 방식의 처리 시간을 비교합니다. 속도 비율 버튼을 누르면 일시 정지 중에도 엔진을 바꾸지 않고 측정합니다. 별도 워커가 같은 설정과 시드로 새로 시작하며, 화면 그리기와 실행 중 직접 편집한 상태는 제외합니다. **JS ÷ Wasm**이 1보다 크면 Wasm의 처리 시간이 더 짧습니다.
+### JS와 Wasm 실행 시간 읽는 법
+
+**JS ÷ Wasm**은 같은 작업을 한 단계 수행하는 데 걸린 JS 시간을 Wasm 시간으로 나눈 값입니다. **2배**라면 Wasm 구현이 절반의 시간에 작업을 마쳤다는 뜻입니다. **1배 미만**이면 JS 구현이 더 빨랐습니다.
+
+이 배수는 해당 예제에서 JavaScript와 WebAssembly를 실행했을 때 나타난 차이입니다. **CUPBOKKI의 컴파일 속도나 최적화로 얻은 성능 향상률을 나타내지 않습니다.** 알고리즘과 메모리 배치, 입력 크기, 실행 엔진에 따라 결과가 달라집니다.
+
+각 예제에서 **B**를 누르면 두 구현을 전환합니다. 화면의 배수를 누르면 전환 없이 다시 비교합니다. 브라우저에서는 별도 워커로 측정하며 그리기와 직접 편집한 상태는 제외합니다. 아래 표는 Node.js에서 측정한 결과입니다.
 
 <details>
 <summary>갤러리 측정 조건과 편차</summary>
 
 [갤러리 측정 자료](examples/results.json)는 Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1에서 예제 23개, 구성 39개, 입력 조건 117개를 측정한 결과입니다. 시드 1로 매회 18단계 예열 후 30단계를 측정하고, 이를 5회 반복했습니다. 매 단계 JS와 Wasm의 실행 순서를 바꿨으며 그리기는 제외했습니다.
 
-같은 회차의 JS 시간 중앙값을 Wasm 시간 중앙값으로 나눈 뒤, 배수 5개의 중앙값을 구했습니다. 각 행은 기본 모드에서 측정한 입력 크기 세 가지의 범위입니다. 같은 입력의 편차는 갤러리의 **회차별 배수 범위**에서 확인할 수 있습니다. 117개 조건에서 배수의 상대 범위(최댓값과 최솟값의 차이 ÷ 중앙값)의 중앙값은 2.18%였습니다. 11개 조건은 10%를 넘었습니다. 브라우저의 B 키는 별도의 간이 측정입니다. 각 회차 시작 직전 CPU 사용률은 12% 이하였습니다. 측정 작업을 포함한 사용률은 13개 설정에서 한 회차 이상 12%를 넘었습니다. 작은 차이에는 이 부하가 영향을 줄 수 있습니다.
+같은 회차의 JS 시간 중앙값을 Wasm 시간 중앙값으로 나눈 뒤, 배수 5개의 중앙값을 구했습니다. 각 행은 기본 모드에서 측정한 입력 크기 세 가지의 범위입니다. 같은 입력의 편차는 갤러리의 **자세히** 안에 있는 **회차별 배수 범위**에서 확인할 수 있습니다. 117개 조건에서 배수의 상대 범위(최댓값과 최솟값의 차이 ÷ 중앙값)의 중앙값은 2.18%였습니다. 11개 조건은 10%를 넘었습니다. 브라우저의 B 키는 별도의 간이 측정입니다. 각 회차 시작 직전 CPU 사용률은 12% 이하였습니다. 측정 작업을 포함한 사용률은 13개 설정에서 한 회차 이상 12%를 넘었습니다. 작은 차이에는 이 부하가 영향을 줄 수 있습니다.
 
 </details>
 
-| 미리보기 | 실행 | 관찰할 내용 | JS ÷ Wasm | 소스 |
+| 미리보기 | 실행 | 관찰할 내용 | JS ÷ Wasm (시간) | 소스 |
 | :---: | --- | --- | ---: | :---: |
 | <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ko"><img src="docs/screenshots/crowd-2d.png" width="144" alt="2D 군중 길 찾기"></a> | [▶ 2D 군중 길 찾기](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ko) | 목표를 지정하면 군중이 주황색 경로를 따라 서로를 피해 이동합니다. | 1.90–1.94× | [bokki](examples/example-crowd-2d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ko"><img src="docs/screenshots/fluid-2d.png" width="144" alt="2D 유체"></a> | [▶ 2D 유체](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ko) | 입자 16,000개가 만드는 파도 | 6.01–6.63× | [bokki](examples/example-fluid-2d/scene.bokki) |
@@ -153,15 +159,11 @@ ES 모듈만 필요하면 `--js`를 사용합니다. 개발 중에는 `--watch -
 - **도시 컬링**은 좌우로 드래그하면 회전하고 위아래로 움직이면 전후로 이동합니다. 미니맵에서 시야각과 표시·가림·시야 밖 상태를 확인하고 시야, 가림, 뒷면 검사를 각각 전환할 수 있습니다.
 - **SDFGI**에서 광원이나 상자를 드래그할 수 있습니다. 상자를 움직이면 거리장을 다시 만들고 그림자와 한 번 반사된 간접광을 갱신합니다.
 
-### WebGL2로 부드럽게 표현한 표면
+## 예제 실행 시간
 
-이웃한 삼각형이 공유하는 정점에서 법선과 색을 보간합니다. 아래 지형과 천 예제에는 같은 조명을 적용했습니다.
+[컴파일 시간과 결과 파일 크기](#컴파일-시간과-결과-파일-크기) · [안전 검사와 최적화 옵션](#안전-검사와-최적화-옵션)
 
-[![3D 지형](docs/screenshots/terrain-3d.png)](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ko)
-
-## 예제로 측정한 성능
-
-메시와 이미지 예제의 SIMD 코드는 직접 작성했습니다. 표의 배수는 같은 작업을 수행하는 두 구현을 비교한 값입니다. 컴파일러 최적화 레벨은 동일합니다.
+메시와 이미지 예제의 SIMD 코드는 직접 작성했습니다. **스칼라 ÷ SIMD**는 같은 설정으로 빌드한 두 Wasm 구현의 실행 시간 비율입니다. 이 값으로 컴파일러의 자동 벡터화 효과를 판단할 수는 없습니다.
 
 ### [▶ 동적 메시 복셀화](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ko)
 
@@ -203,7 +205,7 @@ ES 모듈만 필요하면 `--js`를 사용합니다. 개발 중에는 `--watch -
 | --- | ---: | ---: | ---: |
 | SDFGI | 1.819 ms | 1.856 ms | 6.90 ms |
 
-### 기본 빌드의 실행 시간
+### 기본 설정으로 만든 Wasm의 단계별 실행 시간
 
 | 예제 | 단계당 작업량 | Wasm 크기(바이트) | 중앙값 | 95백분위 |
 | --- | ---: | ---: | ---: | ---: |
@@ -215,7 +217,14 @@ ES 모듈만 필요하면 `--js`를 사용합니다. 개발 중에는 `--watch -
 시드 1로 50단계 예열 후 200단계를 측정하고 5회 반복했습니다. 각 열은 회차별 해당 통계의 중앙값입니다. 초기화와 그리기는 제외했습니다. [측정 자료](docs/benchmarks.json)
 
 <details>
-<summary>측정 재현 방법</summary>
+<summary>연속 실행과 메모리 사용량</summary>
+
+군중 이동·물리·레이 캐스팅 18개 모드를 [600단계씩 시험](tests/quality/game-stability.mjs)했습니다. 검사 지점 198곳에서 레벨 1과 2의 결과가 일치했습니다. 군중 이동과 언덕 탐색 6개 모드에서는 레벨 1에서 저장한 상태를 레벨 2에서 이어 실행한 결과도 확인했습니다. Wasm 선형 메모리는 초기 크기를 유지했습니다. 중간 입력과 시드 37을 사용했으며 화면을 그리는 시간은 제외했습니다. 레벨 2에서 단계별 CPU 시간의 95백분위수가 16.67ms를 넘은 모드는 4개였습니다.
+
+</details>
+
+<details>
+<summary>예제 실행 시간 재측정</summary>
 
 루트에서 예제를 빌드한 뒤 벤치를 실행하거나 [127.0.0.1:8377](http://127.0.0.1:8377/?lang=ko)에서 예제를 열어 보세요. macOS와 Linux에서는 먼저 `export CUPBOKKI="$PWD/cupbokki"`를 실행합니다.
 
@@ -231,7 +240,21 @@ node examples/tools/serve.js
 
 </details>
 
-## 안전 검사와 최적화
+## 컴파일 시간과 결과 파일 크기
+
+예제 23개를 모두 컴파일하고 검증하는 데 걸린 시간과 생성된 파일 크기입니다. 예제 실행 시간은 포함하지 않습니다.
+
+| 설정 | 컴파일 및 검증 | Wasm 바이트 | gzip 바이트 |
+| --- | ---: | ---: | ---: |
+| 갤러리 기본 설정 | 18.81 ms | 142,827 | 66,163 |
+| 레벨 2 | 26.08 ms | 140,280 | 67,006 |
+| 레벨 2 + PGO | 26.86 ms | 139,562 | 67,152 |
+
+Windows x64 · Ryzen AI Max+ 395 환경에서 소스를 메모리에 캐시하고 작업자 1개로 측정했습니다. 예제 전체를 회차마다 12번씩 빌드한 뒤 10회차의 평균 소요 시간 중 중앙값을 구했습니다. 용량은 모듈 23개를 한 번씩 합산했으며 마지막 열은 파일별 gzip 레벨 9 기준입니다. PGO는 모드마다 최소 입력과 시드 2로 12단계씩 학습했습니다. 학습 시간과 프로파일 파일을 읽는 시간은 제외했습니다. 파일 크기와 실행 시간은 별도로 확인해야 합니다.
+
+표의 시간은 한 프로세스 안에서 반복 빌드한 결과입니다. CLI를 한 번 실행할 때는 프로세스 시작과 파일 입출력 시간도 듭니다. [컴파일 시간 측정 방법](docs/loop-benchmarks.md)
+
+## 안전 검사와 최적화 옵션
 
 실행 파일 버전은 `cupbokki --version`으로 확인합니다. 아래 명령은 **v0.1.0-rc.6** 기준입니다.
 
@@ -242,25 +265,16 @@ cupbokki speed.bokki --safe --validate
 cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --validate > loops.jsonl
 ```
 
+<details>
+<summary>레벨 2와 프로파일 기반 최적화</summary>
+
 기본값은 레벨 1입니다. 레벨 2는 분기 전후에 어떤 값이 사용되는지 추적하고(SSA), 메모리 접근 범위가 겹치는지 검사하며, 반복되는 인덱스 계산을 재사용합니다. 배열 반복문과 서로 독립적인 스칼라 연산 묶음(SLP)을 벡터화할 수 있습니다. SIMD 명령이 있는 모듈은 실행 환경에서도 SIMD를 지원해야 합니다.
 
 레벨 2는 구조체의 필드를 SIMD 레지스터에서 분리하고(SoA), 독립된 두 연산을 별도 반복문으로 나누며, 행렬의 순회 순서를 바꿀 수 있습니다. 호스트에서 보는 메모리 배치는 유지됩니다. `--opt-report`에 각각 `soa`, `distributed`, `interchanged`로 표시됩니다. [적용 조건과 전용 시험](docs/loop-benchmarks.md#layout-and-iteration-order)
 
 `loops.jsonl`에는 반복문별 판단이 기록됩니다. SLP와 직접 작성한 SIMD는 반복문 자동 벡터화 건수에서 제외됩니다. [프로파일 기반 최적화](docs/profile.md)는 `--profile-generate`로 만든 모듈을 실행해 함수 호출과 반복 조건 검사 횟수를 수집하고 `--profile-use counts.json`으로 다시 빌드합니다. 이 정보로 인라이닝과 반복문의 분기 배치를 정합니다. 배포용 모듈에는 카운터가 남지 않습니다. [최적화 방식](docs/loop-benchmarks.md)
 
-### 예제 23개 전체 빌드
-
-| 설정 | 컴파일 및 검증 | Wasm 바이트 | gzip 바이트 |
-| --- | ---: | ---: | ---: |
-| 갤러리 기본 설정 | 18.81 ms | 142,827 | 66,163 |
-| 레벨 2 | 26.08 ms | 140,280 | 67,006 |
-| 레벨 2 + PGO | 26.86 ms | 139,562 | 67,152 |
-
-Windows x64 · Ryzen AI Max+ 395 환경에서 소스를 메모리에 캐시하고 작업자 1개로 측정했습니다. 예제 전체를 회차마다 12번씩 빌드한 뒤 10회차의 평균 소요 시간 중 중앙값을 구했습니다. 용량은 모듈 23개를 한 번씩 합산했으며 마지막 열은 파일별 gzip 레벨 9 기준입니다. PGO는 모드마다 최소 입력과 시드 2로 12단계씩 학습했습니다. 학습 시간과 프로파일 파일을 읽는 시간은 제외했습니다. 파일 크기와 실행 시간은 별도로 확인해야 합니다.
-
-표의 시간은 한 프로세스 안에서 반복 빌드한 결과입니다. CLI를 한 번 실행할 때는 프로세스 시작과 파일 입출력 시간도 듭니다.
-
-군중 이동·물리·레이 캐스팅 18개 모드를 [600단계씩 시험](tests/quality/game-stability.mjs)했습니다. 검사 지점 198곳에서 레벨 1과 2의 결과가 일치했습니다. 군중 이동과 언덕 탐색 6개 모드에서는 레벨 1에서 저장한 상태를 레벨 2에서 이어 실행한 결과도 확인했습니다. Wasm 선형 메모리는 초기 크기를 유지했습니다. 중간 입력과 시드 37을 사용했으며 화면을 그리는 시간은 제외했습니다. 레벨 2에서 단계별 CPU 시간의 95백분위수가 16.67ms를 넘은 모드는 4개였습니다.
+</details>
 
 ## 언어와 도구의 특징
 

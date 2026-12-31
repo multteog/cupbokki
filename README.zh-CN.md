@@ -6,17 +6,19 @@
 
 # CUPBOKKI
 
-开发 CUPBOKKI 的初衷是把 Web 应用中的计算部分单独编译为 WebAssembly。<br>一个可执行文件即可将 **bokki script** 或 **WAT** 转换为 `.wasm` 文件。
+**用一个可执行文件生成 WebAssembly。**<br>CUPBOKKI 将 **bokki 脚本**或 **WAT** 转换为 `.wasm` 文件。
 
-[下载](#下载) · [在线示例集](https://multteog.github.io/cupbokki/?lang=zh-CN) · [实测数据](#示例实测数据) · [语言规范](docs/language.md) · [命令行和 Go API](docs/command-line.md)
+[下载](#下载) · [在线示例集](https://multteog.github.io/cupbokki/?lang=zh-CN) · [测量结果](#示例运行时间) · [语言规范](docs/language.md) · [命令行和 Go API](docs/command-line.md)
 
 <a href="https://multteog.github.io/cupbokki/play/?lang=zh-CN"><img src="docs/screenshots/play.png" width="31%" alt="纸杯接接乐"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=zh-CN"><img src="docs/screenshots/cloth-3d.png" width="31%" alt="三维布料"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=zh-CN"><img src="docs/screenshots/fluid-2d.png" width="31%" alt="二维流体"></a>
 
 </div>
 
+CUPBOKKI 的目标是让用户无需配置专门的构建环境就能轻松生成 Wasm。提高 Wasm 的运行速度并非主要目标。示例中的倍率比较了 JavaScript 和 WebAssembly 两种实现的运行时间。
+
 ## 下载
 
-可执行文件内含标准模块。生成 Wasm 无需安装 Go、C 编译器或 Node.js。
+可执行文件内含标准模块。生成 Wasm 无需安装 Go、C 编译器或 Node.js。下面仅在终端运行 JavaScript 示例时使用 Node.js。
 
 | 系统 | 可执行文件 |
 | --- | --- |
@@ -25,8 +27,6 @@
 | macOS Intel | [cupbokki-macos-amd64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-macos-amd64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-macos-amd64.sha256) |
 | macOS Apple Silicon (ARM64) | [cupbokki-macos-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-macos-arm64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-macos-arm64.sha256) |
 | Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-linux-arm64) |
-
-各架构通过真机验证后，macOS 下载链接和校验值将自动添加到此表。
 
 [v0.1.0-rc.6](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.6) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/SHA256SUMS)
 
@@ -94,7 +94,7 @@ console.log(instance.exports.speed(3, 4));
 
 ### 从 JavaScript 调用
 
-在上面的命令中加上 `--typescript` 重新编译。将以下代码保存为 `run.mjs`，运行 `node run.mjs` 即可输出 `5`。
+在编译命令中加上 `--js` 即可同时生成 `speed.mjs`。将它与 `speed.wasm` 放在同一目录，把以下代码保存为 `run.mjs`。运行 `node run.mjs` 将输出 `5`。
 
 ```js
 import createSpeed from './speed.mjs';
@@ -102,26 +102,32 @@ const math = await createSpeed();
 console.log(math.speed(3, 4));
 ```
 
-只需要 ES 模块时使用 `--js`。开发时使用 `--watch --debug --js` 可自动重新构建受影响的模块，并查看受支持的 Wasm 陷阱对应的源码位置。 [绑定](docs/javascript-host.md#generated-bindings) · [兼容性](docs/compatibility.md)
+如需同时生成类型声明，请使用 `--typescript`。开发时使用 `--watch --debug --js` 可自动重新构建受影响的模块，并查看受支持的 Wasm 陷阱对应的源码位置。 [绑定](docs/javascript-host.md#generated-bindings) · [兼容性](docs/compatibility.md)
 
-## 23 个示例
+## 23 个示例和一个小游戏
 
 **[在线示例集 ↗](https://multteog.github.io/cupbokki/?lang=zh-CN)** · 按类别筛选或按名称搜索，点击预览图即可在浏览器中运行。
 
 **[试玩纸杯接接乐](https://multteog.github.io/cupbokki/play/?lang=zh-CN)** · 躲开青辣椒，在 45 秒内接住 12 块年糕。用方向键、鼠标或触摸移动，按空格键暂停。 [游戏源码](examples/play/)
 
-按 **B** 切换引擎并比较单步耗时。点击速度比按钮即可在不切换引擎的情况下测量，暂停时也可使用。工作线程以相同配置和种子初始化两个引擎，不计绘制和运行时手动编辑的状态。**JS ÷ Wasm** 大于 1 表示 Wasm 耗时更短。
+### 如何理解 JS 和 Wasm 的运行时间
+
+**JS ÷ Wasm** 是完成同一任务的一步计算时，JS 耗时与 Wasm 耗时的比值。**2 倍**表示 Wasm 版本只用了 JS 版本一半的时间。**小于 1 倍**表示 JS 版本更快。
+
+这个比值反映了示例中 JavaScript 与 WebAssembly 两种实现的运行时间差异。**它不代表 CUPBOKKI 的编译速度或编译器优化带来的性能提升。** 算法、内存布局、输入规模和运行引擎都会影响结果。
+
+在示例中按 **B** 切换实现，点击比值可直接重新测量。浏览器使用独立的工作线程进行测量，排除绘制和手动编辑的状态。下表为 Node.js 实测数据。
 
 <details>
 <summary>示例测量条件与波动</summary>
 
 [示例数据](examples/results.json)来自 Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1，覆盖 23 个示例、39 种配置和 117 种输入条件。种子为 1，每轮预热 18 步、计时 30 步，共 5 轮。每步交替执行 JS 和 Wasm，不计绘制。
 
-每轮用 JS 时间中位数除以 Wasm 时间中位数，再取 5 轮倍率的中位数。每行显示默认模式下三种输入规模的倍率范围。可在示例页展开**各轮倍率范围**查看同一输入的波动。117 种条件下，倍率相对极差（最大值与最小值之差除以中位数）的中位数为 2.18%，其中 11 种超过 10%。浏览器 B 键用于单独的快速测试。 每轮开始前的 CPU 使用率均不超过 12%。计入测试本身的负载后，有 13 种配置在至少一轮测量中 CPU 使用率超过了 12%。细微差异可能受负载影响。
+每轮用 JS 时间中位数除以 Wasm 时间中位数，再取 5 轮倍率的中位数。每行显示默认模式下三种输入规模的倍率范围。可在示例页的**详情**中展开**各轮倍率范围**查看同一输入的波动。117 种条件下，倍率相对极差（最大值与最小值之差除以中位数）的中位数为 2.18%，其中 11 种超过 10%。浏览器 B 键用于单独的快速测试。 每轮开始前的 CPU 使用率均不超过 12%。计入测试本身的负载后，有 13 种配置在至少一轮测量中 CPU 使用率超过了 12%。细微差异可能受负载影响。
 
 </details>
 
-| 预览 | 运行 | 看点 | JS ÷ Wasm | 源码 |
+| 预览 | 运行 | 看点 | JS ÷ Wasm（耗时） | 源码 |
 | :---: | --- | --- | ---: | :---: |
 | <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=zh-CN"><img src="docs/screenshots/crowd-2d.png" width="144" alt="二维人群寻路"></a> | [▶ 二维人群寻路](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=zh-CN) | 设置目标，观察人群沿橙色路线移动并相互避让。 | 1.90–1.94× | [bokki](examples/example-crowd-2d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=zh-CN"><img src="docs/screenshots/fluid-2d.png" width="144" alt="二维流体"></a> | [▶ 二维流体](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=zh-CN) | 16,000 个粒子形成的波浪 | 6.01–6.63× | [bokki](examples/example-fluid-2d/scene.bokki) |
@@ -153,15 +159,11 @@ console.log(math.speed(3, 4));
 - 在**城市剔除**中，左右拖动旋转视角，上下拖动前进或后退。小地图标出视野以及显示、被遮挡和视野外的建筑。可分别切换视锥、遮挡和背面剔除。
 - 在 **SDFGI** 中可拖动光源或方块。移动方块时重建距离场，更新阴影和一次反射的间接光。
 
-### WebGL2 平滑着色
+## 示例运行时间
 
-渲染器在相邻三角形的共享顶点间插值法线和颜色。下方的地形与布料示例采用相同的光照模型。
+[编译时间和输出大小](#编译时间和输出大小) · [安全检查和优化选项](#安全检查和优化选项)
 
-[![三维地形](docs/screenshots/terrain-3d.png)](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=zh-CN)
-
-## 示例实测数据
-
-网格和图像示例中的 SIMD 代码为手写。表中倍率比较的是同一优化级别下的两种实现。
+网格与图像示例使用手写 SIMD 代码。**标量 ÷ SIMD** 比较相同设置下两种 Wasm 实现的运行时间，无法据此判断编译器自动向量化的效果。
 
 ### [▶ 动态网格体素化](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=zh-CN)
 
@@ -203,7 +205,7 @@ console.log(math.speed(3, 4));
 | --- | ---: | ---: | ---: |
 | SDFGI | 1.819 ms | 1.856 ms | 6.90 ms |
 
-### 默认构建的运行时间
+### 默认设置下 Wasm 的单步运行时间
 
 | 示例 | 每步工作量 | Wasm 大小（字节） | 中位数 | 第 95 百分位数 |
 | --- | ---: | ---: | ---: | ---: |
@@ -215,7 +217,14 @@ console.log(math.speed(3, 4));
 种子为 1，每轮预热 50 步、计时 200 步，共 5 轮。每列取各轮对应统计量的中位数，不含初始化和绘制。[数据](docs/benchmarks.json)
 
 <details>
-<summary>复现测量结果</summary>
+<summary>连续运行与内存使用</summary>
+
+对人群移动、物理和射线投射的 18 种模式[分别测试了 600 步](tests/quality/game-stability.mjs)，级别 1 和 2 在全部 198 个检查点的结果一致。人群移动和山地寻路的 6 种模式从级别 1 保存的状态切换到级别 2 继续运行，结果也一致。Wasm 线性内存保持初始大小。使用中等规模输入和种子 37，排除绘制时间后，级别 2 有 4 种模式的单步 CPU 耗时第 95 百分位数超过 16.67 ms。
+
+</details>
+
+<details>
+<summary>复测示例运行时间</summary>
 
 在仓库根目录构建示例后，可运行基准测试，或启动服务并访问 [127.0.0.1:8377](http://127.0.0.1:8377/?lang=zh-CN)。使用 macOS 或 Linux 时，请先执行 `export CUPBOKKI="$PWD/cupbokki"`。
 
@@ -231,7 +240,21 @@ node examples/tools/serve.js
 
 </details>
 
-## 安全检查与优化
+## 编译时间和输出大小
+
+下表列出编译并验证全部 23 个示例所需的时间和生成的文件大小，不含示例运行时间。
+
+| 设置 | 编译与验证 | Wasm 字节数 | gzip 字节数 |
+| --- | ---: | ---: | ---: |
+| 示例默认配置 | 18.81 ms | 142,827 | 66,163 |
+| 级别 2 | 26.08 ms | 140,280 | 67,006 |
+| 级别 2 + PGO | 26.86 ms | 139,562 | 67,152 |
+
+测量环境为 Windows x64 · Ryzen AI Max+ 395，使用单个工作线程并将源码缓存在内存中。每轮完整构建 12 次，取 10 轮平均耗时的中位数。大小为 23 个模块的总和，最后一列为逐个文件使用 gzip 级别 9 压缩后的总和。PGO 使用每个模式的最小输入和种子 2 训练 12 步，计时不含训练和读取剖面文件。运行时间和文件大小需分别测量。
+
+表中的时间来自同一进程内的重复构建。单次运行 CLI 还需要进程启动和文件读写时间。 [编译时间测量方法](docs/loop-benchmarks.md)
+
+## 安全检查和优化选项
 
 运行 `cupbokki --version` 可查看版本。以下命令适用于 **v0.1.0-rc.6**。
 
@@ -242,25 +265,16 @@ cupbokki speed.bokki --safe --validate
 cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --validate > loops.jsonl
 ```
 
+<details>
+<summary>级别 2 和基于性能分析的优化</summary>
+
 默认为级别 1。级别 2 跨分支跟踪值的定义（SSA），检查内存访问范围是否重叠，并复用循环中的索引计算。除数组循环外，还能将多条相互独立的标量运算组合为向量运算（SLP）。包含 SIMD 指令的模块需要运行环境支持。
 
 级别 2 可在 SIMD 寄存器中按字段重排结构体数据（SoA），将两个独立的更新操作分成两个循环，并调整矩阵遍历顺序。宿主可见的内存布局保持不变。`--opt-report` 分别使用 `soa`、`distributed` 和 `interchanged` 标记这些优化。[适用条件和专项测试](docs/loop-benchmarks.md#layout-and-iteration-order)
 
 `loops.jsonl` 记录每个循环的优化判断。SLP 和手写 SIMD 不计入循环自动向量化次数。使用[基于运行数据的优化](docs/profile.md)时，先运行通过 `--profile-generate` 构建的模块，再用 `--profile-use counts.json` 重新构建。编译器根据函数调用次数和循环头执行次数决定内联和分支布局。发布模块不含计数器。 [优化详情](docs/loop-benchmarks.md)
 
-### 构建全部 23 个示例
-
-| 设置 | 编译与验证 | Wasm 字节数 | gzip 字节数 |
-| --- | ---: | ---: | ---: |
-| 示例默认配置 | 18.81 ms | 142,827 | 66,163 |
-| 级别 2 | 26.08 ms | 140,280 | 67,006 |
-| 级别 2 + PGO | 26.86 ms | 139,562 | 67,152 |
-
-测量环境为 Windows x64 · Ryzen AI Max+ 395，使用单个工作线程并将源码缓存在内存中。每轮完整构建 12 次，取 10 轮平均耗时的中位数。大小为 23 个模块的总和，最后一列为逐个文件使用 gzip 级别 9 压缩后的总和。PGO 使用每个模式的最小输入和种子 2 训练 12 步，计时不含训练和读取剖面文件。运行时间和文件大小需分别测量。
-
-表中的时间来自同一进程内的重复构建。单次运行 CLI 还需要进程启动和文件读写时间。
-
-对人群移动、物理和射线投射的 18 种模式[分别测试了 600 步](tests/quality/game-stability.mjs)，级别 1 和 2 在全部 198 个检查点的结果一致。人群移动和山地寻路的 6 种模式从级别 1 保存的状态切换到级别 2 继续运行，结果也一致。Wasm 线性内存保持初始大小。使用中等规模输入和种子 37，排除绘制时间后，级别 2 有 4 种模式的单步 CPU 耗时第 95 百分位数超过 16.67 ms。
+</details>
 
 ## 语言和工具特性
 

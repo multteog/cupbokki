@@ -6,17 +6,19 @@
 
 # CUPBOKKI
 
-CUPBOKKI was built to move the computational parts of a web app into WebAssembly.<br>One executable compiles **bokki script** or **WAT** into a `.wasm` file.
+**Make a WebAssembly file with a single executable.**<br>CUPBOKKI compiles **bokki script** or assembles **WAT** into a `.wasm` file.
 
-[Download](#download) · [Browse examples](https://multteog.github.io/cupbokki/?lang=en) · [Benchmarks](#measurements-from-the-examples) · [Language](docs/language.md) · [CLI & Go API](docs/command-line.md)
+[Download](#download) · [Browse examples](https://multteog.github.io/cupbokki/?lang=en) · [Measurements](#example-execution-times) · [Language](docs/language.md) · [CLI & Go API](docs/command-line.md)
 
 <a href="https://multteog.github.io/cupbokki/play/?lang=en"><img src="docs/screenshots/play.png" width="31%" alt="Cup Catch"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=en"><img src="docs/screenshots/cloth-3d.png" width="31%" alt="3D cloth"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=en"><img src="docs/screenshots/fluid-2d.png" width="31%" alt="2D fluid"></a>
 
 </div>
 
+The goal is to make building Wasm simple, without setting up a toolchain. Improving Wasm execution speed is not the primary goal. The example ratios compare the running times of JavaScript and WebAssembly implementations.
+
 ## Download
 
-The executable includes the standard modules. Compiling to Wasm requires no Go installation, C compiler or Node.js.
+The standard modules are built in. You can generate Wasm without installing Go, a C compiler or Node.js. Node.js is optional for running the JavaScript examples below.
 
 | Platform | Executable |
 | --- | --- |
@@ -25,8 +27,6 @@ The executable includes the standard modules. Compiling to Wasm requires no Go i
 | macOS Intel | [cupbokki-macos-amd64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-macos-amd64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-macos-amd64.sha256) |
 | macOS Apple Silicon (ARM64) | [cupbokki-macos-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-macos-arm64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-macos-arm64.sha256) |
 | Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-linux-arm64) |
-
-macOS downloads and checksums appear here after each architecture passes native verification.
 
 [v0.1.0-rc.6](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.6) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/SHA256SUMS)
 
@@ -94,7 +94,7 @@ console.log(instance.exports.speed(3, 4));
 
 ### Use it from JavaScript
 
-Add `--typescript` to the command above and save this as `run.mjs`. Run `node run.mjs` to print `5`.
+For a JavaScript wrapper, add `--js` to the compile command. Keep `speed.mjs` beside `speed.wasm`. Save the following as `run.mjs` and run `node run.mjs` to print `5`.
 
 ```js
 import createSpeed from './speed.mjs';
@@ -102,26 +102,32 @@ const math = await createSpeed();
 console.log(math.speed(3, 4));
 ```
 
-Use `--js` for just the ES module. During development, `--watch --debug --js` rebuilds affected modules and maps supported Wasm traps to source lines. [Bindings](docs/javascript-host.md#generated-bindings) · [Compatibility](docs/compatibility.md)
+Use `--typescript` to also generate type declarations. During development, `--watch --debug --js` rebuilds affected modules and maps supported Wasm traps to source lines. [Bindings](docs/javascript-host.md#generated-bindings) · [Compatibility](docs/compatibility.md)
 
-## 23 examples
+## 23 examples and a mini game
 
 **[Browse examples ↗](https://multteog.github.io/cupbokki/?lang=en)** · Browse the previews by category or search by name. Select an image to run a scene.
 
 **[Play Cup Catch](https://multteog.github.io/cupbokki/play/?lang=en)** · Catch 12 rice cakes in 45 seconds and avoid green chilies. Move with the arrow keys, mouse or touch. Space pauses the game. [Game source](examples/play/)
 
-Press **B** to switch engines and compare their step times. Click the ratio to measure again without switching, even while paused. A worker starts both engines from the same settings and seed. It excludes drawing and live edits. **JS ÷ Wasm** above 1 means Wasm took less time.
+### Reading the JS and Wasm timings
+
+**JS ÷ Wasm** divides the time for one JavaScript step by the time for the same step in WebAssembly. A ratio of **2×** means the Wasm implementation took half the time. Below **1×**, JavaScript took less time.
+
+The ratio measures the two implementations on the tested inputs and runtime. It cannot tell you how much CUPBOKKI improved the generated code or how fast the compiler ran. The result can change with the algorithm, memory layout and engine.
+
+In a benchmark scene, press **B** to switch implementations. Click the ratio to compare without switching. This browser check uses a fresh worker and excludes drawing and live edits. The table uses Node.js measurements.
 
 <details>
 <summary>Gallery measurements and variation</summary>
 
 The [gallery data](examples/results.json) covers 23 examples, 39 configurations and 117 input cases on Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1. Each case runs five times with seed 1, 18 warm-up steps and 30 timed steps. JS and Wasm take turns going first. Drawing is excluded.
 
-For each input, we divide the median JS step time by the median Wasm step time in each trial and take the median of the five ratios. Each row spans the three input sizes in the default mode. Open **Trial ranges** in the gallery to see the spread for a single input. Across 117 cases the median relative spread (maximum minus minimum, divided by the median ratio) was 2.18%. In 11 cases it exceeded 10%. The B key runs a separate quick check in your browser. CPU usage was at most 12% before each trial. Including the benchmark itself, it exceeded 12% during at least one trial in 13 configurations. Small differences may reflect this load.
+For each input, we divide the median JS step time by the median Wasm step time in each trial and take the median of the five ratios. Each row spans the three input sizes in the default mode. Open **Details** and then **Trial ranges** in the gallery to see the spread for a single input. Across 117 cases the median relative spread (maximum minus minimum, divided by the median ratio) was 2.18%. In 11 cases it exceeded 10%. The B key runs a separate quick check in your browser. CPU usage was at most 12% before each trial. Including the benchmark itself, it exceeded 12% during at least one trial in 13 configurations. Small differences may reflect this load.
 
 </details>
 
-| Preview | Run | What to watch | JS ÷ Wasm | Source |
+| Preview | Run | What to watch | JS ÷ Wasm (time) | Source |
 | :---: | --- | --- | ---: | :---: |
 | <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=en"><img src="docs/screenshots/crowd-2d.png" width="144" alt="2D crowd navigation"></a> | [▶ 2D crowd navigation](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=en) | Set a goal and watch agents avoid collisions along the orange routes. | 1.90–1.94× | [bokki](examples/example-crowd-2d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=en"><img src="docs/screenshots/fluid-2d.png" width="144" alt="2D fluid"></a> | [▶ 2D fluid](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=en) | 16,000 particles form a breaking wave | 6.01–6.63× | [bokki](examples/example-fluid-2d/scene.bokki) |
@@ -153,15 +159,11 @@ For each input, we divide the median JS step time by the median Wasm step time i
 - In **City culling**, drag sideways to turn and vertically to travel. The minimap shows the viewing cone, submitted buildings, occluded buildings and those outside the view. Toggle frustum, occlusion and backface tests independently.
 - In **SDFGI**, drag the light or a box. Moving a box rebuilds the distance field and updates shadows and one bounce of indirect light.
 
-### Soft shading in WebGL2
+## Example execution times
 
-The renderer blends normals and colors across adjacent triangles. The terrain below uses the same lighting as the cloth.
+[Compiler time and output size](#compiler-time-and-output-size) · [Safety checks and optimization options](#safety-checks-and-optimization-options)
 
-[![3D terrain](docs/screenshots/terrain-3d.png)](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=en)
-
-## Measurements from the examples
-
-The mesh and image examples use handwritten SIMD. The scalar and SIMD paths use the same compiler settings.
+The mesh and image examples use handwritten SIMD. **Scalar ÷ SIMD** compares two Wasm implementations built with the same settings. It does not measure automatic vectorization.
 
 ### [▶ Dynamic mesh voxelization](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=en)
 
@@ -203,7 +205,7 @@ The gallery ratios above measure steady-state steps with fixed geometry. This se
 | --- | ---: | ---: | ---: |
 | SDFGI | 1.819 ms | 1.856 ms | 6.90 ms |
 
-### Default build timings
+### Wasm step times with default settings
 
 | Scene | Work per step | Wasm bytes | Median | 95th percentile |
 | --- | ---: | ---: | ---: | ---: |
@@ -215,7 +217,14 @@ The gallery ratios above measure steady-state steps with fixed geometry. This se
 Seed 1, five trials of 50 warm-ups and 200 timed steps. Each column shows the median of the five corresponding statistics. Timings exclude initialization and drawing. [Data](docs/benchmarks.json)
 
 <details>
-<summary>Reproduce the measurements</summary>
+<summary>Continuous execution and memory use</summary>
+
+In a [600-step check](tests/quality/game-stability.mjs) of 18 crowd, physics and ray casting modes, levels 1 and 2 agreed at all 198 checkpoints. All 6 crowd and hill navigation modes also resumed correctly after a switch from level 1 to level 2. Wasm linear memory stayed at its initial size. In 4 modes the level 2 CPU step exceeded 16.67 ms at p95. We used the middle input size and seed 37 and excluded drawing.
+
+</details>
+
+<details>
+<summary>Reproduce the example execution timings</summary>
 
 Build the examples from the root, then run the benchmark or open the gallery at [127.0.0.1:8377](http://127.0.0.1:8377/?lang=en). On macOS and Linux, run `export CUPBOKKI="$PWD/cupbokki"` first.
 
@@ -231,7 +240,21 @@ node examples/tools/serve.js
 
 </details>
 
-## Checks and optimization
+## Compiler time and output size
+
+The compiler builds and validates all 23 modules once per build. The times here exclude running the examples.
+
+| Build | Compile and validate | Wasm bytes | gzip bytes |
+| --- | ---: | ---: | ---: |
+| Gallery defaults | 18.81 ms | 142,827 | 66,163 |
+| Level 2 | 26.08 ms | 140,280 | 67,006 |
+| Level 2 + PGO | 26.86 ms | 139,562 | 67,152 |
+
+Windows x64 · Ryzen AI Max+ 395 · one compiler worker · cached sources. Each time is the median of 10 runs, each averaging 12 complete builds. Sizes sum the 23 distinct modules, compressed individually at gzip level 9 for the last column. PGO trained on 12 steps per variant at the smallest input with seed 2. Training and reading the profile file are excluded. Measure execution with your own workload, since smaller files may take longer to run.
+
+The table measures repeated builds within a process. For a single CLI invocation, process startup and file I/O also contribute to elapsed time. [Compiler benchmark](docs/loop-benchmarks.md)
+
+## Safety checks and optimization options
 
 Check the compiler version with `cupbokki --version`. These commands use **v0.1.0-rc.6**.
 
@@ -242,25 +265,16 @@ cupbokki speed.bokki --safe --validate
 cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --validate > loops.jsonl
 ```
 
+<details>
+<summary>Level 2 and profile-guided optimization</summary>
+
 Level 1 is the default. Level 2 tracks value definitions across branches (SSA), checks whether memory accesses overlap and reuses scaled loop indices. It can vectorize both array loops and groups of independent scalar operations (SLP). A module with SIMD instructions needs a compatible runtime.
 
 Level 2 can transpose packed fields into separate SIMD registers (SoA), distribute two independent updates into separate loops and change the traversal order of a matrix. The host memory layout stays the same. `--opt-report` marks these with `soa`, `distributed` and `interchanged`. [Conditions and test kernels](docs/loop-benchmarks.md#layout-and-iteration-order)
 
 `loops.jsonl` explains loop decisions. It does not count SLP or handwritten SIMD as automatic loop vectorization. For [profile-guided optimization](docs/profile.md), train a module built with `--profile-generate` and rebuild with `--profile-use counts.json`. Function calls and loop header visits guide inlining and loop layout. The deployed module has no counters. [Optimization details](docs/loop-benchmarks.md)
 
-### Building all 23 examples from source
-
-| Build | Compile and validate | Wasm bytes | gzip bytes |
-| --- | ---: | ---: | ---: |
-| Gallery defaults | 18.81 ms | 142,827 | 66,163 |
-| Level 2 | 26.08 ms | 140,280 | 67,006 |
-| Level 2 + PGO | 26.86 ms | 139,562 | 67,152 |
-
-Windows x64 · Ryzen AI Max+ 395 · one compiler worker · cached sources. Each time is the median of 10 runs, each averaging 12 complete builds. Sizes sum the 23 distinct modules, compressed individually at gzip level 9 for the last column. PGO trained on 12 steps per variant at the smallest input with seed 2. Training and reading the profile file are excluded. Measure execution with your own workload, since smaller files may take longer to run.
-
-The table measures repeated builds within a process. For a single CLI invocation, process startup and file I/O also contribute to elapsed time.
-
-In a [600-step check](tests/quality/game-stability.mjs) of 18 crowd, physics and ray casting modes, levels 1 and 2 agreed at all 198 checkpoints. All 6 crowd and hill navigation modes also resumed correctly after a switch from level 1 to level 2. Wasm linear memory stayed at its initial size. In 4 modes the level 2 CPU step exceeded 16.67 ms at p95. We used the middle input size and seed 37 and excluded drawing.
+</details>
 
 ## Inside CUPBOKKI
 

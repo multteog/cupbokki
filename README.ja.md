@@ -6,17 +6,19 @@
 
 # CUPBOKKI
 
-Web アプリの計算部分だけを WebAssembly に切り出すために作ったコンパイラです。<br>実行ファイルひとつで **bokki script** または **WAT** を `.wasm` に変換します。
+**実行ファイルひとつで WebAssembly を生成できます。**<br>CUPBOKKI は **bokki スクリプト** または **WAT** を `.wasm` ファイルに変換します。
 
-[ダウンロード](#ダウンロード) · [サンプル集](https://multteog.github.io/cupbokki/?lang=ja) · [実測値](#サンプルの実測値) · [言語仕様](docs/language.md) · [CLI と Go API](docs/command-line.md)
+[ダウンロード](#ダウンロード) · [サンプル集](https://multteog.github.io/cupbokki/?lang=ja) · [測定結果](#サンプルの実行時間) · [言語仕様](docs/language.md) · [CLI と Go API](docs/command-line.md)
 
 <a href="https://multteog.github.io/cupbokki/play/?lang=ja"><img src="docs/screenshots/play.png" width="31%" alt="カップキャッチ"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ja"><img src="docs/screenshots/cloth-3d.png" width="31%" alt="3D クロス"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ja"><img src="docs/screenshots/fluid-2d.png" width="31%" alt="2D 流体"></a>
 
 </div>
 
+専用のビルド環境を用意せず、手軽に Wasm を作れるようにすることが目的です。Wasm の実行速度を上げることが主目的ではありません。サンプルの倍率は JavaScript 版と WebAssembly 版の実行時間を比較した値です。
+
 ## ダウンロード
 
-標準モジュールは実行ファイルに含まれています。Wasm の生成に Go、C コンパイラ、Node.js は不要です。
+標準モジュールは実行ファイルに含まれています。Wasm の生成に Go、C コンパイラ、Node.js は不要です。以下では JavaScript の例を端末で実行するときに Node.js を使います。
 
 | OS | 実行ファイル |
 | --- | --- |
@@ -25,8 +27,6 @@ Web アプリの計算部分だけを WebAssembly に切り出すために作っ
 | macOS Intel | [cupbokki-macos-amd64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-macos-amd64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-macos-amd64.sha256) |
 | macOS Apple Silicon (ARM64) | [cupbokki-macos-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-macos-arm64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-macos-arm64.sha256) |
 | Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-linux-arm64) |
-
-macOS 版のダウンロードとチェックサムは、各アーキテクチャの実機検証に合格した後でこの表に追加されます。
 
 [v0.1.0-rc.6](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.6) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/SHA256SUMS)
 
@@ -94,7 +94,7 @@ console.log(instance.exports.speed(3, 4));
 
 ### JavaScript から呼び出す
 
-上のコマンドに `--typescript` を付けて再コンパイルします。以下を `run.mjs` に保存し、`node run.mjs` を実行すると `5` が表示されます。
+コンパイルコマンドに `--js` を付けると `speed.mjs` も生成されます。`speed.wasm` と同じフォルダに置き、以下を `run.mjs` として保存します。`node run.mjs` を実行すると `5` が表示されます。
 
 ```js
 import createSpeed from './speed.mjs';
@@ -102,26 +102,32 @@ const math = await createSpeed();
 console.log(math.speed(3, 4));
 ```
 
-ES モジュールだけが必要なら `--js` を使います。開発時は `--watch --debug --js` で変更の影響を受けるモジュールを再ビルドし、対応する Wasm トラップのソース位置を確認できます。 [バインディング](docs/javascript-host.md#generated-bindings) · [互換性](docs/compatibility.md)
+型宣言も必要な場合は `--typescript` を使います。開発時は `--watch --debug --js` で変更の影響を受けるモジュールを再ビルドし、対応する Wasm トラップのソース位置を確認できます。 [バインディング](docs/javascript-host.md#generated-bindings) · [互換性](docs/compatibility.md)
 
-## 23 のサンプル
+## サンプル 23 本とミニゲーム
 
 **[サンプル集 ↗](https://multteog.github.io/cupbokki/?lang=ja)** · カテゴリで絞り込むか名前で検索して、プレビューを選ぶとブラウザーで実行できます。
 
 **[カップキャッチで遊ぶ](https://multteog.github.io/cupbokki/play/?lang=ja)** · 青唐辛子を避けながら 45 秒でおもちを 12 個集めます。矢印キー、マウス、タッチで移動し、スペースキーで一時停止します。 [ゲームのソース](examples/play/)
 
-**B** で実行エンジンを切り替えて処理時間を比較します。速度比のボタンを押すと、一時停止中でも切り替えずに測定できます。ワーカーが同じ設定とシードから両方を初期化し、描画と実行中の手動編集を除いて計測します。**JS ÷ Wasm** が 1 を超えると Wasm の処理時間が短いことを示します。
+### JS と Wasm の実行時間の読み方
+
+**JS ÷ Wasm** は、同じ処理を 1 ステップ実行したときの JS の所要時間を Wasm の所要時間で割った値です。**2 倍**なら Wasm 版の所要時間は半分です。**1 倍未満**なら JS 版の方が短時間で処理を終えています。
+
+この倍率は各サンプルの JavaScript 版と WebAssembly 版の実行時間の差を示します。**CUPBOKKI のコンパイル速度や最適化による高速化率を示すものではありません。** アルゴリズム、メモリ配置、入力サイズ、実行エンジンによって結果は変わります。
+
+各サンプルで **B** を押すと実装が切り替わります。倍率をクリックすると切り替えずに再計測できます。ブラウザーでは別のワーカーで描画と手動編集を除いて測定します。表は Node.js での測定結果です。
 
 <details>
 <summary>測定条件とばらつき</summary>
 
 [一覧の測定データ](examples/results.json)は Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1 で 23 例、39 構成、117 入力条件を計測したものです。シード 1 で 18 ステップ予備実行し、30 ステップ計測する試行を 5 回行いました。JS と Wasm の実行順を交互に変え、描画は除いています。
 
-各回の JS 時間の中央値を Wasm 時間の中央値で割り、5 回分の倍率の中央値を求めました。表には既定モードの入力サイズ 3 種類での範囲を示します。同じ入力でのばらつきはギャラリーの **試行間の倍率の範囲** で確認できます。117 条件で倍率の相対範囲（最大値と最小値の差を中央値で割った値）の中央値は 2.18% で、11 条件では 10% を超えました。ブラウザーの B キーは別の簡易計測です。 各試行の直前の CPU 使用率は 12% 以下でした。測定処理を含めた使用率は 13 条件で少なくとも 1 回は 12% を超えました。小さな差にはその影響が含まれる可能性があります。
+各回の JS 時間の中央値を Wasm 時間の中央値で割り、5 回分の倍率の中央値を求めました。表には既定モードの入力サイズ 3 種類での範囲を示します。同じ入力でのばらつきはギャラリーの **詳細** にある **試行間の倍率の範囲** で確認できます。117 条件で倍率の相対範囲（最大値と最小値の差を中央値で割った値）の中央値は 2.18% で、11 条件では 10% を超えました。ブラウザーの B キーは別の簡易計測です。 各試行の直前の CPU 使用率は 12% 以下でした。測定処理を含めた使用率は 13 条件で少なくとも 1 回は 12% を超えました。小さな差にはその影響が含まれる可能性があります。
 
 </details>
 
-| プレビュー | 実行 | 見どころ | JS ÷ Wasm | ソース |
+| プレビュー | 実行 | 見どころ | JS ÷ Wasm（時間） | ソース |
 | :---: | --- | --- | ---: | :---: |
 | <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ja"><img src="docs/screenshots/crowd-2d.png" width="144" alt="2D 群衆の経路探索"></a> | [▶ 2D 群衆の経路探索](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ja) | 目的地を指定すると、群衆がオレンジ色の道を通りながら互いを避けます。 | 1.90–1.94× | [bokki](examples/example-crowd-2d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ja"><img src="docs/screenshots/fluid-2d.png" width="144" alt="2D 流体"></a> | [▶ 2D 流体](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ja) | 粒子 16,000 個で表現する波 | 6.01–6.63× | [bokki](examples/example-fluid-2d/scene.bokki) |
@@ -153,15 +159,11 @@ ES モジュールだけが必要なら `--js` を使います。開発時は `-
 - **都市のカリング**では左右のドラッグで回転し、上下で前後に移動します。ミニマップで視野と表示・遮蔽・視野外の建物を確認し、視錐台・遮蔽・裏面の判定を個別に切り替えられます。
 - **SDFGI** では光源や箱をドラッグできます。箱が動くと距離場を再構築し、影と 1 回反射した間接光を更新します。
 
-### WebGL2 による滑らかな陰影
+## サンプルの実行時間
 
-隣り合う三角形の共有頂点で法線と色を補間します。下の地形と布のサンプルは同じ照明モデルを使っています。
+[コンパイル時間と出力サイズ](#コンパイル時間と出力サイズ) · [安全性チェックと最適化オプション](#安全性チェックと最適化オプション)
 
-[![3D 地形](docs/screenshots/terrain-3d.png)](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ja)
-
-## サンプルの実測値
-
-メッシュと画像の SIMD は手書きです。表の倍率は同じ最適化レベルで実装を切り替えて測定しました。
+メッシュと画像処理の SIMD コードは手書きです。**スカラー ÷ SIMD** は同じ設定でビルドした 2 つの Wasm 実装の実行時間の比です。自動ベクトル化の効果は測定していません。
 
 ### [▶ 動的メッシュのボクセル化](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ja)
 
@@ -203,7 +205,7 @@ ES モジュールだけが必要なら `--js` を使います。開発時は `-
 | --- | ---: | ---: | ---: |
 | SDFGI | 1.819 ms | 1.856 ms | 6.90 ms |
 
-### 既定ビルドの実行時間
+### 既定設定で生成した Wasm のステップ実行時間
 
 | サンプル | 1 ステップの処理量 | Wasm サイズ（バイト） | 中央値 | 95 パーセンタイル |
 | --- | ---: | ---: | ---: | ---: |
@@ -215,7 +217,14 @@ ES モジュールだけが必要なら `--js` を使います。開発時は `-
 シード 1 で予備実行 50 回、計測 200 回を 5 セット行い、各列に該当する統計量の中央値を示します。初期化と描画は除きます。[データ](docs/benchmarks.json)
 
 <details>
-<summary>測定を再現する</summary>
+<summary>連続実行とメモリ使用量</summary>
+
+群衆移動、物理、レイキャスティングの 18 モードを[各 600 ステップ検証](tests/quality/game-stability.mjs)し、198 箇所すべてでレベル 1 と 2 の結果が一致しました。群衆移動と丘陵地の経路探索の 6 モードでは、レベル 1 で保存した状態をレベル 2 で再開しても結果が一致しました。Wasm の線形メモリは初期サイズを維持しました。中規模入力とシード 37 を使用し、描画時間を除いたところ、レベル 2 のステップ当たりの CPU 時間の 95 パーセンタイルが 16.67 ms を超えたのは 4 モードでした。
+
+</details>
+
+<details>
+<summary>サンプルの実行時間を再測定する</summary>
 
 ルートでサンプルをビルドし、ベンチマークを実行するか、[127.0.0.1:8377](http://127.0.0.1:8377/?lang=ja) でサンプルを開いてください。macOS と Linux では先に `export CUPBOKKI="$PWD/cupbokki"` を実行します。
 
@@ -231,7 +240,21 @@ node examples/tools/serve.js
 
 </details>
 
-## 安全性の確認と最適化
+## コンパイル時間と出力サイズ
+
+サンプル 23 本すべてのコンパイルと検証にかかった時間と出力サイズです。サンプルの実行時間は含みません。
+
+| 設定 | コンパイルと検証 | Wasm バイト数 | gzip バイト数 |
+| --- | ---: | ---: | ---: |
+| サンプルの既定設定 | 18.81 ms | 142,827 | 66,163 |
+| レベル 2 | 26.08 ms | 140,280 | 67,006 |
+| レベル 2 + PGO | 26.86 ms | 139,562 | 67,152 |
+
+Windows x64 · Ryzen AI Max+ 395、ワーカー 1 個でソースをメモリにキャッシュして測定しました。全体を 12 回ビルドした平均時間を 10 組分求め、その中央値を示しています。容量は 23 モジュールの合計で、最後の列は各ファイルを gzip レベル 9 で圧縮した値です。PGO は各モードの最小入力とシード 2 で 12 ステップずつ学習しました。学習とプロファイルの読み込み時間は除外しました。実行時間はサイズとは別に確認してください。
+
+表の時間は同じプロセス内で繰り返しビルドした結果です。CLI を単発で実行すると、プロセスの起動とファイル入出力の時間もかかります。 [コンパイル時間の測定方法](docs/loop-benchmarks.md)
+
+## 安全性チェックと最適化オプション
 
 実行ファイルのバージョンは `cupbokki --version` で確認できます。以下のコマンドは **v0.1.0-rc.6** が対象です。
 
@@ -242,25 +265,16 @@ cupbokki speed.bokki --safe --validate
 cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --validate > loops.jsonl
 ```
 
+<details>
+<summary>レベル 2 とプロファイルに基づく最適化</summary>
+
 既定値はレベル 1 です。レベル 2 では分岐をまたぐ値の定義を追跡し（SSA）、メモリ範囲の重なりを調べ、ループ内の添字計算を再利用します。配列ループに加え、独立したスカラー演算の組もベクトル化できます（SLP）。SIMD 命令を含むモジュールには対応する実行環境が必要です。
 
 レベル 2 では構造体の各フィールドを SIMD レジスターに分けて処理し（SoA）、独立した二つの更新を別のループに分割したり、行列の走査順を入れ替えたりできます。ホスト側のメモリ配置は維持されます。`--opt-report` ではそれぞれ `soa`、`distributed`、`interchanged` と表示されます。[適用条件とテスト](docs/loop-benchmarks.md#layout-and-iteration-order)
 
 `loops.jsonl` にはループごとの判定が記録されます。SLP と手書きの SIMD はループの自動ベクトル化件数に含まれません。[プロファイルに基づく最適化](docs/profile.md)では、`--profile-generate` で作成したモジュールを実行し、`--profile-use counts.json` で再ビルドします。関数の呼び出し回数とループ先頭の通過回数から、インライン化と分岐の配置を決めます。配布用モジュールにはカウンターが残りません。 [最適化の詳細](docs/loop-benchmarks.md)
 
-### 全 23 サンプルのビルド
-
-| 設定 | コンパイルと検証 | Wasm バイト数 | gzip バイト数 |
-| --- | ---: | ---: | ---: |
-| サンプルの既定設定 | 18.81 ms | 142,827 | 66,163 |
-| レベル 2 | 26.08 ms | 140,280 | 67,006 |
-| レベル 2 + PGO | 26.86 ms | 139,562 | 67,152 |
-
-Windows x64 · Ryzen AI Max+ 395、ワーカー 1 個でソースをメモリにキャッシュして測定しました。全体を 12 回ビルドした平均時間を 10 組分求め、その中央値を示しています。容量は 23 モジュールの合計で、最後の列は各ファイルを gzip レベル 9 で圧縮した値です。PGO は各モードの最小入力とシード 2 で 12 ステップずつ学習しました。学習とプロファイルの読み込み時間は除外しました。実行時間はサイズとは別に確認してください。
-
-表の時間は同じプロセス内で繰り返しビルドした結果です。CLI を単発で実行すると、プロセスの起動とファイル入出力の時間もかかります。
-
-群衆移動、物理、レイキャスティングの 18 モードを[各 600 ステップ検証](tests/quality/game-stability.mjs)し、198 箇所すべてでレベル 1 と 2 の結果が一致しました。群衆移動と丘陵地の経路探索の 6 モードでは、レベル 1 で保存した状態をレベル 2 で再開しても結果が一致しました。Wasm の線形メモリは初期サイズを維持しました。中規模入力とシード 37 を使用し、描画時間を除いたところ、レベル 2 のステップ当たりの CPU 時間の 95 パーセンタイルが 16.67 ms を超えたのは 4 モードでした。
+</details>
 
 ## 言語とツールの特徴
 
