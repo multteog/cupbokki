@@ -2,8 +2,8 @@
 
 `cupbokki` is one executable without dependencies. It turns bokki script (`.bokki`) and
 WebAssembly text (`.wat`) into WebAssembly binaries (`.wasm`) or text (`.wat`). It reads no
-configuration file and no environment variable, and never reads standard input or writes to
-standard output except for `--help` and `--version`. When everything succeeds it prints nothing.
+configuration file and no environment variable, and never reads standard input. Only `--help`, `--version` and
+`--opt-report` use standard output. Diagnostics go to standard error.
 
 ```sh
 cupbokki <input>... [options]
@@ -35,6 +35,25 @@ these folders, an absolute path and a path with a drive letter are the error B03
 file is opened. The check compares the text of the path; it does not follow links. To import
 from a folder beside the entry folder, name it with `--library`.
 
+## Development builds
+
+Run `cupbokki game.bokki physics.bokki --watch --debug --js` and stop with Ctrl+C.
+Watch mode polls entry files and import candidates about every 350 ms. It
+rebuilds a whole entry if its contents or dependencies change, including when
+a missing import appears or an output disappears. The cache lives in the process.
+Restart after adding a new entry to a wildcard. Watch uses text diagnostics and
+does not take `--profile-use`. A source error leaves the previous build on disk.
+Replacement is per file. Deploy a complete successful build together.
+
+Bindings and debugging require Wasm output. Debug mode disables optimization and
+inlining. Omit profiling, shrinking, loop reports, explicit inline limits and
+optimization levels above zero. Use a separate directory for release builds.
+The JSON map uses the SHA-256 of the entire Wasm file and absolute byte offsets.
+Within a function, use the last entry at or before the instruction and below the
+exclusive function end. Line and column start at one. With `--js`, the module
+also embeds the map for [trap diagnostics](javascript-host.md#debugging-a-generated-module).
+These files can reveal source paths. See the [compatibility policy](compatibility.md).
+
 ## Options
 
 | Option | Value, default | Meaning |
@@ -45,7 +64,7 @@ from a folder beside the entry folder, name it with `--library`.
 | `--output` | path; default: beside each input | Output file or folder. See [Output paths](#output-paths). |
 | `--names` | – | Put the name section into the binary, so that engines show function names in stack traces. |
 | `--validate` | – | Validate the module that was made with the built-in validator (codes `V…`). The compiler's own output always validates; this is for WAT input and as a self-check. |
-| `--check` | – | Check every input and write no file. The module is validated as with `--validate`. Cannot be combined with `--output`, `--wasm`, `--wat`, `--names`. |
+| `--check` | – | Check every input and write no file. The module is validated as with `--validate`. Cannot be combined with `--output`, `--wasm`, `--wat`, `--names`, `--profile-generate`, `--js`, `--typescript`, `--debug`. |
 | `--diagnostics` | `text` or `json`; default `text` | The form of errors and warnings on standard error. See [Diagnostics](#diagnostics). |
 | `--warnings` | `on`, `off` or `error`; default `on` | What becomes of warnings (codes `B06xx`). `on` prints them; they never fail an input and never change the exit code. `off` hides them. `error` makes each one an error: the input fails with exit code 1 and writes nothing. |
 | `--feature` | name; may be repeated | Turn on an optional feature. The only feature is `relaxed-simd`. bokki only. |
@@ -55,6 +74,10 @@ from a folder beside the entry folder, name it with `--library`.
 | `--memory-limit` | pages, 0 to 65536; default 0 | Maximum size of the memory. 0 means no limit. Must not be below the initial size. bokki only. |
 | `--inline-limit` | bytes, 0 to 4294967295; default 64 | Largest function body, in bytes of WebAssembly, that is inlined automatically. Functions marked `inline` are expanded whatever their size. 0 turns all inlining off, the marked functions included. bokki only. |
 | `--shrink` | switch, off | Prefer smaller output at levels 1 and 2. Automatic inlining must fit the estimated byte budget even inside loops. Explicit `inline` requests still apply. bokki only. |
+| `--js` | off | Generate a sibling [ES module](javascript-host.md#generated-bindings) for bokki. |
+| `--typescript` | off | Generate the ES module and matching .d.ts and .d.mts declarations. |
+| `--debug` | off | Generate named, checked bokki with a .debug.json file. |
+| `--watch` | off | Recheck inputs and rebuild affected entries until interrupted. |
 | `--safe` | switch, off | [Check indexed access and null pointers](deployment.md#checked-access). bokki only. |
 | `--opt-report` | switch, off | Write one JSON object per generated loop to stdout. [Fields and reasons](deployment.md#loop-reports). bokki only. |
 | `--profile-generate` | switch, off | Export 64-bit function and loop counters for training. Disables inlining. [Profile guide](profile.md). |
@@ -62,7 +85,7 @@ from a folder beside the entry folder, name it with `--library`.
 | `--optimize` | `0`, `1` (default), `2` | 0 disables size optimizations. 1 enables them. 2 adds [experimental loop optimizations](loop-benchmarks.md) and can emit SIMD. bokki only. |
 | `--jobs` | 1 to 1024; default: number of processors | Number of workers. A single input is also split up inside the file. 1 means no parallel work. The output is byte-for-byte the same for every count. |
 | `--help` | – | Print the usage to standard output and exit with 0. |
-| `--version` | – | Print `cupbokki 0.1.0` (the version) to standard output and exit with 0. |
+| `--version` | – | Print `cupbokki 0.1.0-rc.6` (the version) to standard output and exit with 0. |
 
 ## Arguments
 
@@ -234,7 +257,7 @@ func main() {
 | `DefaultOptions() Options` | Options with every default: `EmitWasm` true, `StackSize` 65536, `InlineLimit` 64. Start from it. |
 | `CompileBokki(source []byte, options Options) Result` | Compiles bokki script. |
 | `AssembleWat(source []byte, options Options) Result` | Assembles WebAssembly text. |
-| `Version() string` | The version, `"0.1.0"`. |
+| `Version() string` | The version, `"0.1.0-rc.6"`. |
 
 `Result`:
 
@@ -243,6 +266,8 @@ func main() {
 | `Ok` | `bool` | True when there is no error. |
 | `Wasm` | `[]byte` | The binary; nil when not asked for or on failure. |
 | `Wat` | `[]byte` | The text; nil when not asked for or on failure. |
+| `JS`, `TypeScript` | `[]byte` | ES module and declaration source when requested. |
+| `DebugMap` | `[]byte` | Statement locations for the generated Wasm. |
 | `Loops` | `[]LoopDecision` | Loop decisions in emission order when `ReportLoops` is set. |
 | `Diagnostics` | `[]Diagnostic` | In file and position order. |
 
@@ -265,6 +290,9 @@ func main() {
 | `MemoryPages`, `MemoryLimit` | `uint32`; 0 | Initial pages (0: smallest), maximum pages (0: none). | yes | – |
 | `InlineLimit` | `uint32`; 64 | Largest inlined body in bytes; 0 turns inlining off. | yes | – |
 | `Unoptimized` | `bool`; false | Disable size and loop optimizations (`--optimize 0`). | yes | – |
+| `Debug` | `bool`, false | Enable a debug build. | yes | – |
+| `EmitJS`, `EmitTypeScript` | `bool`, false | Generate bindings and optional declarations. | yes | – |
+| `WasmFilename` | `string`, empty | Sibling Wasm filename for bindings. | yes | – |
 | `Safe` | `bool`; false | Emit index and null checks (`--safe`). | yes | – |
 | `ReportLoops` | `bool`; false | Collect loop decisions (`--opt-report`). | yes | – |
 | `ProfileGenerate` | `bool` | Export function and loop counters for a training build. | yes | – |

@@ -350,7 +350,6 @@ func TestParserTopLevelErrors(test *testing.T) {
 		{"u32[2] a = { 1 2 };", CodeExpectedToken, "2 }", false},
 		{"a.1 b;", CodeExpectedName, "1", false},
 		{"123;", CodeExpectedDeclaration, "123", false},
-		{"enum Color { RED }", CodeMissingSemicolon, "Color", true},
 		{"typedef u32 size_type;", CodeMissingSemicolon, "u32", true},
 	}
 	checkSyntaxErrors(test, cases, "u32 before;\n", "\nu32 after;")
@@ -445,8 +444,6 @@ func TestParserStatementErrors(test *testing.T) {
 		{"x = a > b ? a : b;", CodeConditionalOperator, "?", false},
 		{"x = if;", CodeExpectedExpression, "if", false},
 		{"u32 while = 1;", CodeExpectedName, "while", false},
-		{"for (i = 0; i < n; i += 1) { f(); }", CodeAbsentConstruct, "for", false},
-		{"switch (x) { }", CodeMissingSemicolon, ")", true},
 		{"{ x = 1;", CodeExpectedToken, "", false},
 	}
 	checkSyntaxErrors(test, cases, "void f() {\n", "\n}\nu32 after;")
@@ -457,15 +454,12 @@ func TestParserHelpLines(test *testing.T) {
 		{"void f() { if (a = b) { } }", "=="},
 		{"void f() { if (x) return; }", "{ }"},
 		{"void f() { x = (f32)count; }", "cast(f32, value)"},
-		{"void f() { for (i = 0; i < n; i += 1) { } }", "while"},
-		{"void f() { switch (x) { } }", "if and else"},
 		{"void f() { i32 a = 0, b = 0; }", "separate declaration"},
 		{"void f() { x = .5; }", "0.5"},
 		{"struct P { u32 a; };", "does not end with ';'"},
 		{"f32[4][4] m;", "m[row * 4 + column]"},
 		{"struct P { struct Q q; }", "without 'struct'"},
 		{"u32 f();", "host import block"},
-		{"enum Color { RED }", "const"},
 	}
 	for _, item := range cases {
 		_, found := parseText(item.source)

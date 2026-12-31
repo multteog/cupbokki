@@ -45,6 +45,9 @@ type localVariable struct {
 	// inFrame is set for a variable that lives in stack memory: an array, a structure with an
 	// array field, or a variable whose address is taken.
 	inFrame bool
+	// referenced belongs to the declaration, not its name. Sibling blocks may
+	// reuse a name, including the name of an unrelated file-level symbol.
+	referenced bool
 	// index is the first WebAssembly local of a variable that is not in the frame.
 	index uint32
 	// offset is the place of a frame variable, counted from the frame pointer.
@@ -352,6 +355,13 @@ func (compilation *compilation) generateFunction(index int) generatedFunction {
 			generator.report(CodeInternalFrame, "internal error: the stack frame of '"+information.name+"' changed between two runs", "", declaration.Name)
 		}
 	}
+	result := information.result
+	// A suppressed cascade from an earlier syntax error can leave a partial
+	// body. Walk only complete declaration lists in source order.
+	complete := len(generator.locals) == len(information.parameters)+int(file.tree.Functions[information.declaration].localCount)
+	if complete && generator.hasFrame && compilation.inlinePlans == nil && len(generator.found) == 0 && (result.isPointer() || result.isSlice()) {
+		generator.checkFrameAliases()
+	}
 	code := generator.body.Bytes()
 	if generator.containsWhile && len(generator.found) == 0 && (compilation.options.ReportLoop != nil || (compilation.options.OptimizeLoops && !compilation.options.Unoptimized)) {
 		code = generator.orderForLocality(code)
@@ -372,7 +382,7 @@ func (compilation *compilation) generateFunction(index int) generatedFunction {
 	if information.isInline && compilation.inlinePlans == nil {
 		generator.checkInlineMarker(file)
 	}
-	isWarned := compilation.inlinePlans == nil && len(generator.found) == 0 && !file.file.IsStandard
+	isWarned := complete && compilation.inlinePlans == nil && len(generator.found) == 0 && !file.file.IsStandard
 	if isWarned {
 		generator.reportWarnings()
 	}
@@ -447,6 +457,9 @@ func (generator *generator) run(compilation *compilation, file *fileInformation,
 		next += uint32(len(compilation.leavesOf(parameter.parameterType)))
 	}
 	if generator.hasFrame {
+		if compilation.options.Debug != nil {
+			generator.markSource(declaration.Name.Offset, 0)
+		}
 		generator.enterFrame()
 	}
 	ends := generator.generateBlock(declaration.Body, true)
@@ -495,6 +508,9 @@ func (generator *generator) enterFrame() {
 	generator.body.OpIndex(wasm.OpLocalTee, generator.frameLocal)
 	generator.body.OpIndex(wasm.OpGlobalGet, stackPointer)
 	generator.body.Op(wasm.OpI32GtU)
+	if generator.compilation.options.Debug != nil {
+		generator.markSource(0, 5)
+	}
 	generator.body.OpBlock(wasm.OpIf, wasm.BlockType{})
 	generator.body.Op(wasm.OpUnreachable)
 	generator.body.Op(wasm.OpEnd)

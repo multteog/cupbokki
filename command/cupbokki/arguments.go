@@ -48,36 +48,38 @@ const (
 
 // commandLine is what the arguments ask for, before any file is looked at.
 type commandLine struct {
-	action           commandAction
-	inputs           []string
-	from             inputFormat
-	emitWasm         bool
-	emitWat          bool
-	output           string
-	hasOutput        bool
-	names            bool
-	validate         bool
-	relaxedSimd      bool
-	libraries        []string
-	stackSize        uint32
-	hasStackSize     bool
-	memoryPages      uint32
-	memoryLimit      uint32
-	inlineLimit      uint32
-	hasInlineLimit   bool
-	jobs             int
-	check            bool
-	diagnostics      diagnosticFormat
-	unoptimized      bool
-	optimizeLoops    bool
-	shrink           bool
-	safe             bool
-	reportLoops      bool
-	profileGenerate  bool
-	profileFile      string
-	profile          map[string]uint64
-	warnings         warningMode
-	bokkiOnlyOptions []string
+	watch, js, typescript, debug bool
+	changes                      *watchState
+	action                       commandAction
+	inputs                       []string
+	from                         inputFormat
+	emitWasm                     bool
+	emitWat                      bool
+	output                       string
+	hasOutput                    bool
+	names                        bool
+	validate                     bool
+	relaxedSimd                  bool
+	libraries                    []string
+	stackSize                    uint32
+	hasStackSize                 bool
+	memoryPages                  uint32
+	memoryLimit                  uint32
+	inlineLimit                  uint32
+	hasInlineLimit               bool
+	jobs                         int
+	check                        bool
+	diagnostics                  diagnosticFormat
+	unoptimized                  bool
+	optimizeLoops                bool
+	shrink                       bool
+	safe                         bool
+	reportLoops                  bool
+	profileGenerate              bool
+	profileFile                  string
+	profile                      map[string]uint64
+	warnings                     warningMode
+	bokkiOnlyOptions             []string
 }
 
 // usageError is a mistake in the arguments. It ends the run with exit code 2.
@@ -123,6 +125,10 @@ func optionDefinitions() []optionDefinition {
 		{name: "--wasm", kind: optionSwitch},
 		{name: "--wat", kind: optionSwitch},
 		{name: "--output", kind: optionWithValue},
+		{name: "--js", kind: optionSwitch, bokkiOnly: true},
+		{name: "--typescript", kind: optionSwitch, bokkiOnly: true},
+		{name: "--debug", kind: optionSwitch, bokkiOnly: true},
+		{name: "--watch", kind: optionSwitch},
 		{name: "--names", kind: optionSwitch},
 		{name: "--opt-report", kind: optionSwitch, bokkiOnly: true},
 		{name: "--profile-generate", kind: optionSwitch, bokkiOnly: true},
@@ -204,7 +210,7 @@ func requestedDiagnosticFormat(arguments []string) diagnosticFormat {
 
 // optionsWithoutEffectInCheck are the options that only say what is written.
 func optionsWithoutEffectInCheck() []string {
-	return []string{"--output", "--wasm", "--wat", "--names", "--profile-generate"}
+	return []string{"--output", "--wasm", "--wat", "--names", "--profile-generate", "--js", "--typescript", "--debug"}
 }
 
 func parseArguments(arguments []string) (commandLine, error) {
@@ -278,6 +284,19 @@ func parseArguments(arguments []string) (commandLine, error) {
 			}
 		}
 	}
+	if command.debug {
+		if command.profileFile != "" || command.profileGenerate || command.shrink || command.hasInlineLimit || (seen["--optimize"] && !command.unoptimized) || command.reportLoops {
+			return command, newUsageError("--debug requires unoptimized code without inlining, loop reports or profiling")
+		}
+		command.names, command.safe, command.unoptimized = true, true, true
+		command.hasInlineLimit = true
+	}
+	if (command.debug || command.js) && command.emitWat && !command.emitWasm {
+		return command, newUsageError("--debug and JavaScript bindings require Wasm output")
+	}
+	if command.watch && (command.profileFile != "" || command.diagnostics == diagnosticsAsJSON) {
+		return command, newUsageError("--watch requires text diagnostics and cannot use a profile file")
+	}
 	if command.profileFile != "" && (command.profileGenerate || command.unoptimized || command.shrink || (command.hasInlineLimit && command.inlineLimit == 0)) {
 		return command, newUsageError("--profile-use requires automatic inlining and cannot be combined with --profile-generate, --shrink or --optimize 0")
 	}
@@ -295,6 +314,15 @@ func applySwitch(command *commandLine, name string) {
 		command.emitWasm = true
 	case "--wat":
 		command.emitWat = true
+	case "--watch":
+		command.watch = true
+	case "--debug":
+		command.debug = true
+	case "--js", "--typescript":
+		command.js = true
+		if name == "--typescript" {
+			command.typescript = true
+		}
 	case "--names":
 		command.names = true
 	case "--profile-generate":
@@ -424,6 +452,9 @@ func unknownOptionError(name string, definitions []optionDefinition) usageError 
 		candidate = "-" + name
 	}
 	suggestion, found := nearestOption(candidate, definitions)
+	if len(candidate) < 4 {
+		found = false
+	}
 	if isSingleDash {
 		if _, exact := findOption(definitions, candidate); exact {
 			suggestion, found = candidate, true

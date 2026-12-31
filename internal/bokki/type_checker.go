@@ -145,6 +145,8 @@ func (generator *generator) resolveNamedType(node *TypeNode) Type {
 			return Type{}
 		}
 		switch found.kind {
+		case symbolEnum:
+			return plainType(kindI32)
 		case symbolStructure:
 			return Type{kind: kindStructure, structure: found.index}
 		case symbolFunctionType:
@@ -158,6 +160,9 @@ func (generator *generator) resolveNamedType(node *TypeNode) Type {
 		return plainType(kind)
 	}
 	found, isDeclared := scope[string(name)]
+	if isDeclared && found.kind == symbolEnum {
+		return plainType(kindI32)
+	}
 	if isDeclared && found.kind == symbolStructure {
 		return Type{kind: kindStructure, structure: found.index}
 	}

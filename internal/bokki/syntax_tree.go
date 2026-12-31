@@ -122,7 +122,7 @@ const (
 	StatementCall
 	// StatementIf is "if ( Value ) Body [ else Else ]". Body is a block; Else is a block, another if, or none.
 	StatementIf
-	// StatementWhile is "while ( Value ) Body". Body is a block.
+	// StatementWhile is "while ( Value ) Body". Body is a block. For a for-loop Else holds its step.
 	StatementWhile
 	// StatementBlock is "{ Children }".
 	StatementBlock
@@ -130,6 +130,8 @@ const (
 	StatementContinue
 	// StatementReturn is "return [ Value ] ;".
 	StatementReturn
+	// A switch owns a list of arms shaped like ifs. A zero label denotes default.
+	StatementSwitch
 )
 
 // StatementNode is one statement. Which fields are used depends on Kind.
@@ -154,10 +156,11 @@ const (
 	DeclarationFunction
 	DeclarationVariable
 	DeclarationFunctionType
+	DeclarationEnum
 )
 
 // Declaration is one top level item in source order. Index selects the element of the array
-// that belongs to Kind: Imports, Constants, Structures, Functions, Variables or FunctionTypes.
+// that belongs to Kind: Imports, Constants, Structures, Functions, Variables, Enums or FunctionTypes.
 type Declaration struct {
 	Kind  DeclarationKind
 	Index uint32
@@ -195,6 +198,14 @@ type Structure struct {
 	Span
 	Name     Span
 	Fields   Range
+	Exported bool
+}
+
+// Enum groups named i32 constants without changing their storage or ABI.
+type Enum struct {
+	Span
+	Name     Span
+	Values   map[string]int32
 	Exported bool
 }
 
@@ -259,6 +270,7 @@ type Tree struct {
 	Imports      []Import
 	Prototypes   []Prototype
 	Constants    []Constant
+	Enums        []Enum
 	Structures   []Structure
 	Fields       []TypedName
 	Functions    []Function

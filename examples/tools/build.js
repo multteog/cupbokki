@@ -72,45 +72,47 @@ function readExampleFlags(folder) {
   return flags;
 }
 
-/**
- * Compiles one entry file. An internal compiler error (or a compiler that is being
- * replaced at this very moment) is retried once.
- *
- * @param {string} entryPath
- * @returns {Promise<{ entryPath: string, outputPath: string, succeeded: boolean, output: string, bytes: number, flags: string[] }>}
- */
-async function compileEntry(entryPath) {
-  const outputPath = entryPath.replace(/\.bokki$/, '.wasm');
-  const parameters = [entryPath, '--output', outputPath, '--validate'];
+// Preserve each entry's own import root and adjacent output. A failed group
+// is retried per file so independent builds still report their own status.
+async function compileEntries(paths) {
+  const shared = ['--validate'];
   for (const folder of libraryFolders) {
-    if (existsSync(folder)) {
-      parameters.push('--library', folder);
+    if (existsSync(folder)) shared.push('--library', folder);
+  }
+  const groups = new Map();
+  const results = paths.map(entryPath => {
+    const outputPath = entryPath.replace(/\.bokki$/, '.wasm');
+    const result = { entryPath, outputPath, succeeded: false, bytes: 0, flags: [], output: '' };
+    try {
+      result.flags = readExampleFlags(dirname(entryPath));
+      if (process.env.CUPBOKKI_FLAGS && dirname(entryPath) !== join(examplesFolder, 'play')) result.flags.push(...process.env.CUPBOKKI_FLAGS.split(/\s+/).filter(Boolean));
+      const key = JSON.stringify(result.flags);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(result);
+    } catch (error) {
+      result.output = error.message;
+    }
+    return result;
+  });
+  async function compile(group) {
+    const parameters = [...group.map(item => item.entryPath), ...shared, ...group[0].flags];
+    let result = await runCompiler(parameters);
+    if (result.exitCode === INTERNAL_ERROR_EXIT_CODE || result.exitCode === -1) {
+      await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MILLISECONDS));
+      result = await runCompiler(parameters);
+    }
+    if (result.exitCode !== 0 && group.length > 1) {
+      for (const item of group) await compile([item]);
+      return;
+    }
+    group[0].output = result.output;
+    for (const item of group) {
+      item.succeeded = result.exitCode === 0;
+      if (item.succeeded) item.bytes = statSync(item.outputPath).size;
     }
   }
-  let flags = [];
-  try {
-    flags = readExampleFlags(dirname(entryPath));
-  } catch (error) {
-    return { entryPath, outputPath, succeeded: false, output: error.message, bytes: 0, flags };
-  }
-  parameters.push(...flags);
-  if (process.env.CUPBOKKI_FLAGS) {
-    parameters.push(...process.env.CUPBOKKI_FLAGS.split(/\s+/).filter(Boolean));
-  }
-  let result = await runCompiler(parameters);
-  if (result.exitCode === INTERNAL_ERROR_EXIT_CODE || result.exitCode === -1) {
-    await new Promise((resolvePromise) => setTimeout(resolvePromise, RETRY_DELAY_MILLISECONDS));
-    result = await runCompiler(parameters);
-  }
-  const succeeded = result.exitCode === 0;
-  return {
-    entryPath,
-    outputPath,
-    succeeded,
-    output: result.output,
-    bytes: succeeded ? statSync(outputPath).size : 0,
-    flags,
-  };
+  await Promise.all([...groups.values()].map(compile));
+  return results;
 }
 
 /**
@@ -176,12 +178,13 @@ async function main() {
   const filters = process.argv.slice(2);
   const allNames = listExampleNames();
   const names = allNames.filter((name) => filters.length === 0 || filters.some((filter) => name.includes(filter)));
-  if (names.length === 0) {
+  const play = !filters.length || filters.includes('play');
+  if (!play && names.length === 0) {
     console.error(`no example matches ${filters.join(' ')}; there are: ${allNames.join(', ')}`);
     process.exit(2);
   }
 
-  const entries = [];
+  const entries = play ? [join(examplesFolder, 'play', 'game.bokki')] : [];
   for (const name of names) {
     const folder = join(examplesFolder, name);
     for (const file of readdirSync(folder).sort()) {
@@ -197,7 +200,7 @@ async function main() {
       entries.push(join(examplesFolder, 'tools', 'fixtures', id, 'scene.bokki'));
     }
   }
-  const results = await Promise.all(entries.map(compileEntry));
+  const results = await compileEntries(entries);
   let failures = 0;
   for (const result of results) {
     const shownPath = relative(examplesFolder, result.outputPath).replaceAll('\\', '/');

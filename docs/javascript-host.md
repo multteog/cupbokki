@@ -18,6 +18,8 @@ created with. Plain `js` and `html` blocks are not executed by the tests.
 
 ## Contents
 
+- [Generated bindings](#generated-bindings)
+
 1. [Build and instantiate](#1-build-and-instantiate)
 2. [What a module exports](#2-what-a-module-exports)
 3. [How types cross the boundary](#3-how-types-cross-the-boundary)
@@ -30,6 +32,108 @@ created with. Plain `js` and `html` blocks are not executed by the tests.
 10. [Complete example](#10-complete-example)
 11. [Checklist](#11-checklist)
 
+## Generated bindings
+
+The compiler can also write a standard ES module for the browser and Node.js. For example,
+save this as `physics.bokki`:
+
+```bokki
+export void update(f32[] positions, f32[] velocities, f32 delta) {
+    u32 i = 0;
+    while (i < positions.length && i < velocities.length) {
+        positions[i] += velocities[i] * delta;
+        i += 1;
+    }
+}
+```
+
+```sh
+cupbokki physics.bokki --js
+```
+
+Keep `physics.mjs` beside `physics.wasm`. Use `--typescript` to also generate
+`physics.d.ts` and `physics.d.mts` (including the declarations for a NodeNext
+`.mjs` import). Both switches leave the Wasm bytes unchanged. No npm package is needed.
+
+```js
+import { createPhysics } from "./physics.mjs";
+
+const physics = await createPhysics();
+const positions = Float32Array.of(1, 2);
+const velocities = Float32Array.of(4, 6);
+physics.update(positions, velocities, 0.5);
+console.log([...positions]); // [3, 5]
+```
+
+The default export and the named `create` work for every filename. The example alias
+`createPhysics` comes from the Wasm filename. Each call creates an independent instance.
+Pass `{imports}` to supply the Wasm imports described in [section 6](#6-host-imports).
+By default the loader resolves the binary relative to the ES module using `fetch`
+or Node's file reader for a file URL. To supply your own binary, pass
+`{source: bytes}`, `{source: compiledModule}` or `{source: url}`.
+
+Each exported function is available as `physics.functions[name]`. The shortcut
+`physics[name]` also works except for `then` and the helper names `functions`,
+`instance`, `memory`, `view` and `setScratch`. For direct calls to the raw ABI
+use `physics.instance.exports`.
+
+| Bokki type | Arguments to a generated function | Result |
+| --- | --- | --- |
+| `i32`, `u32`, `f32`, `f64`, function reference | Number | Number, unsigned for `u32` and table indices |
+| `i64`, `u64` | BigInt | BigInt, unsigned for `u64` |
+| Pointer | Byte address or matching typed array | Unsigned byte address |
+| Slice | `[byteAddress, elementCount]` or matching typed array | `[byteAddress, elementCount]` |
+| Value structure | Flat tuple of numeric fields, in declaration order as in [section 3](#3-how-types-cross-the-boundary) | Flat tuple, even for one field |
+
+For example, `f32*` accepts a `Float32Array`, `u8[]` a `Uint8Array` and `u64[]`
+a `BigUint64Array`. For pointers or slices of structures and vectors supply addresses
+and counts explicitly. A raw pointer never carries a length. Validate any accompanying
+count against the array capacity before calling the function.
+
+### Memory ownership
+
+- **External arrays** are copied into temporary linear memory and back on a successful
+  call. Overlapping views of the same buffer keep their overlap. The temporary addresses
+  (including addresses returned by the call) can be reused on the next such call.
+  Never retain these pointers or free them. A nested call that needs the same temporary
+  space throws.
+- By default the helper grows memory in 64 KiB pages on demand and reuses the region.
+  If your sources reference `memory.heap()` (including through a library), reserve a
+  dedicated block with your allocator and call `physics.setScratch(address, byteLength)`
+  first. Use a nonzero multiple of 8 for the address. Keep the whole block live,
+  separate from all direct inputs and outputs. This also works for a fixed memory limit.
+  A supplied region is never enlarged implicitly.
+- **Direct views** avoid copies. Use `physics.view(Float32Array, byteAddress, length)`
+  over a buffer owned by the module. Each call uses the current `physics.memory.buffer`.
+  Refresh views after any call that may grow memory and refresh addresses after
+  reallocation. If a mix of direct and external arrays would grow the temporary region,
+  reserve space beforehand or use only direct views.
+- When a function traps or a host callback throws, the wrapper restores the exported
+  stack pointer when present and rethrows the error. Direct writes and changes to
+  globals remain visible. No results are copied to external arrays on a trap.
+  Recreate the instance when its state is no longer usable. See [section 8](#8-traps).
+
+### Debugging a generated module
+
+Add `--debug` to `--js` or `--typescript` for source locations. Debug bindings check
+the binary against the embedded map with Web Crypto. In browsers use HTTPS or localhost.
+Load bytes or a URL, including the default sibling file. A precompiled
+`WebAssembly.Module` cannot provide the original bytes for that check.
+When the engine includes the Wasm function index and byte offset in the stack trace,
+the wrapper adds `error.bokki` to a Wasm trap. Check whether it exists before using it:
+
+```js
+try {
+  physics.update(positions, velocities, 0.5);
+} catch (error) {
+  if (error?.bokki) {
+    const {file, line, column, function: name, trap} = error.bokki;
+    console.error(file, line, column, name, trap);
+  }
+  throw error;
+}
+```
+
 ## 1. Build and instantiate
 
 ```sh
@@ -37,8 +141,7 @@ cupbokki kernel.bokki            # writes kernel.wasm beside the source
 ```
 
 One input file gives one module. Everything the file imports from other `.bokki` files is
-linked into the same module; there is no runtime, no generated JavaScript glue and nothing else
-to ship.
+linked into the same module. With the default settings the Wasm file is the only output.
 
 Browser, when the server sends `Content-Type: application/wasm`:
 

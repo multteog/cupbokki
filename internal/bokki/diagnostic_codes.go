@@ -193,6 +193,7 @@ const (
 	CodeFrameTooLarge = "B0503"
 	CodeTooManyErrors = "B0504"
 	CodeProfile       = "B0505"
+	CodeDebugOptions  = "B0506"
 )
 
 // CodeNotSupportedYet marks a part of the language that this version of the compiler does not

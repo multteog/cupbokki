@@ -18,15 +18,13 @@
 
 | 운영체제 | 실행 파일 |
 | --- | --- |
-| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.5/cupbokki.exe) |
-| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.5/cupbokki) |
-| macOS Intel | [cupbokki-macos-amd64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.5/cupbokki-macos-amd64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.5/cupbokki-macos-amd64.sha256) |
-| macOS Apple Silicon (ARM64) | [cupbokki-macos-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.5/cupbokki-macos-arm64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.5/cupbokki-macos-arm64.sha256) |
-| Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.5/cupbokki-linux-arm64) |
+| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki.exe) |
+| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki) |
+| Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-linux-arm64) |
 
 macOS용 다운로드와 체크섬은 각 아키텍처의 실기 검증이 끝나면 이 표에 추가됩니다.
 
-[v0.1.0-rc.5](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.5) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.5/SHA256SUMS)
+[v0.1.0-rc.6](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.6) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/SHA256SUMS)
 
 ## 첫 Wasm 모듈
 
@@ -53,22 +51,6 @@ chmod +x cupbokki
 ./cupbokki speed.bokki
 ```
 
-**macOS Intel**
-
-```sh
-shasum -a 256 -c cupbokki-macos-amd64.sha256
-chmod +x cupbokki-macos-amd64
-./cupbokki-macos-amd64 speed.bokki
-```
-
-**macOS Apple Silicon (ARM64)**
-
-```sh
-shasum -a 256 -c cupbokki-macos-arm64.sha256
-chmod +x cupbokki-macos-arm64
-./cupbokki-macos-arm64 speed.bokki
-```
-
 **Linux ARM64**
 
 ```sh
@@ -79,7 +61,7 @@ chmod +x cupbokki-linux-arm64
 <details>
 <summary>Node.js에서 결과 확인하기</summary>
 
-다음 코드를 같은 폴더에 `speed.mjs`로 저장하고 `node speed.mjs`를 실행하면 `5`가 출력됩니다.
+다음 코드를 같은 폴더에 `check.mjs`로 저장하고 `node check.mjs`를 실행하면 `5`가 출력됩니다.
 
 ```js
 import { readFileSync } from 'node:fs';
@@ -89,6 +71,20 @@ console.log(instance.exports.speed(3, 4));
 ```
 
 </details>
+
+### JavaScript에서 호출하기
+
+위 명령에 `--typescript`를 붙여 다시 컴파일합니다. 아래 코드를 `run.mjs`로 저장하고 `node run.mjs`를 실행하면 `5`가 출력됩니다.
+
+```js
+import createSpeed from './speed.mjs';
+const math = await createSpeed();
+console.log(math.speed(3, 4));
+```
+
+ES 모듈만 필요하면 `--js`를 사용합니다. 개발 중에는 `--watch --debug --js`로 변경의 영향을 받는 모듈을 다시 빌드하고, 지원하는 Wasm 오류가 발생한 소스 위치를 확인할 수 있습니다. [바인딩](docs/javascript-host.md#generated-bindings) · [호환성](docs/compatibility.md)
+
+**[컵 캐치 플레이](https://multteog.github.io/cupbokki/play/?lang=ko)** · 풋고추를 피하며 45초 안에 떡 12개를 받아 보세요. 방향키, 마우스, 터치로 움직이고 스페이스바로 잠시 멈춥니다. [게임 소스](examples/play/)
 
 ## 예제 23개
 
@@ -105,35 +101,35 @@ console.log(instance.exports.speed(3, 4));
 
 [갤러리 측정 자료](examples/results.json)는 Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1에서 예제 23개, 구성 39개, 입력 조건 117개를 측정한 결과입니다. 시드 1로 매회 18단계 예열 후 30단계를 측정하고, 이를 5회 반복했습니다. 매 단계 JS와 Wasm의 실행 순서를 바꿨으며 그리기는 제외했습니다.
 
-같은 회차의 JS 시간 중앙값을 Wasm 시간 중앙값으로 나눈 뒤, 배수 5개의 중앙값을 구했습니다. 각 행은 기본 모드에서 측정한 입력 크기 세 가지의 범위입니다. 같은 입력의 편차는 갤러리의 **회차별 배수 범위**에서 확인할 수 있습니다. 117개 조건에서 배수의 상대 범위(최댓값과 최솟값의 차이 ÷ 중앙값)의 중앙값은 3.72%였습니다. 22개 조건은 10%를 넘었습니다. 브라우저의 B 키는 별도의 간이 측정입니다. 각 회차 시작 직전 CPU 사용률은 12% 이하였습니다. 측정 작업을 포함한 사용률은 31개 설정에서 한 회차 이상 12%를 넘었습니다. 작은 차이에는 이 부하가 영향을 줄 수 있습니다.
+같은 회차의 JS 시간 중앙값을 Wasm 시간 중앙값으로 나눈 뒤, 배수 5개의 중앙값을 구했습니다. 각 행은 기본 모드에서 측정한 입력 크기 세 가지의 범위입니다. 같은 입력의 편차는 갤러리의 **회차별 배수 범위**에서 확인할 수 있습니다. 117개 조건에서 배수의 상대 범위(최댓값과 최솟값의 차이 ÷ 중앙값)의 중앙값은 2.18%였습니다. 11개 조건은 10%를 넘었습니다. 브라우저의 B 키는 별도의 간이 측정입니다. 각 회차 시작 직전 CPU 사용률은 12% 이하였습니다. 측정 작업을 포함한 사용률은 13개 설정에서 한 회차 이상 12%를 넘었습니다. 작은 차이에는 이 부하가 영향을 줄 수 있습니다.
 
 </details>
 
 | 미리보기 | 실행 | 관찰할 내용 | JS ÷ Wasm | 소스 |
 | :---: | --- | --- | ---: | :---: |
-| <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ko"><img src="docs/screenshots/crowd-2d.png" width="144" alt="2D 군중 길 찾기"></a> | [▶ 2D 군중 길 찾기](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ko) | 목표를 지정하면 군중이 주황색 경로를 따라 서로를 피해 이동합니다. | 1.92–2.18× | [bokki](examples/example-crowd-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ko"><img src="docs/screenshots/fluid-2d.png" width="144" alt="2D 유체"></a> | [▶ 2D 유체](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ko) | 입자 16,000개가 만드는 파도 | 6.04–6.59× | [bokki](examples/example-fluid-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=ko"><img src="docs/screenshots/physics-2d.png" width="144" alt="2D 물리"></a> | [▶ 2D 물리](https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=ko) | 강체 10,000개의 충돌 | 2.50–2.69× | [bokki](examples/example-physics-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=ko"><img src="docs/screenshots/raycasting-2d.png" width="144" alt="2D 빛과 그림자"></a> | [▶ 2D 빛과 그림자](https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=ko) | 광선 65,536개로 계산한 그림자 경계 | 2.45–2.58× | [bokki](examples/example-raycasting-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-hills-3d/index.html?lang=ko"><img src="docs/screenshots/hills-3d.png" width="144" alt="3D 언덕 길 찾기"></a> | [▶ 3D 언덕 길 찾기](https://multteog.github.io/cupbokki/example-hills-3d/index.html?lang=ko) | 보행자가 경사로를 따라 이동하고 그 위로 새 떼가 날아오릅니다. | 1.76–1.83× | [bokki](examples/example-hills-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ko"><img src="docs/screenshots/cloth-3d.png" width="144" alt="3D 천"></a> | [▶ 3D 천](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ko) | 바람과 장력, 구체와의 충돌 | 5.52–5.63× | [bokki](examples/example-cloth-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=ko"><img src="docs/screenshots/physics-3d.png" width="144" alt="3D 물리"></a> | [▶ 3D 물리](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=ko) | 구와 상자 4,000개가 부딪히며 쌓이는 모습 | 1.99–2.19× | [bokki](examples/example-physics-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=ko"><img src="docs/screenshots/raycasting-3d.png" width="144" alt="3D 광선 추적"></a> | [▶ 3D 광선 추적](https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=ko) | CPU로 그리는 움직이는 물체와 그림자 | 3.70–4.35× | [bokki](examples/example-raycasting-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-culling/index.html?lang=ko"><img src="docs/screenshots/culling.png" width="144" alt="도시 컬링"></a> | [▶ 도시 컬링](https://multteog.github.io/cupbokki/example-culling/index.html?lang=ko) | 시야각을 바꾸며 미니맵에서 건물의 가시성 확인 | 1.09–1.10× | [bokki](examples/example-culling/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ko"><img src="docs/screenshots/pathtracing.png" width="144" alt="레이·패스 트레이싱"></a> | [▶ 레이·패스 트레이싱](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ko) | 구체나 조명을 드래그해 반사를 확인하고 손을 떼면 간접광이 누적됩니다. | 3.41–3.46× | [bokki](examples/example-pathtracing/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ko"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · 거리장"></a> | [▶ SDFGI · 거리장](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ko) | 표면까지의 거리로 광선 이동 폭 조절 | 2.17–2.25× | [bokki](examples/example-sdfgi/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ko"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="동적 메시 복셀화"></a> | [▶ 동적 메시 복셀화](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ko) | 메시를 움직이며 128³ 격자의 복셀 단면 확인 | 1.59–1.88× | [bokki](examples/example-mesh-voxels/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ko"><img src="docs/screenshots/rasterizer.png" width="144" alt="소프트웨어 래스터라이저"></a> | [▶ 소프트웨어 래스터라이저](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ko) | 드래그로 CPU 그림자 맵과 텍스처를 적용한 메시 회전 | 1.07–1.08× | [bokki](examples/example-rasterizer/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ko"><img src="docs/screenshots/terrain-3d.png" width="144" alt="3D 지형"></a> | [▶ 3D 지형](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ko) | 프랙털 노이즈로 만든 부드러운 지형 | 2.52–2.59× | [bokki](examples/example-terrain-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-voxels/index.html?lang=ko"><img src="docs/screenshots/voxels.png" width="144" alt="복셀 지형"></a> | [▶ 복셀 지형](https://multteog.github.io/cupbokki/example-voxels/index.html?lang=ko) | 지형의 높이를 바꾸며 노출된 복셀 면 추출 | 1.42–1.45× | [bokki](examples/example-voxels/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-smoke/index.html?lang=ko"><img src="docs/screenshots/smoke.png" width="144" alt="3D 유체 · 연기"></a> | [▶ 3D 유체 · 연기](https://multteog.github.io/cupbokki/example-smoke/index.html?lang=ko) | 압력 보정을 적용한 3D 속도장에서 연기 발생기 이동 | 1.18–1.26× | [bokki](examples/example-smoke/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-image/index.html?lang=ko"><img src="docs/screenshots/image.png" width="144" alt="이미지 필터"></a> | [▶ 이미지 필터](https://multteog.github.io/cupbokki/example-image/index.html?lang=ko) | 사진을 놓고 드래그해 3×3 필터 전후 비교 | 2.56–2.57× | [bokki](examples/example-image/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-fractal/index.html?lang=ko"><img src="docs/screenshots/fractal.png" width="144" alt="만델브로와 줄리아"></a> | [▶ 만델브로와 줄리아](https://multteog.github.io/cupbokki/example-fractal/index.html?lang=ko) | 드래그와 확대·축소로 탈출 시간 프랙탈 탐색 | 1.02–1.05× | [bokki](examples/example-fractal/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-reaction/index.html?lang=ko"><img src="docs/screenshots/reaction.png" width="144" alt="반응 확산"></a> | [▶ 반응 확산](https://multteog.github.io/cupbokki/example-reaction/index.html?lang=ko) | 물질을 그려 넣고 공급률과 감소율 조절 | 1.65–1.76× | [bokki](examples/example-reaction/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-neural/index.html?lang=ko"><img src="docs/screenshots/neural.png" width="144" alt="신경망 분류기"></a> | [▶ 신경망 분류기](https://multteog.github.io/cupbokki/example-neural/index.html?lang=ko) | 점에 분류를 지정하고 신경망의 결정 경계 관찰 | 1.23–1.24× | [bokki](examples/example-neural/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-fft/index.html?lang=ko"><img src="docs/screenshots/fft.png" width="144" alt="오디오 스펙트럼 · FFT"></a> | [▶ 오디오 스펙트럼 · FFT](https://multteog.github.io/cupbokki/example-fft/index.html?lang=ko) | 신호 주파수를 바꾸며 기수 2 FFT 피크 관찰 | 1.46–2.04× | [bokki](examples/example-fft/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-compression/index.html?lang=ko"><img src="docs/screenshots/compression.png" width="144" alt="바이트 압축"></a> | [▶ 바이트 압축](https://multteog.github.io/cupbokki/example-compression/index.html?lang=ko) | 입력 패턴별 연속 길이와 LZ 참조 압축 비교 | 3.31–3.37× | [bokki](examples/example-compression/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-sorting/index.html?lang=ko"><img src="docs/screenshots/sorting.png" width="144" alt="정수 정렬"></a> | [▶ 정수 정렬](https://multteog.github.io/cupbokki/example-sorting/index.html?lang=ko) | 입력 분포를 바꾸며 기수 정렬과 병합 정렬 비교 | 1.33–2.01× | [bokki](examples/example-sorting/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ko"><img src="docs/screenshots/crowd-2d.png" width="144" alt="2D 군중 길 찾기"></a> | [▶ 2D 군중 길 찾기](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ko) | 목표를 지정하면 군중이 주황색 경로를 따라 서로를 피해 이동합니다. | 1.90–1.94× | [bokki](examples/example-crowd-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ko"><img src="docs/screenshots/fluid-2d.png" width="144" alt="2D 유체"></a> | [▶ 2D 유체](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ko) | 입자 16,000개가 만드는 파도 | 6.01–6.63× | [bokki](examples/example-fluid-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=ko"><img src="docs/screenshots/physics-2d.png" width="144" alt="2D 물리"></a> | [▶ 2D 물리](https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=ko) | 강체 10,000개의 충돌 | 2.54–2.71× | [bokki](examples/example-physics-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=ko"><img src="docs/screenshots/raycasting-2d.png" width="144" alt="2D 빛과 그림자"></a> | [▶ 2D 빛과 그림자](https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=ko) | 광선 65,536개로 계산한 그림자 경계 | 2.48–2.55× | [bokki](examples/example-raycasting-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-hills-3d/index.html?lang=ko"><img src="docs/screenshots/hills-3d.png" width="144" alt="3D 언덕 길 찾기"></a> | [▶ 3D 언덕 길 찾기](https://multteog.github.io/cupbokki/example-hills-3d/index.html?lang=ko) | 보행자가 경사로를 따라 이동하고 그 위로 새 떼가 날아오릅니다. | 1.76–1.82× | [bokki](examples/example-hills-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ko"><img src="docs/screenshots/cloth-3d.png" width="144" alt="3D 천"></a> | [▶ 3D 천](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ko) | 바람과 장력, 구체와의 충돌 | 5.48–5.60× | [bokki](examples/example-cloth-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=ko"><img src="docs/screenshots/physics-3d.png" width="144" alt="3D 물리"></a> | [▶ 3D 물리](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=ko) | 구와 상자 4,000개가 부딪히며 쌓이는 모습 | 1.98–2.22× | [bokki](examples/example-physics-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=ko"><img src="docs/screenshots/raycasting-3d.png" width="144" alt="3D 광선 추적"></a> | [▶ 3D 광선 추적](https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=ko) | CPU로 그리는 움직이는 물체와 그림자 | 3.73–4.36× | [bokki](examples/example-raycasting-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-culling/index.html?lang=ko"><img src="docs/screenshots/culling.png" width="144" alt="도시 컬링"></a> | [▶ 도시 컬링](https://multteog.github.io/cupbokki/example-culling/index.html?lang=ko) | 시야각을 바꾸며 미니맵에서 건물의 가시성 확인 | 1.09–1.11× | [bokki](examples/example-culling/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ko"><img src="docs/screenshots/pathtracing.png" width="144" alt="레이·패스 트레이싱"></a> | [▶ 레이·패스 트레이싱](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ko) | 구체나 조명을 드래그해 반사를 확인하고 손을 떼면 간접광이 누적됩니다. | 3.25–3.29× | [bokki](examples/example-pathtracing/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ko"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · 거리장"></a> | [▶ SDFGI · 거리장](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ko) | 표면까지의 거리로 광선 이동 폭 조절 | 1.87–2.09× | [bokki](examples/example-sdfgi/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ko"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="동적 메시 복셀화"></a> | [▶ 동적 메시 복셀화](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ko) | 메시를 움직이며 128³ 격자의 복셀 단면 확인 | 1.58–1.87× | [bokki](examples/example-mesh-voxels/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ko"><img src="docs/screenshots/rasterizer.png" width="144" alt="소프트웨어 래스터라이저"></a> | [▶ 소프트웨어 래스터라이저](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ko) | 드래그로 CPU 그림자 맵과 텍스처를 적용한 메시 회전 | 1.07–1.09× | [bokki](examples/example-rasterizer/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ko"><img src="docs/screenshots/terrain-3d.png" width="144" alt="3D 지형"></a> | [▶ 3D 지형](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ko) | 프랙털 노이즈로 만든 부드러운 지형 | 2.60–2.78× | [bokki](examples/example-terrain-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-voxels/index.html?lang=ko"><img src="docs/screenshots/voxels.png" width="144" alt="복셀 지형"></a> | [▶ 복셀 지형](https://multteog.github.io/cupbokki/example-voxels/index.html?lang=ko) | 지형의 높이를 바꾸며 노출된 복셀 면 추출 | 1.41–1.43× | [bokki](examples/example-voxels/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-smoke/index.html?lang=ko"><img src="docs/screenshots/smoke.png" width="144" alt="3D 유체 · 연기"></a> | [▶ 3D 유체 · 연기](https://multteog.github.io/cupbokki/example-smoke/index.html?lang=ko) | 압력 보정을 적용한 3D 속도장에서 연기 발생기 이동 | 1.16–1.27× | [bokki](examples/example-smoke/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-image/index.html?lang=ko"><img src="docs/screenshots/image.png" width="144" alt="이미지 필터"></a> | [▶ 이미지 필터](https://multteog.github.io/cupbokki/example-image/index.html?lang=ko) | 사진을 놓고 드래그해 3×3 필터 전후 비교 | 2.55–2.57× | [bokki](examples/example-image/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-fractal/index.html?lang=ko"><img src="docs/screenshots/fractal.png" width="144" alt="만델브로와 줄리아"></a> | [▶ 만델브로와 줄리아](https://multteog.github.io/cupbokki/example-fractal/index.html?lang=ko) | 드래그와 확대·축소로 탈출 시간 프랙탈 탐색 | 1.01–1.04× | [bokki](examples/example-fractal/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-reaction/index.html?lang=ko"><img src="docs/screenshots/reaction.png" width="144" alt="반응 확산"></a> | [▶ 반응 확산](https://multteog.github.io/cupbokki/example-reaction/index.html?lang=ko) | 물질을 그려 넣고 공급률과 감소율 조절 | 1.66–1.75× | [bokki](examples/example-reaction/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-neural/index.html?lang=ko"><img src="docs/screenshots/neural.png" width="144" alt="신경망 분류기"></a> | [▶ 신경망 분류기](https://multteog.github.io/cupbokki/example-neural/index.html?lang=ko) | 점에 분류를 지정하고 신경망의 결정 경계 관찰 | 1.23–1.23× | [bokki](examples/example-neural/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-fft/index.html?lang=ko"><img src="docs/screenshots/fft.png" width="144" alt="오디오 스펙트럼 · FFT"></a> | [▶ 오디오 스펙트럼 · FFT](https://multteog.github.io/cupbokki/example-fft/index.html?lang=ko) | 신호 주파수를 바꾸며 기수 2 FFT 피크 관찰 | 1.45–2.04× | [bokki](examples/example-fft/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-compression/index.html?lang=ko"><img src="docs/screenshots/compression.png" width="144" alt="바이트 압축"></a> | [▶ 바이트 압축](https://multteog.github.io/cupbokki/example-compression/index.html?lang=ko) | 입력 패턴별 연속 길이와 LZ 참조 압축 비교 | 1.36–1.38× | [bokki](examples/example-compression/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-sorting/index.html?lang=ko"><img src="docs/screenshots/sorting.png" width="144" alt="정수 정렬"></a> | [▶ 정수 정렬](https://multteog.github.io/cupbokki/example-sorting/index.html?lang=ko) | 입력 분포를 바꾸며 기수 정렬과 병합 정렬 비교 | 1.13–1.52× | [bokki](examples/example-sorting/scene.bokki) |
 
 ### 장면 조작
 
@@ -157,17 +153,17 @@ console.log(instance.exports.speed(3, 4));
 
 | 삼각형 수 | JS | Wasm | Wasm SIMD |
 | ---: | ---: | ---: | ---: |
-| 32,768 | 6.953 / 0.17 | 3.735 / 0.32 | 3.271 / 0.36 |
-| 65,536 | 6.163 / 0.38 | 3.342 / 0.71 | 2.849 / 0.83 |
-| 131,072 | 7.997 / 0.59 | 4.299 / 1.10 | 3.391 / 1.39 |
-| 262,144 | 10.296 / 0.92 | 6.319 / 1.49 | 4.344 / 2.17 |
-| 524,288 | 12.216 / 1.55 | 7.737 / 2.44 | 4.733 / 3.99 |
+| 32,768 | 4.720 / 0.25 | 2.555 / 0.46 | 2.335 / 0.51 |
+| 65,536 | 5.115 / 0.46 | 2.701 / 0.87 | 2.346 / 1.01 |
+| 131,072 | 6.599 / 0.72 | 3.596 / 1.31 | 2.913 / 1.62 |
+| 262,144 | 8.251 / 1.14 | 4.954 / 1.90 | 3.444 / 2.74 |
+| 524,288 | 12.352 / 1.53 | 7.812 / 2.42 | 4.809 / 3.92 |
 
-일반 Wasm 시간을 SIMD 시간으로 나눈 값은 **1.12–1.63×**입니다. 위 목록은 JS와 일반 Wasm을 비교합니다. 두 경로가 5,019바이트 모듈 하나를 공유합니다. SIMD는 격자 순회가 필요한 삼각형만 벡터에서 좌표를 꺼냅니다.
+일반 Wasm 시간을 SIMD 시간으로 나눈 값은 **1.09–1.63×**입니다. 위 목록은 JS와 일반 Wasm을 비교합니다. 두 경로가 5,015바이트 모듈 하나를 공유합니다. SIMD는 격자 순회가 필요한 삼각형만 벡터에서 좌표를 꺼냅니다.
 
 각 칸은 **시간(ms) / 유효 입력 처리량(GB/s)**입니다. 삼각형당 입력 36바이트만 계산하며 작업 버퍼 접근과 실제 RAM 대역폭은 측정하지 않습니다. [측정 코드](examples/tools/mesh-voxels.js)는 세 엔진의 실행 순서 6가지를 순환하고 매 단계 점유 격자가 일치하는지 검사합니다. 메시 생성과 그리기를 제외하고 30회 예열 후 60회 측정했습니다. 이를 5회 반복해 각 회차 중앙값의 중앙값을 표시했습니다. [측정 자료](docs/mesh-voxels.json)
 
-삼각형 524,288개에서 SIMD 시간의 회차별 중앙값은 4.716–4.847 ms, 같은 회차의 일반 Wasm ÷ SIMD는 1.61–1.66×였습니다.
+삼각형 524,288개에서 SIMD 시간의 회차별 중앙값은 4.771–4.950 ms, 같은 회차의 일반 Wasm ÷ SIMD는 1.61–1.63×였습니다.
 
 ### RGBA 시험 패턴에 적용한 가우시안 흐림
 
@@ -175,9 +171,9 @@ console.log(instance.exports.speed(3, 4));
 
 | 해상도 | JS | Wasm 스칼라 | Wasm SIMD | 스칼라 ÷ SIMD |
 | --- | ---: | ---: | ---: | ---: |
-| 1280 × 720 | 22.213 | 5.973 | 1.545 | 3.87× |
-| 1920 × 1080 | 34.565 | 13.417 | 3.421 | 3.92× |
-| 3840 × 2160 | 141.332 | 54.222 | 13.616 | 3.98× |
+| 1280 × 720 | 22.177 | 6.039 | 1.595 | 3.76× |
+| 1920 × 1080 | 34.820 | 13.562 | 3.567 | 3.81× |
+| 3840 × 2160 | 130.987 | 51.717 | 13.587 | 3.86× |
 
 [세 엔진 측정](docs/image-benchmark.json)은 기본 빌드로 화면 표시를 제외하고 18프레임 예열 후 30프레임을 측정했습니다. 회차별 시간 중앙값과 배수를 각각 5회분의 중앙값으로 요약했습니다.
 
@@ -189,7 +185,7 @@ console.log(instance.exports.speed(3, 4));
 
 | GI | Wasm 계산 | JS 계산 | Chromium 프레임 |
 | --- | ---: | ---: | ---: |
-| SDFGI | 1.853 ms | 1.892 ms | 7.00 ms |
+| SDFGI | 1.819 ms | 1.856 ms | 6.90 ms |
 
 ### 기본 빌드의 실행 시간
 
@@ -199,10 +195,10 @@ console.log(instance.exports.speed(3, 4));
 
 | 예제 | 단계당 작업량 | Wasm 크기(바이트) | 중앙값 | 95백분위 |
 | --- | ---: | ---: | ---: | ---: |
-| [2D 유체](examples/example-fluid-2d/scene.bokki) | 입자 16,000개 | 6,532 | 5.450 ms | 6.259 ms |
-| [3D 천](examples/example-cloth-3d/scene.bokki) | 입자 16,384개 | 8,766 | 1.402 ms | 1.694 ms |
-| [3D 물리](examples/example-physics-3d/scene.bokki) | 강체 4,000개 | 19,432 | 2.946 ms | 4.108 ms |
-| [2D 군중 길 찾기](examples/example-crowd-2d/scene.bokki) | 20,000명 | 17,380 | 7.841 ms | 10.295 ms |
+| [2D 유체](examples/example-fluid-2d/scene.bokki) | 입자 16,000개 | 6,528 | 4.270 ms | 4.567 ms |
+| [3D 천](examples/example-cloth-3d/scene.bokki) | 입자 16,384개 | 8,762 | 1.024 ms | 1.113 ms |
+| [3D 물리](examples/example-physics-3d/scene.bokki) | 강체 4,000개 | 19,432 | 2.242 ms | 3.183 ms |
+| [2D 군중 길 찾기](examples/example-crowd-2d/scene.bokki) | 20,000명 | 17,376 | 5.480 ms | 7.562 ms |
 
 시드 1로 50단계 예열 후 200단계를 측정하고 5회 반복했습니다. 각 열은 회차별 해당 통계의 중앙값입니다. 초기화와 그리기는 제외했습니다. [측정 자료](docs/benchmarks.json)
 
@@ -213,7 +209,7 @@ console.log(instance.exports.speed(3, 4));
 
 ```sh
 node examples/tools/build.js
-node examples/tools/collect.js
+node examples/tools/collect.js --wait-for-idle
 node examples/tools/mesh-voxels.js
 node examples/tools/image-benchmark.js
 node examples/tools/lighting-motion.js
@@ -225,7 +221,7 @@ node examples/tools/serve.js
 
 ## 안전 검사와 최적화
 
-실행 파일 버전은 `cupbokki --version`으로 확인합니다. 아래 명령은 **v0.1.0-rc.5** 기준입니다.
+실행 파일 버전은 `cupbokki --version`으로 확인합니다. 아래 명령은 **v0.1.0-rc.6** 기준입니다.
 
 `--safe`는 실행 중 배열·슬라이스 범위, null 접근, 인덱스 계산의 주소 넘침을 검사합니다. 검사에 실패하면 해당 호출이 중단됩니다. 원시 포인터에는 길이 정보가 없습니다. 외부 버퍼는 호스트에서 길이를 확인하고 슬라이스로 전달하세요.
 
@@ -244,21 +240,19 @@ cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --va
 
 | 설정 | 컴파일 및 검증 | Wasm 바이트 | gzip 바이트 |
 | --- | ---: | ---: | ---: |
-| 갤러리 기본 설정 | 20.39 ms | 142,911 | 66,390 |
-| 레벨 2 | 27.97 ms | 140,364 | 67,214 |
-| 레벨 2 + PGO | 28.29 ms | 139,646 | 67,349 |
+| 갤러리 기본 설정 | 18.81 ms | 142,827 | 66,163 |
+| 레벨 2 | 26.08 ms | 140,280 | 67,006 |
+| 레벨 2 + PGO | 26.86 ms | 139,562 | 67,152 |
 
 Windows x64 · Ryzen AI Max+ 395 환경에서 소스를 메모리에 캐시하고 작업자 1개로 측정했습니다. 예제 전체를 회차마다 12번씩 빌드한 뒤 10회차의 평균 소요 시간 중 중앙값을 구했습니다. 용량은 모듈 23개를 한 번씩 합산했으며 마지막 열은 파일별 gzip 레벨 9 기준입니다. PGO는 모드마다 최소 입력과 시드 2로 12단계씩 학습했습니다. 학습 시간과 프로파일 파일을 읽는 시간은 제외했습니다. 파일 크기와 실행 시간은 별도로 확인해야 합니다.
 
 표의 시간은 한 프로세스 안에서 반복 빌드한 결과입니다. CLI를 한 번 실행할 때는 프로세스 시작과 파일 입출력 시간도 듭니다.
 
-레벨 2에서 PGO 적용 전 시간을 적용 후 시간으로 나눈 중앙값은 1.001배였습니다. Node.js 26.12.1에서 39개 모드별 중간 입력을 6회씩 짝지어 측정했습니다. 동일한 기본 바이너리를 실행한 대조군 11개 모드에서 1배와의 절대 차이 중앙값은 0.17%였습니다. 갤러리에서는 위 세 가지 배치 최적화가 적용되지 않았습니다. 군중 이동과 광선 탐색에는 이미 직접 작성한 SIMD와 데이터에 따라 달라지는 인덱스가 쓰입니다.
-
-군중 이동·물리·레이 캐스팅 18개 모드를 [600단계씩 시험](tests/quality/game-stability.mjs)했습니다. 검사 지점 198곳에서 레벨 1과 2의 결과가 일치했습니다. 군중 이동과 언덕 탐색 6개 모드에서는 레벨 1에서 저장한 상태를 레벨 2에서 이어 실행한 결과도 확인했습니다. Wasm 선형 메모리는 초기 크기를 유지했습니다. 중간 입력과 시드 37을 사용했으며 화면을 그리는 시간은 제외했습니다. 레벨 2에서 단계별 CPU 시간의 95백분위수가 16.67ms를 넘은 모드는 2개였습니다.
+군중 이동·물리·레이 캐스팅 18개 모드를 [600단계씩 시험](tests/quality/game-stability.mjs)했습니다. 검사 지점 198곳에서 레벨 1과 2의 결과가 일치했습니다. 군중 이동과 언덕 탐색 6개 모드에서는 레벨 1에서 저장한 상태를 레벨 2에서 이어 실행한 결과도 확인했습니다. Wasm 선형 메모리는 초기 크기를 유지했습니다. 중간 입력과 시드 37을 사용했으며 화면을 그리는 시간은 제외했습니다. 레벨 2에서 단계별 CPU 시간의 95백분위수가 16.67ms를 넘은 모드는 4개였습니다.
 
 ## 언어와 도구의 특징
 
-- **키워드 10개.** 정적 타입을 사용하는 함수, 구조체, 포인터, 배열 뷰를 지원합니다. 숫자 타입을 바꿀 때는 변환을 명시합니다.
+- **bokki 스크립트.** 열거형, `switch`, `for`, 필드 순서에 따른 구조체 초기화를 지원합니다. 숫자 타입 변환은 명시합니다.
 - **SIMD와 메모리 관리.** 128비트 벡터로 계산하고, `heap`으로 메모리를 한꺼번에 비우거나 `allocator`로 개별 할당을 해제합니다. 표준 모듈은 실행 파일에 포함됩니다.
 - **두 가지 입력 형식.** `.wat`를 직접 조립하거나 bokki가 생성한 명령을 확인할 수 있습니다. `--jobs`로 작업자 수를 바꿔도 출력 바이트는 같습니다.
 - **개발 도구.** [간결한 참조 문서](docs/reference.txt)로 문법과 API를 확인할 수 있습니다. `./cupbokki speed.bokki --check --diagnostics json`은 파일을 만들지 않고 표준 오류로 JSON 진단을 출력합니다.
@@ -266,9 +260,9 @@ Windows x64 · Ryzen AI Max+ 395 환경에서 소스를 메모리에 캐시하�
 <details>
 <summary>소스에서 빌드하기</summary>
 
-갤러리를 재현하려면 Go 1.27 이상으로 `v0.1.0-rc.5` 소스를 빌드합니다.
+갤러리를 재현하려면 Go 1.27 이상으로 `v0.1.0-rc.6` 소스를 빌드합니다.
 
-[기본 CI](.github/workflows/verify.yml)는 Linux와 Windows에서 `CGO_ENABLED=0`으로 시험합니다. [macOS 시험](.github/workflows/macos.yml)은 별도로 실행하며, 해당 아키텍처에서 검증한 파일만 [릴리스](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.5)에 추가합니다.
+[기본 CI](.github/workflows/verify.yml)는 Linux와 Windows에서 `CGO_ENABLED=0`으로 시험합니다. [macOS 시험](.github/workflows/macos.yml)은 별도로 실행하며, 해당 아키텍처에서 검증한 파일만 [릴리스](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.6)에 추가합니다.
 
 ```sh
 go build ./command/cupbokki
@@ -277,14 +271,14 @@ go build ./command/cupbokki
 Go로 태그가 지정된 사전 릴리스를 설치하는 명령입니다.
 
 ```sh
-go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.5
+go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.6
 ```
 
 </details>
 
 ## 검증과 참고 자료
 
-[크기 회귀 시험](tests/size_corpus/)의 프로그램 13개를 컴파일한 결과는 총 **30,679바이트**입니다. [WebAssembly 공식 시험 묶음](tests/specification/README.md)에서 선정한 155개 파일의 명령 **54,099건**이 모두 통과했습니다. 이 검사를 재현하려면 Node.js와 안내된 버전의 시험 묶음을 준비합니다.
+[크기 회귀 시험](tests/size_corpus/)의 프로그램 13개를 컴파일한 결과는 총 **30,673바이트**입니다. [WebAssembly 공식 시험 묶음](tests/specification/README.md)에서 선정한 155개 파일의 명령 **54,099건**이 모두 통과했습니다. 이 검사를 재현하려면 Node.js와 안내된 버전의 시험 묶음을 준비합니다.
 
 [예제 검증](tests/quality/examples.mjs)에서는 39개 작업을 각각 두 가지 입력 크기로 실행해 내보낸 상태, 그릴 요소 수, 출력 버퍼를 비교합니다. 저장한 상태에 없는 지형 메시와 광선이 맞힌 삼각형 ID도 확인합니다.
 
@@ -294,4 +288,4 @@ go test -count=1 ./...
 
 [표준 라이브러리](docs/standard-library.md) · [JavaScript 연동](docs/javascript-host.md) · [C 코드 이식](docs/porting-from-c.md) · [진단 코드](docs/diagnostics.md)
 
-**0.1.0-rc.5 · 정식 출시 전** · [MIT](LICENSE) © 2026 multteog · [외부 코드 고지](THIRD_PARTY_NOTICES.md)
+**0.1.0-rc.6 · 정식 출시 전** · [MIT](LICENSE) © 2026 multteog · [외부 코드 고지](THIRD_PARTY_NOTICES.md)

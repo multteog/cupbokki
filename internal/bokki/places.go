@@ -67,6 +67,7 @@ func (operand operand) operandType() Type {
 
 func (generator *generator) localPlace(position int32) place {
 	variable := &generator.locals[position]
+	variable.referenced = true
 	if variable.inFrame {
 		return place{kind: placeMemory, placeType: variable.variableType, base: baseLocal, index: generator.frameLocal, offset: variable.offset, local: noLocal}
 	}

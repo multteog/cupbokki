@@ -1,6 +1,6 @@
 # Profile-guided optimization
 
-These flags are available in v0.1.0-rc.5. Run the commands in a working directory with the executable on your PATH. Training uses a separate module and a host that can read WebAssembly globals. The example uses Node.js.
+These flags are available in v0.1.0-rc.6. Run the commands in a working directory with the executable on your PATH. Training uses a separate module and a host that can read WebAssembly globals. The example uses Node.js.
 
 ## 1. Instrument the program
 

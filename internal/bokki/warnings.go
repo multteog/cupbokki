@@ -3,9 +3,8 @@ package bokki
 import "github.com/multteog/cupbokki/internal/diagnostic"
 
 // Warnings name code that compiles and is probably not what was meant. They never change the
-// module and never fail a compilation. A function gets them only when it has no error, from
-// one more reading of its syntax tree after it was generated, so that the code generator, which
-// may generate a statement more than once, has no part in them. The standard modules get none.
+// module and never fail a compilation. Emit them once after a function was generated without
+// errors. The standard modules get none.
 const (
 	// CodeComparisonOperand: a comparison without parentheses as an operand of & | ^.
 	CodeComparisonOperand = "B0602"
@@ -25,24 +24,17 @@ func (generator *generator) warn(code string, message string, help string, span 
 // warningScan reads one function body.
 type warningScan struct {
 	generator *generator
-	unused    map[string]int32
-	// declared lists the local variables whose initial value calls nothing: a call may be
-	// written for what it does, and then its variable is not meant to be read.
-	declared  []Span
+	nextLocal int
 	callCount int
 }
 
 // reportWarnings adds the warnings of the function that was generated.
 func (generator *generator) reportWarnings() {
 	declaration := &generator.tree.Functions[generator.function.declaration]
-	// All declared locals, including parameters and names from closed
-	// scopes, are available after generation. Track only those candidates.
-	// Name lookup is finished. Reuse its table as a set for this last pass.
-	clear(generator.localByName)
-	scan := warningScan{generator: generator, unused: generator.localByName}
-	for _, local := range generator.locals {
-		scan.unused[generator.text(local.name)] = 1
-	}
+	// Locals remain in declaration order after their scopes close. Resolved
+	// uses were marked by localPlace, including an assignment to a local.
+	params := len(generator.function.parameters)
+	scan := warningScan{generator: generator, nextLocal: params}
 	scan.statement(declaration.Body)
 	hasFreeSignature := !generator.function.isExported && !generator.function.isNamedAsValue
 	bodyStart := int(generator.tree.Statements[declaration.Body].Offset)
@@ -52,15 +44,16 @@ func (generator *generator) reportWarnings() {
 			hasFreeSignature = false
 		}
 	}
-	for _, parameter := range generator.function.parameters {
+	for i, parameter := range generator.function.parameters {
 		text := parameter.text
-		if hasFreeSignature && scan.unused[text] != 0 {
+		if hasFreeSignature && !generator.locals[i].referenced {
 			generator.warn(CodeUnusedParameter, "the parameter '"+text+"' of the function '"+generator.function.name+"' is never used", "remove the parameter and the argument of every call", parameter.name)
 		}
 	}
-	for _, name := range scan.declared {
-		text := generator.text(name)
-		if scan.unused[text] != 0 {
+	for _, local := range generator.locals[params:] {
+		if !local.referenced {
+			name := local.name
+			text := generator.text(name)
 			generator.warn(CodeUnusedVariable, "the variable '"+text+"' is never used", "remove the declaration, or use the variable", name)
 		}
 	}
@@ -77,25 +70,25 @@ func (scan *warningScan) statement(index StatementIndex) {
 		variable := &tree.Variables[node.Variable]
 		callsBefore := scan.callCount
 		scan.expression(variable.Value)
-		if scan.callCount == callsBefore {
-			scan.declared = append(scan.declared, variable.Name)
-		}
 		for _, element := range tree.ExpressionList(variable.List) {
 			scan.expression(element)
 		}
+		// An initializer may be a call written solely for its side effects.
+		if scan.callCount != callsBefore {
+			scan.generator.locals[scan.nextLocal].referenced = true
+		}
+		scan.nextLocal++
 	case StatementAssignment:
 		scan.expression(node.Target)
 		scan.expression(node.Value)
 	case StatementCall, StatementReturn:
 		scan.expression(node.Value)
-	case StatementIf:
+	case StatementIf, StatementWhile:
 		scan.expression(node.Value)
 		scan.statement(node.Body)
 		scan.statement(node.Else)
-	case StatementWhile:
+	case StatementSwitch, StatementBlock:
 		scan.expression(node.Value)
-		scan.statement(node.Body)
-	case StatementBlock:
 		for _, child := range tree.StatementList(node.Children) {
 			scan.statement(child)
 		}
@@ -109,8 +102,6 @@ func (scan *warningScan) expression(index ExpressionIndex) {
 	tree := scan.generator.tree
 	node := &tree.Expressions[index]
 	switch node.Kind {
-	case ExpressionName:
-		delete(scan.unused, string(node.Name.Text(scan.generator.source)))
 	case ExpressionBinary:
 		scan.generator.checkComparisonOperand(node)
 	case ExpressionCall:

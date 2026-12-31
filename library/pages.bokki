@@ -1,8 +1,6 @@
 // pages.bokki: the one owner of the memory above memory.heap(); heap.bokki and allocator.bokki both take their memory here, in turn, so they can be used in one program.
 
-const u64 PAGE_SHIFT = 16;
-const u64 PAGE_BYTES = 65536;
-const u64 ADDRESS_LIMIT = 4294967296;
+const u32 PAGE_SHIFT = 16;
 
 u8* frontier = null;
 
@@ -20,17 +18,19 @@ export u8* end() {
 // else took memory in between), when the memory cannot grow that far, or when the bytes would
 // reach the last address.
 export i32 extend(u8* from, u64 byteCount) {
-    u64 target = cast(u64, cast(u32, from)) + byteCount;
-    if (from != end() || target >= ADDRESS_LIMIT) {
+    // A u64 byteCount can wrap the addition itself. Bound it before adding.
+    u32 start = cast(u32, from);
+    if (from != end() || byteCount > cast(u64, ~start)) {
         return 0;
     }
-    u64 available = cast(u64, memory.size()) << PAGE_SHIFT;
-    if (target > available) {
-        u64 missingPages = (target - available + PAGE_BYTES - 1) >> PAGE_SHIFT;
-        if (memory.grow(cast(u32, missingPages)) < 0) {
-            return 0;
-        }
+    u32 target = start + cast(u32, byteCount);
+    // The heap always starts above zero. Round up in pages, so the last
+    // possible frontier is representable even in a 65536-page memory.
+    u32 needed = ((target - 1) >> PAGE_SHIFT) + 1;
+    u32 available = memory.size();
+    if (needed > available && memory.grow(needed - available) < 0) {
+        return 0;
     }
-    frontier = cast(u8*, cast(u32, target));
+    frontier = cast(u8*, target);
     return 1;
 }

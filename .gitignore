@@ -23,3 +23,8 @@
 /_site/
 /tests/browser/node_modules/
 /examples/tools/fixtures/*/*.wasm
+/examples/play/game.wasm
+/examples/play/game.mjs
+/examples/play/game.d.ts
+/examples/play/game.d.mts
+/examples/play/game.debug.json

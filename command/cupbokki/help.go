@@ -22,6 +22,11 @@ Options:
   --wat                   Write WebAssembly text (.wat). With neither --wasm
                           nor --wat, the binary is written.
   --output <path>         Output file or folder. Default: beside each input.
+  --js                    Write an ESM wrapper beside the bokki Wasm output.
+  --typescript            Also write .d.ts and .d.mts (implies --js).
+  --debug                 Write .debug.json and enable names, checks and
+                          --optimize 0 without inlining (bokki only).
+  --watch                 Rebuild changed inputs and their dependents.
   --names                 Put the name section into the binary.
   --opt-report            Write loop decisions as JSON lines to stdout.
   --profile-generate      Export function and loop counters for training.

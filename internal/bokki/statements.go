@@ -29,6 +29,9 @@ func (generator *generator) generateBlock(index StatementIndex, isFunctionBody b
 }
 
 func (generator *generator) generateStatement(index StatementIndex, isTail bool) bool {
+	if generator.compilation.options.Debug != nil {
+		generator.markSource(generator.tree.Statements[index].Offset, 0)
+	}
 	node := &generator.tree.Statements[index]
 	switch node.Kind {
 	case StatementVariable:
@@ -48,6 +51,8 @@ func (generator *generator) generateStatement(index StatementIndex, isTail bool)
 		return generator.generateIf(node)
 	case StatementWhile:
 		return generator.generateWhile(node)
+	case StatementSwitch:
+		return generator.generateSwitch(node)
 	case StatementBlock:
 		return generator.generateBlock(index, false)
 	case StatementBreak, StatementContinue:
@@ -109,7 +114,7 @@ func (generator *generator) generateIf(node *StatementNode) bool {
 // or, when no break leaves it, in the shorter form of generateLoopWithoutExit.
 func (generator *generator) generateWhile(node *StatementNode) bool {
 	generator.containsWhile = true
-	if generator.generateLoopWithoutExit(node) {
+	if node.Value != 0 && generator.generateLoopWithoutExit(node) {
 		return false
 	}
 	generator.body.OpBlock(wasm.OpBlock, wasm.BlockType{})
@@ -119,11 +124,11 @@ func (generator *generator) generateWhile(node *StatementNode) bool {
 	generator.loopDepth++
 	exitLabel := generator.blockDepth - 2
 	_, condition := generator.withoutParentheses(node.Value)
-	isConstant, leaves := false, false
+	isConstant, leaves := node.Value == 0, false
 	leavesByBranches := isLogicalNode(condition) && generator.attempt(func() bool {
 		return generator.branchOut(node.Value, false, exitLabel)
 	})
-	if !leavesByBranches {
+	if node.Value != 0 && !leavesByBranches {
 		isConstant, leaves = generator.generateCondition(node.Value, true)
 	}
 	switch {
@@ -133,7 +138,7 @@ func (generator *generator) generateWhile(node *StatementNode) bool {
 	case leaves:
 		generator.body.OpIndex(wasm.OpBr, 1)
 	}
-	generator.generateBlock(node.Body, false)
+	generator.generateLoopBody(node)
 	generator.body.OpIndex(wasm.OpBr, 0)
 	generator.body.Op(wasm.OpEnd)
 	generator.body.Op(wasm.OpEnd)
@@ -147,12 +152,12 @@ func (generator *generator) generateWhile(node *StatementNode) bool {
 
 func (generator *generator) generateJump(node *StatementNode) bool {
 	isBreak := node.Kind == StatementBreak
-	if len(generator.loops) == 0 {
-		word := "continue"
+	if len(generator.loops) == 0 || (!isBreak && generator.loops[len(generator.loops)-1].continueLabel < 0) {
+		message := "'continue' is used outside a loop"
 		if isBreak {
-			word = "break"
+			message = "'break' is used outside a loop or switch"
 		}
-		generator.report(CodeJumpOutsideLoop, "'"+word+"' is used outside a while", "", node.Span)
+		generator.report(CodeJumpOutsideLoop, message, "", node.Span)
 		return false
 	}
 	labels := &generator.loops[len(generator.loops)-1]
@@ -206,8 +211,8 @@ func (generator *generator) declareLocal(node *StatementNode) {
 	name := generator.text(variable.Name)
 	variableType := generator.resolveType(variable.Type, usageVariable)
 	isNameFree := generator.checkLocalName(variable.Name)
-	if variable.HasList {
-		generator.report(CodeListInitializer, "a list initializes a global array only", "set the elements one by one", variable.Span)
+	if variable.HasList && !variableType.isStructure() {
+		generator.report(CodeListInitializer, "a list initializes a structure or a global array", "set the elements one by one", variable.Span)
 		for _, element := range generator.tree.ExpressionList(variable.List) {
 			generator.generateExpression(element, Type{})
 		}
@@ -253,6 +258,12 @@ func (generator *generator) declareLocal(node *StatementNode) {
 	// and the locals of an inlined body are used again by the next one.
 	isStillZero := !needsMemory && generator.loopDepth == 0 && generator.inline == nil
 	switch {
+	case variable.HasList:
+		args := generator.tree.ExpressionList(variable.List)
+		made := generator.generateMake(variableType.structure, args, &ExpressionNode{Span: variable.Span})
+		if made.valueType.isValid() {
+			generator.storeValues(target)
+		}
 	case isUninitialized && (needsMemory || variableType.isStructure()):
 		// The variable keeps what its memory or its locals held before.
 	case variable.Value != 0 && !isUninitialized:

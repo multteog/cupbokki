@@ -18,15 +18,13 @@ Web アプリの計算部分だけを WebAssembly に切り出すために作っ
 
 | OS | 実行ファイル |
 | --- | --- |
-| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.5/cupbokki.exe) |
-| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.5/cupbokki) |
-| macOS Intel | [cupbokki-macos-amd64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.5/cupbokki-macos-amd64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.5/cupbokki-macos-amd64.sha256) |
-| macOS Apple Silicon (ARM64) | [cupbokki-macos-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.5/cupbokki-macos-arm64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.5/cupbokki-macos-arm64.sha256) |
-| Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.5/cupbokki-linux-arm64) |
+| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki.exe) |
+| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki) |
+| Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-linux-arm64) |
 
 macOS 版のダウンロードとチェックサムは、各アーキテクチャの実機検証に合格した後でこの表に追加されます。
 
-[v0.1.0-rc.5](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.5) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.5/SHA256SUMS)
+[v0.1.0-rc.6](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.6) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/SHA256SUMS)
 
 ## 最初の Wasm モジュール
 
@@ -53,22 +51,6 @@ chmod +x cupbokki
 ./cupbokki speed.bokki
 ```
 
-**macOS Intel**
-
-```sh
-shasum -a 256 -c cupbokki-macos-amd64.sha256
-chmod +x cupbokki-macos-amd64
-./cupbokki-macos-amd64 speed.bokki
-```
-
-**macOS Apple Silicon (ARM64)**
-
-```sh
-shasum -a 256 -c cupbokki-macos-arm64.sha256
-chmod +x cupbokki-macos-arm64
-./cupbokki-macos-arm64 speed.bokki
-```
-
 **Linux ARM64**
 
 ```sh
@@ -79,7 +61,7 @@ chmod +x cupbokki-linux-arm64
 <details>
 <summary>Node.js で結果を確認する</summary>
 
-同じフォルダに次のコードを `speed.mjs` として保存し、`node speed.mjs` を実行すると `5` が表示されます。
+同じフォルダに次のコードを `check.mjs` として保存し、`node check.mjs` を実行すると `5` が表示されます。
 
 ```js
 import { readFileSync } from 'node:fs';
@@ -89,6 +71,20 @@ console.log(instance.exports.speed(3, 4));
 ```
 
 </details>
+
+### JavaScript から呼び出す
+
+上のコマンドに `--typescript` を付けて再コンパイルします。以下を `run.mjs` に保存し、`node run.mjs` を実行すると `5` が表示されます。
+
+```js
+import createSpeed from './speed.mjs';
+const math = await createSpeed();
+console.log(math.speed(3, 4));
+```
+
+ES モジュールだけが必要なら `--js` を使います。開発時は `--watch --debug --js` で変更の影響を受けるモジュールを再ビルドし、対応する Wasm トラップのソース位置を確認できます。 [バインディング](docs/javascript-host.md#generated-bindings) · [互換性](docs/compatibility.md)
+
+**[カップキャッチで遊ぶ](https://multteog.github.io/cupbokki/play/?lang=ja)** · 青唐辛子を避けながら 45 秒でおもちを 12 個集めます。矢印キー、マウス、タッチで移動し、スペースキーで一時停止します。 [ゲームのソース](examples/play/)
 
 ## 23 のサンプル
 
@@ -105,35 +101,35 @@ console.log(instance.exports.speed(3, 4));
 
 [一覧の測定データ](examples/results.json)は Windows x64 · Ryzen AI Max+ 395 · Node.js 26.12.1 で 23 例、39 構成、117 入力条件を計測したものです。シード 1 で 18 ステップ予備実行し、30 ステップ計測する試行を 5 回行いました。JS と Wasm の実行順を交互に変え、描画は除いています。
 
-各回の JS 時間の中央値を Wasm 時間の中央値で割り、5 回分の倍率の中央値を求めました。表には既定モードの入力サイズ 3 種類での範囲を示します。同じ入力でのばらつきはギャラリーの **試行間の倍率の範囲** で確認できます。117 条件で倍率の相対範囲（最大値と最小値の差を中央値で割った値）の中央値は 3.72% で、22 条件では 10% を超えました。ブラウザーの B キーは別の簡易計測です。 各試行の直前の CPU 使用率は 12% 以下でした。測定処理を含めた使用率は 31 条件で少なくとも 1 回は 12% を超えました。小さな差にはその影響が含まれる可能性があります。
+各回の JS 時間の中央値を Wasm 時間の中央値で割り、5 回分の倍率の中央値を求めました。表には既定モードの入力サイズ 3 種類での範囲を示します。同じ入力でのばらつきはギャラリーの **試行間の倍率の範囲** で確認できます。117 条件で倍率の相対範囲（最大値と最小値の差を中央値で割った値）の中央値は 2.18% で、11 条件では 10% を超えました。ブラウザーの B キーは別の簡易計測です。 各試行の直前の CPU 使用率は 12% 以下でした。測定処理を含めた使用率は 13 条件で少なくとも 1 回は 12% を超えました。小さな差にはその影響が含まれる可能性があります。
 
 </details>
 
 | プレビュー | 実行 | 見どころ | JS ÷ Wasm | ソース |
 | :---: | --- | --- | ---: | :---: |
-| <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ja"><img src="docs/screenshots/crowd-2d.png" width="144" alt="2D 群衆の経路探索"></a> | [▶ 2D 群衆の経路探索](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ja) | 目的地を指定すると、群衆がオレンジ色の道を通りながら互いを避けます。 | 1.92–2.18× | [bokki](examples/example-crowd-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ja"><img src="docs/screenshots/fluid-2d.png" width="144" alt="2D 流体"></a> | [▶ 2D 流体](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ja) | 粒子 16,000 個で表現する波 | 6.04–6.59× | [bokki](examples/example-fluid-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=ja"><img src="docs/screenshots/physics-2d.png" width="144" alt="2D 物理"></a> | [▶ 2D 物理](https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=ja) | 剛体 10,000 個の衝突 | 2.50–2.69× | [bokki](examples/example-physics-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=ja"><img src="docs/screenshots/raycasting-2d.png" width="144" alt="2D 光と影"></a> | [▶ 2D 光と影](https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=ja) | 光線 65,536 本で描く影の輪郭 | 2.45–2.58× | [bokki](examples/example-raycasting-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-hills-3d/index.html?lang=ja"><img src="docs/screenshots/hills-3d.png" width="144" alt="3D 丘陵の経路探索"></a> | [▶ 3D 丘陵の経路探索](https://multteog.github.io/cupbokki/example-hills-3d/index.html?lang=ja) | 歩行者が斜面を進み、道の上を鳥の群れが飛びます。 | 1.76–1.83× | [bokki](examples/example-hills-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ja"><img src="docs/screenshots/cloth-3d.png" width="144" alt="3D クロス"></a> | [▶ 3D クロス](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ja) | 風や張力、球との衝突 | 5.52–5.63× | [bokki](examples/example-cloth-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=ja"><img src="docs/screenshots/physics-3d.png" width="144" alt="3D 物理"></a> | [▶ 3D 物理](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=ja) | 球と箱 4,000 個の落下と積み重なり | 1.99–2.19× | [bokki](examples/example-physics-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=ja"><img src="docs/screenshots/raycasting-3d.png" width="144" alt="3D レイトレーシング"></a> | [▶ 3D レイトレーシング](https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=ja) | CPU で描く動く物体と影 | 3.70–4.35× | [bokki](examples/example-raycasting-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-culling/index.html?lang=ja"><img src="docs/screenshots/culling.png" width="144" alt="都市のカリング"></a> | [▶ 都市のカリング](https://multteog.github.io/cupbokki/example-culling/index.html?lang=ja) | 視野角を変えてミニマップで建物の可視性を確認 | 1.09–1.10× | [bokki](examples/example-culling/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ja"><img src="docs/screenshots/pathtracing.png" width="144" alt="レイ・パストレーシング"></a> | [▶ レイ・パストレーシング](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ja) | 球や光源をドラッグすると反射が変化し、離すと間接光が収束します。 | 3.41–3.46× | [bokki](examples/example-pathtracing/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ja"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · 距離場"></a> | [▶ SDFGI · 距離場](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ja) | 表面までの距離に応じて光線の歩幅を調整 | 2.17–2.25× | [bokki](examples/example-sdfgi/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ja"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="動的メッシュのボクセル化"></a> | [▶ 動的メッシュのボクセル化](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ja) | メッシュを動かし 128³ 格子の断面を確認 | 1.59–1.88× | [bokki](examples/example-mesh-voxels/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ja"><img src="docs/screenshots/rasterizer.png" width="144" alt="ソフトウェアラスタライザー"></a> | [▶ ソフトウェアラスタライザー](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ja) | ドラッグでテクスチャとCPUシャドウマップ付きのメッシュを回転 | 1.07–1.08× | [bokki](examples/example-rasterizer/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ja"><img src="docs/screenshots/terrain-3d.png" width="144" alt="3D 地形"></a> | [▶ 3D 地形](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ja) | フラクタルノイズから滑らかな地形を生成 | 2.52–2.59× | [bokki](examples/example-terrain-3d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-voxels/index.html?lang=ja"><img src="docs/screenshots/voxels.png" width="144" alt="ボクセル地形"></a> | [▶ ボクセル地形](https://multteog.github.io/cupbokki/example-voxels/index.html?lang=ja) | 地形の高さを変えて露出面を抽出 | 1.42–1.45× | [bokki](examples/example-voxels/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-smoke/index.html?lang=ja"><img src="docs/screenshots/smoke.png" width="144" alt="3D流体・煙"></a> | [▶ 3D流体・煙](https://multteog.github.io/cupbokki/example-smoke/index.html?lang=ja) | 圧力補正した3D速度場で煙の発生源を移動 | 1.18–1.26× | [bokki](examples/example-smoke/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-image/index.html?lang=ja"><img src="docs/screenshots/image.png" width="144" alt="画像フィルター"></a> | [▶ 画像フィルター](https://multteog.github.io/cupbokki/example-image/index.html?lang=ja) | 写真をドロップしてドラッグで3×3フィルターを比較 | 2.56–2.57× | [bokki](examples/example-image/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-fractal/index.html?lang=ja"><img src="docs/screenshots/fractal.png" width="144" alt="マンデルブロとジュリア"></a> | [▶ マンデルブロとジュリア](https://multteog.github.io/cupbokki/example-fractal/index.html?lang=ja) | ドラッグとズームで発散時間フラクタルを探索 | 1.02–1.05× | [bokki](examples/example-fractal/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-reaction/index.html?lang=ja"><img src="docs/screenshots/reaction.png" width="144" alt="反応拡散"></a> | [▶ 反応拡散](https://multteog.github.io/cupbokki/example-reaction/index.html?lang=ja) | 物質を描き足して供給率と減衰率を調整 | 1.65–1.76× | [bokki](examples/example-reaction/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-neural/index.html?lang=ja"><img src="docs/screenshots/neural.png" width="144" alt="ニューラル分類器"></a> | [▶ ニューラル分類器](https://multteog.github.io/cupbokki/example-neural/index.html?lang=ja) | ラベル付きの点を追加し決定境界の学習を観察 | 1.23–1.24× | [bokki](examples/example-neural/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-fft/index.html?lang=ja"><img src="docs/screenshots/fft.png" width="144" alt="音声スペクトル · FFT"></a> | [▶ 音声スペクトル · FFT](https://multteog.github.io/cupbokki/example-fft/index.html?lang=ja) | 信号周波数を変えて基数2 FFTのピークを確認 | 1.46–2.04× | [bokki](examples/example-fft/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-compression/index.html?lang=ja"><img src="docs/screenshots/compression.png" width="144" alt="バイト圧縮"></a> | [▶ バイト圧縮](https://multteog.github.io/cupbokki/example-compression/index.html?lang=ja) | 入力パターンごとに連長圧縮とLZ参照を比較 | 3.31–3.37× | [bokki](examples/example-compression/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-sorting/index.html?lang=ja"><img src="docs/screenshots/sorting.png" width="144" alt="整数ソート"></a> | [▶ 整数ソート](https://multteog.github.io/cupbokki/example-sorting/index.html?lang=ja) | 入力分布を変えて基数ソートとマージソートを比較 | 1.33–2.01× | [bokki](examples/example-sorting/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ja"><img src="docs/screenshots/crowd-2d.png" width="144" alt="2D 群衆の経路探索"></a> | [▶ 2D 群衆の経路探索](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ja) | 目的地を指定すると、群衆がオレンジ色の道を通りながら互いを避けます。 | 1.90–1.94× | [bokki](examples/example-crowd-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ja"><img src="docs/screenshots/fluid-2d.png" width="144" alt="2D 流体"></a> | [▶ 2D 流体](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ja) | 粒子 16,000 個で表現する波 | 6.01–6.63× | [bokki](examples/example-fluid-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=ja"><img src="docs/screenshots/physics-2d.png" width="144" alt="2D 物理"></a> | [▶ 2D 物理](https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=ja) | 剛体 10,000 個の衝突 | 2.54–2.71× | [bokki](examples/example-physics-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=ja"><img src="docs/screenshots/raycasting-2d.png" width="144" alt="2D 光と影"></a> | [▶ 2D 光と影](https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=ja) | 光線 65,536 本で描く影の輪郭 | 2.48–2.55× | [bokki](examples/example-raycasting-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-hills-3d/index.html?lang=ja"><img src="docs/screenshots/hills-3d.png" width="144" alt="3D 丘陵の経路探索"></a> | [▶ 3D 丘陵の経路探索](https://multteog.github.io/cupbokki/example-hills-3d/index.html?lang=ja) | 歩行者が斜面を進み、道の上を鳥の群れが飛びます。 | 1.76–1.82× | [bokki](examples/example-hills-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ja"><img src="docs/screenshots/cloth-3d.png" width="144" alt="3D クロス"></a> | [▶ 3D クロス](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ja) | 風や張力、球との衝突 | 5.48–5.60× | [bokki](examples/example-cloth-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=ja"><img src="docs/screenshots/physics-3d.png" width="144" alt="3D 物理"></a> | [▶ 3D 物理](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=ja) | 球と箱 4,000 個の落下と積み重なり | 1.98–2.22× | [bokki](examples/example-physics-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=ja"><img src="docs/screenshots/raycasting-3d.png" width="144" alt="3D レイトレーシング"></a> | [▶ 3D レイトレーシング](https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=ja) | CPU で描く動く物体と影 | 3.73–4.36× | [bokki](examples/example-raycasting-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-culling/index.html?lang=ja"><img src="docs/screenshots/culling.png" width="144" alt="都市のカリング"></a> | [▶ 都市のカリング](https://multteog.github.io/cupbokki/example-culling/index.html?lang=ja) | 視野角を変えてミニマップで建物の可視性を確認 | 1.09–1.11× | [bokki](examples/example-culling/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ja"><img src="docs/screenshots/pathtracing.png" width="144" alt="レイ・パストレーシング"></a> | [▶ レイ・パストレーシング](https://multteog.github.io/cupbokki/example-pathtracing/index.html?lang=ja) | 球や光源をドラッグすると反射が変化し、離すと間接光が収束します。 | 3.25–3.29× | [bokki](examples/example-pathtracing/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ja"><img src="docs/screenshots/sdfgi.png" width="144" alt="SDFGI · 距離場"></a> | [▶ SDFGI · 距離場](https://multteog.github.io/cupbokki/example-sdfgi/index.html?lang=ja) | 表面までの距離に応じて光線の歩幅を調整 | 1.87–2.09× | [bokki](examples/example-sdfgi/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ja"><img src="docs/screenshots/mesh-voxels.png" width="144" alt="動的メッシュのボクセル化"></a> | [▶ 動的メッシュのボクセル化](https://multteog.github.io/cupbokki/example-mesh-voxels/index.html?lang=ja) | メッシュを動かし 128³ 格子の断面を確認 | 1.58–1.87× | [bokki](examples/example-mesh-voxels/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ja"><img src="docs/screenshots/rasterizer.png" width="144" alt="ソフトウェアラスタライザー"></a> | [▶ ソフトウェアラスタライザー](https://multteog.github.io/cupbokki/example-rasterizer/index.html?lang=ja) | ドラッグでテクスチャとCPUシャドウマップ付きのメッシュを回転 | 1.07–1.09× | [bokki](examples/example-rasterizer/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ja"><img src="docs/screenshots/terrain-3d.png" width="144" alt="3D 地形"></a> | [▶ 3D 地形](https://multteog.github.io/cupbokki/example-terrain-3d/index.html?lang=ja) | フラクタルノイズから滑らかな地形を生成 | 2.60–2.78× | [bokki](examples/example-terrain-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-voxels/index.html?lang=ja"><img src="docs/screenshots/voxels.png" width="144" alt="ボクセル地形"></a> | [▶ ボクセル地形](https://multteog.github.io/cupbokki/example-voxels/index.html?lang=ja) | 地形の高さを変えて露出面を抽出 | 1.41–1.43× | [bokki](examples/example-voxels/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-smoke/index.html?lang=ja"><img src="docs/screenshots/smoke.png" width="144" alt="3D流体・煙"></a> | [▶ 3D流体・煙](https://multteog.github.io/cupbokki/example-smoke/index.html?lang=ja) | 圧力補正した3D速度場で煙の発生源を移動 | 1.16–1.27× | [bokki](examples/example-smoke/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-image/index.html?lang=ja"><img src="docs/screenshots/image.png" width="144" alt="画像フィルター"></a> | [▶ 画像フィルター](https://multteog.github.io/cupbokki/example-image/index.html?lang=ja) | 写真をドロップしてドラッグで3×3フィルターを比較 | 2.55–2.57× | [bokki](examples/example-image/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-fractal/index.html?lang=ja"><img src="docs/screenshots/fractal.png" width="144" alt="マンデルブロとジュリア"></a> | [▶ マンデルブロとジュリア](https://multteog.github.io/cupbokki/example-fractal/index.html?lang=ja) | ドラッグとズームで発散時間フラクタルを探索 | 1.01–1.04× | [bokki](examples/example-fractal/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-reaction/index.html?lang=ja"><img src="docs/screenshots/reaction.png" width="144" alt="反応拡散"></a> | [▶ 反応拡散](https://multteog.github.io/cupbokki/example-reaction/index.html?lang=ja) | 物質を描き足して供給率と減衰率を調整 | 1.66–1.75× | [bokki](examples/example-reaction/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-neural/index.html?lang=ja"><img src="docs/screenshots/neural.png" width="144" alt="ニューラル分類器"></a> | [▶ ニューラル分類器](https://multteog.github.io/cupbokki/example-neural/index.html?lang=ja) | ラベル付きの点を追加し決定境界の学習を観察 | 1.23–1.23× | [bokki](examples/example-neural/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-fft/index.html?lang=ja"><img src="docs/screenshots/fft.png" width="144" alt="音声スペクトル · FFT"></a> | [▶ 音声スペクトル · FFT](https://multteog.github.io/cupbokki/example-fft/index.html?lang=ja) | 信号周波数を変えて基数2 FFTのピークを確認 | 1.45–2.04× | [bokki](examples/example-fft/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-compression/index.html?lang=ja"><img src="docs/screenshots/compression.png" width="144" alt="バイト圧縮"></a> | [▶ バイト圧縮](https://multteog.github.io/cupbokki/example-compression/index.html?lang=ja) | 入力パターンごとに連長圧縮とLZ参照を比較 | 1.36–1.38× | [bokki](examples/example-compression/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-sorting/index.html?lang=ja"><img src="docs/screenshots/sorting.png" width="144" alt="整数ソート"></a> | [▶ 整数ソート](https://multteog.github.io/cupbokki/example-sorting/index.html?lang=ja) | 入力分布を変えて基数ソートとマージソートを比較 | 1.13–1.52× | [bokki](examples/example-sorting/scene.bokki) |
 
 ### シーンの操作
 
@@ -157,17 +153,17 @@ console.log(instance.exports.speed(3, 4));
 
 | 三角形数 | JS | Wasm | Wasm SIMD |
 | ---: | ---: | ---: | ---: |
-| 32,768 | 6.953 / 0.17 | 3.735 / 0.32 | 3.271 / 0.36 |
-| 65,536 | 6.163 / 0.38 | 3.342 / 0.71 | 2.849 / 0.83 |
-| 131,072 | 7.997 / 0.59 | 4.299 / 1.10 | 3.391 / 1.39 |
-| 262,144 | 10.296 / 0.92 | 6.319 / 1.49 | 4.344 / 2.17 |
-| 524,288 | 12.216 / 1.55 | 7.737 / 2.44 | 4.733 / 3.99 |
+| 32,768 | 4.720 / 0.25 | 2.555 / 0.46 | 2.335 / 0.51 |
+| 65,536 | 5.115 / 0.46 | 2.701 / 0.87 | 2.346 / 1.01 |
+| 131,072 | 6.599 / 0.72 | 3.596 / 1.31 | 2.913 / 1.62 |
+| 262,144 | 8.251 / 1.14 | 4.954 / 1.90 | 3.444 / 2.74 |
+| 524,288 | 12.352 / 1.53 | 7.812 / 2.42 | 4.809 / 3.92 |
 
-通常の Wasm の時間を SIMD の時間で割った値は **1.12–1.63×** です。一覧では JS と通常の Wasm を比較しています。 両方の処理が 5,019 バイトのモジュールを共有します。SIMD は格子の走査が必要な三角形の座標だけをベクトルから取り出します。
+通常の Wasm の時間を SIMD の時間で割った値は **1.09–1.63×** です。一覧では JS と通常の Wasm を比較しています。 両方の処理が 5,015 バイトのモジュールを共有します。SIMD は格子の走査が必要な三角形の座標だけをベクトルから取り出します。
 
 各欄は **時間 (ms) / 実効入力スループット (GB/s)** です。三角形当たり入力 36 バイトのみを数え、作業領域へのアクセスや物理 RAM 帯域幅は測定しません。[計測コード](examples/tools/mesh-voxels.js)は全 6 通りの実行順を巡回し、毎回格子の一致を確認します。メッシュ生成と描画を除き、予備実行 30 回、計測 60 回を 5 セット行い、各中央値の中央値を示します。[データ](docs/mesh-voxels.json)
 
-三角形 524,288 個での SIMD の試行別中央値は 4.716–4.847 ms、同じ試行での通常の Wasm ÷ SIMD は 1.61–1.66× でした。
+三角形 524,288 個での SIMD の試行別中央値は 4.771–4.950 ms、同じ試行での通常の Wasm ÷ SIMD は 1.61–1.63× でした。
 
 ### RGBA テストパターンのガウスぼかし
 
@@ -175,9 +171,9 @@ console.log(instance.exports.speed(3, 4));
 
 | 解像度 | JS | Wasm スカラー | Wasm SIMD | スカラー ÷ SIMD |
 | --- | ---: | ---: | ---: | ---: |
-| 1280 × 720 | 22.213 | 5.973 | 1.545 | 3.87× |
-| 1920 × 1080 | 34.565 | 13.417 | 3.421 | 3.92× |
-| 3840 × 2160 | 141.332 | 54.222 | 13.616 | 3.98× |
+| 1280 × 720 | 22.177 | 6.039 | 1.595 | 3.76× |
+| 1920 × 1080 | 34.820 | 13.562 | 3.567 | 3.81× |
+| 3840 × 2160 | 130.987 | 51.717 | 13.587 | 3.86× |
 
 [3 エンジンの計測](docs/image-benchmark.json)は標準ビルドで描画を除き、予備実行 18 フレーム、計測 30 フレームを 5 回繰り返しました。試行ごとの時間の中央値と倍率をそれぞれ中央値で示します。
 
@@ -189,7 +185,7 @@ console.log(instance.exports.speed(3, 4));
 
 | GI | Wasm 計算 | JS 計算 | Chromium フレーム |
 | --- | ---: | ---: | ---: |
-| SDFGI | 1.853 ms | 1.892 ms | 7.00 ms |
+| SDFGI | 1.819 ms | 1.856 ms | 6.90 ms |
 
 ### 既定ビルドの実行時間
 
@@ -199,10 +195,10 @@ console.log(instance.exports.speed(3, 4));
 
 | サンプル | 1 ステップの処理量 | Wasm サイズ（バイト） | 中央値 | 95 パーセンタイル |
 | --- | ---: | ---: | ---: | ---: |
-| [2D 流体](examples/example-fluid-2d/scene.bokki) | 粒子 16,000 個 | 6,532 | 5.450 ms | 6.259 ms |
-| [3D クロス](examples/example-cloth-3d/scene.bokki) | 粒子 16,384 個 | 8,766 | 1.402 ms | 1.694 ms |
-| [3D 物理](examples/example-physics-3d/scene.bokki) | 剛体 4,000 個 | 19,432 | 2.946 ms | 4.108 ms |
-| [2D 群衆の経路探索](examples/example-crowd-2d/scene.bokki) | 20,000 人 | 17,380 | 7.841 ms | 10.295 ms |
+| [2D 流体](examples/example-fluid-2d/scene.bokki) | 粒子 16,000 個 | 6,528 | 4.270 ms | 4.567 ms |
+| [3D クロス](examples/example-cloth-3d/scene.bokki) | 粒子 16,384 個 | 8,762 | 1.024 ms | 1.113 ms |
+| [3D 物理](examples/example-physics-3d/scene.bokki) | 剛体 4,000 個 | 19,432 | 2.242 ms | 3.183 ms |
+| [2D 群衆の経路探索](examples/example-crowd-2d/scene.bokki) | 20,000 人 | 17,376 | 5.480 ms | 7.562 ms |
 
 シード 1 で予備実行 50 回、計測 200 回を 5 セット行い、各列に該当する統計量の中央値を示します。初期化と描画は除きます。[データ](docs/benchmarks.json)
 
@@ -213,7 +209,7 @@ console.log(instance.exports.speed(3, 4));
 
 ```sh
 node examples/tools/build.js
-node examples/tools/collect.js
+node examples/tools/collect.js --wait-for-idle
 node examples/tools/mesh-voxels.js
 node examples/tools/image-benchmark.js
 node examples/tools/lighting-motion.js
@@ -225,7 +221,7 @@ node examples/tools/serve.js
 
 ## 安全性の確認と最適化
 
-実行ファイルのバージョンは `cupbokki --version` で確認できます。以下のコマンドは **v0.1.0-rc.5** が対象です。
+実行ファイルのバージョンは `cupbokki --version` で確認できます。以下のコマンドは **v0.1.0-rc.6** が対象です。
 
 `--safe` は配列とスライスの範囲、null アクセス、添字計算時のアドレスのオーバーフローを検査します。違反すると実行時にトラップします。生ポインターは長さを持ちません。外部バッファはホスト側で長さを確認してスライスで渡してください。
 
@@ -244,21 +240,19 @@ cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --va
 
 | 設定 | コンパイルと検証 | Wasm バイト数 | gzip バイト数 |
 | --- | ---: | ---: | ---: |
-| サンプルの既定設定 | 20.39 ms | 142,911 | 66,390 |
-| レベル 2 | 27.97 ms | 140,364 | 67,214 |
-| レベル 2 + PGO | 28.29 ms | 139,646 | 67,349 |
+| サンプルの既定設定 | 18.81 ms | 142,827 | 66,163 |
+| レベル 2 | 26.08 ms | 140,280 | 67,006 |
+| レベル 2 + PGO | 26.86 ms | 139,562 | 67,152 |
 
 Windows x64 · Ryzen AI Max+ 395、ワーカー 1 個でソースをメモリにキャッシュして測定しました。全体を 12 回ビルドした平均時間を 10 組分求め、その中央値を示しています。容量は 23 モジュールの合計で、最後の列は各ファイルを gzip レベル 9 で圧縮した値です。PGO は各モードの最小入力とシード 2 で 12 ステップずつ学習しました。学習とプロファイルの読み込み時間は除外しました。実行時間はサイズとは別に確認してください。
 
 表の時間は同じプロセス内で繰り返しビルドした結果です。CLI を単発で実行すると、プロセスの起動とファイル入出力の時間もかかります。
 
-レベル 2 で PGO 適用前の時間を適用後の時間で割った比率の中央値は 1.001 倍でした。Node.js 26.12.1 で 39 モードの中規模入力を各 6 組測定しました。同一の既定バイナリを使った対照測定では、11 モードで 1 倍からの絶対偏差の中央値が 0.17% でした。ギャラリーでは上記三つの配置最適化は適用されませんでした。群衆移動や光線探索ではすでに手書きの SIMD とデータ依存の添字が使われています。
-
-群衆移動、物理、レイキャスティングの 18 モードを[各 600 ステップ検証](tests/quality/game-stability.mjs)し、198 箇所すべてでレベル 1 と 2 の結果が一致しました。群衆移動と丘陵地の経路探索の 6 モードでは、レベル 1 で保存した状態をレベル 2 で再開しても結果が一致しました。Wasm の線形メモリは初期サイズを維持しました。中規模入力とシード 37 を使用し、描画時間を除いたところ、レベル 2 のステップ当たりの CPU 時間の 95 パーセンタイルが 16.67 ms を超えたのは 2 モードでした。
+群衆移動、物理、レイキャスティングの 18 モードを[各 600 ステップ検証](tests/quality/game-stability.mjs)し、198 箇所すべてでレベル 1 と 2 の結果が一致しました。群衆移動と丘陵地の経路探索の 6 モードでは、レベル 1 で保存した状態をレベル 2 で再開しても結果が一致しました。Wasm の線形メモリは初期サイズを維持しました。中規模入力とシード 37 を使用し、描画時間を除いたところ、レベル 2 のステップ当たりの CPU 時間の 95 パーセンタイルが 16.67 ms を超えたのは 4 モードでした。
 
 ## 言語とツールの特徴
 
-- **キーワードは 10 個。** 静的型付けの関数、構造体、ポインタ、配列ビューを利用できます。数値の型変換は明示的に記述します。
+- **bokki スクリプト。** 列挙型、`switch`、`for`、フィールド順の構造体初期化を利用できます。数値の型変換は明示します。
 - **SIMD とメモリ管理。** 128 ビットベクトルで計算できます。メモリは `heap` で一括解放するか、`allocator` で個別に解放できます。標準モジュールは実行ファイルに組み込まれています。
 - **2 つの入力形式。** `.wat` を直接アセンブルでき、bokki が生成した命令も確認できます。`--jobs` で並列度を変えても出力はバイト単位で一致します。
 - **開発ツール。** [簡易リファレンス](docs/reference.txt)に構文と API をまとめています。`./cupbokki speed.bokki --check --diagnostics json` はファイルを作成せず、診断結果を JSON で標準エラー出力に書き出します。
@@ -266,9 +260,9 @@ Windows x64 · Ryzen AI Max+ 395、ワーカー 1 個でソースをメモリに
 <details>
 <summary>ソースからビルドする</summary>
 
-サンプルを再現するには Go 1.27 以降で `v0.1.0-rc.5` をビルドします。CI は `CGO_ENABLED=0` で実行します。
+サンプルを再現するには Go 1.27 以降で `v0.1.0-rc.6` をビルドします。CI は `CGO_ENABLED=0` で実行します。
 
-[CI](.github/workflows/verify.yml) は Linux と Windows で `CGO_ENABLED=0` に設定してテストします。[macOS のテスト](.github/workflows/macos.yml)は別に実行し、対象のアーキテクチャで検証したファイルだけを[リリース](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.5)に追加します。
+[CI](.github/workflows/verify.yml) は Linux と Windows で `CGO_ENABLED=0` に設定してテストします。[macOS のテスト](.github/workflows/macos.yml)は別に実行し、対象のアーキテクチャで検証したファイルだけを[リリース](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.6)に追加します。
 
 ```sh
 go build ./command/cupbokki
@@ -277,14 +271,14 @@ go build ./command/cupbokki
 Go でプレリリース版をインストールする場合は次のコマンドを使います。
 
 ```sh
-go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.5
+go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.6
 ```
 
 </details>
 
 ## テストと参考資料
 
-[サイズ回帰テスト](tests/size_corpus/)の 13 プログラムの出力は合計 **30,679 バイト**です。[WebAssembly 公式テストスイート](tests/specification/README.md)から選んだ 155 ファイルの **54,099 コマンド**がすべて合格しました。再現には Node.js と指定のテストスイートが必要です。
+[サイズ回帰テスト](tests/size_corpus/)の 13 プログラムの出力は合計 **30,673 バイト**です。[WebAssembly 公式テストスイート](tests/specification/README.md)から選んだ 155 ファイルの **54,099 コマンド**がすべて合格しました。再現には Node.js と指定のテストスイートが必要です。
 
 [サンプルの検証](tests/quality/examples.mjs)では 39 ケースをそれぞれ 2 種類の入力サイズで実行し、出力された状態、描画要素数、出力バッファを比較します。保存状態に含まれない地形メッシュや光線が当たった三角形の ID も確認します。
 
@@ -294,4 +288,4 @@ go test -count=1 ./...
 
 [標準ライブラリ](docs/standard-library.md) · [JavaScript 連携](docs/javascript-host.md) · [C からの移植](docs/porting-from-c.md) · [診断コード](docs/diagnostics.md)
 
-**0.1.0-rc.5 · 正式リリース前** · [MIT](LICENSE) © 2026 multteog · [第三者の著作権表示](THIRD_PARTY_NOTICES.md)
+**0.1.0-rc.6 · 正式リリース前** · [MIT](LICENSE) © 2026 multteog · [第三者の著作権表示](THIRD_PARTY_NOTICES.md)

@@ -73,6 +73,7 @@ const (
 	TokenPercent
 	TokenBang
 	TokenTilde
+	TokenColon
 )
 
 // Token is one lexical unit. It holds no pointer: its text is source[Offset : Offset+Length].
@@ -212,6 +213,8 @@ func (kind TokenKind) String() string {
 		return "%"
 	case TokenBang:
 		return "!"
+	case TokenColon:
+		return ":"
 	case TokenTilde:
 		return "~"
 	}
@@ -301,7 +304,7 @@ func (state *tokenizer) byteAt(position int) byte {
 // Classify ASCII starters once. The single-byte token and both common
 // continuation forms are derived from the operator spellings above.
 // whitespace is an internal class and is never emitted.
-const whitespace = TokenTilde + 1
+const whitespace = TokenColon + 1
 
 var firstToken, withEqual, repeated = func() (first, equal, twice [256]TokenKind) {
 	for i := range first {
@@ -480,6 +483,10 @@ func (state *tokenizer) invalidPunctuation(start int) int {
 			message, help := "the operator '?:' does not exist", "use if and else, or a built-in function such as f32.max or i32.select(whenTrue, whenFalse, condition)"
 			if state.source[start] == ':' {
 				message, help = state.colonConstruct(message, help, start)
+				if message == "" {
+					state.add(TokenColon, start, start+1)
+					return start + 1
+				}
 			}
 			state.fault(CodeConditionalOperator, message, help, start, start+1)
 			state.conditionalEnd = start + 1
@@ -501,7 +508,7 @@ func (state *tokenizer) colonConstruct(message string, help string, colon int) (
 	first := len(state.tokens)
 	for first > 0 {
 		kind := state.tokens[first-1].Kind
-		if kind == TokenSemicolon || kind == TokenLeftBrace || kind == TokenRightBrace || kind == TokenInvalid {
+		if kind == TokenSemicolon || kind == TokenLeftBrace || kind == TokenRightBrace || kind == TokenInvalid || kind == TokenColon {
 			break
 		}
 		first--
@@ -512,7 +519,7 @@ func (state *tokenizer) colonConstruct(message string, help string, colon int) (
 	word := string(state.tokens[first].Text(state.source))
 	switch {
 	case word == "case" || word == "default":
-		return "'" + word + "' and ':' belong to switch, which does not exist", "'switch' does not exist; write a chain of if and else"
+		return "", ""
 	case len(state.tokens)-first == 1:
 		return "the label '" + word + ":' does not exist", "'goto' and labels do not exist; use while, break and continue"
 	case state.declaresBitField(first, colon):

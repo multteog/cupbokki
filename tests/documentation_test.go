@@ -104,7 +104,7 @@ func TestReadmeQuickStart(test *testing.T) {
 			continue
 		}
 		test.Run(document, func(test *testing.T) {
-			var source, host string
+			var source, host, boundHost string
 			for _, block := range readDocumentationBlocks(test, document) {
 				switch block.language {
 				case "bokki":
@@ -114,10 +114,12 @@ func TestReadmeQuickStart(test *testing.T) {
 				case "js":
 					if strings.Contains(block.content, "speed.wasm") {
 						host = block.content
+					} else if strings.Contains(block.content, "speed.mjs") {
+						boundHost = block.content
 					}
 				}
 			}
-			if source == "" || host == "" {
+			if source == "" || host == "" || boundHost == "" {
 				test.Fatal("missing speed example or Node.js host")
 			}
 			options := cupbokki.DefaultOptions()
@@ -126,6 +128,15 @@ func TestReadmeQuickStart(test *testing.T) {
 			result := cupbokki.CompileBokki([]byte(source), options)
 			if !result.Ok || len(result.Wasm) != 64 || !strings.Contains(string(result.Wat), "f32.sqrt") {
 				test.Fatalf("unexpected speed example output (%d bytes): %v", len(result.Wasm), result.Diagnostics)
+			}
+			options.EmitTypeScript = true
+			options.WasmFilename = "speed.wasm"
+			bound := cupbokki.CompileBokki([]byte(source), options)
+			if !bound.Ok || len(bound.TypeScript) == 0 || string(bound.Wasm) != string(result.Wasm) {
+				test.Fatalf("unexpected binding output: %v", bound.Diagnostics)
+			}
+			if output := verify.Node(test, boundHost, map[string][]byte{"speed.wasm": result.Wasm, "speed.mjs": bound.JS}); output != "5" {
+				test.Fatalf("bound speed(3, 4) printed %q", output)
 			}
 			if output := verify.Node(test, host, map[string][]byte{"speed.wasm": result.Wasm}); output != "5" {
 				test.Fatalf("speed(3, 4) printed %q", output)

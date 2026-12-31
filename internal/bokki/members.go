@@ -12,13 +12,41 @@ func (generator *generator) memberOperand(node *ExpressionNode, expected Type) o
 		name := left.Name.Text(generator.source)
 		if _, isLocal := generator.lookupLocal(name); !isLocal {
 			symbol, isDeclared := generator.file.scope[string(name)]
+			if isDeclared && symbol.kind == symbolEnum {
+				return generator.enumMember(generator.tree.Enums[symbol.index], node)
+			}
 			if isDeclared && symbol.kind == symbolImport {
 				return generator.importedMember(symbol, node, expected)
 			}
 		}
 	}
+	if left.Kind == ExpressionMember {
+		outer := generator.tree.Expressions[left.Left]
+		if outer.Kind == ExpressionName {
+			name := outer.Name.Text(generator.source)
+			if importer := generator.file.scope[string(name)]; importer.kind == symbolImport {
+				imp := generator.file.imports[importer.index]
+				if _, local := generator.lookupLocal(name); !local && !imp.isHost && imp.target != NoImportTarget {
+					target := generator.compilation.files[imp.target]
+					if entry := target.scope[generator.text(left.Name)]; entry.kind == symbolEnum && entry.isExported {
+						return generator.enumMember(target.tree.Enums[entry.index], node)
+					}
+				}
+			}
+		}
+	}
 	base := generator.generateOperand(node.Left, Type{})
 	return generator.fieldOperand(base, node)
+}
+
+func (g *generator) enumMember(e Enum, node *ExpressionNode) operand {
+	n := g.text(node.Name)
+	v, ok := e.Values[n]
+	if !ok {
+		g.report(CodeUnknownMember, "the enum has no member '"+n+"'", "", node.Name)
+		return operand{}
+	}
+	return valueOperand(constantValue(plainType(kindI32), uint64(uint32(v))))
 }
 
 func (generator *generator) importedMember(symbol symbol, node *ExpressionNode, expected Type) operand {

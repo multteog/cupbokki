@@ -128,7 +128,6 @@ func TestFunctionSignatureHasItsOwnCode(test *testing.T) {
 
 func TestTargetedMessagesForCode(test *testing.T) {
 	test.Parallel()
-	const forHelp = " | declare the counter in front of the loop, test it in while (…) and step it as the last statement of the body: i32 i = 0; while (i < n) { …; i += 1; }\n"
 	const constReport = " 'const' is only for top-level constants; remove it | 'const' does not qualify a type: a parameter, a local variable, a field and what a pointer leads to can always be written\n"
 	checkReports(test, []reportCase{
 		{"bit-field", "struct Flags { u32 kind : 3; u32 rest; }\n",
@@ -137,11 +136,11 @@ func TestTargetedMessagesForCode(test *testing.T) {
 		{"const local", "export u32 f(u32 count) {\n    const u32 limit = 8;\n    return count + limit;\n}\n", "error B0110 2:5" + constReport},
 		{"const field", "struct Name { const u8* text; }\n", "error B0110 1:15" + constReport},
 		{"for", "export i32 f(i32 count) {\n    i32 total = 0;\n    for (i32 index = 0; index < count; index += 1) {\n        total += index;\n    }\n    return total;\n}\n",
-			"error B0409 3:5 'for' does not exist; write the loop with while" + forHelp},
+			""},
 		{"for without parts", "export i32 f(i32 count) {\n    for (;;) { count += 1; break; }\n    return count;\n}\n",
-			"error B0409 2:5 'for' does not exist; write the loop with while" + forHelp},
+			""},
 		{"an error in the body of a for is still found", "export i32 f(i32 count) {\n    for (count = 0; count < 3; count += 1) { count = ; }\n    return count;\n}\n",
-			"error B0409 2:5 'for' does not exist; write the loop with while" + forHelp + "error B0104 2:54 expected an expression, found ';'\n"},
+			"error B0104 2:54 expected an expression, found ';'\n"},
 		{"a function named for", "i32 for(i32 value) { return value; }\nexport i32 f() { return for(1); }\n", ""},
 		{"do", "export i32 f(i32 count) {\n    do { count += 1; } while (count < 10);\n    return count;\n}\n",
 			"error B0409 2:5 'do' does not exist; write the loop with while | write while (true) { …; if (!(condition)) { break; } }\n"},

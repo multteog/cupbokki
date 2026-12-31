@@ -1,4 +1,5 @@
 // Run the generated modules and their JS references in actual browser engines.
+import { checkPlay } from './play.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
@@ -110,7 +111,8 @@ for (const engine of engines) {
       if (url.origin !== 'http://localhost') return route.abort();
       if (url.pathname === '/') return route.fulfill({contentType:'text/html',body:'<!doctype html><title>Wasm tests</title>'});
       const path = resolve(root,'.'+url.pathname);
-      if (!path.startsWith(root+sep) || !/\.(js|wasm|html|css)$/.test(path)) return route.abort();
+      if (!path.startsWith(root+sep) || !/\.(m?js|wasm|html|css)$/.test(path)) return route.abort();
+      if (path.endsWith('.mjs')) return route.fulfill({path,contentType:'text/javascript'});
       return route.fulfill({path});
     });
     await page.goto('http://localhost/');
@@ -204,6 +206,7 @@ for (const engine of engines) {
     await verdict.click();
     await waitForComparison();
     assert.deepEqual(await page.evaluate(() => [window.example.switcher.activeName, window.example.state.stepIndex]), ['js', 0]);
+    await checkPlay(page);
     console.log(engine.name(),browser.version(),names.length,'scenes',checked,'agreements, SIMD and safety probes passed');
   } finally {
     await browser.close();

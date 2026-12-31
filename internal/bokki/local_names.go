@@ -27,7 +27,7 @@ func nameBit(name []byte) uint64 {
 }
 
 func (file *fileInformation) declaresType(name []byte) bool {
-	if (file.nameBits[symbolStructure]|file.nameBits[symbolFunctionType])&nameBit(name) == 0 {
+	if (file.nameBits[symbolStructure]|file.nameBits[symbolFunctionType]|file.nameBits[symbolEnum])&nameBit(name) == 0 {
 		return false
 	}
 	return file.scope[string(name)].kind.isTypeName()
@@ -141,6 +141,14 @@ func (scan *localNameScan) statement(index StatementIndex) {
 	case StatementWhile:
 		scan.expression(node.Value)
 		scan.block(node.Body)
+		if node.Else != 0 {
+			scan.statement(node.Else)
+		}
+	case StatementSwitch:
+		scan.expression(node.Value)
+		for _, arm := range scan.tree.StatementList(node.Children) {
+			scan.statement(arm)
+		}
 	case StatementBlock:
 		scan.block(index)
 	}

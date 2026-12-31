@@ -12,6 +12,7 @@ import (
 
 // Options controls one compilation.
 type Options struct {
+	Debug *DebugInfo
 	// Path names the entry file in diagnostics and anchors relative imports.
 	Path string
 	// ReadFile returns the bytes of an already resolved path. It may be called from several goroutines.
@@ -46,6 +47,8 @@ type Options struct {
 	Shrink        bool
 	Safe          bool
 	ReportLoop    func(LoopDecision)
+	// Bindings receives optional host files, without adding sections to the module.
+	Bindings *Bindings
 	// RelaxedSimd allows the relaxed SIMD instructions.
 	RelaxedSimd bool
 	// Pool runs the parallel stages. nil means sequential.
@@ -128,6 +131,9 @@ func Compile(source []byte, options Options) (*wasm.Module, []diagnostic.Diagnos
 		compilation.instrument(module, generated)
 	}
 	module.TrackReferences()
+	if options.Bindings != nil {
+		compilation.emitBindings(options.Bindings)
+	}
 	return module, sorted
 }
 
@@ -396,6 +402,10 @@ func (compilation *compilation) buildModule(generated []generatedFunction, limit
 		}
 		if compilation.options.OptimizeLoops && information.hotLoops {
 			code = rotateLoops(code)
+		}
+		if debug := compilation.options.Debug; debug != nil {
+			file := compilation.files[information.file]
+			code = debug.extract(code, identifier, information.wasmIndex, file.file.Path, file.source)
 		}
 		module.Functions = append(module.Functions, wasm.Function{
 			TypeIndex:  typeIndex,

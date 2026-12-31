@@ -32,7 +32,9 @@ test('published timings match built modules and every paired trial', () => {
     const bytes = readFileSync(new URL('../' + entry.example + '/scene.wasm', import.meta.url));
     assert.equal(createHash('sha256').update(bytes).digest('hex'), entry.sha256, entry.example);
     assert.equal(entry.activity.length, data.trials);
-    assert.ok(entry.activity.every(a => a.attempts >= 1 && a.attempts <= 30));
+    const strict = entry.waitForIdle === true;
+    if (strict) assert.ok(entry.activity.every(a => a.before <= 0.12));
+    assert.ok(entry.activity.every(a => Number.isInteger(a.attempts) && a.attempts >= 1 && a.attempts <= (strict ? 1800 : 30)));
     assert.equal(entry.batchSteps, 1);
     assert.ok(entry.agreement.passed);
     for (const row of entry.counts) {

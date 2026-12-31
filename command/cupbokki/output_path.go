@@ -16,10 +16,11 @@ const (
 
 // plannedInput is one input with its format and the files it writes. An empty path means "not written".
 type plannedInput struct {
-	path     string
-	format   inputFormat
-	wasmPath string
-	watPath  string
+	path                               string
+	format                             inputFormat
+	wasmPath                           string
+	watPath                            string
+	jsPath, tsPath, mtsPath, debugPath string
 }
 
 // outputPlan is every input in the order given, and the folder to create before writing, if any.
@@ -97,6 +98,9 @@ func planOutputs(command commandLine, outputIsExistingFolder bool) (outputPlan, 
 		if !known {
 			return plan, newUsageError("cannot tell the format of '%s': use the extension '.bokki' or '.wat', or give '--from'", input)
 		}
+		if format == formatWat && (command.js || command.debug) {
+			return plan, newUsageError("--debug and JavaScript bindings require bokki input")
+		}
 		if format == formatBokki {
 			hasBokkiInput = true
 		}
@@ -140,6 +144,17 @@ func planOutputs(command commandLine, outputIsExistingFolder bool) (outputPlan, 
 				planned.watPath = command.output
 			}
 		}
+		stem := strings.TrimSuffix(planned.wasmPath, filepath.Ext(planned.wasmPath))
+		if command.js {
+			planned.jsPath = stem + ".mjs"
+		}
+		if command.typescript {
+			planned.tsPath = stem + ".d.ts"
+			planned.mtsPath = stem + ".d.mts"
+		}
+		if command.debug {
+			planned.debugPath = stem + ".debug.json"
+		}
 	}
 	if command.profileFile != "" {
 		return plan, checkCollisions(append(plan.inputs, plannedInput{path: command.profileFile}))
@@ -154,6 +169,11 @@ func outputsOf(planned plannedInput) []string {
 	}
 	if planned.watPath != "" {
 		outputs = append(outputs, planned.watPath)
+	}
+	for _, p := range []string{planned.jsPath, planned.tsPath, planned.mtsPath, planned.debugPath} {
+		if p != "" {
+			outputs = append(outputs, p)
+		}
 	}
 	return outputs
 }

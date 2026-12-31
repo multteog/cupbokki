@@ -13,7 +13,7 @@ import (
 	"github.com/multteog/cupbokki/library"
 )
 
-const version = "0.1.0-rc.5"
+const version = "0.1.0-rc.6"
 
 // InternalErrorCode marks a diagnostic that reports a defect in the compiler itself.
 const InternalErrorCode = "X0001"
@@ -29,15 +29,24 @@ const (
 
 // Options controls CompileBokki and AssembleWat. Start from DefaultOptions.
 type Options struct {
-	Path        string
-	ReadFile    func(path string) ([]byte, bool)
-	EmitWasm    bool
-	EmitWat     bool
-	Names       bool
-	Validate    bool
-	Jobs        int
-	RelaxedSimd bool
-	Libraries   []string
+	// Debug generates checked, named, unoptimized Wasm and a source map.
+	Debug    bool
+	Path     string
+	ReadFile func(path string) ([]byte, bool)
+	EmitWasm bool
+	EmitWat  bool
+	// EmitJS generates an ES module alongside a bokki compilation.
+	EmitJS bool
+	// EmitTypeScript also generates declarations and implies EmitJS.
+	EmitTypeScript bool
+	// WasmFilename is the sibling binary loaded by the ES module.
+	// By default it is the base name of Path with a .wasm extension.
+	WasmFilename string
+	Names        bool
+	Validate     bool
+	Jobs         int
+	RelaxedSimd  bool
+	Libraries    []string
 	// ConfineImports refuses (B0304) every import that leads outside the folder of Path and
 	// outside Libraries, before ReadFile is asked. The command line sets it; without it,
 	// which files a program may read is decided by ReadFile alone.
@@ -70,10 +79,13 @@ type LoopDecision = bokki.LoopDecision
 
 // Result is what CompileBokki and AssembleWat return.
 type Result struct {
+	DebugMap    []byte
 	Loops       []LoopDecision
 	Ok          bool
 	Wasm        []byte
 	Wat         []byte
+	JS          []byte
+	TypeScript  []byte
 	Diagnostics []Diagnostic
 }
 
@@ -103,7 +115,22 @@ func CompileBokki(source []byte, options Options) (result Result) {
 	if options.ReportLoops {
 		report = func(d LoopDecision) { loops = append(loops, d) }
 	}
+	var trace *bokki.DebugInfo
+	if options.Debug {
+		if options.ProfileGenerate || options.Profile != nil || options.OptimizeLoops || options.Shrink || options.ReportLoops {
+			return Result{Diagnostics: []Diagnostic{{File: path, Line: 1, Column: 1, Severity: Error, Code: bokki.CodeDebugOptions, Message: "debugging requires plain code without profiling or loop reports"}}}
+		}
+		trace = &bokki.DebugInfo{}
+		options.EmitWasm, options.Safe, options.Unoptimized, options.Names = true, true, true, true
+		options.InlineLimit = 0
+	}
+	var bindings *bokki.Bindings
+	if options.EmitJS || options.EmitTypeScript {
+		bindings = &bokki.Bindings{Filename: options.WasmFilename, Declare: options.EmitTypeScript}
+	}
 	module, diagnostics := bokki.Compile(source, bokki.Options{
+		Debug:           trace,
+		Bindings:        bindings,
 		Path:            path,
 		ReadFile:        options.ReadFile,
 		StandardModule:  library.Read,
@@ -125,6 +152,15 @@ func CompileBokki(source []byte, options Options) (result Result) {
 	})
 	result = finish(module, diagnostics, path, options, pool)
 	result.Loops = loops
+	if result.Ok && trace != nil {
+		result.DebugMap = trace.Encode(result.Wasm)
+	}
+	if result.Ok && bindings != nil {
+		result.JS, result.TypeScript = bindings.JS, bindings.Types
+		if trace != nil {
+			result.JS = bokki.WithDebugHooks(result.JS, result.DebugMap)
+		}
+	}
 	return result
 }
 

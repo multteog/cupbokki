@@ -39,16 +39,16 @@ says, re-run, repeat.
 5. A condition (`if`, `while`, `&&`, `||`, `!`) must be `i32`. Write `count != 0`,
    `pointer != null`, `x != 0.0`. Comparisons give `i32` 0 or 1. `true`/`false` are `i32`.
 6. Bodies always have braces: `if (x) { return 1; }`. `else if` is allowed.
-7. The only loop is `while`. No `for`, `do`, `switch`, `goto`, `++`, `--`, `?:`, comma operator.
+7. Loops are `while` and `for`. No `do`, `goto`, `++`, `--`, `?:`, comma operator.
    (`T.select(a, b, condition)` exists but evaluates BOTH `a` and `b`; see Built-in functions.)
-8. Statements are: declaration, assignment, call, `if`, `while`, `break`, `continue`,
+8. Statements are: declaration, assignment, call, `if`, `while`, `for`, `switch`, `break`, `continue`,
    `return`, block. Assignment is not an expression (`a = b = 0`, `if (a = b)` are errors). An
    expression alone is not a statement. One variable per declaration. No empty statement `;`.
 9. Compound assignment exists: `+= -= *= /= %= &= |= ^= <<= >>=`.
 10. Member access is always `.`, also through a pointer (`p.x`, no `->`). Exactly one pointer
     level is followed: for `P** pp` write `(*pp).x`.
 11. `size(T)` takes a TYPE (`size(u32)`, `size(Particle)`, `size(f32[4])`), result `u32`.
-12. Comments are `//` only. No preprocessor. No `typedef`, `enum`, `union`, bit-fields,
+12. Comments are `//` only. No preprocessor. No `typedef`, `union`, bit-fields,
     `static`, `extern`, `const` variables, varargs, overloading, closures. Function pointers
     exist as named function types (section "Function types").
 13. Names. A local is visible from the end of its declaration to the end of its block. A name
@@ -90,7 +90,7 @@ struct Particle {                    // no ';' after '}'
 
 Particle[CAPACITY] particles;        // global array: zero-initialised, lives in linear memory
 u32 liveCount = 0;                   // global scalar
-i32[4] steps = {1, 2, 4, 8};         // list initialiser: global arrays of numbers/pointers only
+i32[4] steps = {1, 2, 4, 8};         // list initialiser: global numeric array
 
 f32 clampLow(f32 value, f32 low) {   // private function
     if (value < low) {
@@ -161,7 +161,7 @@ assert.strictEqual(exports.mean(address, 4), 3);
 | `T*` | 4 | `*p`, `p[i]`, `p + n`, `p - n` (n is `i32`/`u32`, scaled by `size(T)`; pointer first). No `p - q`: `(cast(u32, q) - cast(u32, p)) / size(T)`. Compare with `== != < …` (same type). `null` is address 0 |
 | `T[]` slice | 8 | (address, length). `s.address` (`T*`), `s.length` (`u32`), `s[i]`, `slice(pointer, count)`. Passing copies the pair, not the elements. No `==` |
 | `T[N]` array | N×T | globals, locals (on the stack, zeroed), fields. N is a constant expression ≥ 1. One pair of brackets only (no 2-D arrays: `grid[row * WIDTH + column]`). The array name is a `T*`; no `&array`; no whole-array assignment; not a parameter or result |
-| `struct` | C layout | fields in order, each aligned to its size, total rounded to the largest alignment. `=` copies. No `==`. No initialiser |
+| `struct` | C layout | fields in order, each aligned to its size, total rounded to the largest alignment. `=` copies. No `==`. Positional field list for value structs (scalar fields for globals) |
 | vectors | 16 | `v128 i8x16 u8x16 i16x8 u16x8 i32x4 u32x4 f32x4 i64x2 u64x2 f64x2` (WebAssembly SIMD) |
 | function type | 4 | `function i32 Binary(i32 a, i32 b);` declares the type `Binary`; values are function names or `null`; see "Function types" |
 | `void` | – | only a function result. `f()` not `f(void)` |
@@ -732,9 +732,9 @@ export u8[] sineText(u8[] input) {                   // "1.5" -> "0.997495"
 | `int`, `long`(32), `unsigned`, `size_t`, `bool`, `char` value | `i32`, `i32`, `u32`, `u32`, `i32`, `u32` (or `i32`) |
 | `long long`, `int64_t`, `uint64_t`, `float`, `double` | `i64`, `i64`, `u64`, `f32`, `f64` |
 | `char`/`uint8_t`/`short` in arrays and structs | `u8`/`i8`/`i16`/`u16` fields and elements |
-| `for (init; cond; step) body` | `init; while (cond) { body step; }` — repeat `step` before every `continue`. Two loops in one block that both declare `i`: wrap each in `{ }` (`{ i32 i = 0; while (…) { … } }`) or declare once and assign `i = 0;` |
+| `for (init; cond; step) body` | `for (i32 i = 0; i < n; i += 1) { … }`. The step runs on `continue`. |
 | `do { body } while (c);` | `while (true) { body if (!(c)) { break; } }` (the condition must be `i32`). A C `continue` in the body must still reach the test: replace it by `if`/`else` around the rest of the body |
-| `switch` | `if (x == A) { … } else if (x == B) { … } else { … }`; fall-through of empty cases becomes `\|\|`; fall-through after statements: repeat the shared statements or move them into a function |
+| `switch` | Integer selector, constant case values, no fall-through. For shared cases use `if (x == A) { … } else if (x == B) { … } else { … }`; fall-through of empty cases becomes `\|\|`; fall-through after statements: repeat the shared statements or move them into a function |
 | `i++`, `--i` | `i += 1;`, `i -= 1;` as own statements; `a[i++] = x` → `a[i] = x; i += 1;` |
 | `c ? a : b` | `T.min(a, b)`/`T.max(a, b)` for min/max; `T.select(a, b, c)` ONLY when evaluating both `a` and `b` is safe; otherwise `if`/`else` assigning a variable |
 | `(T)x` | `cast(T, x)`; to `uint8_t`: `x & 0xFF`; to `int8_t`: `(x << 24) >> 24` on `i32` |
@@ -743,6 +743,7 @@ export u8[] sineText(u8[] input) {                   // "1.5" -> "0.997495"
 | `x = a < b;` (bool result) | fine, the result is `i32` |
 | `1u`, `1.0f`, `0x1p3`, `1e9` | `1`, `1.0`, `8.0`, `1.0e9` (the context types it) |
 | `sizeof(T)`, `sizeof x` | `size(T)` (type only) |
+| `enum Shape { A, B }` | `enum Shape { A, B }`, an i32 alias with constants `Shape.A`, `Shape.B` |
 | `#define N 10`, `enum { A, B }` | `const u32 N = 10;`, `const i32 A = 0; const i32 B = 1;` |
 | function-like macro, `static inline` function | a small function (inlined automatically up to 64 bytes of code); write `inline i32 f(…) { … }` to force expansion at every call (not for recursive functions or ones with local arrays: B0232) |
 | `#include "x.h"` + `x.c` | `import x "x.bokki";` and `export` what others use |
@@ -798,10 +799,10 @@ already is a comparison or an `i32`.
 | B0108 `the body of 'if' is a block` | add `{ }` |
 | B0005 `the operator '++' does not exist` | `+= 1` |
 | B0007 `the operator '?:' does not exist` (also at `case x:` and labels) | `if`/`else` |
-| B0409 `'for' does not exist; write the loop with while` (also `do`) | rewrite as `while` |
+| B0409 `'do' does not exist; write the loop with while` | rewrite as `while` |
 | B0110 `'const' is only for top-level constants; remove it` | drop `const` from parameters, locals and fields |
 | B0007 `bit-fields do not exist` | one `u32` field, masks and shifts |
-| B0107 `expected ';' after '…'` | often an unsupported C keyword before it (`static`, `unsigned`, `switch`, `typedef`, `enum`) or a comma |
+| B0107 `expected ';' after '…'` | often an unsupported C keyword before it (`static`, `unsigned`, `typedef`) or a comma |
 | B0117 `expected an operator after ')'` | C cast `(T)x` → `cast(T, x)` |
 | B0012 `number literals have no suffix` | drop `u`, `f`, `L`; write `1.0e3` for `1e3` |
 | B0201 `the type 'int' is not defined` | use `i32` etc. |
@@ -822,7 +823,7 @@ already is a comparison or an `i32`.
 | B0218 `there is no built-in function 'f32.sin'` / `'i32.abs'` | `import math "math.bokki";` `math.sin(x)`; the help names the replacement |
 | B0205 `the operator '-' is not defined for the type u32` / `'%' … f32` | `0 - x`; `math.fmod` |
 | B0211 `the name of an array already is the address of its first element` | remove `&` |
-| B0225 `a list initializes a global array only` | assign elements in code |
+| B0225 `a list initializes a structure or a global array` | assign elements in code |
 | B0229 vector in an exported signature | pass a pointer |
 | B0234 `the function 'f' returns the address of its local variable 'x'` | let the caller pass the buffer, or use a global or the heap |
 | warning B0602 `'==' binds tighter than '&': this is x & (1 == 0)` | `(x & 1) == 0` |
@@ -845,7 +846,7 @@ shifts (count modulo width), `memory.grow` (returns −1).
 
 ## Before you compile — checklist
 
-- Every `if`/`else`/`while` body has `{ }`; no `for`, `switch`, `++`, `?:`, `->`, C casts.
+- Every `if`/`else`/`while` body has `{ }`; no `++`, `?:`, `->`, C casts.
 - No variable, parameter or result of type `i8 u8 i16 u16`; no `int`/`char`/`bool`/`float`.
 - Every binary operator has operands of the same type; every mixed pair has a `cast`.
 - Every condition is a comparison or an `i32`.

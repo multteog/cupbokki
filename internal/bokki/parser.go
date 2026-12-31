@@ -249,16 +249,13 @@ func (parser *parser) leave() {
 
 func absentConstructHelp(name []byte) string {
 	switch string(name) {
-	case "for", "do":
-		return "'for' and 'do' do not exist; write the loop with while"
-	case "switch", "case", "default":
-		return "'switch' does not exist; write a chain of if and else"
+	case "do":
+		return "'do' does not exist; write the loop with while"
 	case "goto":
 		return "'goto' and labels do not exist; use while, break and continue"
 	case "typedef", "union":
 		return "'typedef' and 'union' do not exist"
-	case "enum":
-		return "'enum' does not exist; write one const for each value"
+
 	}
 	return ""
 }
@@ -360,6 +357,10 @@ func (parser *parser) parseDeclaration(start int, exported bool) {
 	case TokenStruct:
 		parser.parseStructure(start, exported)
 	case TokenName:
+		if parser.atWord("enum") && parser.kindAt(parser.position+1) == TokenName && parser.kindAt(parser.position+2) == TokenLeftBrace {
+			parser.parseEnum(start, exported)
+			return
+		}
 		if parser.startsFunctionType() {
 			parser.parseFunctionType(start, exported)
 			return
@@ -966,11 +967,24 @@ func (parser *parser) parseStatement() StatementIndex {
 		parser.advance()
 		return 0
 	case TokenName:
-		if parser.startsForLoop() {
-			return parser.skipForLoop()
-		}
-		if parser.startsDoLoop() {
-			return parser.skipDoLoop()
+		switch string(parser.tokens[parser.position].Text(parser.source)) {
+		case "case", "default":
+			if parser.startsArm() {
+				parser.fail(CodeConditionalOperator, "'"+string(parser.tokens[parser.position].Text(parser.source))+"' and ':' belong to switch", "place the label inside a switch, or use a chain of if and else")
+				return 0
+			}
+		case "for":
+			if parser.startsForLoop() {
+				return parser.parseFor()
+			}
+		case "switch":
+			if parser.startsSwitch() {
+				return parser.parseSwitch()
+			}
+		case "do":
+			if parser.startsDoLoop() {
+				return parser.skipDoLoop()
+			}
 		}
 		parser.constructHelp = parser.wordHelp()
 	}
@@ -986,7 +1000,7 @@ func (parser *parser) parseStatement() StatementIndex {
 		}
 		return parser.addStatement(StatementNode{Span: parser.spanFrom(start), Kind: StatementVariable, Variable: index})
 	}
-	return parser.parseAssignmentOrCall(start)
+	return parser.parseAssignmentOrCall(start, false)
 }
 
 // forLoopHeaderEnd gives the position after the ")" that closes the header of a "for" loop of C
@@ -1001,8 +1015,18 @@ func (parser *parser) forLoopHeaderEnd() int {
 	hasSemicolon := false
 	for position := parser.position + 1; ; position++ {
 		switch parser.kindAt(position) {
-		case TokenEnd, TokenLeftBrace, TokenRightBrace:
+		case TokenEnd, TokenRightBrace:
 			return 0
+		case TokenLeftBrace:
+			if parser.kindAt(position-1) != TokenAssign {
+				return 0
+			}
+			for parser.kindAt(position) != TokenRightBrace {
+				if parser.kindAt(position) == TokenEnd {
+					return 0
+				}
+				position++
+			}
 		case TokenLeftParenthesis:
 			depth++
 		case TokenSemicolon:
@@ -1021,20 +1045,6 @@ func (parser *parser) forLoopHeaderEnd() int {
 
 func (parser *parser) startsForLoop() bool {
 	return parser.forLoopHeaderEnd() != 0
-}
-
-// skipForLoop reports a "for" loop of C once, passes its header and reads its body like any
-// block, so that the header gives no second error and the errors of the body are still found.
-func (parser *parser) skipForLoop() StatementIndex {
-	headerEnd := parser.forLoopHeaderEnd()
-	parser.note(CodeAbsentConstruct, "'for' does not exist; write the loop with while", "declare the counter in front of the loop, test it in while (…) and step it as the last statement of the body: i32 i = 0; while (i < n) { …; i += 1; }")
-	parser.position = headerEnd
-	if parser.kind() != TokenLeftBrace {
-		parser.lastFaultPosition = parser.position
-		parser.failed = true
-		return 0
-	}
-	return parser.parseBlock()
 }
 
 func (parser *parser) startsDoLoop() bool {
@@ -1129,7 +1139,7 @@ func (parser *parser) parseIf() StatementIndex {
 	return parser.addStatement(StatementNode{Span: parser.spanFrom(start), Kind: StatementIf, Value: condition, Body: body, Else: alternative})
 }
 
-func (parser *parser) parseAssignmentOrCall(start int) StatementIndex {
+func (parser *parser) parseAssignmentOrCall(start int, step bool) StatementIndex {
 	target := parser.parseUnary()
 	if parser.failed {
 		return 0
@@ -1138,12 +1148,16 @@ func (parser *parser) parseAssignmentOrCall(start int) StatementIndex {
 	if operator.IsAssignment() {
 		parser.advance()
 		value := parser.parseExpression()
-		parser.expectSemicolon()
+		if !step {
+			parser.expectSemicolon()
+		}
 		return parser.addStatement(StatementNode{Span: parser.spanFrom(start), Kind: StatementAssignment, Operator: operator, Target: target, Value: value})
 	}
 	isCall := parser.tree.Expressions[target].Kind == ExpressionCall
 	if isCall && (operator == TokenSemicolon || binaryLevel(operator) == 0) {
-		parser.expectSemicolon()
+		if !step {
+			parser.expectSemicolon()
+		}
 		return parser.addStatement(StatementNode{Span: parser.spanFrom(start), Kind: StatementCall, Value: target})
 	}
 	if operator == TokenSemicolon || binaryLevel(operator) != 0 {

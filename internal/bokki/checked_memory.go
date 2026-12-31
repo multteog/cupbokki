@@ -2,7 +2,10 @@ package bokki
 
 import "github.com/multteog/cupbokki/internal/wasm"
 
-func (g *generator) trapIf() {
+func (g *generator) trapIf(kind int64) {
+	if g.compilation.options.Debug != nil {
+		g.markSource(0, kind)
+	}
 	g.body.OpBlock(wasm.OpIf, wasm.BlockType{})
 	g.body.Op(wasm.OpUnreachable)
 	g.body.Op(wasm.OpEnd)
@@ -14,7 +17,7 @@ func (g *generator) checkNonNull() {
 	t := g.takeTemporary(wasm.I32)
 	g.body.OpIndex(wasm.OpLocalTee, t)
 	g.body.Op(wasm.OpI32Eqz)
-	g.trapIf()
+	g.trapIf(1)
 	g.body.OpIndex(wasm.OpLocalGet, t)
 	g.releaseTemporary(t, wasm.I32)
 }
@@ -66,7 +69,7 @@ func (g *generator) checkedIndex(base operand, node *ExpressionNode) operand {
 		g.body.OpIndex(wasm.OpLocalGet, index)
 		g.emitInteger(0)
 		g.body.Op(wasm.OpI32LtS)
-		g.trapIf()
+		g.trapIf(2)
 	}
 	if typ.isArray() || typ.isSlice() {
 		g.body.OpIndex(wasm.OpLocalGet, index)
@@ -76,7 +79,7 @@ func (g *generator) checkedIndex(base operand, node *ExpressionNode) operand {
 			g.body.OpIndex(wasm.OpLocalGet, length)
 		}
 		g.body.Op(wasm.OpI32GeU)
-		g.trapIf()
+		g.trapIf(3)
 	}
 	g.body.OpIndex(wasm.OpLocalGet, index)
 	g.releaseTemporary(index, wasm.I32)
@@ -89,7 +92,7 @@ func (g *generator) checkedIndex(base operand, node *ExpressionNode) operand {
 	g.body.OpIndex(wasm.OpLocalTee, addr)
 	g.body.OpI64(wasm.OpI64Const, 1<<32-size)
 	g.body.Op(wasm.OpI64GtU)
-	g.trapIf()
+	g.trapIf(4)
 	g.body.OpIndex(wasm.OpLocalGet, addr)
 	g.body.Op(wasm.OpI32WrapI64)
 	g.releaseTemporary(addr, wasm.I64)

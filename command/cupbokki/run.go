@@ -99,6 +99,13 @@ func runWith(compilers toolchain, arguments []string, standardOutput io.Writer, 
 		return exitUsageError
 	}
 
+	if command.watch {
+		return watchInputs(compilers, plan, command, standardOutput, standardError)
+	}
+	return buildPlan(compilers, plan, command, standardOutput, reporter, exitCode)
+}
+
+func buildPlan(compilers toolchain, plan outputPlan, command commandLine, standardOutput io.Writer, reporter *errorReporter, exitCode int) int {
 	jobs := command.jobs
 	if jobs == 0 {
 		jobs = runtime.NumCPU()
@@ -106,6 +113,9 @@ func runWith(compilers toolchain, arguments []string, standardOutput io.Writer, 
 	outcomes := compileInputs(compilers, plan.inputs, command, jobs)
 	for index, planned := range plan.inputs {
 		code := finishInput(planned, outcomes[index], plan.folder, reporter)
+		if command.changes != nil {
+			command.changes.record(planned, outcomes[index], code)
+		}
 		if command.reportLoops && code == exitSuccess {
 			enc := json.NewEncoder(standardOutput)
 			for _, decision := range outcomes[index].result.Loops {
@@ -176,6 +186,7 @@ type inputOutcome struct {
 	result      cupbokki.Result
 	panicked    bool
 	panicText   string
+	inputs      map[string]string
 }
 
 // compileInputs reads and compiles every input. At most jobs goroutines work at once, counting the
@@ -225,6 +236,12 @@ func optionsFor(planned plannedInput, command commandLine, jobs int) cupbokki.Op
 	options.EmitWasm = planned.wasmPath != ""
 	options.EmitWat = planned.watPath != ""
 	options.Names = command.names
+	options.EmitJS = command.js
+	options.EmitTypeScript = command.typescript
+	if command.js {
+		options.WasmFilename = filepath.Base(planned.wasmPath)
+	}
+	options.Debug = command.debug
 	options.Validate = command.validate || command.check
 	options.Jobs = jobs
 	options.RelaxedSimd = command.relaxedSimd
@@ -254,11 +271,29 @@ func compileInput(compilers toolchain, planned plannedInput, command commandLine
 			outcome.panicText = fmt.Sprint(value)
 		}
 	}()
+	if command.changes != nil {
+		outcome.inputs = make(map[string]string)
+	}
 	outcome.source, outcome.readFailure = os.ReadFile(planned.path)
+	if outcome.inputs != nil {
+		outcome.inputs[planned.path] = fingerprint(outcome.source, outcome.readFailure == nil)
+	}
 	if outcome.readFailure != nil {
 		return outcome
 	}
 	options := optionsFor(planned, command, jobs)
+	if command.changes != nil {
+		// Imports are read concurrently, including unsuccessful candidates.
+		var mu sync.Mutex
+		options.ReadFile = func(path string) ([]byte, bool) {
+			b, ok := command.changes.read(path)
+			digest := fingerprint(b, ok)
+			mu.Lock()
+			outcome.inputs[path] = digest
+			mu.Unlock()
+			return b, ok
+		}
+	}
 	if planned.format == formatWat {
 		outcome.result = compilers.assembleWat(outcome.source, options)
 	} else {
@@ -340,20 +375,48 @@ func finishInput(planned plannedInput, outcome inputOutcome, folder string, repo
 			return exitInputOutputError
 		}
 	}
-	code := exitSuccess
-	if planned.wasmPath != "" {
-		if failure := os.WriteFile(planned.wasmPath, outcome.result.Wasm, outputFilePermission); failure != nil {
-			reporter.toolError(codeUnwritableOutput, planned.wasmPath, "cannot write '"+planned.wasmPath+"': "+reasonOf(failure))
-			code = exitInputOutputError
+	files := [...]artifact{
+		{path: planned.wasmPath, data: outcome.result.Wasm},
+		{path: planned.watPath, data: outcome.result.Wat},
+		{path: planned.jsPath, data: outcome.result.JS},
+		{path: planned.tsPath, data: outcome.result.TypeScript},
+		{path: planned.mtsPath, data: outcome.result.TypeScript},
+		{path: planned.debugPath, data: outcome.result.DebugMap},
+	}
+	defer func() {
+		for _, file := range files {
+			if file.temp != "" {
+				os.Remove(file.temp)
+			}
+		}
+	}()
+	for i := range files {
+		file := &files[i]
+		if file.path == "" {
+			continue
+		}
+		if len(file.data) == 0 && file.path != planned.wasmPath && file.path != planned.watPath {
+			reporter.toolError(cupbokki.InternalErrorCode, file.path, "missing companion output")
+			return exitInternalError
+		}
+		if err := file.stage(); err != nil {
+			reporter.toolError(codeUnwritableOutput, file.path, "cannot write '"+file.path+"': "+reasonOf(err))
+			return exitInputOutputError
 		}
 	}
-	if planned.watPath != "" {
-		if failure := os.WriteFile(planned.watPath, outcome.result.Wat, outputFilePermission); failure != nil {
-			reporter.toolError(codeUnwritableOutput, planned.watPath, "cannot write '"+planned.watPath+"': "+reasonOf(failure))
-			code = exitInputOutputError
+	// Rename companions first so the module is the final publication point.
+	for i := len(files) - 1; i >= 0; i-- {
+		file := &files[i]
+		if file.temp == "" {
+			continue
 		}
+		if err := os.Rename(file.temp, file.path); err != nil {
+			reporter.toolError(codeUnwritableOutput, file.path, "cannot write '"+file.path+"': "+reasonOf(err))
+			return exitInputOutputError
+		}
+		file.temp = ""
 	}
-	return code
+	return exitSuccess
 }
 
 func hasInternalErrorDiagnostic(diagnostics []cupbokki.Diagnostic) bool {

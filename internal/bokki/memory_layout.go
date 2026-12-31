@@ -195,6 +195,10 @@ func (compilation *compilation) layoutMemory() {
 	// An array with a list keeps the bytes of the elements the list names: the others are zero,
 	// like the memory itself, however large the array is.
 	for _, entry := range listed {
+		if entry.information.variableType.isStructure() {
+			extend(entry.information, compilation.sizeOf(entry.information.variableType))
+			continue
+		}
 		elementSize := compilation.sizeOf(entry.information.variableType.element())
 		extend(entry.information, uint32(len(entry.elements))*elementSize)
 	}
@@ -216,6 +220,15 @@ func (compilation *compilation) layoutMemory() {
 	for _, entry := range listed {
 		information := entry.information
 		if !information.inMemory {
+			continue
+		}
+		if information.variableType.isStructure() {
+			fields := compilation.structure(information.variableType.structure).fields
+			for i, item := range entry.elements {
+				field := fields[i]
+				storage := compilation.leavesOf(field.fieldType)[0].storage
+				writeLeaf(static[information.address-compilation.staticBase+field.offset:], storage, item.bits)
+			}
 			continue
 		}
 		element := information.variableType.element()
@@ -272,6 +285,27 @@ func (compilation *compilation) evaluateInitializer(information *globalInformati
 		return nil
 	}
 	items := file.tree.ExpressionList(variable.List)
+	if variableType.isStructure() {
+		fields := compilation.structure(variableType.structure).fields
+		if len(fields) != len(items) {
+			generator.report(CodeListInitializer, "a structure initializer needs one value per field", "list fields in declaration order", variable.Name)
+			return nil
+		}
+		values := make([]value, len(items))
+		for i, item := range items {
+			field := fields[i].fieldType
+			if !(field.isSmallInteger() || field.isNumber() || field.isFunction() || field.isPointer()) {
+				generator.report(CodeListInitializer, "a global structure initializer needs scalar fields", "set this field at run time", file.tree.Expressions[item].Span)
+				return nil
+			}
+			v := generator.constantExpressionFor(item, field.valueTypeOf(), generator.storedExpectation(item, field), "the initial value of '"+fields[i].name+"'")
+			if field.isSmallInteger() && v.isConstant {
+				generator.storeSmallConstant(field.kind, &v, file.tree.Expressions[item].Span)
+			}
+			values[i] = v
+		}
+		return values
+	}
 	element := variableType.element()
 	isScalarArray := variableType.isArray() && (element.isNumber() || element.isSmallInteger() || element.isPointer() || element.isFunction())
 	if !isScalarArray {

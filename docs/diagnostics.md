@@ -36,7 +36,7 @@ diagnostics carry a `help:` line with the fix; it is quoted where it exists.
 | `if (count)`, `while (pointer)`, `!value` on a non-`i32` | `B0206` | compare: `count != 0`, `pointer != null` |
 | `if (x) return 1;` | `B0108` | wrap the body in `{ }` |
 | `i++` | `B0005` | `i += 1;` |
-| `for (…)`, `do { … } while (…);` | `B0409` | use `while` |
+| `do { … } while (…);` | `B0409` | use `while` |
 | `u8 c = …;`, an array or array-holding structure as a parameter | `B0202` | use `u32`; pass a pointer |
 | `i32 n = x * 1.5;` | `B0209` | compute in a real type, then `cast` |
 | a local declared again inside a block while the outer one is still visible; a local named like a structure or a function type | `B0401`, `B0410` | rename (blocks next to each other may repeat a name; a local may hide a function, a global, a constant or an import) |
@@ -52,7 +52,7 @@ diagnostics carry a `help:` line with the fix; it is quoted where it exists.
 | `B0004` | `there is no preprocessor` | A line that starts with `#`. Use `const` for values and `import` for other files. |
 | `B0005` | `the operator '++' does not exist` / `'--'` | Write `+= 1` or `-= 1` as a statement. |
 | `B0006` | `the operator '->' does not exist` | Write `.`, which also works through a pointer. |
-| `B0007` | `the operator '?:' does not exist` / `'case' and ':' belong to switch, which does not exist` / `the label '…:' does not exist` / `bit-fields do not exist` | A `?` or a `:`. For `a ? b : c` use `if`/`else`, `T.min`/`T.max`, or `T.select(b, c, a)` (which evaluates both values). For `case` write a chain of `if` and `else`; for a label use `while`, `break` and `continue`. For a C bit-field (`u32 flag : 1;`, the last message; help: `declare one u32 field for all the bits and read a part with a shift and a mask, as in (flags >> 3) & 7`) use masks and shifts. |
+| `B0007` | `the operator '?:' does not exist` / `'case' and ':' belong to switch` / `the label '…:' does not exist` / `bit-fields do not exist` | A `?` or a `:`. For `a ? b : c` use `if`/`else`, `T.min`/`T.max`, or `T.select(b, c, a)` (which evaluates both values). Place `case` inside `switch`; for a label use `while`, `break` and `continue`. For a C bit-field (`u32 flag : 1;`, the last message; help: `declare one u32 field for all the bits and read a part with a shift and a mask, as in (flags >> 3) & 7`) use masks and shifts. |
 | `B0008` | `the source file is larger than 4 gigabytes` | Split the file. |
 | `B0010` | `hexadecimal digits are missing after '0x'` / `binary digits are missing after '0b'` / `a binary literal has only the digits 0 and 1` | Complete the literal. |
 | `B0011` | `a decimal literal does not start with 0; octal literals do not exist` | Remove the leading zeros, or write the value with `0x`. |
@@ -74,7 +74,7 @@ diagnostics carry a `help:` line with the fix; it is quoted where it exists.
 
 | Code | Message | Cause and fix |
 | --- | --- | --- |
-| `B0101` | `expected '…', found …` | A token is missing. Also: a constant without a value, a field with an initial value, an unclosed block. (A `for` or `do` loop of C is B0409.) |
+| `B0101` | `expected '…', found …` | A token is missing. Also: a constant without a value, a field with an initial value, an unclosed block. (A `do` loop of C is B0409.) |
 | `B0102` | `expected a declaration, found …` | Something at the top level that is not an import, a constant, a structure, a function or a variable. Statements belong inside a function. |
 | `B0103` | `a statement is a declaration, an assignment, a call or control flow; a value alone is not a statement` / `expected an assignment or a call, found …` | `x;`, `a + b;`, `do { … }`. Remove the statement or assign the value. |
 | `B0104` | `expected an expression, found …` | An operand is missing. `.5` → `0.5`. |
@@ -122,8 +122,8 @@ diagnostics carry a `help:` line with the fix; it is quoted where it exists.
 | `B0221` | `the function '…' can reach its end without a return` | Every path of a function with a result ends with `return`. A path that ends in `while (true)` without `break`, or in `unreachable();`, needs none (the help says so). |
 | `B0222` | `a constant expression cannot call a function` / `a constant expression cannot read the variable '…'` / `the value of the function '…' is not known in a constant or in the length of an array` / `… is not a constant expression` / `the lane number is not a constant expression` | Constants, global initial values, array lengths and lane numbers allow only literals, constants, `size` and `cast`. A built-in call is never a constant expression, even with literal arguments. For a lane whose number is computed write `f32x4.lane(vector, index)` instead of `vector[index]`. |
 | `B0223` | `the constant expression divides by zero` | Integer `/` or `%` by zero at compile time. |
-| `B0224` | `'break' is used outside a while` / `'continue' …` | Remove it. |
-| `B0225` | `a list initializes a global array only` / `a list initializes an array of numbers or pointers, not …` / `an array is initialized with a list` / `the list has N elements, but the array has M` | Lists `{ … }` are for global arrays of numbers or pointers. Set local arrays and structures element by element. |
+| `B0224` | `'break' is used outside a loop or switch` / `'continue' is used outside a loop` | Use `break` inside a loop or switch and `continue` inside a loop. |
+| `B0225` | `a list initializes a structure or a global array` / `a list initializes an array of numbers or pointers, not …` / `an array is initialized with a list` / `the list has N elements, but the array has M` | Lists supply one value per structure field, or elements of a global scalar array. Set local arrays element by element. |
 | `B0226` | `the length of an array is at least 1` | No zero-length arrays. |
 | `B0227` | `the pointer type of null cannot be told here` | Use `null` where a pointer type is expected, or write `cast(T*, null)`. |
 | `B0228` | `'…' is not a value` / `the function '…' is not a value here: no function type is expected` / `the structure '…' is a type, not a value` / `the function type '…' is a type, not a value` / `the import '…' is not a value` | A reserved name, a type or a module name used as a value; or the name of a function where no function type is expected (`u32 x = f;`, `cast(u32, f)`). Call it with `f(…)`, or declare a function type and use the name where that type is expected, for example `cast(Type, f)`. |
@@ -131,7 +131,7 @@ diagnostics carry a `help:` line with the fix; it is quoted where it exists.
 | `B0230` | `the lane number is N, but it has to be below M` | A lane index or shuffle index out of range. |
 | `B0231` | `'…' is a relaxed SIMD instruction, and relaxed SIMD is not turned on` | Compile with `--feature relaxed-simd`. |
 | `B0233` | `the function '…' is i32(i32), but the function type '…' is i32(i32, i32)` | A function used as a value of a function type needs exactly the parameter types and the result type of that type: change the function, or declare a function type that fits. |
-| `B0234` | `the function '…' returns the address of its local variable '…', whose memory is given back when the function returns` (also `its parameter '…'`) | `return &local;`, `return &local.field;`, `return &localArray[i];`, `return localArray;`, `return slice(localArray, n);`, also in parentheses and inside `cast`, in a function whose result is a pointer or a slice. The stack frame is released on return, so the pointer leads to memory the next call overwrites. Let the caller pass a pointer to the memory, or keep the data in a global or in heap memory. Only what the returned expression shows by itself is found: `return &pointer[i];` is allowed. To read the address of a frame as a number, return `cast(u32, …)` from a function with the result `u32`. |
+| `B0234` | `the function '…' returns the address of its local variable '…', whose memory is given back when the function returns` (also `its parameter '…'`) | `return &local;`, `return &local.field;`, `return &localArray[i];`, `return localArray;`, `return slice(localArray, n);`, also in parentheses and inside `cast`, in a function whose result is a pointer or a slice. The stack frame is released on return, so the pointer leads to memory the next call overwrites. Let the caller pass a pointer to the memory, or keep the data in a global or in heap memory. The compiler also follows pointer offsets, slice construction and local copies with a known frame origin. A pointer supplied by the caller may still be returned. Indirect writes, aliases across loops, conflicting branch origins and very large control-flow graphs may prevent detection. To read the address of a frame as a number, return `cast(u32, …)` from a function with the result `u32`. |
 | `B0232` | `the function '…' is marked inline, but it calls itself, directly or through other functions` / `the function '…' is marked inline, but it needs stack memory: it declares an array or a structure with an array, or takes the address of a variable` | A function that is expanded at every call cannot be recursive and cannot have a stack frame. Remove `inline`; or write the repetition with `while`; or let the caller pass a pointer to the memory. |
 
 ## bokki script: importing files
@@ -155,7 +155,7 @@ diagnostics carry a `help:` line with the fix; it is quoted where it exists.
 | `B0406` | `the structure '…' contains itself` | A structure can hold a pointer to itself, not itself. |
 | `B0407` | `the constant '…' depends on itself` | A cycle between constants. |
 | `B0408` | `'…' is not visible here: the block that declares it has ended` | Declare the variable in an enclosing block. (A name that was never declared is B0403.) |
-| `B0409` | `'sizeof' does not exist` / `a conversion is not written as a call of the type` / `'for' does not exist; write the loop with while` / `'do' does not exist; write the loop with while` | Write `size(type)`; write `cast(f32, value)` instead of `f32(value)`. A `for (…; …; …)` loop is reported once, whatever its header holds, and its body is still read (help: `declare the counter in front of the loop, test it in while (…) and step it as the last statement of the body: i32 i = 0; while (i < n) { …; i += 1; }`); so is `do { … } while (…);` (help: `write while (true) { …; if (!(condition)) { break; } }`). |
+| `B0409` | `'sizeof' does not exist` / `a conversion is not written as a call of the type` / `'do' does not exist; write the loop with while` | Write `size(type)`; write `cast(f32, value)` instead of `f32(value)`. Rewrite `do { … } while (…);` (help: `write while (true) { …; if (!(condition)) { break; } }`). |
 | `B0410` | `the parameter '…' has the name of a type of the file` / `the variable '…' has the name of a type of the file` | The name of a structure or of a function type cannot be hidden; choose another name. (A local or a parameter **may** have the name of a function, a global, a constant or an import of the file, and hides it in its scope.) |
 
 | `B0411` | `the exported function 'stack_pointer' has the name under which the module exports its stack pointer` / `the exported function 'table' has the name under which the module exports the table of its function values` | The module itself exports `stack_pointer` (when a function keeps data on the stack) and `table` (when function values are used). Give the function another name. |
@@ -168,6 +168,7 @@ diagnostics carry a `help:` line with the fix; it is quoted where it exists.
 | `B0502` | `the array is larger than the memory of a module can be` / `the structure '…' is larger …` / `the static data is larger …` | More than 2,147,483,632 bytes. |
 | `B0503` | `the local variables of '…' need more memory than the whole stack has` | Make the stack larger (`--stack-size`) or put the data in a global. |
 | `B0504` | `too many errors in this file: N more are not shown` | After 1,000 diagnostics in a file, the summary counts omitted errors, warnings or both. When only warnings are omitted the summary is a warning and does not fail the build. |
+| `B0506` | Incompatible debug settings | Disable profiling, shrinking, loop optimization and loop reports when requesting a debug build through the Go API. |
 | `B0505` | Profile does not match the program or contains no observations | Rebuild the training module from the same sources and collect fresh counts. Use automatic inlining without `--shrink`. |
 | `B0900` | `internal error: the stack frame of '…' changed between two runs` | A defect of the compiler. Please report it. |
 | `B0901` | `internal error: the inlined function '…' returns early without a block` | A defect of the compiler. Please report it; `--inline-limit 0` avoids it. |
@@ -185,7 +186,7 @@ error. The standard modules get none.
 | --- | --- | --- |
 | `B0601` | (not reported by this version) | Reserved for parts of the language that are not implemented. |
 | `B0602` | `'==' binds tighter than '&': this is x & (1 == 0)` (any comparison with `&`, `\|`, `^`) | A comparison without parentheses is an operand of `&`, `\|` or `^`, and the other operand is not a truth itself. As in C the comparison is computed first, so `x & 1 == 0` is `x & 0`. The help writes both forms: `write (x & 1) == 0; to keep the meaning it has now, write x & (1 == 0)`. No warning when the comparison is parenthesized, and none for `a == b & c == d`, where both operands are truths. |
-| `B0603` | `the variable '…' is never used` | A local variable that the function never names again. Remove the declaration. Not reported when the initial value calls a function, because the call may be there for what it does. |
+| `B0603` | `the variable '…' is never used` | A local variable that is never referenced in its scope. A reference to the same spelling in a sibling scope or a reference to the file-level name in the initializer does not count. Remove the declaration. Not reported when the initial value calls a function, because the call may be there for what it does. |
 | `B0604` | `the parameter '…' of the function '…' is never used` | The body never names the parameter. Remove it and the argument of every call. Not reported for an exported function and for a function that is used as a value of a function type: their parameters are fixed by whoever calls them. |
 
 ## WebAssembly text: lexical errors

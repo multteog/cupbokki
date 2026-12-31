@@ -207,7 +207,9 @@ identifier; `number`, `character` and `string` are the literals of section 2.
 module      = { import | [ "export" ] declaration } ;
 import      = "import" name string ( ";" | "{" { prototype } "}" ) ;
 prototype   = type name "(" [ parameters ] ")" ";" ;
-declaration = constant | structure | function | variable | functiontype ;
+declaration = constant | structure | function | variable | functiontype | enumeration ;
+enumeration = "enum" name "{" item { "," item } [ "," ] "}" ;
+item        = name [ "=" [ "-" ] integer ] ;
 functiontype = "function" result name "(" [ parameters ] ")" ";" ;
 result      = type | "void" ;
 constant    = "const" type name "=" expression ";" ;
@@ -221,12 +223,16 @@ type        = typename { "*" } [ "[" [ expression ] "]" ] ;
 typename    = name [ "." name ] ;
 
 block       = "{" { statement } "}" ;
-statement   = variable | assignment | call ";" | if | while | block
+statement   = variable | assignment | call ";" | if | while | for | switch | block
             | "break" ";" | "continue" ";" | "return" [ expression ] ";" ;
 assignment  = unary assign expression ";" ;
 assign      = "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "&=" | "|=" | "^=" | "<<=" | ">>=" ;
 if          = "if" "(" expression ")" block [ "else" ( if | block ) ] ;
 while       = "while" "(" expression ")" block ;
+for         = "for" "(" ( variable | [ update ] ";" ) [ expression ] ";" [ update ] ")" block ;
+update      = unary assign expression | call ;
+switch      = "switch" "(" expression ")" "{" { arm } "}" ;
+arm         = ( "case" expression | "default" ) ":" { statement } ;
 call        = postfix ;                      (* the last suffix must be a call; the callee is the
                                                 name of a function or any expression whose
                                                 type is a function type *)
@@ -251,17 +257,17 @@ primary     = number | character | string | name | "(" expression ")"
 
 Consequences of the grammar:
 
-- A struct declaration and a function do not end with `;`. There is no empty statement.
+- Structure, enum and function definitions do not end with `;`. There is no empty statement.
 - A statement that starts with a type followed by a name is a declaration. Because an
   expression alone is not a statement, `a * b;` always declares the pointer variable `b`.
 - A type appears inside an expression only in `size(…)` and `cast(…)`.
 - `if (a = b)` is a syntax error (B0113), because an assignment is not an expression.
-- A list `{ … }` initializes global arrays only. `uninitialized` initializes local arrays and
+- A list `{ … }` initializes a global array or a structure. `uninitialized` initializes local arrays and
   local structures only ([section 4](#arrays)).
-- `function`, `inline` and `uninitialized` are not reserved words. Each has its meaning only at
+- `enum`, `for`, `switch`, `case`, `default`, `function`, `inline` and `uninitialized` are contextual words. Each has its meaning only at
   its place in the grammar and is an ordinary name everywhere else: `i32 inline = 3;` declares a
   variable.
-- A type name is the name of a built-in type, of a structure or of a function type; from another
+- A type name is the name of a built-in type, of a structure, an enum or a function type; from another
   module it is `module.Name`.
 
 ## 4. Types
@@ -616,6 +622,17 @@ A constant has a value at compile time. Its type is `i32`, `u32`, `i64`, `u64`, 
 takes no memory (the bytes of a string constant are static data). `const` is allowed only at
 the top level.
 
+### Enumerations
+
+`enum Mode { Idle, Moving = 5, Stopped, }` gives names to `i32` constants.
+The first implicit value is zero. Each subsequent implicit value is the previous
+value plus one. Explicit values are optionally negated integer literals in the signed
+32-bit range. Member names must be unique. An implicit value cannot overflow.
+The enum name is an alias for `i32`, so a variable of this type can also hold other
+integers. Use `Mode.Idle`, `Mode.Moving` and `Mode.Stopped` (0, 5 and 6).
+An `export enum` in an imported module is accessible as `module.Mode` and
+`module.Mode.Idle`. The names add no WebAssembly exports or stored data.
+
 ### Global variables
 
 ```bokki
@@ -639,8 +656,9 @@ export f32 fall(f32 seconds) {
   An element of small integer type must be a number the element can hold, signed or unsigned
   (−128 … 255 for `i8` and `u8`).
 - A global of a function type can start with the name of a function: `Binary current = add;`.
-- Structures, arrays of structures and vectors cannot have an initial value; they start as
-  zero. Set them in a function the host calls first.
+- A global structure accepts one constant expression per field in declaration order
+  when all fields are numbers, pointers or function values. Arrays of structures
+  and vectors start at zero.
 - Global variables are zero or have their initial value when the module is instantiated. There
   is no code that runs at start-up.
 
@@ -724,7 +742,10 @@ its parameters (`function State State(u32 input);`, a state that returns the nex
 | Call `f(x);` | The result, if any, is dropped. The callee is a function, or any expression of a function type: `table[i](x);` `object.handler(x);` |
 | `if (c) { } else if (d) { } else { }` | The condition is an `i32`; non-zero is true. |
 | `while (c) { }` | Repeats while the condition is non-zero. |
-| `break;` `continue;` | Leave the innermost `while`; go to the condition of the innermost `while`. |
+| `for (init; condition; step) { }` | Each part can be omitted. The initializer is a declaration, assignment or call. Its variable is scoped to the loop. Omitting the condition means true. The step is an assignment or call. |
+| `switch (value) { case A: … default: … }` | Evaluate the integer selector once and run only its matching arm. Each arm has its own scope. Case constants have the selector type and distinct values. One optional default may appear anywhere. There is no fall-through. |
+| `break;` | Leave the nearest enclosing loop or switch. |
+| `continue;` | Continue the nearest enclosing loop, even inside a switch. In a `for`, execute the step before testing the condition again. |
 | `return;` `return value;` | Without a value in a `void` function, with a value of the result type otherwise. |
 | Block `{ }` | Limits the scope of the variables declared inside. |
 
@@ -743,6 +764,33 @@ export u32 countDown(u32 count, u8* cursor) {
 ```text diagnostic
 error[B0206]: a condition has type i32, not u32
 help: compare with 0: write count != 0
+```
+
+For a local value structure, a list supplies one expression per field from left to
+right, just like `Name.make(…)`. Expressions may call functions. This example
+combines a global initializer and a local one with enum constants and a loop.
+
+```bokki run
+enum Mode { Waiting, Active }
+struct Actor { Mode mode; i32 speed; }
+Actor first = {Mode.Active, 3};
+
+export i32 distance(i32 steps) {
+    Actor actor = {first.mode, first.speed};
+    i32 total = 0;
+    for (i32 i = 0; i < steps; i += 1) {
+        switch (actor.mode) {
+            case Mode.Waiting: continue;
+            case Mode.Active: total += actor.speed; break;
+            default: return -1;
+        }
+    }
+    return total;
+}
+```
+
+```js check
+assert.strictEqual(exports.distance(4), 12);
 ```
 
 Local arrays cannot be initialized with a list, and a variable declared in an inner block is
@@ -1580,9 +1628,10 @@ valid until the function returns. Returning it, or storing it in a global, leave
 into stack memory that later calls overwrite. The compiler reports the returns that show it by
 themselves as the **error B0234**: `return &local;`, `return &local.field;`,
 `return &localArray[i];`, `return localArray;` and `return slice(localArray, n);` (also in
-parentheses and inside `cast`), for a local variable and for a parameter. It follows no
-pointer: `return &pointer[i];` is allowed, and a pointer that reaches the stack through a
-variable, a field or a global is not detected. Return data through a buffer of the caller, a
+parentheses and inside `cast`), for a local variable and for a parameter.
+It also tracks unambiguous local aliases, pointer arithmetic and slice construction.
+A caller-owned pointer may be returned. Ambiguous branches, field and global
+assignments and indirect memory writes can escape detection. Return data through a buffer of the caller, a
 global or allocated memory.
 
 ```bokki run
@@ -2441,7 +2490,7 @@ assert.throws(() => exports.stop(), WebAssembly.RuntimeError);
   file are emitted, with the globals, strings and host imports they use. Importing a large
   module and calling one function costs that function and what it calls.
 - **Automatic inlining.** A function is expanded at its calls when it is not recursive,
-  contains no `while`, needs no stack frame, and its body is at most `--inline-limit` bytes of
+  contains no `while` or `for`, needs no stack frame, and its body is at most `--inline-limit` bytes of
   WebAssembly (default 64, counting a vector constant or shuffle mask as 2 bytes). The
   compiler favors small functions and calls in a `while` even if inlining adds bytes.
   At levels 1 and 2, `--shrink` also applies the estimated size test to these calls.
@@ -2574,8 +2623,7 @@ Each of these is a compile error. The dedicated diagnostics name the replacement
 
 | Not in the language | Write instead |
 | --- | --- |
-| `for`, `do … while` | `while` |
-| `switch`, `case` | a chain of `if` / `else if` |
+| `do … while` | `while` |
 | `goto`, labels | `while`, `break`, `continue`, `return` |
 | `++`, `--` | `+= 1`, `-= 1` |
 | `a ? b : c` | `if` / `else`; `T.min` / `T.max`; `T.select(b, c, a)` when both values may be evaluated |
@@ -2583,7 +2631,7 @@ Each of these is a compile error. The dedicated diagnostics name the replacement
 | `(T)x`, `T(x)` | `cast(T, x)` |
 | `->` | `.` |
 | `sizeof` | `size(T)`, with a type |
-| `typedef`, `enum`, `union`, bit-fields | the type itself, one `const` per value, `reinterpret` or masks and shifts |
+| `typedef`, `union`, bit-fields | the type itself, `reinterpret` or masks and shifts |
 | the preprocessor (`#define`, `#include`, `#if`) | `const`, small functions, `import` |
 | block comments | `//` |
 | `static`, `extern`, `unsigned`, `volatile`, `register`, `const` on variables | nothing; file-private is the default, `export` makes visible; a `static` local is a global |
@@ -2598,9 +2646,9 @@ Each of these is a compile error. The dedicated diagnostics name the replacement
 | assignment as an expression, an expression as a statement | separate statements |
 | string concatenation, adjacent string literals | build bytes in a buffer |
 | exceptions, garbage collection, threads | result values, the `allocator` and `heap` modules, the host |
-| initial values for structures and vectors, local array lists | assignments in a function |
+| initial values for global vectors, local array lists | assignments in a function |
 
-```bokki error=B0409,B0005
+```bokki error=B0005
 export i32 sum(i32 count) {
     i32 total = 0;
     for (i32 index = 0; index < count; index++) {
@@ -2611,8 +2659,6 @@ export i32 sum(i32 count) {
 ```
 
 ```text diagnostic
-error[B0409]: 'for' does not exist; write the loop with while
-help: declare the counter in front of the loop, test it in while (…) and step it as the last statement of the body: i32 i = 0; while (i < n) { …; i += 1; }
 error[B0005]: the operator '++' does not exist
 help: write += 1
 ```

@@ -1,5 +1,6 @@
 // Check the executable in isolation and bind the tested bytes to this revision.
 import {collectCounters,serializeProfile} from './profile.mjs';
+import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -13,6 +14,47 @@ const run = (...args) => execFileSync(cli,args,{cwd:folder,encoding:'utf8'}).tri
 const version = readFileSync('cupbokki.go','utf8').match(/^const version = "([^"]+)"/m)[1];
 try {
   assert.equal(run('--version'),'cupbokki '+version);
+  // The released executable must be usable without a checkout or a package.
+  writeFileSync(join(folder,'bounds.bokki'), [
+    'export i32 item(i32 n) {',
+    '    i32[3] list;',
+    '    list[0]=42;',
+    '    return list[n];',
+    '}',
+  ].join('\n'));
+  writeFileSync(join(folder,'play.bokki'),`import bounds "bounds.bokki";
+enum State { Idle, Moving = 3, Done }
+struct Step { i32 offset; i32 ticks; }
+export void move(i32[] x, State state) {
+    Step step = {2, 1};
+    for (u32 i=0; i<x.length; i+=1) {
+        switch (state) {
+            case State.Idle: continue;
+            case State.Moving: x[i]+=step.offset; break;
+            default: x[i]-=step.ticks;
+        }
+    }
+}
+export i32 item(i32 n){return bounds.item(n);}`);
+  run('play.bokki','--validate','--debug','--typescript','--output','game.wasm');
+  const load=ext=>readFileSync(join(folder,'game.'+ext));
+  assert.deepEqual(load('d.ts'),load('d.mts'));
+  const debug=JSON.parse(load('debug.json'));
+  assert.equal(debug.sha256,createHash('sha256').update(load('wasm')).digest('hex'));
+  const {createGame}=await import(pathToFileURL(join(folder,'game.mjs')));
+  const game=await createGame();
+  const x=new Int32Array([2,3,5]);
+  for(const state of [0,3,4])game.move(x,state);
+  assert.deepEqual([...x],[3,4,6]);
+  const sp=game.instance.exports.stack_pointer;
+  const first=sp.value;
+  for (const [index,reason] of [[-1,'negative-index'],[3,'index-out-of-bounds']]) {
+    assert.throws(()=>game.item(index),e=>e instanceof WebAssembly.RuntimeError &&
+      e.bokki?.file.endsWith('bounds.bokki') && e.bokki.line===4 && e.bokki.trap===reason);
+    assert.equal(sp.value,first);
+    assert.equal(game.item(0),42);
+  }
+  await assert.rejects(createGame({source:new Uint8Array([0])}),/debug map/);
   writeFileSync(join(folder,'probe.bokki'),
     'export void add(i32* a,u32 n){u32 i=0;while(i<n){a[i]=a[i]+1;i+=1;}}');
   for (const flags of [[],['--shrink'],['--optimize','0'],['--optimize','1'],['--optimize','2'],['--safe','--optimize','2']]) {

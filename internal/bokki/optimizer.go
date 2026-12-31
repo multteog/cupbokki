@@ -447,7 +447,7 @@ func (generator *generator) jumpLabel(body StatementIndex) (label int, isJump bo
 		if jump.Kind == StatementBreak {
 			return labels.blockDepth, !labels.hasNoExit
 		}
-		return labels.continueLabel, true
+		return labels.continueLabel, labels.continueLabel >= 0
 	case StatementReturn:
 		isPlain := jump.Value == 0 && generator.function.result.isVoid() && !generator.hasFrame
 		switch {
@@ -536,7 +536,7 @@ func (generator *generator) generateLoopWithoutExit(node *StatementNode) bool {
 		return false
 	}
 	generator.loops = append(generator.loops, loopLabels{blockDepth: loopLabel, continueLabel: loopLabel, hasNoExit: true})
-	generator.generateBlock(node.Body, false)
+	generator.generateLoopBody(node)
 	generator.body.OpIndex(wasm.OpBr, uint32(openIfs))
 	for ; openIfs > 0; openIfs-- {
 		generator.body.Op(wasm.OpEnd)

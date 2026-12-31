@@ -17,12 +17,13 @@ const (
 	symbolStructure
 	symbolFunction
 	symbolGlobal
+	symbolEnum
 	symbolFunctionType
 )
 
 // isTypeName tells whether a symbol names a type, which no parameter and no variable may hide.
 func (kind symbolKind) isTypeName() bool {
-	return kind == symbolStructure || kind == symbolFunctionType
+	return kind == symbolStructure || kind == symbolFunctionType || kind == symbolEnum
 }
 
 // symbol is what a top level name of a file stands for. index selects the table of its kind:
@@ -323,6 +324,10 @@ func (compilation *compilation) declareName(file *fileInformation, declaration D
 		name = constant.Name
 		declared = symbol{kind: symbolConstant, index: int32(len(compilation.constants)), isExported: constant.Exported}
 		compilation.constants = append(compilation.constants, &constantInformation{file: file.index, declaration: declaration.Index, name: string(name.Text(file.source))})
+	case DeclarationEnum:
+		enum := &tree.Enums[declaration.Index]
+		name = enum.Name
+		declared = symbol{kind: symbolEnum, index: int32(declaration.Index), isExported: enum.Exported}
 	case DeclarationStructure:
 		structure := &tree.Structures[declaration.Index]
 		name = structure.Name

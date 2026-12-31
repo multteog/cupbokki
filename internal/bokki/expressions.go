@@ -314,6 +314,8 @@ func (generator *generator) nameOperand(node *ExpressionNode, expected Type) ope
 		return valueOperand(generator.functionValue(&information.signature, information.tableIndex, information.name, expected, node.Span))
 	case symbolFunctionType:
 		generator.report(CodeNotAValue, "the function type '"+string(name)+"' is a type, not a value", "", node.Span)
+	case symbolEnum:
+		generator.report(CodeNotAValue, "an enum name is not a value", "write "+string(name)+".member", node.Span)
 	case symbolStructure:
 		generator.report(CodeNotAValue, "the structure '"+string(name)+"' is a type, not a value", "make a value with "+string(name)+".make(…)", node.Span)
 	case symbolImport:

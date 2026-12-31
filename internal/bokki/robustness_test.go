@@ -47,6 +47,8 @@ func uncoveredToken(tree *Tree, tokens []Token, source []byte) string {
 			declarations = append(declarations, tree.Imports[declaration.Index].Span)
 		case DeclarationConstant:
 			declarations = append(declarations, tree.Constants[declaration.Index].Span)
+		case DeclarationEnum:
+			declarations = append(declarations, tree.Enums[declaration.Index].Span)
 		case DeclarationStructure:
 			declarations = append(declarations, tree.Structures[declaration.Index].Span)
 		case DeclarationFunction:

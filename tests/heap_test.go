@@ -15,6 +15,46 @@ export u8* heapStart() { return memory.heap(); }
 export u32 pages() { return memory.size(); }
 `
 
+func TestPagesExtendKeepsFrontierOnFailure(t *testing.T) {
+	t.Parallel()
+	const program = `
+import pages "pages.bokki";
+export u8* frontier() { return pages.end(); }
+export i32 extend(u8* from, u64 count) { return pages.extend(from, count); }
+`
+	for _, mode := range []string{"plain", "default", "loops", "shrink", "safe", "safe-loops"} {
+		t.Run(mode, func(t *testing.T) {
+			options := cupbokki.DefaultOptions()
+			options.MemoryPages = 1
+			options.MemoryLimit = 2
+			options.Unoptimized = mode == "plain"
+			options.OptimizeLoops = mode == "loops" || mode == "safe-loops"
+			options.Safe = mode == "safe" || mode == "safe-loops"
+			options.Shrink = mode == "shrink"
+			verify.Module(t, compileProgram(t, program, options), "", `
+const start = exports.frontier();
+const page = 65536;
+assert.equal(start, page);
+const space = 2n ** 32n - BigInt(start);
+const wrap = 2n ** 64n - BigInt(start);
+for (const n of [65537n, space - 1n, space, space + 1n, wrap - 1n, wrap, wrap + 1n, 2n ** 64n - 1n]) {
+  assert.equal(exports.extend(start, n), 0, String(n));
+  assert.equal(exports.frontier(), start);
+  assert.equal(exports.memory.buffer.byteLength, page);
+}
+assert.equal(exports.extend(start, 0n), 1);
+assert.equal(exports.extend(start, 1n), 1);
+assert.equal(exports.extend(start, 1n), 0); // stale frontier
+assert.equal(exports.extend(start+1, 65535n), 1);
+assert.equal(exports.extend(2*page, 1n), 0);
+assert.equal(exports.extend(2*page, 0n), 1);
+assert.equal(exports.frontier(), 2*page);
+assert.equal(exports.memory.buffer.byteLength, 2*page);
+`)
+		})
+	}
+}
+
 // Thousands of allocations of pseudo-random sizes and alignments: every block is aligned, lies
 // inside the memory, starts at or after the end of the block before it, and keeps the bytes
 // written into it; reset makes the allocator start again at the first heap address.

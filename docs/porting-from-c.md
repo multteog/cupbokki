@@ -17,8 +17,8 @@ Read these four differences first. They cause most porting errors.
    and the place it goes to. Only literals adapt. Follow [the conversion rule](#implicit-conversions--the-mechanical-rule).
 2. **A condition is an `i32`.** `if (count)` and `if (pointer)` are errors; write `count != 0`,
    `pointer != null`.
-3. **One loop, one branch.** `while` and `if`/`else`, always with braces. No `for`, `do`,
-   `switch`, `goto`, `++`, `?:` (`T.select` is not a replacement for every `?:`: it evaluates
+3. **Control flow.** Use braces for `for`, `while` and `if`/`else`. Switch arms never fall through. No `do`,
+   `goto`, `++`, `?:` (`T.select` is not a replacement for every `?:`: it evaluates
    both values).
 4. **Small integers live in memory only.** `i8 u8 i16 u16` are types of fields, elements and
    pointer targets. Variables, parameters and results are `i32 u32 i64 u64 f32 f64`.
@@ -411,6 +411,9 @@ help: remove the suffix: the type comes from the context; use cast to convert
 
 ### `for` → `while`
 
+You can retain a counted loop directly as `for (i32 i = 0; i < count; i += 1) { … }`.
+The step runs on `continue`. When converting to `while`, use the following rules.
+
 Move the initialization before the loop and the step to the end of the body. **Every `continue`
 of the C loop needs the step in front of it**, because `continue` in a `while` jumps straight to
 the condition.
@@ -464,7 +467,7 @@ export i32 sumOdd(i32* values, i32 count) {
 
 `for (;;)` is `while (true)`. An index may be `i32` or `u32`.
 
-```bokki error=B0409,B0005
+```bokki error=B0005
 export i32 sum(i32 count) {
     i32 total = 0;
     for (i32 i = 0; i < count; i++) {
@@ -475,8 +478,6 @@ export i32 sum(i32 count) {
 ```
 
 ```text diagnostic
-error[B0409]: 'for' does not exist; write the loop with while
-help: declare the counter in front of the loop, test it in while (…) and step it as the last statement of the body: i32 i = 0; while (i < n) { …; i += 1; }
 error[B0005]: the operator '++' does not exist
 help: write += 1
 ```
@@ -508,6 +509,10 @@ A `continue` inside a C `do` body jumps to the condition. In this form it would 
 condition, so replace it by an `if`/`else` around the rest of the body.
 
 ### `switch` → `if` chain
+
+Keep the switch when each case stands on its own. Every arm ends implicitly
+and may also use `break;`. There is no fall-through, even for an empty case.
+When several cases share a body, an `if` chain can be simpler.
 
 Each `case` is one comparison; cases that share a body are joined with `||`; `default` is the
 last `else`. A `break` of the C `switch` disappears. (A `break` inside the chain would now end
@@ -725,7 +730,8 @@ C `struct { … };` is an error (B0112): remove it.
 
 ### `enum`
 
-One `const` for each value. Number them explicitly; constant expressions may refer to other
+Use `enum Shape { Circle, Box }` and refer to `Shape.Circle` and `Shape.Box` for scoped i32 values.
+For unqualified names or bit masks use one `const` per value. Constant expressions may refer to other
 constants.
 
 ```bokki
@@ -889,7 +895,7 @@ export u32 makeIdentifier() {
 
 - A global starts with one **constant expression**, or with zero when it has none.
 - A global array of numbers or pointers may start with a list `{ … }`; missing elements are zero.
-- Structures, arrays of structures and vectors start as zero. Fill them in an exported `initialize`
+- Structures with scalar fields support positional constant lists. Arrays of structures and vectors start as zero. Fill them in an exported `initialize`
   function that the host calls once, or lazily behind a flag.
 - A local variable cannot have a list; assign the elements.
 - A global array of a function type may start with a list of function names.
@@ -911,7 +917,7 @@ struct Point {
     f32 y;
 }
 
-Point origin;                 // no initializer for a structure: starts as zero
+Point origin;                 // without an initializer, starts as zero
 
 struct Name {
     u8[] text;
@@ -2793,7 +2799,7 @@ assert.ok(fields[1] >= 0 && fields[4] <= 0);          // bounced above the floor
 
 Before compiling a port, check each line:
 
-1. No `for`, `do`, `switch`, `goto`, `++`, `--`, `?:`, `->`, `sizeof`, `typedef`, `enum`,
+1. No `do`, `goto`, `++`, `--`, `?:`, `->`, `sizeof`, `typedef`,
    `union`, `static`, `extern`, `unsigned`, `/* */`, `#…`. Every `T.select` that replaced a `?:`
    has two values that are safe to evaluate.
 2. Every `if`, `else`, `while` body is in `{ }`.
@@ -2808,10 +2814,10 @@ Before compiling a port, check each line:
 7. Conditions are `i32`: `!= 0`, `!= null`, `!= 0.0` added.
 8. Literals have no suffix; reals have a digit on both sides of the point; no octal;
    literal-only divisions checked.
-9. Every `continue` that came from a `for` loop has the step before it.
+9. When translating a `for` into a `while`, put the step before each `continue` in that loop.
 10. Every path of a function with a result ends in `return` (or `unreachable();`, or an endless loop).
 11. Strings are `u8[]`; no code relies on a terminating zero unless it was written as `\0`.
-12. Structures passed by value have no array field; lists `{ … }` only on global arrays of numbers.
+12. Structures passed by value have no array field; use positional lists for structures or global scalar arrays.
 13. The entry file exports what the host calls; vectors do not appear in exported signatures.
 14. Host-facing `u32` results are read with `>>> 0` in JavaScript, 64 bit values as `BigInt`.
 15. Check without writing a file, and repeat until the list is empty:

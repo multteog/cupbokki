@@ -6,6 +6,7 @@
 //   node examples/tools/collect.js                      everything → examples/results.json
 //   node examples/tools/collect.js crowd raycasting     examples whose name contains a word
 //   node examples/tools/collect.js --trials 5 --steps 30 --warmup 18 --output file.json
+//   node examples/tools/collect.js --wait-for-idle      allow 1,800 CPU samples before each trial, fail if still busy
 //   node examples/tools/collect.js --merge              keep the entries of examples that are not measured now
 //
 // Nothing else heavy should run at the same time: the script looks at the processor
@@ -25,10 +26,11 @@ const BUSY_SHARE_WARNING = 0.12;
 
 // Wait before a trial, never select or discard timings based on the result.
 // A bounded wait keeps busy hosts usable and leaves an explicit warning.
-async function waitForIdle() {
+async function waitForIdle(strict) {
   for (let attempt = 1; ; attempt++) {
     const share = await measureBusyShare(350);
-    if (share <= BUSY_SHARE_WARNING || attempt === 30) {
+    if (share <= BUSY_SHARE_WARNING || attempt === (strict ? 1800 : 30)) {
+      if (strict && share > BUSY_SHARE_WARNING) throw Error('CPU remained busy before trial');
       if (share > BUSY_SHARE_WARNING) console.warn('High load before trial:', share);
       return { before: Number(share.toFixed(3)), attempts: attempt };
     }
@@ -37,10 +39,10 @@ async function waitForIdle() {
 
 /**
  * @param {string[]} parameters
- * @returns {{ filters: string[], trials: number, steps: number, warmup: number, outputPath: string, merge: boolean }}
+ * @returns {{ filters: string[], trials: number, steps: number, warmup: number, outputPath: string, merge: boolean, waitForIdle: boolean }}
  */
 function parseParameters(parameters) {
-  const options = { filters: [], ...defaults, outputPath: join(examplesFolder, 'results.json'), merge: false };
+  const options = { filters: [], ...defaults, outputPath: join(examplesFolder, 'results.json'), merge: false, waitForIdle: false };
   for (let index = 0; index < parameters.length; index += 1) {
     const parameter = parameters[index];
     if (parameter === '--trials') {
@@ -51,6 +53,8 @@ function parseParameters(parameters) {
       options.warmup = Number(parameters[index += 1]);
     } else if (parameter === '--output') {
       options.outputPath = parameters[index += 1];
+    } else if (parameter === '--wait-for-idle') {
+      options.waitForIdle = true;
     } else if (parameter === '--merge') {
       options.merge = true;
     } else if (parameter.startsWith('--')) {
@@ -104,7 +108,7 @@ function summarizeResult(result, variantLabel, wasmBytes) {
 }
 
 // Read the module once so every trial uses the exact bytes we fingerprint.
-async function measureVariant(definition, variant, { steps, warmup, trials }) {
+async function measureVariant(definition, variant, { steps, warmup, trials, waitForIdle: strict }) {
   const name = definition.name;
   const bytes = readFileSync(join(examplesFolder, name, definition.wasmFile ?? 'scene.wasm'));
   const variantLabel = definition.variants?.[variant]?.label ?? variant;
@@ -123,7 +127,7 @@ async function measureVariant(definition, variant, { steps, warmup, trials }) {
   const firstCount = (definition.benchmarkCounts ?? definition.counts)[0];
   await run({ counts: [firstCount], trial: 0, agreement: false, warmup: 0, steps: primeSteps });
   for (let trial = 0; trial < trials; trial++) {
-    const idle = await waitForIdle();
+    const idle = await waitForIdle(strict);
     const stop = activityTimer();
     const result = await run({ trial, steps, warmup });
     activity.push({ ...idle, ...stop() });
@@ -132,7 +136,7 @@ async function measureVariant(definition, variant, { steps, warmup, trials }) {
     samples.push(summarizeResult(result, variantLabel, bytes.length));
   }
   return {
-    ...combine(samples), primeSteps, activity, timestamp, seed: 1,
+    ...combine(samples), ...(strict ? {waitForIdle: true} : {}), primeSteps, activity, timestamp, seed: 1,
     sha256: createHash('sha256').update(bytes).digest('hex'),
   };
 }
