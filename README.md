@@ -251,9 +251,9 @@ The compiler builds and validates all 24 modules once per build. The times here 
 
 | Build | Compile and validate | Wasm bytes | gzip bytes |
 | --- | ---: | ---: | ---: |
-| Gallery defaults | 19.13 ms | 149,637 | 69,535 |
-| Level 2 | 25.67 ms | 147,140 | 70,417 |
-| Level 2 + PGO | 26.27 ms | 147,120 | 70,680 |
+| Gallery defaults | 20.09 ms | 149,637 | 69,535 |
+| Level 2 | 27.22 ms | 147,140 | 70,417 |
+| Level 2 + PGO | 27.19 ms | 147,120 | 70,680 |
 
 Windows x64 · Ryzen AI Max+ 395 · one compiler worker · cached sources. Each time is the median of 10 runs, each averaging 12 complete builds. Sizes sum the 24 distinct modules, compressed individually at gzip level 9 for the last column. PGO trained on 12 steps per variant at the smallest input with seed 2. Training and reading the profile file are excluded. Measure execution with your own workload, since smaller files may take longer to run. The lighting scene uses `--shrink` except in the PGO build.
 
@@ -274,6 +274,8 @@ cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --va
 <summary>Level 2 and profile-guided optimization</summary>
 
 Level 1 is the default. Level 2 tracks value definitions across branches (SSA), checks whether memory accesses overlap and reuses scaled loop indices. It can vectorize both array loops and groups of independent scalar operations (SLP). A module with SIMD instructions needs a compatible runtime.
+
+[Current source builds](docs/loop-benchmarks.md#inner-loops-branches-and-indexed-reads) can also vectorize inner loops that use a row index, conditional stores to one destination and some indexed table reads. Table reads still fetch each element separately. These patterns require `--optimize 2` without `--safe` or `--shrink` and are unavailable in rc.6.
 
 Level 2 can transpose packed fields into separate SIMD registers (SoA), distribute two independent updates into separate loops and change the traversal order of a matrix. The host memory layout stays the same. `--opt-report` marks these with `soa`, `distributed` and `interchanged`. [Conditions and test kernels](docs/loop-benchmarks.md#layout-and-iteration-order)
 

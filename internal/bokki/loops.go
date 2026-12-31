@@ -29,8 +29,8 @@ func (g *generator) recordLoop(start, moved int, reason string) {
 // Only a loop at function entry can assume zero-valued nonparameter
 // locals. A complete rewrite needs neither fallback nor scalar remainder.
 type loopOutput struct {
-	body            *wasm.Body
-	entry, complete bool
+	body                     *wasm.Body
+	entry, complete, pattern bool
 }
 
 // Analyze the final typed instruction stream so that inlined code and ordinary
@@ -141,6 +141,13 @@ func (g *generator) optimizeLoops(code []byte) []byte {
 				} else {
 					target.entry = start == 0 && moved == 0
 					reason = g.vectorize(&target, ops)
+					if (reason == "expression" || reason == "store") && !opts.Shrink && g.patternGrowth < patternBudget {
+						if candidate := g.vectorPattern(ops, code[:start], code[next:]); candidate != nil {
+							target.pattern = true
+							reason = g.vectorize(&target, candidate)
+							target.pattern = false
+						}
+					}
 					if reason == "expression" && !opts.Shrink && moved == 0 {
 						if plain := g.recordTemps(ops, code[:start], code[next:]); plain != nil {
 							reason = g.vectorize(&target, plain)

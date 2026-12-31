@@ -86,6 +86,8 @@ type vectorLoop struct {
 	reduce         wasm.Opcode
 	accumulator    uint32
 	affine         bool
+	pattern        bool
+	table          *vectorLookup
 	soa            *soaStream
 	body           wasm.Body
 }
@@ -316,6 +318,13 @@ func (v *vectorLoop) values(p []loopInstruction, depth int) bool {
 		}
 		if n := v.address(p); n > 0 {
 			p = p[n:]
+			if depth == 0 && convert == 0 {
+				if consumed := v.lookup(p); consumed > 0 {
+					p = p[consumed:]
+					depth++
+					continue
+				}
+			}
 			if len(p) == 0 || p[0].Offset != 0 || (p[0].Opcode != v.load && p[0].Opcode != v.signedLoad) {
 				return false
 			}
@@ -340,11 +349,10 @@ func (v *vectorLoop) values(p []loopInstruction, depth int) bool {
 			v.body.Raw(d.raw)
 			v.body.Op(v.splat)
 			depth++
-		} else if v.affine && v.load == wasm.OpI32Load && depth >= 4 && len(p) > 1 && p[1].Opcode == wasm.OpSelect && d.Opcode >= wasm.OpI32Eq && d.Opcode <= wasm.OpI32GeU {
+		} else if v.affine && depth >= 4 && len(p) > 1 && p[1].Opcode == wasm.OpSelect && laneCompare(v.load, d.Opcode) != 0 {
 			// Scalar comparisons produce 0/1, vector comparisons produce
 			// masks. Consume the mask immediately, never as a numeric value.
-			// Both opcode families use the same order from eq through ge_u.
-			v.body.Op(wasm.OpI32x4Eq + (d.Opcode - wasm.OpI32Eq))
+			v.body.Op(laneCompare(v.load, d.Opcode))
 			v.body.Op(wasm.OpV128Bitselect)
 			depth -= 3
 			p = p[1:]
@@ -575,7 +583,11 @@ func (g *generator) vectorize(target *loopOutput, p []loopInstruction) string {
 	if !hasOpcodes(step, wasm.OpLocalGet, wasm.OpI32Const, wasm.OpI32Add, wasm.OpLocalSet, wasm.OpBr, wasm.OpEnd, wasm.OpEnd) {
 		return "back-edge"
 	}
-	v := vectorLoop{nextLocal: g.parameterValueCount + uint32(len(g.wasmLocals)), laneShape: shape, counter: counter, limit: limit, affine: !g.compilation.options.Shrink && !g.compilation.options.Safe}
+	v := vectorLoop{
+		pattern: target.pattern, nextLocal: g.parameterValueCount + uint32(len(g.wasmLocals)),
+		laneShape: shape, counter: counter, limit: limit,
+		affine: !g.compilation.options.Shrink && !g.compilation.options.Safe,
+	}
 	if step[0].Index != v.counter.Index || step[1].I32 != 1 || step[3].Index != v.counter.Index || step[4].Index != 1 {
 		return "stride"
 	}
@@ -593,6 +605,10 @@ func (g *generator) vectorize(target *loopOutput, p []loopInstruction) string {
 	// setup before allocating locals and charge actual bytes thereafter.
 	// Record streams already have their own shuffle and growth budget.
 	product := v.reduce == wasm.OpI32Mul && v.soa == nil
+	advanced := v.pattern || v.table != nil
+	if advanced && (v.soa != nil || g.patternGrowth+v.body.Length()+156+24*len(v.bases) > patternBudget) {
+		return "cost"
+	}
 	if product && g.productGrowth+v.body.Length()+112+16*len(v.bases) > 400 {
 		return "cost"
 	}
@@ -605,7 +621,7 @@ func (g *generator) vectorize(target *loopOutput, p []loopInstruction) string {
 		// for the guards and a complete SIMD batch.
 		trips := uint32(v.limit.I32)
 		lanes := uint32(16) >> v.shift
-		if v.reduce == wasm.OpI32Mul && trips < 2*lanes {
+		if (advanced || v.reduce == wasm.OpI32Mul) && trips < 2*lanes {
 			return "cost"
 		}
 		work := uint64(trips/lanes) * uint64(lanes-1) * uint64(end-header+trailer)
@@ -627,7 +643,7 @@ func (g *generator) vectorize(target *loopOutput, p []loopInstruction) string {
 		return "memory.fill"
 	}
 	start := out.Length()
-	if target.entry && v.wholeBatches(g) && v.staticRanges(g, out) {
+	if v.table == nil && target.entry && v.wholeBatches(g) && v.staticRanges(g, out) {
 		if v.soa != nil {
 			v.soaLocals(g)
 		}
@@ -635,6 +651,9 @@ func (g *generator) vectorize(target *loopOutput, p []loopInstruction) string {
 		target.complete = true
 	} else {
 		v.emit(g, out, comparison, target.entry)
+	}
+	if advanced {
+		g.patternGrowth += out.Length() - start
 	}
 	if product {
 		g.productGrowth += out.Length() - start
@@ -700,6 +719,7 @@ func (v *vectorLoop) emit(g *generator, out *wasm.Body, comparison wasm.Opcode, 
 		}
 	}
 	v.rangeGuards(g, out)
+	v.lookupGuard(out)
 	out.OpBlock(wasm.OpIf, wasm.BlockType{})
 	v.emitRun(g, out, bottom, entry && bottom)
 	out.Op(wasm.OpEnd)
@@ -708,6 +728,9 @@ func (v *vectorLoop) emit(g *generator, out *wasm.Body, comparison wasm.Opcode, 
 // Use the same entry and range proofs for stores and integer reductions.
 // At function entry a fresh v128 local already contains four zero lanes.
 func (v *vectorLoop) emitRun(g *generator, out *wasm.Body, bottom, entry bool) {
+	if v.table != nil {
+		v.table.local = g.newLocal(wasm.V128, "")
+	}
 	var partial uint32
 	if v.reduce != 0 {
 		partial = g.newLocal(wasm.V128, "")
@@ -755,7 +778,11 @@ func (v *vectorLoop) batchLoop(out *wasm.Body, bottom bool, last, partial uint32
 	if v.reduce != 0 {
 		out.OpIndex(wasm.OpLocalGet, partial)
 	}
-	out.Raw(v.body.Bytes())
+	if v.table != nil {
+		v.table.emit(out, v.body.Bytes())
+	} else {
+		out.Raw(v.body.Bytes())
+	}
 	if v.reduce != 0 {
 		out.Op(v.operators[v.reduce])
 		out.OpIndex(wasm.OpLocalSet, partial)

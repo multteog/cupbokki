@@ -251,9 +251,9 @@ node examples/tools/serve.js
 
 | 设置 | 编译与验证 | Wasm 字节数 | gzip 字节数 |
 | --- | ---: | ---: | ---: |
-| 示例默认配置 | 19.13 ms | 149,637 | 69,535 |
-| 级别 2 | 25.67 ms | 147,140 | 70,417 |
-| 级别 2 + PGO | 26.27 ms | 147,120 | 70,680 |
+| 示例默认配置 | 20.09 ms | 149,637 | 69,535 |
+| 级别 2 | 27.22 ms | 147,140 | 70,417 |
+| 级别 2 + PGO | 27.19 ms | 147,120 | 70,680 |
 
 测量环境为 Windows x64 · Ryzen AI Max+ 395，使用单个工作线程并将源码缓存在内存中。每轮完整构建 12 次，取 10 轮平均耗时的中位数。大小为 24 个模块的总和，最后一列为逐个文件使用 gzip 级别 9 压缩后的总和。PGO 使用每个模式的最小输入和种子 2 训练 12 步，计时不含训练和读取剖面文件。运行时间和文件大小需分别测量。 除 PGO 构建外，光照示例均使用 `--shrink`。
 
@@ -274,6 +274,8 @@ cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --va
 <summary>级别 2 和基于性能分析的优化</summary>
 
 默认为级别 1。级别 2 跨分支跟踪值的定义（SSA），检查内存访问范围是否重叠，并复用循环中的索引计算。除数组循环外，还能将多条相互独立的标量运算组合为向量运算（SLP）。包含 SIMD 指令的模块需要运行环境支持。
+
+[从当前源码构建](docs/loop-benchmarks.md#inner-loops-branches-and-indexed-reads)后，编译器还可以向量化使用行索引的内层循环、写入同一位置的条件分支和部分间接查表操作。表中的元素仍需逐个读取。这些优化需要使用 `--optimize 2` 且不启用 `--safe` 或 `--shrink`，rc.6 尚未包含这些优化。
 
 级别 2 可在 SIMD 寄存器中按字段重排结构体数据（SoA），将两个独立的更新操作分成两个循环，并调整矩阵遍历顺序。宿主可见的内存布局保持不变。`--opt-report` 分别使用 `soa`、`distributed` 和 `interchanged` 标记这些优化。[适用条件和专项测试](docs/loop-benchmarks.md#layout-and-iteration-order)
 

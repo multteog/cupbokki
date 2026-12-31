@@ -73,14 +73,14 @@ const temporaryKinds = 5
 // are generated, and writes only its own fields. Every function can therefore be generated on
 // its own goroutine, and generated again later, with the same result.
 type generator struct {
-	compilation              *compilation
-	file                     *fileInformation
-	tree                     *Tree
-	source                   []byte
-	decisions                []LoopDecision
-	interchangedLoops        map[int]bool
-	soaGrowth, productGrowth int
-	found                    []diagnostic.Diagnostic
+	compilation                             *compilation
+	file                                    *fileInformation
+	tree                                    *Tree
+	source                                  []byte
+	decisions                               []LoopDecision
+	interchangedLoops                       map[int]bool
+	soaGrowth, productGrowth, patternGrowth int
+	found                                   []diagnostic.Diagnostic
 
 	function        *functionInformation
 	body            wasm.Body

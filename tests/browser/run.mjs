@@ -32,6 +32,19 @@ try {
   export void classify(i32* x,u32 n) {
     u32 j=0;while(j<n){x[j]=i32.select(i32.popcnt(x[j]),0,x[j]<0);j+=1;}
   }
+  export void rows(i32* a,i32* b,u32 width,u32 height) {
+    u32 y=0;while(y<height){
+      u32 x=0;while(x<width){
+        u32 k=y*width+x;
+        if(b[k]>0){a[k]=b[k]*2;}else{a[k]=1;}
+        x+=1;
+      }
+      y+=1;
+    }
+  }
+  export void lookup(i32* a,i32* b,u32* indices,u32 n) {
+    u32 i=0;while(i<n){a[i]=b[indices[i]&15]*3+2;i+=1;}
+  }
   export void pack(i32* d, u32 j, i32 m) {
     d[j]=d[j]*m+1;
     d[j+1]=d[j+1]*m+1;
@@ -51,7 +64,7 @@ try {
       assert.equal(decisions.find(x => x.function === name)?.vectorized,true,name);
     }
     if (!safe) {
-      for (const name of ['dot','offset','runFill','classify']) assert.ok(decisions.some(d=>d.function===name && d.vectorized),name);
+      for (const name of ['dot','offset','runFill','classify','rows','lookup']) assert.ok(decisions.some(d=>d.function===name && d.vectorized),name);
       assert.ok(decisions.some(d=>d.function==='reset' && d.reason==='memory.fill'));
     }
     probes.push([...readFileSync(join(folder,'probe.wasm'))]);
@@ -140,6 +153,13 @@ for (const engine of engines) {
         const {pack}=instance.exports;
         pack(2048,1,2);
         if (x[0]!==31 || x[5]!==31 || x.slice(1,5).some(v=>v!==63)) throw Error('SLP lanes');
+        const table = new Int32Array(memory.buffer,3072,18);
+        const indices = new Uint32Array(memory.buffer,4096,18);
+        for (let j=0;j<18;j++) { table[j]=j-8; indices[j]=j*7; }
+        instance.exports.rows(2048,3072,6,3);
+        if (!table.every((v,j)=>x[j]===(v>0?v*2:1))) throw Error('conditional rows');
+        instance.exports.lookup(2048,3072,4096,18);
+        if (!indices.every((v,j)=>(x[j]|0)===table[v&15]*3+2)) throw Error('index stream');
         store(-4);
         if (splat(-4)!==6.25 || new Float32Array(memory.buffer)[2]!==6.25 ||
             (!i && fixed(-4)!==6.25)) throw Error('wrapping address');

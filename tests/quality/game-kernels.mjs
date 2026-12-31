@@ -18,6 +18,36 @@ const base = 65536;
 const width = check ? 17 : 257, height = check ? 8 : 256;
 const cells = width*height;
 const cases = [
+  ['rows', `
+    export void tint(f32* dst, f32* src, u32 width, u32 height) {
+      u32 y = 0;
+      while (y < height) {
+        u32 x = 0;
+        while (x < width) {
+          u32 k = y*width+x;
+          dst[k] = src[k]*3.0+1.0;
+          x += 1;
+        }
+        y += 1;
+      }
+    }`, e => () => e.tint(base+cells*4, base, width, height)],
+  ['conditional', `
+    export void threshold(f32* dst, f32* src, u32 n) {
+      u32 i = 0;
+      while (i < n) {
+        if (src[i] > 0.0) { dst[i] = src[i]*2.0; }
+        else { dst[i] = 1.0; }
+        i += 1;
+      }
+    }`, e => () => e.threshold(base+n*4, base, n)],
+  ['indexed', `
+    export void shade(i32* dst, i32* table, u32* indices, u32 n) {
+      u32 i = 0;
+      while (i < n) {
+        dst[i] = table[indices[i]&255]*3+2;
+        i += 1;
+      }
+    }`, e => () => e.shade(base+n*4, base+n*8, base, n)],
   ['soa', `
     struct Particle { f32 x; f32 y; }
     export void norm(f32* dst, Particle* particles, u32 n) {
@@ -88,7 +118,7 @@ const cases = [
 
 const dir = mkdtempSync(join(tmpdir(), 'cupbokki-layout-'));
 const input = join(dir, 'kernel.bokki'), output = join(dir, 'kernel.wasm');
-const plane = key => key === 'texture' || key === 'weighted';
+const plane = key => key === 'texture' || key === 'weighted' || key === 'rows';
 function build(key, index, makeRun) {
   const pages = 1 + Math.ceil((key === 'interchanged' ? side*side*4 : plane(key) ? cells*8 : n*16)/65536);
   const report = execFileSync(resolve(compilers[index] ?? compilers[0]), [input,
@@ -96,6 +126,7 @@ function build(key, index, makeRun) {
     '--memory-pages', String(pages), '--output', output], {encoding:'utf8'});
   const loops = report.trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
   if (index) assert.ok(loops.some(d => {
+    if (['rows', 'conditional', 'indexed'].includes(key)) return d.vectorized;
     if (plane(key)) return d.interchanged && d.vectorized;
     if (key === 'paired') return d.vectorized && !d.distributed;
     return d[key];

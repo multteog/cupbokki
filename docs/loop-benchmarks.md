@@ -1,6 +1,6 @@
 # Loop optimizations in bokki script
 
-`--optimize 2` adds experimental loop transformations to the default size optimizations. These passes are included in v0.1.0-rc.6. The Go equivalent is `options.OptimizeLoops = true`. The WAT assembler does not run these passes.
+`--optimize 2` adds experimental loop transformations to the default size optimizations. The Go equivalent is `options.OptimizeLoops = true`. The WAT assembler does not run these passes.
 
 ```bokki
 export void mix(f32* dst, f32* x, f32* y, u32 n, f32 a, f32 b) {
@@ -46,6 +46,34 @@ Level 2 also recognizes 32-bit integer comparisons consumed immediately by a lan
 Read the [loop reports](deployment.md#loop-reports) alongside a profile. A single outer loop can account for most of the work, and an explicit SIMD loop can be hot even when the automatic vectorization count is zero.
 
 Run `node tests/quality/examples.mjs ./reference ./cupbokki --paired` with two compiler binaries to compare the same example sources at levels 1 and 2. Each variant uses its middle input, six trials and 32 timed steps after 20 warmup steps (600 for culling). The harness alternates order, checks outputs and records module sizes and per-trial medians in JSON.
+
+## Inner loops, branches and indexed reads
+
+These patterns require a build from the current source tree with `--optimize 2`. The prebuilt rc.6 executable predates them. The compiler keeps the scalar loop for tails and failed guards. The extended patterns are disabled under `--safe` and `--shrink`.
+
+```bokki
+export void rows(i32* dst, i32* src, u32 width, u32 height) {
+    u32 y = 0;
+    while (y < height) {
+        u32 x = 0;
+        while (x < width) {
+            u32 k = y * width + x;
+            if (src[k] > 0) { dst[k] = src[k] * 2; }
+            else { dst[k] = 1; }
+            x += 1;
+        }
+        y += 1;
+    }
+}
+```
+
+* **Rows.** A temporary holding the row offset plus the inner counter can be expanded if its value stays inside the loop. Only the inner loop runs in vectors. Check both entries in `--opt-report`.
+* **Conditions.** A comparison on 32-bit integers or 32- or 64-bit floats can select between two values stored at the same address. Without an else arm, inactive lanes keep their previous bits. Every speculative read must pass the memory guards. Calls and trapping arithmetic prevent this transformation.
+* **Indexed reads.** For expressions such as `dst[i] = table[indices[i] & 255] * 3 + 2`, four 32-bit indices are processed together. The generated code reads four individual words and combines them with lane loads. The table must fit in memory and be disjoint from the output. A read-only integer reduction can also use unmasked indices. Arbitrary scattered writes stay scalar.
+
+Run `node tests/quality/game-kernels.mjs ./cupbokki` to compare level 1 and level 2 results, including memory contents. Pass two compiler paths to time their level 2 output for the same inputs. The `rows`, `conditional` and `indexed` cases isolate these patterns.
+
+The compiler estimates code growth before emitting a vector path and charges its emitted length against a per-function budget. A short fixed trip count or too little arithmetic after an indexed load can keep the loop scalar. Test real inputs, including the locality of the table accesses.
 
 ## Layout and iteration order
 
