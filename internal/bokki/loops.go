@@ -29,6 +29,7 @@ func (g *generator) recordLoop(start, moved int, reason string) {
 // Only a loop at function entry can assume zero-valued nonparameter
 // locals. A complete rewrite needs neither fallback nor scalar remainder.
 type loopOutput struct {
+	tail                     batchExit
 	body                     *wasm.Body
 	entry, complete, pattern bool
 }
@@ -85,6 +86,7 @@ func (g *generator) optimizeLoops(code []byte) []byte {
 	start, depth, copied := 0, 0, 0
 	budget := 128
 	distributionBudget := 288
+	var prior batchExit
 	hasSelect := false
 	for at := 0; at < len(code); {
 		d, next, ok := wasm.Decode(code, at)
@@ -123,6 +125,10 @@ func (g *generator) optimizeLoops(code []byte) []byte {
 			// for an actual change before allocating a second function body.
 			rewrite.Reset()
 			target := loopOutput{body: rewrite}
+			if prior.end == start {
+				target.tail = prior
+			}
+			prior = matchBatchExit(code[:start], ops, next)
 			moved := 0
 			reordered := false
 			opts := g.compilation.options
@@ -345,7 +351,7 @@ func (g *generator) moveInvariants(out *wasm.Body, instructions *[]loopInstructi
 // A loop with hand-written vector instructions already does SIMD work.
 func loopReason(ops []loopInstruction, fallback string) string {
 	switch fallback {
-	case "", "memory.fill", "cost":
+	case "", "memory.fill", "cost", "scalar-tail":
 		return fallback
 	}
 	stores, branches := 0, 0

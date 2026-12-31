@@ -601,6 +601,9 @@ func (g *generator) vectorize(target *loopOutput, p []loopInstruction) string {
 	if !v.fixed(v.limit) && v.limit.Opcode != wasm.OpI32Const {
 		return "expression"
 	}
+	if comparison == wasm.OpI32LtU && v.soa == nil && target.tail.remainder(counter, limit, 16>>v.shift) {
+		return "scalar-tail"
+	}
 	// Products add an identity splat and a horizontal fold. Estimate
 	// setup before allocating locals and charge actual bytes thereafter.
 	// Record streams already have their own shuffle and growth budget.

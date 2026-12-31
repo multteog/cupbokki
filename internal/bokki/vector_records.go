@@ -137,43 +137,42 @@ func (g *generator) vectorRecords(target *loopOutput, p []loopInstruction, befor
 		return false
 	}
 	var out wasm.Body
+	var last, memory, length uint32
 	if indirect {
-		// Guard even speculative field loads, including the zero-trip case.
-		r.descriptorEnd(&out)
+		// Even speculative field loads must be valid for a zero-trip loop.
+		last, memory, length = r.reserve(wasm.I64), r.reserve(wasm.I64), r.reserve(wasm.I64)
+		out.Raw(r.descriptor.raw)
+		out.Op(wasm.OpI64ExtendI32U)
+		out.OpI64(wasm.OpI64Const, r.extent-1)
+		out.Op(wasm.OpI64Add)
+		out.OpIndex(wasm.OpLocalTee, last)
 		emitMemoryBytes(&out)
-		out.Op(wasm.OpI64LeU)
+		out.OpIndex(wasm.OpLocalTee, memory)
+		out.Op(wasm.OpI64LtU)
 		out.OpBlock(wasm.OpIf, wasm.BlockType{})
 		out.Raw(r.setup.Bytes())
 	}
-	r.nonempty(&out, wasm.OpI32LtU)
-	out.Raw(r.limit.raw)
-	out.Raw(r.counter.raw)
-	out.Op(wasm.OpI32Sub)
-	out.OpI32(wasm.OpI32Const, 8)
-	out.Op(wasm.OpI32GeU)
-	out.Op(wasm.OpI32And)
+	r.minimumTrips(&out, 8, target.entry && r.counter.Index >= g.parameterValueCount)
 	if packed {
 		r.shift = 4 // 16 bytes per record
 	}
-	r.streamGuards(&out, r.reserve(wasm.I64), writes, true)
+	if indirect {
+		out.OpIndex(wasm.OpLocalGet, memory)
+	} else {
+		emitMemoryBytes(&out)
+	}
+	emitByteCount(&out, r.limit, r.shift)
+	if indirect {
+		out.OpIndex(wasm.OpLocalTee, length)
+	}
+	var bound uint32
+	if len(r.bases) > 1 {
+		bound = r.reserve(wasm.I64)
+	}
+	r.streamGuards(&out, bound, writes, true)
 	out.Op(wasm.OpI32And)
 	if indirect {
-		for _, w := range writes {
-			base := r.bases[w].read
-			r.descriptorEnd(&out)
-			out.Raw(base)
-			out.Op(wasm.OpI64ExtendI32U)
-			out.Op(wasm.OpI64LeU)
-			out.Raw(base)
-			out.Op(wasm.OpI64ExtendI32U)
-			emitByteCount(&out, r.limit, r.shift)
-			out.Op(wasm.OpI64Add)
-			out.Raw(r.descriptor.raw)
-			out.Op(wasm.OpI64ExtendI32U)
-			out.Op(wasm.OpI64LeU)
-			out.Op(wasm.OpI32Or)
-			out.Op(wasm.OpI32And)
-		}
+		r.excludeDescriptor(&out, writes, last, length)
 	}
 	out.OpBlock(wasm.OpIf, wasm.BlockType{})
 	if packed {
@@ -198,11 +197,28 @@ func (g *generator) vectorRecords(target *loopOutput, p []loopInstruction, befor
 	return true
 }
 
-func (r *recordPlan) descriptorEnd(out *wasm.Body) {
-	out.Raw(r.descriptor.raw)
-	out.Op(wasm.OpI64ExtendI32U)
-	out.OpI64(wasm.OpI64Const, r.extent)
-	out.Op(wasm.OpI64Add)
+// A write range [base, base+length) intersects the descriptor iff
+// 0 <= last-base < length+extent-1. A negative difference wraps above
+// every possible span in i64. This also handles the 4 GiB boundary.
+func (r *recordPlan) excludeDescriptor(out *wasm.Body, writes []int, last, length uint32) {
+	// The stream length is dead after the bounds test. Reuse its slot
+	// for the common span when checking multiple destination columns.
+	for i, w := range writes {
+		out.OpIndex(wasm.OpLocalGet, last)
+		out.Raw(r.bases[w].read)
+		out.Op(wasm.OpI64ExtendI32U)
+		out.Op(wasm.OpI64Sub)
+		out.OpIndex(wasm.OpLocalGet, length)
+		if i == 0 {
+			out.OpI64(wasm.OpI64Const, r.extent-1)
+			out.Op(wasm.OpI64Add)
+			if len(writes) > 1 {
+				out.OpIndex(wasm.OpLocalTee, length)
+			}
+		}
+		out.Op(wasm.OpI64GeU)
+		out.Op(wasm.OpI32And)
+	}
 }
 
 // Column pointers are independent only after checking the actual ranges.

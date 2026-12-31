@@ -184,18 +184,14 @@ func (g *generator) vectorStreams(target *loopOutput, p []loopInstruction, befor
 	// Check the trip count before testing pointers. Small FFT stages
 	// frequently execute only one butterfly per group.
 	var fast wasm.Body
-	v.nonempty(&fast, wasm.OpI32LtU)
-	fast.Raw(v.limit.raw)
-	fast.Raw(v.counter.raw)
-	fast.Op(wasm.OpI32Sub)
 	minimum := 2 * lanes
 	if stores >= 3 && v.limit.Opcode != wasm.OpI32Const {
 		minimum = 8 * lanes
 	}
-	fast.OpI32(wasm.OpI32Const, minimum)
-	fast.Op(wasm.OpI32GeU)
-	fast.Op(wasm.OpI32And)
+	v.minimumTrips(&fast, minimum, target.entry && v.counter.Index >= g.parameterValueCount)
 	fast.OpBlock(wasm.OpIf, wasm.BlockType{})
+	emitMemoryBytes(&fast)
+	emitByteCount(&fast, v.limit, v.shift)
 	v.streamGuards(&fast, next+uint32(len(temps)), writes[:stores], false)
 	fast.OpBlock(wasm.OpIf, wasm.BlockType{})
 	v.emitBatches(&fast, 0)
@@ -207,21 +203,49 @@ func (g *generator) vectorStreams(target *loopOutput, p []loopInstruction, befor
 	for range temps {
 		g.newLocal(wasm.V128, "")
 	}
-	g.newLocal(wasm.I64, "")
+	if len(v.bases) > 1 {
+		g.newLocal(wasm.I64, "")
+	}
 	target.body.Raw(fast.Bytes())
 	g.patternGrowth += fast.Length()
 	return true
 }
 
+// Both operands are unsigned i32. Widening gives an exact signed trip
+// count, including when the starting index already exceeds the limit.
+func (v *vectorLoop) minimumTrips(out *wasm.Body, n int32, zero bool) {
+	switch {
+	case zero:
+		out.Raw(v.limit.raw)
+		out.OpI32(wasm.OpI32Const, n)
+		out.Op(wasm.OpI32GeU)
+	case v.limit.Opcode == wasm.OpI32Const && uint32(v.limit.I32) >= uint32(n):
+		out.Raw(v.counter.raw)
+		out.OpI32(wasm.OpI32Const, v.limit.I32-n)
+		out.Op(wasm.OpI32LeU)
+	default:
+		out.Raw(v.limit.raw)
+		out.Op(wasm.OpI64ExtendI32U)
+		out.Raw(v.counter.raw)
+		out.Op(wasm.OpI64ExtendI32U)
+		out.Op(wasm.OpI64Sub)
+		out.OpI64(wasm.OpI64Const, int64(n))
+		out.Op(wasm.OpI64GeS)
+	}
+}
+
+// Consume memory size and stream byte length (both i64) from the stack.
 // Interleaved statements may read after a preceding vector store.
 // Guard both overlap directions for those streams.
 func (v *vectorLoop) streamGuards(out *wasm.Body, bound uint32, writes []int, interleaved bool) {
-	emitMemoryBytes(out)
-	emitByteCount(out, v.limit, v.shift)
 	out.Op(wasm.OpI64Sub)
-	out.OpIndex(wasm.OpLocalSet, bound)
+	if len(v.bases) > 1 {
+		out.OpIndex(wasm.OpLocalTee, bound)
+	}
 	for j, b := range v.bases {
-		out.OpIndex(wasm.OpLocalGet, bound)
+		if j > 0 {
+			out.OpIndex(wasm.OpLocalGet, bound)
+		}
 		out.Raw(b.read)
 		out.Op(wasm.OpI64ExtendI32U)
 		out.Op(wasm.OpI64GeS)

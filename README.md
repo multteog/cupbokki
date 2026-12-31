@@ -22,12 +22,11 @@ The standard modules are built in. You can generate Wasm without installing Go, 
 
 | Platform | Executable |
 | --- | --- |
-| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.9/cupbokki.exe) |
-| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.9/cupbokki) |
-| macOS Intel | [cupbokki-macos-amd64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.9/cupbokki-macos-amd64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.9/cupbokki-macos-amd64.sha256) |
-| Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.9/cupbokki-linux-arm64) |
+| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.10/cupbokki.exe) |
+| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.10/cupbokki) |
+| Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.10/cupbokki-linux-arm64) |
 
-[v0.1.0-rc.9](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.9) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.9/SHA256SUMS)
+[v0.1.0-rc.10](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.10) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.10/SHA256SUMS)
 
 ## First Wasm module
 
@@ -52,14 +51,6 @@ Run the command for your platform in that folder. It creates `speed.wasm`. This 
 ```sh
 chmod +x cupbokki
 ./cupbokki speed.bokki
-```
-
-**macOS Intel**
-
-```sh
-shasum -a 256 -c cupbokki-macos-amd64.sha256
-chmod +x cupbokki-macos-amd64
-./cupbokki-macos-amd64 speed.bokki
 ```
 
 **Linux ARM64**
@@ -124,11 +115,11 @@ For each input, we divide the median JS step time by the median Wasm step time i
 
 | Preview | Run | What to watch | JS ÷ Wasm (time) | Source |
 | :---: | --- | --- | ---: | :---: |
-| <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=en"><img src="docs/screenshots/crowd-2d.png" width="144" alt="2D crowd navigation"></a> | [▶ 2D crowd navigation](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=en) | Set a goal and watch agents avoid collisions along the orange routes. | 1.95–2.07× | [bokki](examples/example-crowd-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=en"><img src="docs/screenshots/crowd-2d.png" width="144" alt="2D crowd navigation"></a> | [▶ 2D crowd navigation](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=en) | Set a goal and watch agents avoid collisions along the orange routes. | 1.93–2.08× | [bokki](examples/example-crowd-2d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=en"><img src="docs/screenshots/fluid-2d.png" width="144" alt="2D fluid"></a> | [▶ 2D fluid](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=en) | 16,000 particles form a breaking wave | 6.01–6.63× | [bokki](examples/example-fluid-2d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=en"><img src="docs/screenshots/physics-2d.png" width="144" alt="2D physics"></a> | [▶ 2D physics](https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=en) | 10,000 colliding rigid bodies | 2.54–2.71× | [bokki](examples/example-physics-2d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=en"><img src="docs/screenshots/raycasting-2d.png" width="144" alt="2D light"></a> | [▶ 2D light](https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=en) | 65,536 rays trace the edges of shadows | 2.48–2.55× | [bokki](examples/example-raycasting-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-hills-3d/index.html?lang=en"><img src="docs/screenshots/hills-3d.png" width="144" alt="3D hill navigation"></a> | [▶ 3D hill navigation](https://multteog.github.io/cupbokki/example-hills-3d/index.html?lang=en) | Walkers follow paths across slopes as a flock takes flight above the routes. | 1.77–1.86× | [bokki](examples/example-hills-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-hills-3d/index.html?lang=en"><img src="docs/screenshots/hills-3d.png" width="144" alt="3D hill navigation"></a> | [▶ 3D hill navigation](https://multteog.github.io/cupbokki/example-hills-3d/index.html?lang=en) | Walkers follow paths across slopes as a flock takes flight above the routes. | 1.77–1.83× | [bokki](examples/example-hills-3d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=en"><img src="docs/screenshots/cloth-3d.png" width="144" alt="3D cloth"></a> | [▶ 3D cloth](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=en) | Wind, tension and collisions with spheres | 5.48–5.60× | [bokki](examples/example-cloth-3d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=en"><img src="docs/screenshots/physics-3d.png" width="144" alt="3D physics"></a> | [▶ 3D physics](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=en) | 4,000 spheres and boxes tumble and stack | 1.98–2.22× | [bokki](examples/example-physics-3d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=en"><img src="docs/screenshots/raycasting-3d.png" width="144" alt="3D ray tracing"></a> | [▶ 3D ray tracing](https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=en) | Moving geometry and shadows traced on the CPU | 3.73–4.36× | [bokki](examples/example-raycasting-3d/scene.bokki) |
@@ -145,7 +136,7 @@ For each input, we divide the median JS step time by the median Wasm step time i
 | <a href="https://multteog.github.io/cupbokki/example-fractal/index.html?lang=en"><img src="docs/screenshots/fractal.png" width="144" alt="Mandelbrot & Julia"></a> | [▶ Mandelbrot & Julia](https://multteog.github.io/cupbokki/example-fractal/index.html?lang=en) | Drag to pan and zoom into escape-time fractals. | 1.02–1.04× | [bokki](examples/example-fractal/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-reaction/index.html?lang=en"><img src="docs/screenshots/reaction.png" width="144" alt="Reaction diffusion"></a> | [▶ Reaction diffusion](https://multteog.github.io/cupbokki/example-reaction/index.html?lang=en) | Paint Gray–Scott patterns and adjust feed and decay. | 1.63–1.76× | [bokki](examples/example-reaction/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-neural/index.html?lang=en"><img src="docs/screenshots/neural.png" width="144" alt="Neural classifier"></a> | [▶ Neural classifier](https://multteog.github.io/cupbokki/example-neural/index.html?lang=en) | Add labeled points and watch a network learn a decision boundary. | 1.38–1.41× | [bokki](examples/example-neural/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-fft/index.html?lang=en"><img src="docs/screenshots/fft.png" width="144" alt="Audio spectrum · FFT"></a> | [▶ Audio spectrum · FFT](https://multteog.github.io/cupbokki/example-fft/index.html?lang=en) | Move the signal frequency and inspect radix-2 FFT peaks. | 2.08–2.71× | [bokki](examples/example-fft/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-fft/index.html?lang=en"><img src="docs/screenshots/fft.png" width="144" alt="Audio spectrum · FFT"></a> | [▶ Audio spectrum · FFT](https://multteog.github.io/cupbokki/example-fft/index.html?lang=en) | Move the signal frequency and inspect radix-2 FFT peaks. | 2.10–2.74× | [bokki](examples/example-fft/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-compression/index.html?lang=en"><img src="docs/screenshots/compression.png" width="144" alt="Byte compression"></a> | [▶ Byte compression](https://multteog.github.io/cupbokki/example-compression/index.html?lang=en) | Compare run lengths and LZ references on editable byte patterns. | 1.37–1.38× | [bokki](examples/example-compression/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-sorting/index.html?lang=en"><img src="docs/screenshots/sorting.png" width="144" alt="Integer sorting"></a> | [▶ Integer sorting](https://multteog.github.io/cupbokki/example-sorting/index.html?lang=en) | Compare radix and merge sort on adjustable input distributions. | 1.07–1.92× | [bokki](examples/example-sorting/scene.bokki) |
 
@@ -205,17 +196,17 @@ The gallery ratios above measure steady-state steps with fixed geometry. This se
 
 | Scene | Work per step | Wasm bytes | Median | 95th percentile |
 | --- | ---: | ---: | ---: | ---: |
-| [2D fluid](examples/example-fluid-2d/scene.bokki) | 16,000 particles | 6,528 | 4.391 ms | 4.631 ms |
-| [3D cloth](examples/example-cloth-3d/scene.bokki) | 16,384 particles | 8,762 | 1.061 ms | 1.070 ms |
-| [3D physics](examples/example-physics-3d/scene.bokki) | 4,000 bodies | 19,432 | 2.244 ms | 3.099 ms |
-| [2D crowd navigation](examples/example-crowd-2d/scene.bokki) | 20,000 agents | 17,264 | 5.427 ms | 6.006 ms |
+| [2D fluid](examples/example-fluid-2d/scene.bokki) | 16,000 particles | 6,528 | 4.395 ms | 5.255 ms |
+| [3D cloth](examples/example-cloth-3d/scene.bokki) | 16,384 particles | 8,762 | 1.047 ms | 1.166 ms |
+| [3D physics](examples/example-physics-3d/scene.bokki) | 4,000 bodies | 19,432 | 2.312 ms | 3.441 ms |
+| [2D crowd navigation](examples/example-crowd-2d/scene.bokki) | 20,000 agents | 17,162 | 5.937 ms | 8.030 ms |
 
 Seed 1, five trials of 50 warm-ups and 200 timed steps. Each column shows the median of the five corresponding statistics. Timings exclude initialization and drawing. [Data](docs/benchmarks.json)
 
 <details>
 <summary>Continuous execution and memory use</summary>
 
-In a [600-step check](tests/quality/game-stability.mjs) of 20 modes across FFT, smoke, navigation, physics and ray casting, levels 1 and 2 agreed at all 220 checkpoints. All 6 crowd and hill navigation modes also resumed correctly after a switch from level 1 to level 2. Wasm linear memory stayed at its initial size. In 3 modes the level 2 CPU step exceeded 16.67 ms at p95. We used the middle input size and seed 37 and excluded drawing.
+In a [600-step check](tests/quality/game-stability.mjs) of 20 modes across FFT, smoke, navigation, physics and ray casting, levels 1 and 2 agreed at all 220 checkpoints. All 6 crowd and hill navigation modes also resumed correctly after a switch from level 1 to level 2. Wasm linear memory stayed at its initial size. In 2 modes the level 2 CPU step exceeded 16.67 ms at p95. We used the middle input size and seed 37 and excluded drawing.
 
 </details>
 
@@ -242,9 +233,9 @@ The compiler builds and validates all 24 modules once per build. The times here 
 
 | Build | Compile and validate | Wasm bytes | gzip bytes |
 | --- | ---: | ---: | ---: |
-| Gallery defaults | 21.57 ms | 149,576 | 70,599 |
-| Level 2 | 26.49 ms | 148,120 | 71,243 |
-| Level 2 + PGO | 27.18 ms | 148,100 | 71,504 |
+| Gallery defaults | 19.56 ms | 149,370 | 70,505 |
+| Level 2 | 24.12 ms | 147,848 | 71,112 |
+| Level 2 + PGO | 24.72 ms | 147,828 | 71,379 |
 
 Windows x64 · Ryzen AI Max+ 395 · one compiler worker · cached sources. Each time is the median of 10 runs, each averaging 12 complete builds. Sizes sum the 24 distinct modules, compressed individually at gzip level 9 for the last column. PGO trained on 12 steps per variant at the smallest input with seed 2. Training and reading the profile file are excluded. Measure execution with your own workload, since smaller files may take longer to run. The lighting scene uses `--shrink` except in the PGO build.
 
@@ -252,7 +243,7 @@ The table measures repeated builds within a process. For a single CLI invocation
 
 ## Safety checks and optimization options
 
-Check the compiler version with `cupbokki --version`. These commands use **v0.1.0-rc.9**.
+Check the compiler version with `cupbokki --version`. These commands use **v0.1.0-rc.10**.
 
 `--safe` checks array and slice bounds, null memory operands and indexed address overflow at runtime. A failed check traps. Raw pointers carry no length. Use slices for externally supplied buffers and verify their lengths in the host.
 
@@ -272,7 +263,9 @@ Level 1 is the default. Level 2 tracks value definitions across branches (SSA), 
 
 Level 2 can transpose packed fields into separate SIMD registers (SoA), distribute two independent updates into separate loops and change the traversal order of a matrix. The host memory layout stays the same. `--opt-report` marks these with `soa`, `distributed` and `interchanged`. [Conditions and test kernels](docs/loop-benchmarks.md#layout-and-iteration-order)
 
-`loops.jsonl` explains loop decisions. It does not count SLP or handwritten SIMD as automatic loop vectorization. For [profile-guided optimization](docs/profile.md), train a module built with `--profile-generate` and rebuild with `--profile-use counts.json`. Function calls and loop header visits guide inlining and loop layout. The deployed module has no counters. [Optimization details](docs/loop-benchmarks.md)
+In `loops.jsonl`, `scalar-tail` means the previous loop left fewer elements than one SIMD batch. For example, after processing groups of four, the compiler keeps only scalar code for the last zero to three elements. Buffer checks and scalar fallbacks can add bytes, so compare both raw and compressed size alongside execution time.
+
+For [profile-guided optimization](docs/profile.md), train a module built with `--profile-generate` and rebuild with `--profile-use counts.json`. Function calls and loop header visits guide inlining and loop layout. The deployed module has no counters. [Optimization details](docs/loop-benchmarks.md)
 
 </details>
 
@@ -286,9 +279,9 @@ Level 2 can transpose packed fields into separate SIMD registers (SoA), distribu
 <details>
 <summary>Build from source</summary>
 
-Build from `v0.1.0-rc.9` with Go 1.27 or later to reproduce the gallery.
+Build from `v0.1.0-rc.10` with Go 1.27 or later to reproduce the gallery.
 
-[CI](.github/workflows/verify.yml) tests Linux and Windows with `CGO_ENABLED=0`. [macOS](.github/workflows/macos.yml) runs separately. Only builds tested on their target architecture are added to the [release](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.9).
+[CI](.github/workflows/verify.yml) tests Linux and Windows with `CGO_ENABLED=0`. [macOS](.github/workflows/macos.yml) runs separately. Only builds tested on their target architecture are added to the [release](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.10).
 
 ```sh
 go build ./command/cupbokki
@@ -297,7 +290,7 @@ go build ./command/cupbokki
 To install the tagged pre-release with Go instead, run
 
 ```sh
-go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.9
+go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.10
 ```
 
 </details>
@@ -314,4 +307,4 @@ go test -count=1 ./...
 
 [Standard library](docs/standard-library.md) · [JavaScript host](docs/javascript-host.md) · [Porting from C](docs/porting-from-c.md) · [Diagnostics](docs/diagnostics.md)
 
-**0.1.0-rc.9 · Pre-release** · [MIT](LICENSE) © 2026 multteog · [Third-party notices](THIRD_PARTY_NOTICES.md) · [All projects](https://multteog.github.io/?lang=en) · [Site source](https://github.com/multteog/multteog.github.io)
+**0.1.0-rc.10 · Pre-release** · [MIT](LICENSE) © 2026 multteog · [Third-party notices](THIRD_PARTY_NOTICES.md) · [All projects](https://multteog.github.io/?lang=en) · [Site source](https://github.com/multteog/multteog.github.io)

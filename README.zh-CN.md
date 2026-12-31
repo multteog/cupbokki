@@ -22,12 +22,11 @@ CUPBOKKI 的目标是让用户无需配置专门的构建环境就能轻松生�
 
 | 系统 | 可执行文件 |
 | --- | --- |
-| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.9/cupbokki.exe) |
-| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.9/cupbokki) |
-| macOS Intel | [cupbokki-macos-amd64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.9/cupbokki-macos-amd64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.9/cupbokki-macos-amd64.sha256) |
-| Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.9/cupbokki-linux-arm64) |
+| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.10/cupbokki.exe) |
+| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.10/cupbokki) |
+| Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.10/cupbokki-linux-arm64) |
 
-[v0.1.0-rc.9](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.9) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.9/SHA256SUMS)
+[v0.1.0-rc.10](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.10) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.10/SHA256SUMS)
 
 ## 第一个 Wasm 模块
 
@@ -52,14 +51,6 @@ export f32 speed(f32 vx, f32 vy) {
 ```sh
 chmod +x cupbokki
 ./cupbokki speed.bokki
-```
-
-**macOS Intel**
-
-```sh
-shasum -a 256 -c cupbokki-macos-amd64.sha256
-chmod +x cupbokki-macos-amd64
-./cupbokki-macos-amd64 speed.bokki
 ```
 
 **Linux ARM64**
@@ -124,11 +115,11 @@ console.log(math.speed(3, 4));
 
 | 预览 | 运行 | 看点 | JS ÷ Wasm（耗时） | 源码 |
 | :---: | --- | --- | ---: | :---: |
-| <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=zh-CN"><img src="docs/screenshots/crowd-2d.png" width="144" alt="二维人群寻路"></a> | [▶ 二维人群寻路](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=zh-CN) | 设置目标，观察人群沿橙色路线移动并相互避让。 | 1.95–2.07× | [bokki](examples/example-crowd-2d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=zh-CN"><img src="docs/screenshots/crowd-2d.png" width="144" alt="二维人群寻路"></a> | [▶ 二维人群寻路](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=zh-CN) | 设置目标，观察人群沿橙色路线移动并相互避让。 | 1.93–2.08× | [bokki](examples/example-crowd-2d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=zh-CN"><img src="docs/screenshots/fluid-2d.png" width="144" alt="二维流体"></a> | [▶ 二维流体](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=zh-CN) | 16,000 个粒子形成的波浪 | 6.01–6.63× | [bokki](examples/example-fluid-2d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=zh-CN"><img src="docs/screenshots/physics-2d.png" width="144" alt="二维物理"></a> | [▶ 二维物理](https://multteog.github.io/cupbokki/example-physics-2d/index.html?lang=zh-CN) | 10,000 个刚体的碰撞 | 2.54–2.71× | [bokki](examples/example-physics-2d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=zh-CN"><img src="docs/screenshots/raycasting-2d.png" width="144" alt="二维光影"></a> | [▶ 二维光影](https://multteog.github.io/cupbokki/example-raycasting-2d/index.html?lang=zh-CN) | 65,536 条射线勾勒阴影边缘 | 2.48–2.55× | [bokki](examples/example-raycasting-2d/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-hills-3d/index.html?lang=zh-CN"><img src="docs/screenshots/hills-3d.png" width="144" alt="三维山地寻路"></a> | [▶ 三维山地寻路](https://multteog.github.io/cupbokki/example-hills-3d/index.html?lang=zh-CN) | 行人沿山路行走，鸟群在路线的上方飞翔。 | 1.77–1.86× | [bokki](examples/example-hills-3d/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-hills-3d/index.html?lang=zh-CN"><img src="docs/screenshots/hills-3d.png" width="144" alt="三维山地寻路"></a> | [▶ 三维山地寻路](https://multteog.github.io/cupbokki/example-hills-3d/index.html?lang=zh-CN) | 行人沿山路行走，鸟群在路线的上方飞翔。 | 1.77–1.83× | [bokki](examples/example-hills-3d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=zh-CN"><img src="docs/screenshots/cloth-3d.png" width="144" alt="三维布料"></a> | [▶ 三维布料](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=zh-CN) | 风力、张力与球体碰撞 | 5.48–5.60× | [bokki](examples/example-cloth-3d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=zh-CN"><img src="docs/screenshots/physics-3d.png" width="144" alt="三维物理"></a> | [▶ 三维物理](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=zh-CN) | 4,000 个球体和箱子的掉落与堆叠 | 1.98–2.22× | [bokki](examples/example-physics-3d/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=zh-CN"><img src="docs/screenshots/raycasting-3d.png" width="144" alt="三维光线追踪"></a> | [▶ 三维光线追踪](https://multteog.github.io/cupbokki/example-raycasting-3d/index.html?lang=zh-CN) | 用 CPU 追踪运动物体及其阴影 | 3.73–4.36× | [bokki](examples/example-raycasting-3d/scene.bokki) |
@@ -145,7 +136,7 @@ console.log(math.speed(3, 4));
 | <a href="https://multteog.github.io/cupbokki/example-fractal/index.html?lang=zh-CN"><img src="docs/screenshots/fractal.png" width="144" alt="曼德勃罗与朱利亚"></a> | [▶ 曼德勃罗与朱利亚](https://multteog.github.io/cupbokki/example-fractal/index.html?lang=zh-CN) | 拖动和缩放探索逃逸时间分形 | 1.02–1.04× | [bokki](examples/example-fractal/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-reaction/index.html?lang=zh-CN"><img src="docs/screenshots/reaction.png" width="144" alt="反应扩散"></a> | [▶ 反应扩散](https://multteog.github.io/cupbokki/example-reaction/index.html?lang=zh-CN) | 绘制反应区域并调节供给和衰减速率 | 1.63–1.76× | [bokki](examples/example-reaction/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-neural/index.html?lang=zh-CN"><img src="docs/screenshots/neural.png" width="144" alt="神经网络分类器"></a> | [▶ 神经网络分类器](https://multteog.github.io/cupbokki/example-neural/index.html?lang=zh-CN) | 添加带标签的点并观察决策边界的变化 | 1.38–1.41× | [bokki](examples/example-neural/scene.bokki) |
-| <a href="https://multteog.github.io/cupbokki/example-fft/index.html?lang=zh-CN"><img src="docs/screenshots/fft.png" width="144" alt="音频频谱 · FFT"></a> | [▶ 音频频谱 · FFT](https://multteog.github.io/cupbokki/example-fft/index.html?lang=zh-CN) | 调节信号频率并观察基 2 FFT 峰值 | 2.08–2.71× | [bokki](examples/example-fft/scene.bokki) |
+| <a href="https://multteog.github.io/cupbokki/example-fft/index.html?lang=zh-CN"><img src="docs/screenshots/fft.png" width="144" alt="音频频谱 · FFT"></a> | [▶ 音频频谱 · FFT](https://multteog.github.io/cupbokki/example-fft/index.html?lang=zh-CN) | 调节信号频率并观察基 2 FFT 峰值 | 2.10–2.74× | [bokki](examples/example-fft/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-compression/index.html?lang=zh-CN"><img src="docs/screenshots/compression.png" width="144" alt="字节压缩"></a> | [▶ 字节压缩](https://multteog.github.io/cupbokki/example-compression/index.html?lang=zh-CN) | 改变输入模式并比较游程编码与 LZ 引用 | 1.37–1.38× | [bokki](examples/example-compression/scene.bokki) |
 | <a href="https://multteog.github.io/cupbokki/example-sorting/index.html?lang=zh-CN"><img src="docs/screenshots/sorting.png" width="144" alt="整数排序"></a> | [▶ 整数排序](https://multteog.github.io/cupbokki/example-sorting/index.html?lang=zh-CN) | 改变输入分布并比较基数排序和归并排序 | 1.07–1.92× | [bokki](examples/example-sorting/scene.bokki) |
 
@@ -205,17 +196,17 @@ console.log(math.speed(3, 4));
 
 | 示例 | 每步工作量 | Wasm 大小（字节） | 中位数 | 第 95 百分位数 |
 | --- | ---: | ---: | ---: | ---: |
-| [二维流体](examples/example-fluid-2d/scene.bokki) | 16,000 个粒子 | 6,528 | 4.391 ms | 4.631 ms |
-| [三维布料](examples/example-cloth-3d/scene.bokki) | 16,384 个粒子 | 8,762 | 1.061 ms | 1.070 ms |
-| [三维物理](examples/example-physics-3d/scene.bokki) | 4,000 个刚体 | 19,432 | 2.244 ms | 3.099 ms |
-| [二维人群寻路](examples/example-crowd-2d/scene.bokki) | 20,000 个智能体 | 17,264 | 5.427 ms | 6.006 ms |
+| [二维流体](examples/example-fluid-2d/scene.bokki) | 16,000 个粒子 | 6,528 | 4.395 ms | 5.255 ms |
+| [三维布料](examples/example-cloth-3d/scene.bokki) | 16,384 个粒子 | 8,762 | 1.047 ms | 1.166 ms |
+| [三维物理](examples/example-physics-3d/scene.bokki) | 4,000 个刚体 | 19,432 | 2.312 ms | 3.441 ms |
+| [二维人群寻路](examples/example-crowd-2d/scene.bokki) | 20,000 个智能体 | 17,162 | 5.937 ms | 8.030 ms |
 
 种子为 1，每轮预热 50 步、计时 200 步，共 5 轮。每列取各轮对应统计量的中位数，不含初始化和绘制。[数据](docs/benchmarks.json)
 
 <details>
 <summary>连续运行与内存使用</summary>
 
-对 FFT、烟雾、人群移动、山地寻路、物理和射线投射的 20 种模式[分别测试了 600 步](tests/quality/game-stability.mjs)，级别 1 和 2 在全部 220 个检查点的结果一致。人群移动和山地寻路的 6 种模式从级别 1 保存的状态切换到级别 2 继续运行，结果也一致。Wasm 线性内存保持初始大小。使用中等规模输入和种子 37，排除绘制时间后，级别 2 有 3 种模式的单步 CPU 耗时第 95 百分位数超过 16.67 ms。
+对 FFT、烟雾、人群移动、山地寻路、物理和射线投射的 20 种模式[分别测试了 600 步](tests/quality/game-stability.mjs)，级别 1 和 2 在全部 220 个检查点的结果一致。人群移动和山地寻路的 6 种模式从级别 1 保存的状态切换到级别 2 继续运行，结果也一致。Wasm 线性内存保持初始大小。使用中等规模输入和种子 37，排除绘制时间后，级别 2 有 2 种模式的单步 CPU 耗时第 95 百分位数超过 16.67 ms。
 
 </details>
 
@@ -242,9 +233,9 @@ node examples/tools/serve.js
 
 | 设置 | 编译与验证 | Wasm 字节数 | gzip 字节数 |
 | --- | ---: | ---: | ---: |
-| 示例默认配置 | 21.57 ms | 149,576 | 70,599 |
-| 级别 2 | 26.49 ms | 148,120 | 71,243 |
-| 级别 2 + PGO | 27.18 ms | 148,100 | 71,504 |
+| 示例默认配置 | 19.56 ms | 149,370 | 70,505 |
+| 级别 2 | 24.12 ms | 147,848 | 71,112 |
+| 级别 2 + PGO | 24.72 ms | 147,828 | 71,379 |
 
 测量环境为 Windows x64 · Ryzen AI Max+ 395，使用单个工作线程并将源码缓存在内存中。每轮完整构建 12 次，取 10 轮平均耗时的中位数。大小为 24 个模块的总和，最后一列为逐个文件使用 gzip 级别 9 压缩后的总和。PGO 使用每个模式的最小输入和种子 2 训练 12 步，计时不含训练和读取剖面文件。运行时间和文件大小需分别测量。 除 PGO 构建外，光照示例均使用 `--shrink`。
 
@@ -252,7 +243,7 @@ node examples/tools/serve.js
 
 ## 安全检查和优化选项
 
-运行 `cupbokki --version` 可查看版本。以下命令适用于 **v0.1.0-rc.9**。
+运行 `cupbokki --version` 可查看版本。以下命令适用于 **v0.1.0-rc.10**。
 
 `--safe` 在运行时检查数组和切片越界、空指针访问以及索引计算中的地址溢出。检查失败时会触发陷阱。原始指针不含长度信息。请在宿主端验证外部缓冲区的长度，并以切片传递。
 
@@ -272,7 +263,9 @@ cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --va
 
 级别 2 可在 SIMD 寄存器中按字段重排结构体数据（SoA），将两个独立的更新操作分成两个循环，并调整矩阵遍历顺序。宿主可见的内存布局保持不变。`--opt-report` 分别使用 `soa`、`distributed` 和 `interchanged` 标记这些优化。[适用条件和专项测试](docs/loop-benchmarks.md#layout-and-iteration-order)
 
-`loops.jsonl` 记录每个循环的优化判断。SLP 和手写 SIMD 不计入循环自动向量化次数。使用[基于运行数据的优化](docs/profile.md)时，先运行通过 `--profile-generate` 构建的模块，再用 `--profile-use counts.json` 重新构建。编译器根据函数调用次数和循环头执行次数决定内联和分支布局。发布模块不含计数器。 [优化详情](docs/loop-benchmarks.md)
+`loops.jsonl` 中的 `scalar-tail` 表示上一个循环留下的元素不足一组 SIMD。例如，每次处理 4 个元素后，编译器只为剩余的 0 到 3 个元素生成标量代码。内存检查和标量备用路径可能增加文件大小，建议同时比较运行时间、原始大小和压缩大小。
+
+使用[基于运行数据的优化](docs/profile.md)时，先运行通过 `--profile-generate` 构建的模块，再用 `--profile-use counts.json` 重新构建。编译器根据函数调用次数和循环头执行次数决定内联和分支布局。发布模块不含计数器。 [优化详情](docs/loop-benchmarks.md)
 
 </details>
 
@@ -286,9 +279,9 @@ cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --va
 <details>
 <summary>从源码构建</summary>
 
-要复现示例，请使用 Go 1.27 或以上版本构建 `v0.1.0-rc.9`。
+要复现示例，请使用 Go 1.27 或以上版本构建 `v0.1.0-rc.10`。
 
-[CI](.github/workflows/verify.yml) 在 Linux 和 Windows 上使用 `CGO_ENABLED=0` 进行测试。[macOS 测试](.github/workflows/macos.yml)单独运行，只有在目标架构上通过验证的文件才会加入[发布页](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.9)。
+[CI](.github/workflows/verify.yml) 在 Linux 和 Windows 上使用 `CGO_ENABLED=0` 进行测试。[macOS 测试](.github/workflows/macos.yml)单独运行，只有在目标架构上通过验证的文件才会加入[发布页](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.10)。
 
 ```sh
 go build ./command/cupbokki
@@ -297,7 +290,7 @@ go build ./command/cupbokki
 如需用 Go 安装预发布版本，请运行以下命令。
 
 ```sh
-go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.9
+go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.10
 ```
 
 </details>
@@ -314,4 +307,4 @@ go test -count=1 ./...
 
 [标准库](docs/standard-library.md) · [JavaScript 集成](docs/javascript-host.md) · [从 C 移植](docs/porting-from-c.md) · [诊断代码](docs/diagnostics.md)
 
-**0.1.0-rc.9 · 预发布版** · [MIT](LICENSE) © 2026 multteog · [第三方声明](THIRD_PARTY_NOTICES.md) · [全部项目](https://multteog.github.io/?lang=zh-CN) · [网站仓库](https://github.com/multteog/multteog.github.io)
+**0.1.0-rc.10 · 预发布版** · [MIT](LICENSE) © 2026 multteog · [第三方声明](THIRD_PARTY_NOTICES.md) · [全部项目](https://multteog.github.io/?lang=zh-CN) · [网站仓库](https://github.com/multteog/multteog.github.io)

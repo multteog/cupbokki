@@ -29,6 +29,9 @@ struct Columns { f32* x; f32* y; f32* vx; f32* vy; u32 count; }
 export void move(Columns* p,f32 dt){
  u32 i=0;while(i<p.count){p.x[i]+=p.vx[i]*dt;p.y[i]+=p.vy[i]*dt;i+=1;}
 }
+export void suffix(Columns* p,u32 i,f32 dt){
+ while(i<p.count){p.x[i]+=p.vx[i]*dt;p.y[i]+=p.vy[i]*dt;i+=1;}
+}
 export void accel(Particle* particles,u32 n,f32 dt,f32 gravity,f32 damping){
  u32 i=0;while(i<n){
  Particle* p=particles+i;
@@ -80,7 +83,7 @@ export void coupled(Particle* a,u32 n){
 func TestRecordUpdates(t *testing.T) {
 	opts := Options{OptimizeLoops: true, MemoryPages: testMemoryPages}
 	listing := listingsOf(t, recordUpdateSource, opts)
-	for _, name := range []string{"update", "move", "advance", "accel", "direct", "assign", "simstep"} {
+	for _, name := range []string{"update", "move", "suffix", "advance", "accel", "direct", "assign", "simstep"} {
 		if !strings.Contains(listing[name], "f32x4.mul") {
 			t.Errorf("%s stayed scalar: %s", name, listing[name])
 		}
@@ -89,6 +92,9 @@ func TestRecordUpdates(t *testing.T) {
 		if strings.Contains(listing[name], "v128.store") {
 			t.Errorf("unsafe rewrite of %s", name)
 		}
+	}
+	if strings.Count(listing["move"], "memory.size") != 1 {
+		t.Errorf("descriptor and stream checks should share memory size: %s", listing["move"])
 	}
 	opts.Shrink = true
 	for name, body := range listingsOf(t, recordUpdateSource, opts) {
@@ -124,6 +130,19 @@ for(const n of [0,1,7,8,9,16,37]){
   assert.deepStrictEqual(data,ref,name);
  }
  assert.equal(exports.last(b,n,1),n?b+16*(n-1):0);
+}
+// Adjacent descriptor and destination ranges do not overlap. The
+// unsigned starting index may also be well beyond the limit.
+for (const start of [0,1,8,9,16,17,0xffffffff]){
+ const n=16,x=h-4*n,y=h+20,u=b+256,v=b+512;
+ words.set([x,y,u,v,n],h/4);
+ f.fill(1,x/4,x/4+n); f.fill(2,y/4,y/4+n);
+ f.fill(4,u/4,u/4+n); f.fill(8,v/4,v/4+n);
+ exports.suffix(h,start,0.25);
+ for(let j=0;j<n;j++){
+  assert.equal(f[x/4+j],j<start?1:2);
+  assert.equal(f[y/4+j],j<start?2:4);
+ }
 }
 // Pointer fields can alias each other even at non-word offsets.
 for(const delta of [-16,-4,-1,0,1,4,16,256]){

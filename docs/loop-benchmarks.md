@@ -143,6 +143,10 @@ export void scale(f32* x, f32 k) {
 }
 ```
 
+For column updates through a struct pointer, the guarded path checks that the descriptor fits in memory before reading any field. It shares the memory size and stream length across the checks. A write that might change the cached descriptor uses the scalar loop. The range checks use 64-bit arithmetic even for a 32-bit memory with a 4 GiB exclusive end.
+
+A report with reason `scalar-tail` identifies a remainder loop after a batch loop. The compiler recognizes adjacent unsigned loops with the same index and limit, including a preceding bound rounded down to a power-of-two batch size. When the remainder cannot fill a vector, it emits only the scalar loop. A changed index, a different bound or a possible early exit can prevent this deduction.
+
 Inspect the emitted instructions with `cupbokki scale.bokki --optimize 2 --wat --validate`. A loop report describes loop lowering only. It does not count SLP packs or explicit SIMD as automatic loop vectorization. Dynamic SLP retains a scalar fallback for unsafe overlap and out-of-range accesses. The compiler skips SLP and scaled induction in checked or size-first builds. See [profile-guided optimization](profile.md) for training on an application's call and loop counts.
 
 ## Historical example measurements
