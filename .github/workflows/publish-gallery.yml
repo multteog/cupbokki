@@ -1,0 +1,75 @@
+name: Request gallery deployment
+on:
+  workflow_run:
+    workflows: [Verify CUPBOKKI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  request:
+    if: >-
+      github.repository == 'multteog/cupbokki' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.path == '.github/workflows/verify.yml' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: cupbokki-pages
+    env:
+      REVISION: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Check that the verified revision is still current
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          current=$(gh api repos/multteog/cupbokki/git/ref/heads/main --jq .object.sha)
+          if [[ "$current" == "$REVISION" ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "A newer push superseded $REVISION"
+          fi
+      # Do not check out or execute project code in the job that holds the key.
+      - name: Send verified revision to the project site
+        if: steps.source.outputs.publish == 'true'
+        env:
+          DEPLOY_KEY: ${{ secrets.PAGES_DEPLOY_KEY }}
+          CI_RUN: ${{ github.event.workflow_run.id }}
+          CI_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$RUNNER_TEMP"
+          trap 'rm -f "$RUNNER_TEMP/site_key"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > site_key
+          unset DEPLOY_KEY
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > site_hosts
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/site_key -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile=$RUNNER_TEMP/site_hosts -o StrictHostKeyChecking=yes"
+          git init --quiet site
+          cd site
+          git remote add origin git@github.com:multteog/multteog.github.io.git
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3; do
+            git fetch --depth=1 origin main
+            git read-tree FETCH_HEAD
+            if [[ "$(git show FETCH_HEAD:cupbokki/revision)" == "$REVISION" ]]; then
+              echo "Already published $REVISION"
+              exit 0
+            fi
+            request=$(printf '%s\nhttps://github.com/multteog/cupbokki/actions/runs/%s/attempts/%s\n' "$REVISION" "$CI_RUN" "$CI_ATTEMPT" | git hash-object -w --stdin)
+            git update-index --add --cacheinfo "100644,$request,cupbokki/request"
+            commit=$(git commit-tree "$(git write-tree)" -p FETCH_HEAD -m "Request CUPBOKKI $REVISION")
+            if git push origin "$commit:refs/heads/main"; then
+              echo "https://github.com/multteog/multteog.github.io/commit/$commit" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep "$attempt"
+          done
+          exit 1

@@ -15,12 +15,12 @@ The examples use native ES modules with Canvas 2D or WebGL2. JavaScript runs dir
 
 ## Publishing the gallery
 
-The [project site](https://github.com/multteog/multteog.github.io) checks this
-repository every ten minutes. When [Verify CUPBOKKI](https://github.com/multteog/cupbokki/actions/workflows/verify.yml)
-succeeds for the current push to `main`, the site builds that exact revision and
-publishes it at [`/cupbokki/`](https://multteog.github.io/cupbokki/).
-Scheduled checks can be delayed. No second commit or release tag is needed.
-The separate macOS release checks do not block the gallery.
+When [Verify CUPBOKKI](https://github.com/multteog/cupbokki/actions/workflows/verify.yml)
+passes for a push to `main`, the [gallery workflow](../.github/workflows/publish-gallery.yml)
+immediately requests publication from the [project site](https://github.com/multteog/multteog.github.io).
+The site checks the revision and CI result again before building
+[`/cupbokki/`](https://multteog.github.io/cupbokki/). Pull requests, tags and
+separate macOS checks do not trigger gallery updates.
 
 Keep preview images in `docs/screenshots/` and update benchmark results when
 the generated Wasm changes. CI checks the recorded hashes against the binaries.
