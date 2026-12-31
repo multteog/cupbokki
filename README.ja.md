@@ -20,6 +20,8 @@ Web アプリの計算部分だけを WebAssembly に切り出すために作っ
 | --- | --- |
 | Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki.exe) |
 | Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki) |
+| macOS Intel | [cupbokki-macos-amd64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-macos-amd64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-macos-amd64.sha256) |
+| macOS Apple Silicon (ARM64) | [cupbokki-macos-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-macos-arm64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-macos-arm64.sha256) |
 | Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.6/cupbokki-linux-arm64) |
 
 macOS 版のダウンロードとチェックサムは、各アーキテクチャの実機検証に合格した後でこの表に追加されます。
@@ -49,6 +51,22 @@ export f32 speed(f32 vx, f32 vy) {
 ```sh
 chmod +x cupbokki
 ./cupbokki speed.bokki
+```
+
+**macOS Intel**
+
+```sh
+shasum -a 256 -c cupbokki-macos-amd64.sha256
+chmod +x cupbokki-macos-amd64
+./cupbokki-macos-amd64 speed.bokki
+```
+
+**macOS Apple Silicon (ARM64)**
+
+```sh
+shasum -a 256 -c cupbokki-macos-arm64.sha256
+chmod +x cupbokki-macos-arm64
+./cupbokki-macos-arm64 speed.bokki
 ```
 
 **Linux ARM64**
