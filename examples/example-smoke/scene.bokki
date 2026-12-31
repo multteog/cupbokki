@@ -33,14 +33,22 @@ export void step(u32 n) {
                 c = f64.max(0.0,f64.min(d[0]-1.001,c-d[p+3]));
                 u32 q = 8+4*(cast(u32, a)+w*cast(u32, b)+plane*cast(u32, c));
                 a -= f64.floor(a); b -= f64.floor(b); c -= f64.floor(c);
-                u32 k = 0;
                 u32 t = p+4*n;
+                f64* dst = d+t;
+                f64* l = d+q;
+                f64* r = l+4;
+                f64* u = l+4*w;
+                f64* v = u+4;
+                f64* h = l+4*plane;
+                f64* j = h+4;
+                f64* m = h+4*w;
+                f64* o = m+4;
+                f64 decay = d[5];
+                u32 k = 0;
                 while (k < 4) {
-                    u32 l = q+k;
-                    u32 r = l+4*plane;
-                    f64 low = (d[l]*(1.0-a)+d[l+4]*a)*(1.0-b)+(d[l+4*w]*(1.0-a)+d[l+4*w+4]*a)*b;
-                    f64 high = (d[r]*(1.0-a)+d[r+4]*a)*(1.0-b)+(d[r+4*w]*(1.0-a)+d[r+4*w+4]*a)*b;
-                    d[t+k] = (low*(1.0-c)+high*c)*d[5];
+                    f64 low = (l[k]*(1.0-a)+r[k]*a)*(1.0-b)+(u[k]*(1.0-a)+v[k]*a)*b;
+                    f64 high = (h[k]*(1.0-a)+j[k]*a)*(1.0-b)+(m[k]*(1.0-a)+o[k]*a)*b;
+                    dst[k] = (low*(1.0-c)+high*c)*decay;
                     k += 1;
                 }
                 d[t] = f64.min(1.0,d[t]+source);
@@ -53,27 +61,46 @@ export void step(u32 n) {
         }
         z += 1;
     }
+    // Each row excludes its halo. Keep the five pressure sweeps in
+    // Gauss-Seidel order: the left neighbor is the value just computed.
+    f64* rhs = d+div;
+    f64* field = d+pressure;
     u32 pass = 0;
     while (pass < 7) {
-        u32 i = plane+w+1;
-        while (i < n-plane-w-1) {
-            if (i%w > 0 && i%w < w-1 && i%plane >= w && i%plane < plane-w) {
-                u32 p = 8+4*i;
-                u32 t = p+4*n;
-                u32 j = pressure+i;
+        z = 1;
+        while (z < w-1) {
+            u32 y = 1;
+            while (y < w-1) {
+                u32 i = z*plane+y*w+1;
+                u32 stop = i+w-2;
                 if (pass == 0) {
-                    d[div+i] = 0.5*(d[t+5]-d[t-3]+d[t+2+4*w]-d[t+2-4*w]+d[t+3+4*plane]-d[t+3-4*plane]);
-                    d[j] = 0.0;
+                    while (i < stop) {
+                        u32 t = 8+4*(n+i);
+                        rhs[i] = 0.5*(d[t+5]-d[t-3]+d[t+2+4*w]-d[t+2-4*w]+d[t+3+4*plane]-d[t+3-4*plane]);
+                        field[i] = 0.0;
+                        i += 1;
+                    }
                 } else if (pass < 6) {
-                    d[j] = (d[j-1]+d[j+1]+d[j-w]+d[j+w]+d[j-plane]+d[j+plane]-d[div+i])/6.0;
+                    f64 left = field[i-1];
+                    while (i < stop) {
+                        left = (left+field[i+1]+field[i-w]+field[i+w]+field[i-plane]+field[i+plane]-rhs[i])/6.0;
+                        field[i] = left;
+                        i += 1;
+                    }
                 } else {
-                    d[p] = d[t];
-                    d[p+1] = d[t+1]-0.5*(d[j+1]-d[j-1]);
-                    d[p+2] = d[t+2]-0.5*(d[j+w]-d[j-w]);
-                    d[p+3] = d[t+3]-0.5*(d[j+plane]-d[j-plane]);
+                    while (i < stop) {
+                        u32 p = 8+4*i;
+                        u32 t = p+4*n;
+                        d[p] = d[t];
+                        d[p+1] = d[t+1]-0.5*(field[i+1]-field[i-1]);
+                        d[p+2] = d[t+2]-0.5*(field[i+w]-field[i-w]);
+                        d[p+3] = d[t+3]-0.5*(field[i+plane]-field[i-plane]);
+                        i += 1;
+                    }
                 }
+                y += 1;
             }
-            i += 1;
+            z += 1;
         }
         pass += 1;
     }

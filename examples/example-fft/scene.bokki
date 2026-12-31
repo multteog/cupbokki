@@ -3,7 +3,8 @@ import heap "heap.bokki";
 f64* d = null;
 export f64* allocate(u32 length) {
     heap.reset();
-    d = cast(f64*, heap.allocate(length * 8, 16));
+    // Up to n/2 extra doubles for stage-local twiddles (length = 4+5*n).
+    d = cast(f64*, heap.allocate((length + length / 10) * 8, 16));
     return d;
 }
 
@@ -21,32 +22,48 @@ export void step(u32 n) {
         j ^= bit;
         i += 1;
     }
+    // The final stage reads the original contiguous twiddles. Earlier
+    // stages share a packed table in scratch space beyond the public state.
+    f64* scratch = imag + n;
     u32 span = 2;
     while (span <= n) {
         u32 half = span >> 1;
-        // Advance the twiddle index by the same stride for each butterfly.
         u32 stride = n / span;
+        f64* wr = d + (4+n);
+        f64* wi = wr + n;
+        if (stride > 1) {
+            u32 k = 0;
+            u32 t = 0;
+            while (k < half) {
+                scratch[k] = wr[t];
+                scratch[half+k] = wi[t];
+                k += 1;
+                t += stride;
+            }
+            wr = scratch;
+            wi = scratch + half;
+        }
         i = 0;
         while (i < n) {
-            u32 p = i;
-            u32 stop = i+half;
-            u32 k = 4+n;
-            while (p < stop) {
-                u32 q = p+half;
-                f64 wr = d[k];
-                f64 wi = d[k+n];
-                f64 qr = real[q];
-                f64 qi = imag[q];
-                f64 pr = real[p];
-                f64 pi = imag[p];
-                f64 x = qr*wr - qi*wi;
-                f64 y = qr*wi + qi*wr;
-                real[q] = pr-x;
-                imag[q] = pi-y;
-                real[p] = pr+x;
-                imag[p] = pi+y;
+            f64* pr = real + i;
+            f64* pi = imag + i;
+            f64* qr = pr + half;
+            f64* qi = pi + half;
+            u32 p = 0;
+            while (p < half) {
+                f64 ar = pr[p];
+                f64 ai = pi[p];
+                f64 br = qr[p];
+                f64 bi = qi[p];
+                f64 r = wr[p];
+                f64 im = wi[p];
+                f64 x = br*r - bi*im;
+                f64 y = br*im + bi*r;
+                qr[p] = ar-x;
+                qi[p] = ai-y;
+                pr[p] = ar+x;
+                pi[p] = ai+y;
                 p += 1;
-                k += stride;
             }
             i += span;
         }

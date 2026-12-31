@@ -18,6 +18,36 @@ const base = 65536;
 const width = check ? 17 : 257, height = check ? 8 : 256;
 const cells = width*height;
 const cases = [
+  ['energy', `
+    export f32 energy(f32* a,f32* b,u32 n,f32 sum){
+      u32 i=0;
+      while(i<n){
+        sum+=f32.sqrt(a[i]*a[i]+b[i]*b[i]);
+        i+=1;
+      }
+      return sum;
+    }`, e => () => e.energy(base,base+n*4,n,0)],
+  ['interpolate', `
+    export void blend(f32* dst,f32* a,f32* b,f32* c,f32* d,f32 x,f32 y,u32 n){
+      u32 i=0;
+      while(i<n){
+        f32 lo=a[i]*(1.0-x)+b[i]*x;
+        f32 hi=c[i]*(1.0-x)+d[i]*x;
+        dst[i]=lo*(1.0-y)+hi*y;
+        i+=1;
+      }
+    }`, e => () => e.blend(base+16*n,base,base+4*n,base+8*n,base+12*n,0.25,0.75,n)],
+  ['streams', `
+    export void integrate(f32* a,f32* b,f32* u,f32* v,u32 n){
+      u32 i=0;
+      while(i<n){
+        f32 x=u[i]*2.0+v[i];
+        f32 y=v[i]*3.0-u[i];
+        a[i]=x+y;
+        b[i]=x-y;
+        i+=1;
+      }
+    }`, e => () => e.integrate(base,base+4*n,base+8*n,base+12*n,n)],
   ['rows', `
     export void tint(f32* dst, f32* src, u32 width, u32 height) {
       u32 y = 0;
@@ -120,13 +150,13 @@ const dir = mkdtempSync(join(tmpdir(), 'cupbokki-layout-'));
 const input = join(dir, 'kernel.bokki'), output = join(dir, 'kernel.wasm');
 const plane = key => key === 'texture' || key === 'weighted' || key === 'rows';
 function build(key, index, makeRun) {
-  const pages = 1 + Math.ceil((key === 'interchanged' ? side*side*4 : plane(key) ? cells*8 : n*16)/65536);
+  const pages = 1 + Math.ceil((key === 'interchanged' ? side*side*4 : plane(key) ? cells*8 : key === 'interpolate' ? n*20 : n*16)/65536);
   const report = execFileSync(resolve(compilers[index] ?? compilers[0]), [input,
     '--optimize', check && !index ? '1' : '2', '--validate', '--opt-report',
     '--memory-pages', String(pages), '--output', output], {encoding:'utf8'});
   const loops = report.trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
   if (index) assert.ok(loops.some(d => {
-    if (['rows', 'conditional', 'indexed'].includes(key)) return d.vectorized;
+    if (['energy', 'streams', 'interpolate', 'rows', 'conditional', 'indexed'].includes(key)) return d.vectorized;
     if (plane(key)) return d.interchanged && d.vectorized;
     if (key === 'paired') return d.vectorized && !d.distributed;
     return d[key];

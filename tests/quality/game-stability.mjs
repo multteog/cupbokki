@@ -17,12 +17,13 @@ if (!cli || !Number.isSafeInteger(steps) || steps < 1 || steps > 100000)
 const dir = mkdtempSync(join(tmpdir(), 'cupbokki-stability-'));
 const output = join(dir, 'scene.wasm');
 try {
-  for (const id of ['crowd-2d','hills-3d','physics-2d','physics-3d','raycasting-2d','raycasting-3d']) {
+  for (const id of ['fft','smoke','crowd-2d','hills-3d','physics-2d','physics-3d','raycasting-2d','raycasting-3d']) {
     const name = 'example-' + id;
     const scene = await loadSceneDefinition(name);
     const folder = join('examples', name);
     const file = join(folder, 'build.json');
     const flags = existsSync(file) ? JSON.parse(readFileSync(file)).flags : [];
+    if (flags.includes('--optimize')) flags.splice(flags.indexOf('--optimize'), 2);
     const programs = ['1','2'].map(level => {
       execFileSync(resolve(cli), [join(folder,'scene.bokki'), '--library','examples/common',
         '--library','examples/engine', ...flags, '--optimize',level,'--validate','--output',output]);

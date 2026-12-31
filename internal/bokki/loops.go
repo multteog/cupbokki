@@ -153,6 +153,9 @@ func (g *generator) optimizeLoops(code []byte) []byte {
 							reason = g.vectorize(&target, plain)
 						}
 					}
+					if (reason == "expression" || reason == "reduction") && !opts.Shrink && g.vectorStreams(&target, ops, code[:start], code[next:]) {
+						reason = ""
+					}
 					if reason == "expression" && !opts.Shrink && distributionBudget > 0 {
 						if cost := g.distribute(&target, ops, distributionBudget); cost > 0 {
 							distributionBudget -= cost

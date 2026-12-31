@@ -49,7 +49,7 @@ Run `node tests/quality/examples.mjs ./reference ./cupbokki --paired` with two c
 
 ## Inner loops, branches and indexed reads
 
-These patterns require a build from the current source tree with `--optimize 2`. The prebuilt rc.6 executable predates them. The compiler keeps the scalar loop for tails and failed guards. The extended patterns are disabled under `--safe` and `--shrink`.
+These patterns use `--optimize 2`. The compiler keeps the scalar loop for tails and failed guards. The extended patterns are disabled under `--safe` and `--shrink`.
 
 ```bokki
 export void rows(i32* dst, i32* src, u32 width, u32 height) {
@@ -70,6 +70,10 @@ export void rows(i32* dst, i32* src, u32 width, u32 height) {
 * **Rows.** A temporary holding the row offset plus the inner counter can be expanded if its value stays inside the loop. Only the inner loop runs in vectors. Check both entries in `--opt-report`.
 * **Conditions.** A comparison on 32-bit integers or 32- or 64-bit floats can select between two values stored at the same address. Without an else arm, inactive lanes keep their previous bits. Every speculative read must pass the memory guards. Calls and trapping arithmetic prevent this transformation.
 * **Indexed reads.** For expressions such as `dst[i] = table[indices[i] & 255] * 3 + 2`, four 32-bit indices are processed together. The generated code reads four individual words and combines them with lane loads. The table must fit in memory and be disjoint from the output. A read-only integer reduction can also use unmasked indices. Arbitrary scattered writes stay scalar.
+
+* **Multiple outputs.** Up to four distinct f32 or f64 output arrays can share vector intermediates. Reads precede writes and use the same unit stride. The compiler checks memory bounds and dependencies within each batch. Distances of a full batch or more preserve dependencies between batches.
+* **Interpolation.** Multi-stage blends can keep intermediate values in vector locals. A short fixed-size filter with many inputs may spend more time checking addresses than computing results. The four-channel smoke filter stays scalar.
+* **Ordered reductions.** For floating-point sums and differences of expensive independent terms, SIMD computes the terms and scalar instructions accumulate them in lane order. This preserves rounding. A recurrence that needs the previous result to compute the next term stays scalar.
 
 Run `node tests/quality/game-kernels.mjs ./cupbokki` to compare level 1 and level 2 results, including memory contents. Pass two compiler paths to time their level 2 output for the same inputs. The `rows`, `conditional` and `indexed` cases isolate these patterns.
 

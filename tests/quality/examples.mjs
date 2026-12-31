@@ -48,6 +48,7 @@ try {
       const root = join(examples, name);
       const file = join(root, 'build.json');
       const defaults = existsSync(file) ? JSON.parse(readFileSync(file)).flags : [];
+      if (args.includes('--optimize') && defaults.includes('--optimize')) defaults.splice(defaults.indexOf('--optimize'), 2);
       // PGO requires automatic inlining. An explicit size profile already adds --shrink.
       const flags = defaults.filter(flag => flag !== '--shrink' ||
         (!key.startsWith('guided') && !args.includes('--shrink')));

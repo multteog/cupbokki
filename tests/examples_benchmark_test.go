@@ -59,6 +59,8 @@ func benchmarkCompileExamples(b *testing.B, level2 bool, profiles string) {
 				b.Fatal(err)
 			}
 			switch {
+			case len(build.Flags) == 2 && build.Flags[0] == "--optimize" && build.Flags[1] == "2":
+				scene.OptimizeLoops = true
 			case len(build.Flags) == 1 && build.Flags[0] == "--shrink":
 				// Profile-guided inlining and size mode are mutually exclusive.
 				scene.Shrink = profiles == ""

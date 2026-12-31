@@ -90,6 +90,8 @@ async function compileEntries(paths) {
     const result = { entryPath, outputPath, succeeded: false, bytes: 0, flags: [], output: '' };
     try {
       result.flags = readExampleFlags(dirname(entryPath));
+      const configuredLevel = result.flags.indexOf('--optimize');
+      if (level >= 0 && configuredLevel >= 0) result.flags.splice(configuredLevel, 2);
       if (overrideShrink) {
         result.flags = result.flags.filter(flag => flag !== '--shrink');
       }
