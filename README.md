@@ -24,6 +24,7 @@ The standard modules are built in. You can generate Wasm without installing Go, 
 | --- | --- |
 | Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.9/cupbokki.exe) |
 | Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.9/cupbokki) |
+| macOS Intel | [cupbokki-macos-amd64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.9/cupbokki-macos-amd64) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.9/cupbokki-macos-amd64.sha256) |
 | Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.9/cupbokki-linux-arm64) |
 
 [v0.1.0-rc.9](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.9) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.9/SHA256SUMS)
@@ -51,6 +52,14 @@ Run the command for your platform in that folder. It creates `speed.wasm`. This 
 ```sh
 chmod +x cupbokki
 ./cupbokki speed.bokki
+```
+
+**macOS Intel**
+
+```sh
+shasum -a 256 -c cupbokki-macos-amd64.sha256
+chmod +x cupbokki-macos-amd64
+./cupbokki-macos-amd64 speed.bokki
 ```
 
 **Linux ARM64**
