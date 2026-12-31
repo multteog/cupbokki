@@ -109,6 +109,8 @@ export i32 item(i32 n){return bounds.item(n);}`);
   const trained=compile('--profile-generate').e;
   trained.sum(300);
   const loops=collectCounters(trained);
+  assert.equal([...loops].find(([k])=>k.includes('#entry:'))[1],1n);
+  assert.equal([...loops].find(([k])=>k.includes('#header:'))[1],301n);
   const header=[...loops.keys()].find(k=>k.endsWith('#loops'));
   assert.equal(loops.get(header),301n);
   const build=()=>{
@@ -135,6 +137,45 @@ export i32 item(i32 n){return bounds.item(n);}`);
   for(const n of [0,1,2,4,47,300,1025]){
     assert.equal(hot.e.sum(n),trained.sum(n));
     assert.equal(hot.e.sum(n),legacy.e.sum(n));
+  }
+  // Train on long matching ranges. A new input may hit
+  // any lane, cross a page, have a zero trip count or trap.
+  write('export u32 scan(u32* a,u32 n,u32 v){u32 i=0;while(i<n && a[i]==v){i+=1;}return i;}'+
+    'export u32 pair(u32* a,u32* b,u32 n){u32 i=0;while(i<n && a[i]==b[i]){i+=1;}return i;}');
+  const training=compile('--profile-generate').e;
+  for(let k=0;k<100;k++){
+    training.scan(1024,128,0);
+    training.pair(1024,2048,128);
+  }
+  loops.clear();
+  collectCounters(training,loops);
+  const entry=[...loops.keys()].find(k=>k.includes('#entry:'));
+  const visits=loops.get(entry);
+  loops.set(entry,100000n);
+  rejectSites();
+  loops.set(entry,visits);
+  const fast=build();
+  const plain=compile();
+  assert.ok(fast.bytes.includes(Buffer.from([0xfd,0x53])), 'expected vector equality scan');
+  for(const {e:api} of [plain,fast]){
+    const view=new DataView(api.memory.buffer);
+    for(const n of [0,1,2,3,4,5,7,8,15,16,31,128]){
+      for(let j=0;j<=n;j++){
+        view.setUint32(1025+4*j,7,true);
+        assert.equal(api.scan(1025,n,0),j);
+        assert.equal(api.pair(1025,2048,n),j);
+        view.setUint32(1025+4*j,0,true);
+      }
+    }
+    assert.equal(api.scan(0xfffffff8,0,1),0);
+    assert.throws(()=>api.scan(0xfffffff8,8,1),WebAssembly.RuntimeError);
+    const end=view.byteLength;
+    view.setUint32(end-4,1,true);
+    assert.equal(api.scan(end-4,16,0),0);
+    assert.equal(api.pair(1024,end-4,16),0);
+    assert.equal(api.scan(end,0,0),0);
+    assert.throws(()=>api.scan(end-4,16,1),WebAssembly.RuntimeError);
+    assert.throws(()=>api.pair(end-4,end-4,16),WebAssembly.RuntimeError);
   }
   write('export u32 skip(u32 n){u32 i=0;while(i<n){i+=1;if(i==3){continue;}if(i==7){break;}}return i;}'+
     'export u32 nested(u32 n){u32 i=0;while(i<n){u32 j=0;while(j<i){j+=1;}i+=1;}return i;}');

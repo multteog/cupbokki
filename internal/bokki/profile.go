@@ -90,12 +90,13 @@ func (c *compilation) profileHeat(generated []generatedFunction) ([]profileHeat,
 			continue
 		}
 		n := counts[loopKey(k)]
+		c.functions[i].loopVisits = sites.visits[i]
 		c.functions[i].hotLoops = counts[k] > 0 && n >= 256 && n >= peakLoops/100 && n/4 >= counts[k]
 		// Balanced, frequently executed branches compete with the loop
-		// guard. Require dominance over sibling loops in the same function
-		// so one mixed branch does not disable unrelated counted loops.
+		// guard. Keep this function-wide veto for single loops and old
+		// profiles. With siblings, use their individual visit counts.
 		hot := c.functions[i].hotLoops
-		if sites.balanced[k] >= 256 && sites.balanced[k] >= n-n/4 {
+		if len(sites.visits[i]) <= 1 && sites.balanced[i] >= 256 && sites.balanced[i] >= n-n/4 {
 			c.functions[i].hotLoops = false
 		}
 		v := counts[k]
@@ -146,7 +147,10 @@ func (c *compilation) instrument(module *wasm.Module, generated []generatedFunct
 				body.Raw(profileIncrement(module, k+"#taken"))
 				start = next
 			case wasm.OpLoop:
-				body.Raw(code[start:next])
+				body.Raw(code[start:at])
+				body.Raw(profileIncrement(module, k+"#entry"))
+				body.Raw(code[at:next])
+				body.Raw(profileIncrement(module, k+"#header"))
 				body.Raw(inc)
 				start = next
 			}

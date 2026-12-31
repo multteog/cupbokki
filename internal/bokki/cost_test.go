@@ -30,7 +30,23 @@ func TestRotateBodyBudget(t *testing.T) {
 		b := []byte{byte(wasm.OpLoop), 0x40, byte(wasm.OpLocalGet), 0, byte(wasm.OpLocalGet), 1, byte(wasm.OpI32LtU), byte(wasm.OpIf), 0x40}
 		b = append(b, bytes.Repeat([]byte{byte(wasm.OpNop)}, n)...)
 		b = append(b, byte(wasm.OpLocalGet), 0, byte(wasm.OpI32Const), 1, byte(wasm.OpI32Add), byte(wasm.OpLocalSet), 0, byte(wasm.OpBr), 1, byte(wasm.OpEnd), byte(wasm.OpEnd))
-		if bytes.Equal(rotateLoops(b), b) != (n > 0) {
+		if n == 0 {
+			pair := bytes.Repeat(b, 2)
+			hot, cold := loopVisit{10, 300}, loopVisit{100, 300}
+			got := rotateProfiled(pair, []loopVisit{cold, hot})
+			if !bytes.Equal(got, append(bytes.Clone(b), rotateProfiled(b, nil)...)) {
+				t.Fatal("sibling heat leaked")
+			}
+			if !bytes.Equal(rotateProfiled(pair, []loopVisit{hot, {10, 40000}}), got) {
+				t.Fatal("rotated an infrequent setup loop")
+			}
+			for _, v := range [][]loopVisit{{hot}, {hot, hot, hot}} {
+				if !bytes.Equal(rotateProfiled(pair, v), pair) {
+					t.Fatal("used unmatched loop ordinals")
+				}
+			}
+		}
+		if bytes.Equal(rotateProfiled(b, nil), b) != (n > 0) {
 			t.Fatalf("padding %d", n)
 		}
 	}

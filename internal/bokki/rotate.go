@@ -7,18 +7,50 @@ import "github.com/multteog/cupbokki/internal/wasm"
 // the tee and conditional back edge cost three extra bytes per loop.
 // Only match generated statement loops. A continue or break could target
 // either of the swapped labels, so reject any other branch in the body.
-func rotateLoops(code []byte) []byte {
+func rotateProfiled(code []byte, visits []loopVisit) []byte {
+	// A high average trip count can still describe a rarely entered
+	// setup loop. Compare its total traffic with the busiest sibling.
+	// If inlining or vectorization changes the loop count, discard
+	// positional feedback for the whole function.
+	var peak uint64
+	for _, v := range visits {
+		peak = max(peak, v.headers)
+	}
+	ordinal := 0
+	scans := 2
 	var out wasm.Body
 	start, head, depth, left := 0, -1, 0, 4
-	for at := 0; at < len(code) && left > 0; {
+	for at := 0; at < len(code) && (left > 0 || len(visits) > 0); {
 		op, next, ok := scanLocal(code, at)
 		if !ok {
 			return code
 		}
+		if head >= 0 && len(visits) != 0 && (op.Opcode>>16 == 0xfd || op.Opcode == wasm.OpF32Load || op.Opcode == wasm.OpF64Load) {
+			head = -1
+		}
 		switch op.Opcode {
 		case wasm.OpLoop:
 			head = -1
-			if len(code)-at >= 15 && next == at+2 && code[at+1] == 0x40 &&
+			if len(visits) != 0 {
+				if ordinal >= len(visits) {
+					return code
+				}
+				v := visits[ordinal]
+				ordinal++
+				if v.headers < peak/100 || v.headers < 256 || v.entries == 0 || v.headers/8 < v.entries {
+					break
+				}
+				if scans > 0 && v.headers/16 >= v.entries && v.headers >= 4096 {
+					if prefix := scanPrefix(code[at:]); prefix != nil {
+						out.Raw(code[start:at])
+						out.Raw(prefix)
+						start = at
+						scans--
+						break
+					}
+				}
+			}
+			if left > 0 && len(code)-at >= 15 && next == at+2 && code[at+1] == 0x40 &&
 				code[at+2] == byte(wasm.OpLocalGet) && code[at+3] < 128 &&
 				(code[at+4] == byte(wasm.OpLocalGet) || code[at+4] == byte(wasm.OpI32Const)) && code[at+5] < 128 &&
 				code[at+6] >= byte(wasm.OpI32Eq) && code[at+6] <= byte(wasm.OpI32GeU) &&
@@ -61,7 +93,7 @@ func rotateLoops(code []byte) []byte {
 		}
 		at = next
 	}
-	if start == 0 {
+	if out.Length() == 0 || ordinal != len(visits) {
 		return code
 	}
 	out.Raw(code[start:])

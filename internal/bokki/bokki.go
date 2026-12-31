@@ -404,7 +404,7 @@ func (compilation *compilation) buildModule(generated []generatedFunction, limit
 			code = shareAddresses(code, &generated[index], len(information.parameterTypes))
 		}
 		if compilation.options.OptimizeLoops && information.hotLoops {
-			code = rotateLoops(code)
+			code = rotateProfiled(code, information.loopVisits)
 		}
 		if debug := compilation.options.Debug; debug != nil {
 			file := compilation.files[information.file]

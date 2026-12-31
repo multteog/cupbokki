@@ -6,10 +6,13 @@ import (
 	"strings"
 )
 
+type loopVisit struct{ entries, headers uint64 }
+
 type siteHeat struct {
+	visits   [][]loopVisit
 	entries  int
 	hottest  map[uint32]uint64
-	balanced map[string]uint64
+	balanced []uint64
 }
 
 func (c *compilation) readSites(keys []string, counts map[string]uint64) (siteHeat, error) {
@@ -17,21 +20,24 @@ func (c *compilation) readSites(keys []string, counts map[string]uint64) (siteHe
 		kind  string
 		value uint64
 	}
-	groups := make(map[string][]counter)
-	for _, k := range keys {
+	// Group sites by declaration once. Avoid hashing long names again
+	// for every branch or loop and allocate counter storage in one slab.
+	groups := make([][]counter, len(keys))
+	byName := make(map[string]int, len(keys))
+	for index, k := range keys {
 		if k != "" {
-			groups[k] = nil
+			byName[k] = index
 		}
 	}
-	h := siteHeat{hottest: make(map[uint32]uint64), balanced: make(map[string]uint64)}
+	h := siteHeat{visits: make([][]loopVisit, len(keys)), hottest: make(map[uint32]uint64), balanced: make([]uint64, len(keys))}
 	invalid := errors.New("invalid or incomplete profile sites")
-	allocated := 0
+	pool := make([]counter, len(counts))
 	for name, v := range counts {
 		k, field, ok := strings.Cut(name, "#")
 		if !ok || field == "loops" {
 			continue
 		}
-		group, known := groups[k]
+		index, known := byName[k]
 		kind, rest, _ := strings.Cut(field, ":")
 		pos, size, _ := strings.Cut(rest, ":")
 		i, e1 := strconv.Atoi(pos)
@@ -39,13 +45,13 @@ func (c *compilation) readSites(keys []string, counts map[string]uint64) (siteHe
 		if !known || kind == "" || e1 != nil || e2 != nil || i < 0 || i >= n || n > len(counts) {
 			return h, invalid
 		}
+		group := groups[index]
 		if group == nil {
-			allocated += n
-			if allocated > len(counts) {
+			if n > len(pool) {
 				return h, invalid
 			}
-			group = make([]counter, n)
-			groups[k] = group
+			group, pool = pool[:n:n], pool[n:]
+			groups[index] = group
 		}
 		if n != len(group) || group[i].kind != "" {
 			return h, invalid
@@ -56,6 +62,14 @@ func (c *compilation) readSites(keys []string, counts map[string]uint64) (siteHe
 	for k, g := range groups {
 		for i := 0; i < len(g); i++ {
 			a := g[i]
+			if a.kind == "entry" {
+				i++
+				if i == len(g) || g[i].kind != "header" || g[i].value < a.value {
+					return h, invalid
+				}
+				h.visits[k] = append(h.visits[k], loopVisit{a.value, g[i].value})
+				continue
+			}
 			if a.kind == "test" {
 				i++
 				if i == len(g) || g[i].kind != "taken" || g[i].value > a.value {

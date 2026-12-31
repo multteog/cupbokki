@@ -62,7 +62,7 @@ try {
         '--library', join(examples, 'common'), '--library', join(examples, 'engine'), ...flags];
       if (key.startsWith('guided')) {
         const profile = join(dir, 'counts.json');
-        execFileSync(resolve(cli), [...input, '--profile-generate', '--output', output]);
+        execFileSync(resolve(cli), [...input, '--optimize', '2', '--profile-generate', '--output', output]);
         const counts = await trainScene(scene, readFileSync(output));
         writeFileSync(profile, counts);
         if (key === 'guided' && process.env.CUPBOKKI_BENCH_PROFILES) {
