@@ -39,7 +39,9 @@ func rotateLoops(code []byte) []byte {
 		case wasm.OpBrIf, wasm.OpBrTable:
 			head = -1
 		case wasm.OpLocalSet:
-			if head < 0 || depth != 1 || op.Index != uint32(code[head+3]) || len(code)-next < 4 ||
+			// A duplicated test saves little in large bodies and can disrupt
+			// register allocation in long vector kernels.
+			if head < 0 || at-head > 192 || depth != 1 || op.Index != uint32(code[head+3]) || len(code)-next < 4 ||
 				code[next] != byte(wasm.OpBr) || code[next+1] != 1 || code[next+2] != byte(wasm.OpEnd) || code[next+3] != byte(wasm.OpEnd) {
 				break
 			}

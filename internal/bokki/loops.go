@@ -252,6 +252,11 @@ func (t invariant) profitable(ops []loopInstruction) bool {
 	return true
 }
 
+func (t invariant) addressScale(ops []loopInstruction) bool {
+	return t.last-t.first >= 2 && ops[t.last].Opcode == wasm.OpI32Shl &&
+		ops[t.last-1].Opcode == wasm.OpI32Const && ops[t.first].Opcode == wasm.OpLocalGet
+}
+
 // A candidate consumes only complete invariant operand trees. A barrier
 // discards the operand stack, but previously completed trees remain valid.
 // Hoisting can execute on zero trips, so exclude even invariant loads and
@@ -298,6 +303,45 @@ func (g *generator) moveInvariants(out *wasm.Body, instructions *[]loopInstructi
 			trees = trees[:len(trees)-1]
 		}
 		trees = append(trees, t)
+	}
+	// Many fields of the same strided array can keep a bank of
+	// temporaries live across the entire loop, even on paths that never
+	// visit the array. Keep such scales at their consumers. Count distinct
+	// encodings so repeated uses of one scale can still share a local.
+	if len(trees) >= 4 {
+		var scales [4][]byte
+		n := 0
+		for _, t := range trees {
+			if !t.addressScale(ops) {
+				continue
+			}
+			size := 0
+			for _, op := range ops[t.first : t.last+1] {
+				size += len(op.raw)
+			}
+			key := ops[t.first].raw[:size]
+			seen := false
+			for _, prev := range scales[:n] {
+				if bytes.Equal(prev, key) {
+					seen = true
+					break
+				}
+			}
+			if !seen {
+				scales[n] = key
+				n++
+			}
+			if n == len(scales) {
+				keep := trees[:0]
+				for _, tree := range trees {
+					if !tree.addressScale(ops) {
+						keep = append(keep, tree)
+					}
+				}
+				trees = keep
+				break
+			}
+		}
 	}
 	if len(trees) > budget {
 		trees = trees[:budget]

@@ -29,7 +29,7 @@ Options:
   --watch                 Rebuild changed inputs and their dependents.
   --names                 Put the name section into the binary.
   --opt-report            Write loop decisions as JSON lines to stdout.
-  --profile-generate      Export function and loop counters for training.
+  --profile-generate      Export function, loop, call-site and branch counters.
   --profile-use <file>    Use JSON counts to guide inlining.
   --safe                  Check array and slice bounds and null pointers.
   --shrink                Favor smaller Wasm output at levels 1 and 2.

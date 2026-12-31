@@ -116,7 +116,9 @@ node tests/quality/examples.mjs ./reference ./cupbokki --paired --pgo > comparis
 go test ./tests -run '^$' -bench '^BenchmarkCompileExamples' -benchmem -benchtime=12x -count=10
 ```
 
-One operation compiles and validates all 23 modules with a single compiler worker, a warm file cache and the example-specific inline limits. The benchmark excludes profile collection and disk reads. For cold starts, time a separate CLI process using the files you deploy.
+One operation compiles and validates all 24 modules with a single compiler worker, a warm file cache and the example-specific inline limits. The benchmark excludes profile collection and disk reads. For cold starts, time a separate CLI process using the files you deploy.
+
+At level 2, repeated field accesses can reuse a base plus a scaled index after three occurrences in the same straight-line region. Changing either input or crossing a control boundary ends reuse. Loads and stores stay in their original order. Groups of four or more distinct invariant shifts stay in the loop to limit register pressure. Use [measured selection](profile.md#optional-measured-selection) to check the trade-off on the target runtime.
 
 ## Size-oriented builds
 

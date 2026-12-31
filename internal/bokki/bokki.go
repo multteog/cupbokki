@@ -34,7 +34,7 @@ type Options struct {
 	MemoryLimit uint32
 	// InlineLimit is the largest generated body, in bytes, that is inlined. 0 turns inlining off.
 	InlineLimit uint32
-	// ProfileGenerate adds exported function and loop counters for training only.
+	// ProfileGenerate adds exported function, loop and site counters for training only.
 	ProfileGenerate bool
 	// Profile maps the exported counter names to observed counts.
 	// Compile with the same sources used to generate the profile.
@@ -399,6 +399,9 @@ func (compilation *compilation) buildModule(generated []generatedFunction, limit
 			} else if bytes.Contains(code, []byte{byte(wasm.OpI32Shl), byte(wasm.OpI32Const)}) {
 				code, _ = finishBody(code, true, foldShifts)
 			}
+		}
+		if compilation.options.OptimizeLoops && !compilation.options.Unoptimized && !compilation.options.Shrink {
+			code = shareAddresses(code, &generated[index], len(information.parameterTypes))
 		}
 		if compilation.options.OptimizeLoops && information.hotLoops {
 			code = rotateLoops(code)

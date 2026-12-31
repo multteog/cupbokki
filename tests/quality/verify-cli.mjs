@@ -88,6 +88,7 @@ export i32 item(i32 n){return bounds.item(n);}`);
   for(let i=0;i<150;i++)e.apply(i);
   const profile=collectCounters(e);
   assert.equal([...profile].find(([key])=>key.endsWith('.mix'))[1],450n);
+  assert.deepEqual([...profile].filter(([k])=>k.includes('#call.')).map(([,v])=>v),[150n,150n,150n]);
   const save=()=>writeFileSync(join(folder,'profile.json'),serializeProfile(profile));
   save();
   const guided=compile('--profile-use','profile.json');
@@ -114,6 +115,18 @@ export i32 item(i32 n){return bounds.item(n);}`);
     writeFileSync(join(folder,'profile.json'),serializeProfile(loops));
     return compile('--profile-use','profile.json');
   };
+  const taken=[...loops.keys()].find(k=>k.includes('#taken:'));
+  assert.equal(loops.get(taken),300n);
+  const rejectSites=()=>{
+    writeFileSync(join(folder,'profile.json'),serializeProfile(loops));
+    assert.throws(()=>execFileSync(cli,['profile.bokki','--profile-use','profile.json'],
+      {cwd:folder,stdio:'pipe'}),err=>err.status===1 && err.stderr.toString().includes('B0505'));
+  };
+  loops.set(taken,302n);
+  rejectSites();
+  loops.delete(taken);
+  rejectSites();
+  loops.set(taken,300n);
   const hot=build();
   loops.delete(header);
   const legacy=build();

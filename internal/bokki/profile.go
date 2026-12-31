@@ -77,7 +77,11 @@ func (c *compilation) profileHeat(generated []generatedFunction) ([]profileHeat,
 	if seenLoops != 0 && seenLoops != expectedLoops {
 		return nil, errors.New("profile has incomplete loop counts")
 	}
-	if len(counts) != total || peak == 0 {
+	sites, err := c.readSites(keys, counts)
+	if err != nil {
+		return nil, err
+	}
+	if len(counts) != total+sites.entries || peak == 0 {
 		return nil, errors.New("profile contains unknown functions or has no observations")
 	}
 	heat := make([]profileHeat, len(keys))
@@ -87,12 +91,21 @@ func (c *compilation) profileHeat(generated []generatedFunction) ([]profileHeat,
 		}
 		n := counts[loopKey(k)]
 		c.functions[i].hotLoops = counts[k] > 0 && n >= 256 && n >= peakLoops/100 && n/4 >= counts[k]
-		switch v := counts[k]; {
-		case c.functions[i].hotLoops:
+		// Balanced, frequently executed branches compete with the loop
+		// guard. Require dominance over sibling loops in the same function
+		// so one mixed branch does not disable unrelated counted loops.
+		hot := c.functions[i].hotLoops
+		if sites.balanced[k] >= 256 && sites.balanced[k] >= n-n/4 {
+			c.functions[i].hotLoops = false
+		}
+		v := counts[k]
+		edge, direct := sites.hottest[c.functions[i].wasmIndex]
+		switch {
+		case hot:
 			heat[i] = hotFunction
 		case v <= peak/100:
 			heat[i] = coldFunction
-		case v >= 64 && v >= peak/10:
+		case v >= 64 && v >= peak/10 && (!direct || edge >= peak/10):
 			heat[i] = hotFunction
 		}
 	}
@@ -109,23 +122,43 @@ func (c *compilation) instrument(module *wasm.Module, generated []generatedFunct
 		fn := &module.Functions[int(c.functions[i].wasmIndex)-len(module.Imports)]
 		var body wasm.Body
 		body.Raw(profileIncrement(module, k))
+		var inc []byte
 		code := fn.Code
 		if generated[i].containsWhile {
-			inc := profileIncrement(module, loopKey(k))
-			start := 0
-			for at := 0; at < len(code); {
-				op, next, ok := scanLocal(code, at)
-				if !ok {
-					break
-				}
-				if op.Opcode == wasm.OpLoop {
-					body.Raw(code[start:next])
-					body.Raw(inc)
-					start = next
-				}
-				at = next
+			inc = profileIncrement(module, loopKey(k))
+		}
+		base := len(module.Exports)
+		start := 0
+		for at := 0; at < len(code); {
+			op, next, ok := scanLocal(code, at)
+			if !ok {
+				break
 			}
-			code = code[start:]
+			switch op.Opcode {
+			case wasm.OpCall:
+				body.Raw(code[start:at])
+				body.Raw(profileIncrement(module, fmt.Sprintf("%s#call.%d", k, op.Index)))
+				start = at
+			case wasm.OpIf:
+				body.Raw(code[start:at])
+				body.Raw(profileIncrement(module, k+"#test"))
+				body.Raw(code[at:next])
+				body.Raw(profileIncrement(module, k+"#taken"))
+				start = next
+			case wasm.OpLoop:
+				body.Raw(code[start:next])
+				body.Raw(inc)
+				start = next
+			}
+			at = next
+		}
+		code = code[start:]
+		// Tag each counter with the complete group size. Profiles
+		// remain usable across optimization levels without mapping
+		// offsets in one optimized instruction stream into another.
+		group := module.Exports[base:]
+		for j := range group {
+			group[j].Name += fmt.Sprintf(":%d:%d", j, len(group))
 		}
 		body.Raw(code)
 		fn.Code = body.Bytes()

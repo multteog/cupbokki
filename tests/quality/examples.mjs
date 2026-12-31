@@ -3,7 +3,7 @@
 // Use the same JS harness, input and export checks for both builds.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -14,13 +14,16 @@ import { listBenchmarkNames, loadSceneDefinition, variantNamesOf } from '../../e
 import { checkSceneOutputs } from './scene-outputs.mjs';
 
 import { checkRecordLayouts } from './record-layouts.mjs';
+import { selectBuild } from '../../examples/tools/select.mjs';
 import { trainScene } from './profile.mjs';
 
-const args = process.argv.slice(2);
+const select = process.argv.slice(2).find(x => x.startsWith('--select='));
+const args = process.argv.slice(2).filter(x => x !== select);
 const pgo = args.includes('--pgo');
 const smoke = args.includes('--smoke');
 // Compare both optimization levels at the middle gallery workload.
 const paired = args.includes('--paired');
+if (select && (!paired || !pgo || !select.slice(9))) throw Error('Use --paired --pgo --select=directory');
 if (paired && smoke) throw Error('Choose --paired or --smoke');
 const [before, after, reference = '.'] = args.filter(arg => arg !== '--smoke' && arg !== '--paired' && arg !== '--pgo');
 if (!after) throw Error('Expected reference and current compiler paths');
@@ -36,6 +39,7 @@ const profiles = {
 const keys = Object.keys(profiles);
 const options = paired ? {warmup: 20, steps: 32, trials: 6}
   : smoke ? {warmup: 1, steps: 3, trials: 1} : {warmup: 30, steps: 80, trials: 3};
+if (select) mkdirSync(select.slice(9));
 const dir = mkdtempSync(join(tmpdir(), 'cupbokki-examples-'));
 const modules = [], timings = [];
 try {
@@ -119,6 +123,13 @@ try {
         }
         timings.push({name, variant, count, samples, p95, p99, memoryBytes});
       }
+    }
+    if (select) {
+      const candidates = ['after', 'loops', 'guided'].filter((key, i, keys) =>
+        !keys.slice(0, i).some(prev => programs[prev].equals(programs[key])));
+      const choice = selectBuild(sizes, timings.filter(t => t.name === name), candidates);
+      modules.at(-1).choice = choice;
+      writeFileSync(join(select.slice(9), name + '.wasm'), programs[choice.selected], {flag:'wx'});
     }
     console.error(name);
   }
