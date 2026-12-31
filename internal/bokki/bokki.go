@@ -405,6 +405,7 @@ func (compilation *compilation) buildModule(generated []generatedFunction, limit
 		}
 		if compilation.options.OptimizeLoops && information.hotLoops {
 			code = rotateProfiled(code, information.loopVisits)
+			code = optimizeIndirect(code, information.loopVisits)
 		}
 		if debug := compilation.options.Debug; debug != nil {
 			file := compilation.files[information.file]

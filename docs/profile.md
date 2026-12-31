@@ -1,6 +1,6 @@
 # Profile-guided optimization
 
-These flags are available in v0.1.0-rc.12. Run the commands in a working directory with the executable on your PATH. Training uses a separate module and a host that can read WebAssembly globals. The example uses Node.js.
+These flags are available in v0.1.0-rc.13. Run the commands in a working directory with the executable on your PATH. Training uses a separate module and a host that can read WebAssembly globals. The example uses Node.js.
 
 ## 1. Instrument the program
 
@@ -53,6 +53,12 @@ Train at the same optimization level as the final build. If the loop count chang
 The compiler uses site counts as profitability hints. It does not assume that instruction offsets survive optimization. Counters do not measure elapsed time or cache misses. Automatic inlining still respects recursion, frame, loop, depth and inline-size constraints. A function with at least 256 loop visits, at least four visits per call and at least 1% of the maximum loop count (rounded down) is treated as hot. At level 2, up to four simple counted loops per such function can keep the initial guard and move the repeated condition to the back edge, adding three instruction bytes per loop. Breaks, continues and bodies exceeding the 192-byte rotation budget prevent this rewrite. For a single loop or a legacy profile, a branch with at least 256 tests, at least 75% as many tests as total loop visits and both outcomes above 25% also suppresses rotation for the function. Invocation-only profiles still work without this feedback. Other cold functions (at most 1% of the highest count) lose speed-only duplication. Frequently called helpers (at least 64 calls and at least one tenth of the peak, rounded down) may use a shared estimated 128-byte duplication budget. For helpers with direct calls, at least one call site must reach one tenth of the peak to qualify through call frequency. The final encoded size can vary with local numbering and subsequent optimizations. Explicit inline markers remain authoritative in the final build.
 
 With per-loop feedback, rotation additionally requires at least 256 header visits, at least 1% of the busiest sibling’s header count (rounded down) and an average of eight visits per entry. SIMD and floating-point loads suppress this rewrite. A separate pass can process four consecutive 32-bit integers at once when scanning for a mismatch against a repeated value or another array. It requires 4,096 header visits and an average of 16 visits per entry. The scalar loop handles a partial group, a page edge or the first unequal group. Each function admits up to two such fast paths. They add code and require Wasm SIMD support. The loop report describes the earlier optimization stage, before this final layout pass.
+
+## Indirect memory access
+
+In a hot function with at least 4,096 visits to a single loop, the final pass also looks for repeated address scales and dynamic SIMD lane selection. It can shorten the back edge of a paired insertion shift without moving loads across stores. For sparse candidate loops averaging fewer than two header visits per entry, a private vector initializer with at least three lane writes can move behind the entry test. If the outer guard already proves the first pair exists, an inner scan can start without repeating that test. A nested search that signals success through a flag can branch directly to its continuation. The pass checks instruction shape and uses loop counts for the sparse cases. Existing profiles with per-loop counts work without retraining if sources and settings match.
+
+These transformations leave array layouts and access order intact. They cannot eliminate the latency of following a dependent chain of indices. Compare the same input with and without `--profile-use` and check larger inputs separately.
 
 Use one bokki input with `--profile-use`. It requires automatic inlining and cannot be combined with `--profile-generate`, `--inline-limit 0`, `--optimize 0` or `--shrink`. Malformed, empty, incompatible and entirely unobserved profiles are rejected.
 

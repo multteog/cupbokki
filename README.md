@@ -22,11 +22,11 @@ The standard modules are built in. You can generate Wasm without installing Go, 
 
 | Platform | Executable |
 | --- | --- |
-| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.12/cupbokki.exe) |
-| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.12/cupbokki) |
-| Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.12/cupbokki-linux-arm64) |
+| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.13/cupbokki.exe) |
+| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.13/cupbokki) |
+| Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.13/cupbokki-linux-arm64) |
 
-[v0.1.0-rc.12](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.12) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.12/SHA256SUMS)
+[v0.1.0-rc.13](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.13) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.13/SHA256SUMS)
 
 ## First Wasm module
 
@@ -233,11 +233,13 @@ The compiler builds and validates all 24 modules once per build. The times here 
 
 | Build | Compile and validate | Wasm bytes | gzip bytes |
 | --- | ---: | ---: | ---: |
-| Gallery defaults | 21.66 ms | 149,330 | 70,511 |
-| Level 2 | 26.97 ms | 147,750 | 71,056 |
-| Level 2 + PGO | 28.52 ms | 147,677 | 71,253 |
+| Gallery defaults | 19.65 ms | 149,330 | 70,511 |
+| Level 2 | 24.39 ms | 147,750 | 71,056 |
+| Level 2 + PGO | 25.92 ms | 147,624 | 71,269 |
 
-Across 40 modes at middle input sizes, the geometric mean of default time divided by each build’s time per step was 1.0123× at level 2 and 1.0290× with PGO. Comparing PGO directly with level 2 gives 1.0165× overall, 1.30× for RLE, 1.50× for LZ and 0.9997× across the other 38 modes. Node.js 26.12.1, seed 1, six trials of 32 steps. These ratios compare Wasm builds. [Measured selection](docs/profile.md#optional-measured-selection)
+Across 40 modes at middle input sizes, the geometric mean of default time divided by each build’s time per step was 1.0041× at level 2 and 1.0235× with PGO. Comparing PGO directly with level 2 gives 1.0194× overall, 1.30× for RLE, 1.50× for LZ and 1.0026× across the other 38 modes. Node.js 26.12.1, seed 1, six trials of 32 steps. These ratios compare Wasm builds.
+
+PGO relative to level 2 measured 0.996× for five crowd modes, 1.048× for 2D and 3D physics and 1.008× for the two 256K ray queries. The ratios depend on the runtime and input. For physics, the 32 measured steps cover the start of the simulation. [Measured selection](docs/profile.md#optional-measured-selection)
 
 Windows x64 · Ryzen AI Max+ 395 · one compiler worker · cached sources. Each time is the median of 10 runs, each averaging 12 complete builds. Sizes sum the 24 distinct modules, compressed individually at gzip level 9 for the last column. PGO trained on 12 steps per variant at the smallest input with seed 2. Training and reading the profile file are excluded. Measure execution with your own workload, since smaller files may take longer to run. The lighting scene uses `--shrink` except in the PGO build.
 
@@ -245,7 +247,7 @@ The table measures repeated builds within a process. For a single CLI invocation
 
 ## Safety checks and optimization options
 
-Check the compiler version with `cupbokki --version`. These commands use **v0.1.0-rc.12**.
+Check the compiler version with `cupbokki --version`. These commands use **v0.1.0-rc.13**.
 
 `--safe` checks array and slice bounds, null memory operands and indexed address overflow at runtime. A failed check traps. Raw pointers carry no length. Use slices for externally supplied buffers and verify their lengths in the host.
 
@@ -267,7 +269,7 @@ Level 2 can transpose packed fields into separate SIMD registers (SoA), distribu
 
 In `loops.jsonl`, `scalar-tail` means the previous loop left fewer elements than one SIMD batch. For example, after processing groups of four, the compiler keeps only scalar code for the last zero to three elements. Buffer checks and scalar fallbacks can add bytes, so compare both raw and compressed size alongside execution time.
 
-For [profile-guided optimization](docs/profile.md), train with `--optimize 2 --profile-generate` and rebuild with `--optimize 2 --profile-use counts.json`. Per-loop counts guide branch layout and SIMD selection for long runs of equal 32-bit values. The deployed module has no counters. [Optimization details](docs/loop-benchmarks.md)
+For [profile-guided optimization](docs/profile.md), train with `--optimize 2 --profile-generate` and rebuild with `--optimize 2 --profile-use counts.json`. Loop counts guide SIMD scans, indirect addressing and branch layout. Sparse loops can skip vector setup when there are no candidates. The deployed module has no counters. [Optimization details](docs/loop-benchmarks.md)
 
 </details>
 
@@ -281,9 +283,9 @@ For [profile-guided optimization](docs/profile.md), train with `--optimize 2 --p
 <details>
 <summary>Build from source</summary>
 
-Build from `v0.1.0-rc.12` with Go 1.27 or later to reproduce the gallery.
+Build from `v0.1.0-rc.13` with Go 1.27 or later to reproduce the gallery.
 
-[CI](.github/workflows/verify.yml) tests Linux and Windows with `CGO_ENABLED=0`. [macOS](.github/workflows/macos.yml) runs separately. Only builds tested on their target architecture are added to the [release](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.12).
+[CI](.github/workflows/verify.yml) tests Linux and Windows with `CGO_ENABLED=0`. [macOS](.github/workflows/macos.yml) runs separately. Only builds tested on their target architecture are added to the [release](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.13).
 
 ```sh
 go build ./command/cupbokki
@@ -292,7 +294,7 @@ go build ./command/cupbokki
 To install the tagged pre-release with Go instead, run
 
 ```sh
-go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.12
+go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.13
 ```
 
 </details>
@@ -309,4 +311,4 @@ go test -count=1 ./...
 
 [Standard library](docs/standard-library.md) · [JavaScript host](docs/javascript-host.md) · [Porting from C](docs/porting-from-c.md) · [Diagnostics](docs/diagnostics.md)
 
-**0.1.0-rc.12 · Pre-release** · [MIT](LICENSE) © 2026 multteog · [Third-party notices](THIRD_PARTY_NOTICES.md) · [All projects](https://multteog.github.io/?lang=en) · [Site source](https://github.com/multteog/multteog.github.io)
+**0.1.0-rc.13 · Pre-release** · [MIT](LICENSE) © 2026 multteog · [Third-party notices](THIRD_PARTY_NOTICES.md) · [All projects](https://multteog.github.io/?lang=en) · [Site source](https://github.com/multteog/multteog.github.io)

@@ -1,6 +1,6 @@
 # Deploying a compiled module
 
-The [v0.1.0-rc.12 executables](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.12) include these flags. Run `cupbokki --version` to check the installed version.
+The [v0.1.0-rc.13 executables](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.13) include these flags. Run `cupbokki --version` to check the installed version.
 
 ## Checked access
 

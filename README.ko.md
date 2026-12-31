@@ -22,11 +22,11 @@
 
 | 운영체제 | 실행 파일 |
 | --- | --- |
-| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.12/cupbokki.exe) |
-| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.12/cupbokki) |
-| Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.12/cupbokki-linux-arm64) |
+| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.13/cupbokki.exe) |
+| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.13/cupbokki) |
+| Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.13/cupbokki-linux-arm64) |
 
-[v0.1.0-rc.12](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.12) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.12/SHA256SUMS)
+[v0.1.0-rc.13](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.13) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.13/SHA256SUMS)
 
 ## 첫 Wasm 모듈
 
@@ -233,11 +233,13 @@ node examples/tools/serve.js
 
 | 설정 | 컴파일 및 검증 | Wasm 바이트 | gzip 바이트 |
 | --- | ---: | ---: | ---: |
-| 갤러리 기본 설정 | 21.66 ms | 149,330 | 70,511 |
-| 레벨 2 | 26.97 ms | 147,750 | 71,056 |
-| 레벨 2 + PGO | 28.52 ms | 147,677 | 71,253 |
+| 갤러리 기본 설정 | 19.65 ms | 149,330 | 70,511 |
+| 레벨 2 | 24.39 ms | 147,750 | 71,056 |
+| 레벨 2 + PGO | 25.92 ms | 147,624 | 71,269 |
 
-중간 입력 40개 모드에서 기본 설정의 단계당 실행 시간을 각 설정의 실행 시간으로 나눈 기하평균은 레벨 2에서 1.0123×, PGO에서 1.0290×였습니다. 레벨 2를 기준으로 PGO의 실행 배수는 전체 1.0165×, RLE 1.30×, LZ 1.50×, 나머지 38개 모드 0.9997×였습니다. Node.js 26.12.1에서 시드 1로 32단계씩 6회 측정한 Wasm 빌드 간 비교입니다. [실측 기반 선택](docs/profile.md#optional-measured-selection)
+중간 입력 40개 모드에서 기본 설정의 단계당 실행 시간을 각 설정의 실행 시간으로 나눈 기하평균은 레벨 2에서 1.0041×, PGO에서 1.0235×였습니다. 레벨 2를 기준으로 PGO의 실행 배수는 전체 1.0194×, RLE 1.30×, LZ 1.50×, 나머지 38개 모드 1.0026×였습니다. Node.js 26.12.1에서 시드 1로 32단계씩 6회 측정한 Wasm 빌드 간 비교입니다.
+
+레벨 2 대비 PGO의 기하평균은 군중 이동 5개 모드에서 0.996×, 2D·3D 물리에서 1.048×, 256K 광선 탐색 2개 모드에서 1.008×였습니다. 실행 환경과 입력에 따라 배수는 달라집니다. 물리는 시뮬레이션 초반 32단계를 측정했습니다. [실측 기반 선택](docs/profile.md#optional-measured-selection)
 
 Windows x64 · Ryzen AI Max+ 395 환경에서 소스를 메모리에 캐시하고 작업자 1개로 측정했습니다. 예제 전체를 회차마다 12번씩 빌드한 뒤 10회차의 평균 소요 시간 중 중앙값을 구했습니다. 용량은 모듈 24개를 한 번씩 합산했으며 마지막 열은 파일별 gzip 레벨 9 기준입니다. PGO는 모드마다 최소 입력과 시드 2로 12단계씩 학습했습니다. 학습 시간과 프로파일 파일을 읽는 시간은 제외했습니다. 파일 크기와 실행 시간은 별도로 확인해야 합니다. CPU 조명과 반사 예제에는 PGO 빌드를 제외하고 `--shrink`를 적용했습니다.
 
@@ -245,7 +247,7 @@ Windows x64 · Ryzen AI Max+ 395 환경에서 소스를 메모리에 캐시하�
 
 ## 안전 검사와 최적화 옵션
 
-실행 파일 버전은 `cupbokki --version`으로 확인합니다. 아래 명령은 **v0.1.0-rc.12** 기준입니다.
+실행 파일 버전은 `cupbokki --version`으로 확인합니다. 아래 명령은 **v0.1.0-rc.13** 기준입니다.
 
 `--safe`는 실행 중 배열·슬라이스 범위, null 접근, 인덱스 계산의 주소 넘침을 검사합니다. 검사에 실패하면 해당 호출이 중단됩니다. 원시 포인터에는 길이 정보가 없습니다. 외부 버퍼는 호스트에서 길이를 확인하고 슬라이스로 전달하세요.
 
@@ -267,7 +269,7 @@ cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --va
 
 `loops.jsonl`의 `scalar-tail`은 앞선 반복문을 거친 뒤 SIMD 한 묶음보다 적은 원소가 남는다는 뜻입니다. 예를 들어 네 개씩 처리했다면 마지막 0~3개에는 스칼라 코드만 생성합니다. 메모리 검사와 스칼라 경로가 추가되면 파일이 커질 수 있어 실행 시간과 함께 원본 및 압축 크기를 확인하는 편이 좋습니다.
 
-[프로파일 기반 최적화](docs/profile.md)는 `--optimize 2 --profile-generate`로 학습용 모듈을 만들어 실행한 뒤 `--optimize 2 --profile-use counts.json`으로 다시 빌드합니다. 루프별 실행 횟수에 따라 분기 배치를 조정하고 32비트 값이 연속해서 일치하는 구간을 찾을 때 SIMD를 적용합니다. 배포용 모듈에는 카운터가 남지 않습니다. [최적화 방식](docs/loop-benchmarks.md)
+[프로파일 기반 최적화](docs/profile.md)는 `--optimize 2 --profile-generate`로 학습용 모듈을 만들어 실행한 뒤 `--optimize 2 --profile-use counts.json`으로 다시 빌드합니다. 반복 횟수를 바탕으로 SIMD 탐색과 간접 주소 계산, 분기 배치를 최적화합니다. 후보가 없는 경우에는 일부 벡터 초기화를 건너뜁니다. 배포용 모듈에는 카운터가 남지 않습니다. [최적화 방식](docs/loop-benchmarks.md)
 
 </details>
 
@@ -281,9 +283,9 @@ cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --va
 <details>
 <summary>소스에서 빌드하기</summary>
 
-갤러리를 재현하려면 Go 1.27 이상으로 `v0.1.0-rc.12` 소스를 빌드합니다.
+갤러리를 재현하려면 Go 1.27 이상으로 `v0.1.0-rc.13` 소스를 빌드합니다.
 
-[기본 CI](.github/workflows/verify.yml)는 Linux와 Windows에서 `CGO_ENABLED=0`으로 시험합니다. [macOS 시험](.github/workflows/macos.yml)은 별도로 실행하며, 해당 아키텍처에서 검증한 파일만 [릴리스](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.12)에 추가합니다.
+[기본 CI](.github/workflows/verify.yml)는 Linux와 Windows에서 `CGO_ENABLED=0`으로 시험합니다. [macOS 시험](.github/workflows/macos.yml)은 별도로 실행하며, 해당 아키텍처에서 검증한 파일만 [릴리스](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.13)에 추가합니다.
 
 ```sh
 go build ./command/cupbokki
@@ -292,7 +294,7 @@ go build ./command/cupbokki
 Go로 태그가 지정된 사전 릴리스를 설치하는 명령입니다.
 
 ```sh
-go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.12
+go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.13
 ```
 
 </details>
@@ -309,4 +311,4 @@ go test -count=1 ./...
 
 [표준 라이브러리](docs/standard-library.md) · [JavaScript 연동](docs/javascript-host.md) · [C 코드 이식](docs/porting-from-c.md) · [진단 코드](docs/diagnostics.md)
 
-**0.1.0-rc.12 · 정식 출시 전** · [MIT](LICENSE) © 2026 multteog · [외부 코드 고지](THIRD_PARTY_NOTICES.md) · [전체 프로젝트](https://multteog.github.io/?lang=ko) · [사이트 저장소](https://github.com/multteog/multteog.github.io)
+**0.1.0-rc.13 · 정식 출시 전** · [MIT](LICENSE) © 2026 multteog · [외부 코드 고지](THIRD_PARTY_NOTICES.md) · [전체 프로젝트](https://multteog.github.io/?lang=ko) · [사이트 저장소](https://github.com/multteog/multteog.github.io)
