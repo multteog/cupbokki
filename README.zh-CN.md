@@ -8,7 +8,9 @@
 
 开发 CUPBOKKI 的初衷是把 Web 应用中的计算部分单独编译为 WebAssembly。<br>一个可执行文件即可将 **bokki script** 或 **WAT** 转换为 `.wasm` 文件。
 
-[下载](#下载) · [23 个示例](https://multteog.github.io/cupbokki/?lang=zh-CN) · [实测数据](#示例实测数据) · [语言规范](docs/language.md) · [命令行和 Go API](docs/command-line.md)
+[下载](#下载) · [在线示例集](https://multteog.github.io/cupbokki/?lang=zh-CN) · [实测数据](#示例实测数据) · [语言规范](docs/language.md) · [命令行和 Go API](docs/command-line.md)
+
+<a href="https://multteog.github.io/cupbokki/play/?lang=zh-CN"><img src="docs/screenshots/play.png" width="31%" alt="纸杯接接乐"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=zh-CN"><img src="docs/screenshots/cloth-3d.png" width="31%" alt="三维布料"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=zh-CN"><img src="docs/screenshots/fluid-2d.png" width="31%" alt="二维流体"></a>
 
 </div>
 
@@ -102,15 +104,11 @@ console.log(math.speed(3, 4));
 
 只需要 ES 模块时使用 `--js`。开发时使用 `--watch --debug --js` 可自动重新构建受影响的模块，并查看受支持的 Wasm 陷阱对应的源码位置。 [绑定](docs/javascript-host.md#generated-bindings) · [兼容性](docs/compatibility.md)
 
-**[试玩纸杯接接乐](https://multteog.github.io/cupbokki/play/?lang=zh-CN)** · 躲开青辣椒，在 45 秒内接住 12 块年糕。用方向键、鼠标或触摸移动，按空格键暂停。 [游戏源码](examples/play/)
-
 ## 23 个示例
 
-| 二维流体 · 16,000 个粒子 | 三维布料 · 16,384 个粒子 |
-| :---: | :---: |
-| [![二维流体 · 16,000 个粒子](docs/screenshots/fluid-2d.png)](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=zh-CN) | [![三维布料 · 16,384 个粒子](docs/screenshots/cloth-3d.png)](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=zh-CN) |
+**[在线示例集 ↗](https://multteog.github.io/cupbokki/?lang=zh-CN)** · 按类别筛选或按名称搜索，点击预览图即可在浏览器中运行。
 
-**[打开在线示例列表](https://multteog.github.io/cupbokki/?lang=zh-CN)** · 点击预览图或标题，即可在支持 WebGL2 的浏览器中运行，无需安装。
+**[试玩纸杯接接乐](https://multteog.github.io/cupbokki/play/?lang=zh-CN)** · 躲开青辣椒，在 45 秒内接住 12 块年糕。用方向键、鼠标或触摸移动，按空格键暂停。 [游戏源码](examples/play/)
 
 按 **B** 切换引擎并比较单步耗时。点击速度比按钮即可在不切换引擎的情况下测量，暂停时也可使用。工作线程以相同配置和种子初始化两个引擎，不计绘制和运行时手动编辑的状态。**JS ÷ Wasm** 大于 1 表示 Wasm 耗时更短。
 
@@ -207,10 +205,6 @@ console.log(math.speed(3, 4));
 
 ### 默认构建的运行时间
 
-| 三维物理 · 4,000 个刚体 | 二维人群寻路 · 20,000 个智能体 |
-| :---: | :---: |
-| [![三维物理 · 4,000 个刚体](docs/screenshots/physics-3d.png)](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=zh-CN) | [![二维人群寻路](docs/screenshots/crowd-2d.png)](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=zh-CN) |
-
 | 示例 | 每步工作量 | Wasm 大小（字节） | 中位数 | 第 95 百分位数 |
 | --- | ---: | ---: | ---: | ---: |
 | [二维流体](examples/example-fluid-2d/scene.bokki) | 16,000 个粒子 | 6,528 | 4.270 ms | 4.567 ms |
@@ -306,4 +300,4 @@ go test -count=1 ./...
 
 [标准库](docs/standard-library.md) · [JavaScript 集成](docs/javascript-host.md) · [从 C 移植](docs/porting-from-c.md) · [诊断代码](docs/diagnostics.md)
 
-**0.1.0-rc.6 · 预发布版** · [MIT](LICENSE) © 2026 multteog · [第三方声明](THIRD_PARTY_NOTICES.md)
+**0.1.0-rc.6 · 预发布版** · [MIT](LICENSE) © 2026 multteog · [第三方声明](THIRD_PARTY_NOTICES.md) · [全部项目](https://multteog.github.io/?lang=zh-CN) · [网站仓库](https://github.com/multteog/multteog.github.io)

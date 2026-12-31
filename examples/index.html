@@ -7,80 +7,80 @@
 <link rel="icon" href="./paper-cup.svg" type="image/svg+xml">
 <style>
   * { box-sizing: border-box; }
-  html { background: #fdfcf9; color: #232c35; font: 16px/1.6 system-ui, sans-serif; }
-  body { max-width: 1120px; margin: auto; padding: clamp(28px, 5vw, 72px) clamp(20px, 5vw, 60px) 80px; }
-  header, .project, .variants, .links { display: flex; align-items: center; gap: 16px; }
-  header { flex-wrap: wrap; justify-content: space-between; margin-bottom: 24px; }
-  .project img { width: 58px; height: auto; }
-  .project { font-size: 14px; }
-  .language-picker { padding: 7px 10px; font: inherit; color: inherit; border: 1px solid #ced4d5; border-radius: 6px; background: transparent; }
-  h1, h2, p { margin: 0; }
-  h1 { font-size: clamp(24px, 3.4vw, 36px); font-weight: 720; letter-spacing: -.04em; line-height: 1.2; }
-  #intro { font-size: 18px; max-width: 74ch; margin-bottom: 12px; text-wrap: pretty; }
-  #controls, #timing, .computation, .record, .speedup-detail { font-size: 14px; color: #566372; }
-  details { margin: 8px 0 32px; }
-  summary { cursor: pointer; width: fit-content; font-weight: 600; font-size: 14px; }
-  #timing { margin-top: 10px; max-width: 88ch; }
-  .record { margin-top: 6px; font-variant-numeric: tabular-nums; }
-  a { color: inherit; text-decoration: none; font-weight: 600; }
-  a, summary, .language-picker {
-    background-image: linear-gradient(-2deg, transparent 5%, #fff08b 6% 87%, transparent 88%);
-    background-size: 0% .84em;
-    background-repeat: no-repeat;
-    background-position: left 83%;
-    transition: background-size .16s ease-out;
+  :root { --ink: #111; --mark: #fff36b; --rule: #e6e6e6; color:var(--ink); background:#fff; font:16px/1.55 system-ui,sans-serif; }
+  body { max-width:1296px; padding:0 clamp(20px,5vw,64px) 72px; margin:auto; }
+  p,h1,h2 { margin:0; }
+  a,button,select,summary { color:inherit; text-decoration:none; font:inherit; cursor:pointer; border:0; padding:0; background:transparent; }
+  a:not(.preview),summary,select,button,h1 span {
+    background:linear-gradient(-2deg,transparent 7%,var(--mark) 8% 88%,transparent 89%) no-repeat left 89% / 0 .74em;
+    transition:background-size .16s;
   }
-  :is(a, summary, .language-picker):is(:hover, :focus-visible) { background-size: 100% .84em; }
-  :focus-visible { outline: 2px solid #256462; outline-offset: 4px; }
-  .examples { border-top: 1px solid #ccd2d3; counter-reset: scene; }
-  .example { display: grid; grid-template-columns: 32px minmax(0,1fr) 238px; column-gap: 20px; padding: 29px 0; border-bottom: 1px solid #dfe2df; }
-  .example::before { counter-increment: scene; content: counter(scene, decimal-leading-zero); font: 500 14px/2 ui-monospace, monospace; color: #677580; }
-  h2 { font-size: 20px; font-weight: 660; line-height: 1.4; letter-spacing: -.02em; margin-bottom: 8px; }
-  h2 a { font-weight: inherit; }
-  .description { color: #37434d; }
-  .computation { margin-top: 4px; }
-  .variants { flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: 14px; color: #425369; }
-  .side details { margin: 4px 0; }
-  .side summary { margin-left: auto; font-size: inherit; }
-  .side { text-align: right; font-variant-numeric: tabular-nums; }
-  .speedup { font-size: 21px; font-weight: 650; line-height: 1.35; letter-spacing: -.025em; }
-  .speedup-detail { font-size: 13px; margin-top: 4px; }
-  .speedup-detail.is-failed { color: #a03046; }
-  .links { justify-content: flex-end; gap: 22px; margin-top: 12px; font-size: 15px; }
-  .links a { padding: 5px 2px; }
-  .primary { color: #116563; }
-  .primary::after { content: ' ↗'; }
-  @media (max-width: 760px) {
-    .example { grid-template-columns: minmax(0,1fr); padding: 24px 0; }
-    .example::before { display: none; }
-    .side { text-align: left; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 14px; }
-    .speedup { font-size: 17px; }
-    .links { margin: 0; flex-basis: 100%; justify-content: flex-start; }
-    .project img { width: 42px; }
-    .project { gap: 12px; }
-    #intro { font-size: 16px; }
+  a:not(.preview):is(:hover,:focus-visible),summary:hover,select:hover,button:hover,button[aria-pressed=true],h1 span,.example:has(.preview:hover) h2 a { background-size:100% .74em; }
+  :focus-visible { outline:2px solid; outline-offset:4px; }
+  header,nav,.brand,.toolbar,.filters,.stats,.variants { display:flex; align-items:center; gap:20px; }
+  header,.toolbar,.stats { justify-content:space-between; }
+  header { padding:24px 0; font-size:14px; font-weight:600; border-bottom:1px solid var(--rule); }
+  .brand { font-size:17px; letter-spacing:-.04em; gap:9px; }
+  .brand img { width:35px; height:35px; }
+  h1 { margin:44px 0 14px; font-size:clamp(38px,5vw,64px); line-height:1.14; letter-spacing:-.055em; font-weight:750; }
+  h1 span { background-size:100% .42em; }
+  #intro { max-width:90ch; font-size:17px; color:#484848; }
+  #help { margin:14px 0 36px; font-size:14px; }
+  summary { width:fit-content; font-weight:600; }
+  details p,.record,.speedup-detail { color:#555; margin-top:8px; font-size:14px; }
+  .toolbar { margin-bottom:24px; flex-wrap:wrap; gap:12px; }
+  .filters { gap:clamp(10px,2vw,26px); flex-wrap:wrap; }
+  button { padding:4px 2px; font-size:15px; font-weight:600; }
+  button[aria-pressed=false] {color:#555;}
+  #count { font-size:13px; font-variant-numeric:tabular-nums; color:#666; }
+  label { display:flex; align-items:center; gap:9px; border-bottom:1px solid #999; padding:7px 0; }
+  input { border:none; font:inherit; width:180px; font-size:15px; min-width:0; }
+  .examples { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:42px 26px; align-items:start; }
+  .example { min-width:0; overflow-wrap:anywhere; }
+  .preview { display:block; position:relative; aspect-ratio:16/10; background:#fafafa; }
+  .preview img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; border-radius:5px; }
+  h2 { margin:15px 0 6px; font-size:20px; font-weight:680; line-height:1.35; letter-spacing:-.035em; }
+  h2::after { content:'↗'; float:right; font-size:17px; font-weight:400; }
+  .stats { gap:10px; font-size:14px; color:#555; font-variant-numeric:tabular-nums; }
+  .speedup { color:#111; font-weight:620; margin-left:auto; }
+  .variants { gap:6px 14px; flex-wrap:wrap; font-size:14px; margin:12px 0; font-weight:600; }
+  .is-failed {color:#912025;}
+  .example>details {margin-top:10px; font-size:14px;}
+  .example>details>summary {float:left;}
+  .example>details[open]>summary {float:none;}
+  .example>details[open] {padding-bottom:8px;}
+  .example>.action {float:right; margin-top:10px; font-size:14px; font-weight:600;}
+  .stats { border-bottom:1px solid var(--rule);padding-bottom:11px;}
+  :lang(ko) {word-break:keep-all;overflow-wrap:anywhere;}
+  @media(max-width:960px){.examples{grid-template-columns:repeat(2,minmax(0,1fr));}}
+  @media(max-width:650px){
+    header,nav {gap:12px;font-size:13px;} header{padding:17px 0;}
+    .brand {font-size:15px;gap:5px;} .brand img{width:29px;height:29px;}
+    .examples{grid-template-columns:minmax(0,1fr);gap:34px;}
+    h1{margin-top:30px;} #intro{font-size:16px;} #help{margin-bottom:22px;}
+    label{width:100%;} input{flex:1;} .toolbar{margin-bottom:18px;}
   }
-  :lang(ko) { word-break: keep-all; overflow-wrap: anywhere; }
-  @media (max-width: 520px) {
-    header { display: grid; gap: 12px; }
-    header .project:last-child { margin-left: 54px; }
-    .variants a, .links a { line-height: 2; }
-  }
-  @media (prefers-reduced-motion: reduce) { * { transition: none; } }
+  @media(max-width:480px){header{align-items:flex-start;flex-direction:column;} nav{width:100%;justify-content:space-between;}}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;}}
 </style>
 </head>
 <body>
 <header>
-  <div class="project"><img src="./paper-cup.svg" width="52" height="52" alt=""><h1></h1></div>
-  <div class="project"><a id="readme">README</a></div>
+  <div class="brand"><img src="./paper-cup.svg" alt="">CUPBOKKI</div>
+  <nav><a id="home">multteog</a><a id="readme">README ↗</a></nav>
 </header>
+<h1><span></span></h1>
 <p id="intro"></p>
-<p id="controls"></p>
-<details>
-<summary>JS ÷ Wasm</summary>
-<p id="timing"></p>
-<div class="record" id="record"></div>
+<details id="help">
+  <summary></summary>
+  <p id="controls"></p>
+  <p id="timing"></p>
+  <div class="record" id="record"></div>
 </details>
+<div class="toolbar">
+  <div class="filters"><span id="count" role="status"></span></div>
+  <label><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m12.5 12.5 5 5"/></svg><input type="search"></label>
+</div>
 <main class="examples" id="list"></main>
 <script type="module">
   import { language, languagePicker, localizedUrl, sceneText, t, variantText } from './engine/core/i18n.js';
@@ -89,8 +89,18 @@
   const readme = language === 'en' ? 'README.md' : 'README.' + language + '.md';
   document.getElementById('readme').href = 'https://github.com/multteog/cupbokki/blob/main/' + readme;
   document.title = t('CUPBOKKI examples');
-  document.querySelector('h1').textContent = document.title;
-  document.getElementById('intro').textContent = t('One Go binary compiles bokki script and WAT. These examples read the Wasm memory directly and draw with Canvas 2D or WebGL2.');
+const labels = {
+    en:['Examples','Explore 23 WebAssembly examples and a small game. Select a preview to run it in your browser.','Controls and measurements','All','Algorithms','Find an example','Details','Cup Catch','Catch 12 rice cakes and avoid the green chilies. Move with the arrow keys, mouse or touch.','Mini game','45 seconds','Play','No matching examples.'],
+    ko:['예제 모음','WebAssembly 예제 23개와 작은 게임 하나를 담았습니다. 미리보기를 누르면 브라우저에서 바로 실행됩니다.','조작법과 측정 기준','전체','알고리즘','예제 검색','자세히','컵 캐치','풋고추를 피해 떡 12개를 받아 보세요. 방향키, 마우스, 터치로 움직입니다.','미니 게임','45초','게임 시작','검색 결과가 없습니다.'],
+    ja:['サンプル集','WebAssembly のサンプル 23 本とミニゲームです。プレビューを選ぶとブラウザーで実行できます。','操作方法と測定条件','すべて','アルゴリズム','サンプルを検索','詳細','カップキャッチ','青唐辛子を避けておもちを 12 個集めます。矢印キー、マウス、タッチで操作できます。','ミニゲーム','45 秒','遊ぶ','該当するサンプルはありません。'],
+    'zh-CN':['示例集','这里有 23 个 WebAssembly 示例和一个小游戏。点击预览图即可在浏览器中运行。','操作与测量方法','全部','算法','搜索示例','详情','纸杯接接乐','避开青辣椒，接住 12 块年糕。用方向键、鼠标或触摸移动。','小游戏','45 秒','开始游戏','没有匹配的示例。'],
+  };
+  const [title,intro,help,all,compute,searchLabel,more,game,goal,type,duration,start,empty] = labels[language];
+  const ui = {all,compute,search:searchLabel,more,game,goal,type,duration,start,empty};
+  document.querySelector('h1 span').textContent = title;
+  document.querySelector('#help summary').textContent = help;
+  document.getElementById('intro').textContent = intro;
+  document.getElementById('home').href = localizedUrl('https://multteog.github.io/');
   document.getElementById('controls').textContent = t('23 examples. Press B to switch between WebAssembly and JavaScript, Space to pause, and H to hide the panel.');
   document.getElementById('timing').textContent = t('JS ÷ Wasm shows the range across input sizes. Each ratio is the median of paired Node.js trials without drawing.');
   document.getElementById('list').textContent = t('loading examples…');
@@ -147,20 +157,14 @@
     return entries.find((entry) => entry.variant === defaultName) ?? entries[0] ?? null;
   }
 
-  /**
-   * @param {any} example
-   * @param {any} results
-   * @returns {HTMLElement}
-   */
-  function createSide(example, results) {
-    const side = createElement('div', 'side');
+  function addMeasurement(example, results, stats, side) {
     const measurement = findMeasurement(results, example);
     const ratios = measurement ? measurement.counts.map((row) => row.ratio).filter((ratio) => ratio > 0) : [];
     if (ratios.length > 0) {
       const lowest = Math.min(...ratios);
       const highest = Math.max(...ratios);
       const text = `${lowest.toFixed(2)}–${highest.toFixed(2)}×`;
-      side.appendChild(createElement('div', 'speedup', text));
+      stats.appendChild(createElement('div', 'speedup', text));
       const counts = measurement.counts.map((row) => row.count);
       const detail = createElement('div', 'speedup-detail',
         `${Math.min(...counts).toLocaleString(language)}–${Math.max(...counts).toLocaleString(language)} ${t(measurement.entityLabel)}`
@@ -181,46 +185,79 @@
         side.appendChild(ranges);
       }
     } else {
-      side.appendChild(createElement('div', 'speedup is-missing', '— ×'));
-      side.appendChild(createElement('div', 'speedup-detail', t('not measured yet')));
+      stats.appendChild(createElement('div', 'speedup is-missing', '— ×'));
+      stats.appendChild(createElement('div', 'speedup-detail', t('not measured yet')));
     }
-    const links = createElement('div', 'links');
-    links.append(createLink(`./${example.name}/`, t('open'), 'primary'), createLink(`./${example.name}/?bench=1`, t('benchmark')));
-    side.appendChild(links);
-    return side;
   }
 
-  const list = document.getElementById('list');
+const list = document.getElementById('list');
   const [examples, results] = await Promise.all([fetchJson('./examples.json'), fetchJson('./results.json')]);
-  if (examples) {
-    list.textContent = '';
-    for (const scene of examples) {
-      if (!scene.hasPage) continue;
-      const name = scene.name;
-      const row = createElement('div', 'example');
-      const main = createElement('div');
+  const search = document.querySelector('input');
+  const count = document.getElementById('count');
+  search.placeholder = ui.search;
+  search.setAttribute('aria-label', ui.search);
+  const filters = [ui.all, '2D', '3D', ui.compute];
+  const two = new Set(['play','fluid-2d','physics-2d','crowd-2d','raycasting-2d','reaction','fractal']);
+  const algorithms = new Set(['compression','fft','image','neural','sorting']);
+  const first = ['play','cloth-3d','fluid-2d','pathtracing','mesh-voxels','crowd-2d'];
+  const items = [{name:'play', title:ui.game, hasPage:true}, ...(examples ?? [])]
+    .filter(scene => scene.hasPage)
+    .map(scene => {
+      const game = scene.name === 'play';
+      const id = scene.name.replace(/^example-/, '');
+      const category = two.has(id) ? 1 : algorithms.has(id) ? 3 : 2;
+      const title = game ? ui.game : sceneText(scene);
+      const description = game ? ui.goal : sceneText(scene, 'description');
+      const target = './' + scene.name + '/';
+      const row = createElement('article', 'example');
+      const preview = createLink(target, '', 'preview');
+      preview.setAttribute('aria-label', title);
+      preview.tabIndex = -1;
+      const image = new Image();
+      image.alt = '';
+      image.decoding = 'async';
+      if (!first.includes(id)) image.loading = 'lazy';
+      image.src = './previews/' + id + '.png';
+      preview.append(image);
       const heading = createElement('h2');
-      const content = createElement('div');
-      main.append(heading, content);
-      heading.replaceChildren(createLink('./' + name + '/', sceneText(scene)));
-      content.replaceChildren(createElement('p', 'description', sceneText(scene, 'description')));
-      if (scene.computation) {
-        content.append(createElement('p', 'computation', sceneText(scene, 'computation')));
-      }
+      heading.append(createLink(target, title));
+      const stats = createElement('div','stats',game ? ui.type : 'JS ÷ Wasm');
+      const details = createElement('details');
+      details.append(createElement('summary','',ui.more), createElement('p','description',description));
+      if (scene.computation) details.append(createElement('p','computation',sceneText(scene,'computation')));
       if (scene.variants?.length) {
         const variants = createElement('div', 'variants');
         variants.append(createElement('span', '', t(scene.variantLabel) + ':'));
         for (const variant of scene.variants) {
-          const query = '?variant=' + encodeURIComponent(variant.name);
-          variants.append(createLink('./' + name + '/' + query, t(variant.label)));
+          variants.append(createLink(target + '?variant=' + encodeURIComponent(variant.name), t(variant.label)));
         }
-        content.append(variants);
+        details.append(variants);
       }
-      row.append(main, createSide(scene, results));
-      list.appendChild(row);
-    }
+      if (game) stats.append(createElement('span','speedup',ui.duration));
+      else addMeasurement(scene, results, stats, details);
+      const action = createLink(game ? target : target + '?bench=1', game ? ui.start : t('benchmark'), 'action');
+      row.append(preview, heading, stats, action, details);
+      const keywords = [title, id, description, scene.title, scene.computation, filters[category], details.textContent].join(' ').toLowerCase();
+      return {row,category,keywords,rank:first.includes(id) ? first.indexOf(id) : first.length};
+    }).sort((a,b) => a.rank - b.rank);
+  let selected = 0;
+  const buttons = filters.map((text,index) => {
+    const button = createElement('button','',text);
+    button.onclick = () => {selected=index; render();};
+    count.before(button);
+    return button;
+  });
+  function render() {
+    buttons.forEach((button,i) => button.setAttribute('aria-pressed',String(i===selected)));
+    const query = search.value.trim().toLowerCase();
+    const matches = items.filter(item => (!selected || selected===item.category) && item.keywords.includes(query));
+    count.textContent = matches.length + ' / ' + items.length;
+    list.replaceChildren(...matches.map(item=>item.row));
+    if (!matches.length) list.textContent = ui.empty;
+    if (!examples) list.prepend(t('Could not load examples.json'));
   }
-  if (!examples) { list.textContent = t('Could not load examples.json'); }
+  search.addEventListener('input', render);
+  render();
   const record = document.getElementById('record');
   record.textContent = results
     ? `${t('measured')} ${[...new Set([results.timestamp, ...results.entries.map(e => e.timestamp).filter(Boolean)].map(s => s.slice(0, 10)))].join(' / ')} UTC · ${results.cpu} · Node ${results.node} · ${results.trials ?? 1} × ${results.steps} ${t('steps per measurement')}`

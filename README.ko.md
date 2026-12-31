@@ -8,7 +8,9 @@
 
 웹 앱에서 계산을 맡는 부분만 따로 작성해 WebAssembly로 옮기려고 만든 컴파일러입니다.<br>실행 파일 하나가 **bokki script** 또는 **WAT**를 `.wasm`으로 변환합니다.
 
-[실행 파일 다운로드](#실행-파일-다운로드) · [예제 23개](https://multteog.github.io/cupbokki/?lang=ko) · [벤치마크](#예제로-측정한-성능) · [언어 명세](docs/language.md) · [명령줄과 Go API](docs/command-line.md)
+[실행 파일 다운로드](#실행-파일-다운로드) · [웹 예제 모음](https://multteog.github.io/cupbokki/?lang=ko) · [벤치마크](#예제로-측정한-성능) · [언어 명세](docs/language.md) · [명령줄과 Go API](docs/command-line.md)
+
+<a href="https://multteog.github.io/cupbokki/play/?lang=ko"><img src="docs/screenshots/play.png" width="31%" alt="컵 캐치"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ko"><img src="docs/screenshots/cloth-3d.png" width="31%" alt="3D 천"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ko"><img src="docs/screenshots/fluid-2d.png" width="31%" alt="2D 유체"></a>
 
 </div>
 
@@ -102,15 +104,11 @@ console.log(math.speed(3, 4));
 
 ES 모듈만 필요하면 `--js`를 사용합니다. 개발 중에는 `--watch --debug --js`로 변경의 영향을 받는 모듈을 다시 빌드하고, 지원하는 Wasm 오류가 발생한 소스 위치를 확인할 수 있습니다. [바인딩](docs/javascript-host.md#generated-bindings) · [호환성](docs/compatibility.md)
 
-**[컵 캐치 플레이](https://multteog.github.io/cupbokki/play/?lang=ko)** · 풋고추를 피하며 45초 안에 떡 12개를 받아 보세요. 방향키, 마우스, 터치로 움직이고 스페이스바로 잠시 멈춥니다. [게임 소스](examples/play/)
-
 ## 예제 23개
 
-| 2D 유체 · 입자 16,000개 | 3D 천 · 입자 16,384개 |
-| :---: | :---: |
-| [![2D 유체 · 입자 16,000개](docs/screenshots/fluid-2d.png)](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ko) | [![3D 천 · 입자 16,384개](docs/screenshots/cloth-3d.png)](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ko) |
+**[웹 예제 모음 ↗](https://multteog.github.io/cupbokki/?lang=ko)** · 분류를 고르거나 이름을 검색하고 미리보기를 누르면 브라우저에서 바로 실행됩니다.
 
-**[웹 예제 모음 열기](https://multteog.github.io/cupbokki/?lang=ko)** · 미리보기나 제목을 누르면 WebGL2를 지원하는 브라우저에서 바로 실행됩니다. 설치할 필요가 없습니다.
+**[컵 캐치 플레이](https://multteog.github.io/cupbokki/play/?lang=ko)** · 풋고추를 피하며 45초 안에 떡 12개를 받아 보세요. 방향키, 마우스, 터치로 움직이고 스페이스바로 잠시 멈춥니다. [게임 소스](examples/play/)
 
 **B**를 누르면 실행 엔진을 전환하고 두 방식의 처리 시간을 비교합니다. 속도 비율 버튼을 누르면 일시 정지 중에도 엔진을 바꾸지 않고 측정합니다. 별도 워커가 같은 설정과 시드로 새로 시작하며, 화면 그리기와 실행 중 직접 편집한 상태는 제외합니다. **JS ÷ Wasm**이 1보다 크면 Wasm의 처리 시간이 더 짧습니다.
 
@@ -207,10 +205,6 @@ ES 모듈만 필요하면 `--js`를 사용합니다. 개발 중에는 `--watch -
 
 ### 기본 빌드의 실행 시간
 
-| 3D 물리 · 강체 4,000개 | 2D 군중 길 찾기 · 20,000명 |
-| :---: | :---: |
-| [![3D 물리 · 강체 4,000개](docs/screenshots/physics-3d.png)](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=ko) | [![2D 군중 길 찾기](docs/screenshots/crowd-2d.png)](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ko) |
-
 | 예제 | 단계당 작업량 | Wasm 크기(바이트) | 중앙값 | 95백분위 |
 | --- | ---: | ---: | ---: | ---: |
 | [2D 유체](examples/example-fluid-2d/scene.bokki) | 입자 16,000개 | 6,528 | 4.270 ms | 4.567 ms |
@@ -306,4 +300,4 @@ go test -count=1 ./...
 
 [표준 라이브러리](docs/standard-library.md) · [JavaScript 연동](docs/javascript-host.md) · [C 코드 이식](docs/porting-from-c.md) · [진단 코드](docs/diagnostics.md)
 
-**0.1.0-rc.6 · 정식 출시 전** · [MIT](LICENSE) © 2026 multteog · [외부 코드 고지](THIRD_PARTY_NOTICES.md)
+**0.1.0-rc.6 · 정식 출시 전** · [MIT](LICENSE) © 2026 multteog · [외부 코드 고지](THIRD_PARTY_NOTICES.md) · [전체 프로젝트](https://multteog.github.io/?lang=ko) · [사이트 저장소](https://github.com/multteog/multteog.github.io)

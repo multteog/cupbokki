@@ -8,7 +8,9 @@
 
 CUPBOKKI was built to move the computational parts of a web app into WebAssembly.<br>One executable compiles **bokki script** or **WAT** into a `.wasm` file.
 
-[Download](#download) · [23 examples](https://multteog.github.io/cupbokki/?lang=en) · [Benchmarks](#measurements-from-the-examples) · [Language](docs/language.md) · [CLI & Go API](docs/command-line.md)
+[Download](#download) · [Browse examples](https://multteog.github.io/cupbokki/?lang=en) · [Benchmarks](#measurements-from-the-examples) · [Language](docs/language.md) · [CLI & Go API](docs/command-line.md)
+
+<a href="https://multteog.github.io/cupbokki/play/?lang=en"><img src="docs/screenshots/play.png" width="31%" alt="Cup Catch"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=en"><img src="docs/screenshots/cloth-3d.png" width="31%" alt="3D cloth"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=en"><img src="docs/screenshots/fluid-2d.png" width="31%" alt="2D fluid"></a>
 
 </div>
 
@@ -102,15 +104,11 @@ console.log(math.speed(3, 4));
 
 Use `--js` for just the ES module. During development, `--watch --debug --js` rebuilds affected modules and maps supported Wasm traps to source lines. [Bindings](docs/javascript-host.md#generated-bindings) · [Compatibility](docs/compatibility.md)
 
-**[Play Cup Catch](https://multteog.github.io/cupbokki/play/?lang=en)** · Catch 12 rice cakes in 45 seconds and avoid green chilies. Move with the arrow keys, mouse or touch. Space pauses the game. [Game source](examples/play/)
-
 ## 23 examples
 
-| 2D fluid · 16,000 particles | 3D cloth · 16,384 particles |
-| :---: | :---: |
-| [![2D fluid · 16,000 particles](docs/screenshots/fluid-2d.png)](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=en) | [![3D cloth · 16,384 particles](docs/screenshots/cloth-3d.png)](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=en) |
+**[Browse examples ↗](https://multteog.github.io/cupbokki/?lang=en)** · Browse the previews by category or search by name. Select an image to run a scene.
 
-**[Open the gallery](https://multteog.github.io/cupbokki/?lang=en)** · Select a preview or title to run the example in a WebGL2 browser. No installation required.
+**[Play Cup Catch](https://multteog.github.io/cupbokki/play/?lang=en)** · Catch 12 rice cakes in 45 seconds and avoid green chilies. Move with the arrow keys, mouse or touch. Space pauses the game. [Game source](examples/play/)
 
 Press **B** to switch engines and compare their step times. Click the ratio to measure again without switching, even while paused. A worker starts both engines from the same settings and seed. It excludes drawing and live edits. **JS ÷ Wasm** above 1 means Wasm took less time.
 
@@ -207,10 +205,6 @@ The gallery ratios above measure steady-state steps with fixed geometry. This se
 
 ### Default build timings
 
-| 3D physics · 4,000 bodies | 2D crowd navigation · 20,000 agents |
-| :---: | :---: |
-| [![3D physics · 4,000 bodies](docs/screenshots/physics-3d.png)](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=en) | [![2D crowd navigation](docs/screenshots/crowd-2d.png)](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=en) |
-
 | Scene | Work per step | Wasm bytes | Median | 95th percentile |
 | --- | ---: | ---: | ---: | ---: |
 | [2D fluid](examples/example-fluid-2d/scene.bokki) | 16,000 particles | 6,528 | 4.270 ms | 4.567 ms |
@@ -306,4 +300,4 @@ go test -count=1 ./...
 
 [Standard library](docs/standard-library.md) · [JavaScript host](docs/javascript-host.md) · [Porting from C](docs/porting-from-c.md) · [Diagnostics](docs/diagnostics.md)
 
-**0.1.0-rc.6 · Pre-release** · [MIT](LICENSE) © 2026 multteog · [Third-party notices](THIRD_PARTY_NOTICES.md)
+**0.1.0-rc.6 · Pre-release** · [MIT](LICENSE) © 2026 multteog · [Third-party notices](THIRD_PARTY_NOTICES.md) · [All projects](https://multteog.github.io/?lang=en) · [Site source](https://github.com/multteog/multteog.github.io)

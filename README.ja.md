@@ -8,7 +8,9 @@
 
 Web アプリの計算部分だけを WebAssembly に切り出すために作ったコンパイラです。<br>実行ファイルひとつで **bokki script** または **WAT** を `.wasm` に変換します。
 
-[ダウンロード](#ダウンロード) · [23 のサンプル](https://multteog.github.io/cupbokki/?lang=ja) · [実測値](#サンプルの実測値) · [言語仕様](docs/language.md) · [CLI と Go API](docs/command-line.md)
+[ダウンロード](#ダウンロード) · [サンプル集](https://multteog.github.io/cupbokki/?lang=ja) · [実測値](#サンプルの実測値) · [言語仕様](docs/language.md) · [CLI と Go API](docs/command-line.md)
+
+<a href="https://multteog.github.io/cupbokki/play/?lang=ja"><img src="docs/screenshots/play.png" width="31%" alt="カップキャッチ"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ja"><img src="docs/screenshots/cloth-3d.png" width="31%" alt="3D クロス"></a>&nbsp; <a href="https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ja"><img src="docs/screenshots/fluid-2d.png" width="31%" alt="2D 流体"></a>
 
 </div>
 
@@ -102,15 +104,11 @@ console.log(math.speed(3, 4));
 
 ES モジュールだけが必要なら `--js` を使います。開発時は `--watch --debug --js` で変更の影響を受けるモジュールを再ビルドし、対応する Wasm トラップのソース位置を確認できます。 [バインディング](docs/javascript-host.md#generated-bindings) · [互換性](docs/compatibility.md)
 
-**[カップキャッチで遊ぶ](https://multteog.github.io/cupbokki/play/?lang=ja)** · 青唐辛子を避けながら 45 秒でおもちを 12 個集めます。矢印キー、マウス、タッチで移動し、スペースキーで一時停止します。 [ゲームのソース](examples/play/)
-
 ## 23 のサンプル
 
-| 2D 流体 · 粒子 16,000 個 | 3D クロス · 粒子 16,384 個 |
-| :---: | :---: |
-| [![2D 流体 · 粒子 16,000 個](docs/screenshots/fluid-2d.png)](https://multteog.github.io/cupbokki/example-fluid-2d/index.html?lang=ja) | [![3D クロス · 粒子 16,384 個](docs/screenshots/cloth-3d.png)](https://multteog.github.io/cupbokki/example-cloth-3d/index.html?lang=ja) |
+**[サンプル集 ↗](https://multteog.github.io/cupbokki/?lang=ja)** · カテゴリで絞り込むか名前で検索して、プレビューを選ぶとブラウザーで実行できます。
 
-**[サンプル一覧を開く](https://multteog.github.io/cupbokki/?lang=ja)** · 画像またはタイトルを選ぶと、WebGL2 対応ブラウザでそのまま実行できます。インストールは不要です。
+**[カップキャッチで遊ぶ](https://multteog.github.io/cupbokki/play/?lang=ja)** · 青唐辛子を避けながら 45 秒でおもちを 12 個集めます。矢印キー、マウス、タッチで移動し、スペースキーで一時停止します。 [ゲームのソース](examples/play/)
 
 **B** で実行エンジンを切り替えて処理時間を比較します。速度比のボタンを押すと、一時停止中でも切り替えずに測定できます。ワーカーが同じ設定とシードから両方を初期化し、描画と実行中の手動編集を除いて計測します。**JS ÷ Wasm** が 1 を超えると Wasm の処理時間が短いことを示します。
 
@@ -207,10 +205,6 @@ ES モジュールだけが必要なら `--js` を使います。開発時は `-
 
 ### 既定ビルドの実行時間
 
-| 3D 物理 · 剛体 4,000 個 | 2D 群衆の経路探索 · 20,000 人 |
-| :---: | :---: |
-| [![3D 物理 · 剛体 4,000 個](docs/screenshots/physics-3d.png)](https://multteog.github.io/cupbokki/example-physics-3d/index.html?lang=ja) | [![2D 群衆の経路探索](docs/screenshots/crowd-2d.png)](https://multteog.github.io/cupbokki/example-crowd-2d/index.html?lang=ja) |
-
 | サンプル | 1 ステップの処理量 | Wasm サイズ（バイト） | 中央値 | 95 パーセンタイル |
 | --- | ---: | ---: | ---: | ---: |
 | [2D 流体](examples/example-fluid-2d/scene.bokki) | 粒子 16,000 個 | 6,528 | 4.270 ms | 4.567 ms |
@@ -306,4 +300,4 @@ go test -count=1 ./...
 
 [標準ライブラリ](docs/standard-library.md) · [JavaScript 連携](docs/javascript-host.md) · [C からの移植](docs/porting-from-c.md) · [診断コード](docs/diagnostics.md)
 
-**0.1.0-rc.6 · 正式リリース前** · [MIT](LICENSE) © 2026 multteog · [第三者の著作権表示](THIRD_PARTY_NOTICES.md)
+**0.1.0-rc.6 · 正式リリース前** · [MIT](LICENSE) © 2026 multteog · [第三者の著作権表示](THIRD_PARTY_NOTICES.md) · [プロジェクト一覧](https://multteog.github.io/?lang=ja) · [サイトのソース](https://github.com/multteog/multteog.github.io)

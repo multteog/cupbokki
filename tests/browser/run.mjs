@@ -1,4 +1,5 @@
 // Run the generated modules and their JS references in actual browser engines.
+import { checkGallery } from './gallery.mjs';
 import { checkPlay } from './play.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -110,8 +111,11 @@ for (const engine of engines) {
       const url = new URL(route.request().url());
       if (url.origin !== 'http://localhost') return route.abort();
       if (url.pathname === '/') return route.fulfill({contentType:'text/html',body:'<!doctype html><title>Wasm tests</title>'});
+      if (/^\/previews\/[a-z0-9-]+\.png$/.test(url.pathname)) {
+        return route.fulfill({path:resolve('docs/screenshots',url.pathname.slice(10))});
+      }
       const path = resolve(root,'.'+url.pathname);
-      if (!path.startsWith(root+sep) || !/\.(m?js|wasm|html|css)$/.test(path)) return route.abort();
+      if (!path.startsWith(root+sep) || !/\.(m?js|wasm|html|css|json|svg)$/.test(path)) return route.abort();
       if (path.endsWith('.mjs')) return route.fulfill({path,contentType:'text/javascript'});
       return route.fulfill({path});
     });
@@ -206,6 +210,7 @@ for (const engine of engines) {
     await verdict.click();
     await waitForComparison();
     assert.deepEqual(await page.evaluate(() => [window.example.switcher.activeName, window.example.state.stepIndex]), ['js', 0]);
+    await checkGallery(page);
     await checkPlay(page);
     console.log(engine.name(),browser.version(),names.length,'scenes',checked,'agreements, SIMD and safety probes passed');
   } finally {

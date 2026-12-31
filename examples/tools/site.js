@@ -35,7 +35,13 @@ function page(folder = '') {
   mkdirSync(join(site, folder), { recursive: true });
   writeFileSync(join(site, path), html);
 }
+function preview(id) {
+  mkdirSync(join(site, 'previews'), {recursive:true});
+  const file = id + '.png';
+  copyFileSync(join(repositoryFolder, 'docs', 'screenshots', file), join(site, 'previews', file));
+}
 page();
+preview('play');
 page('play');
 for (const asset of ['main.js', 'game.mjs', 'game.wasm']) copy(join('play', asset));
 assert.ok(WebAssembly.validate(readFileSync(join(assets, 'play', 'game.wasm'))));
@@ -48,6 +54,7 @@ for (const { name, hasPage } of examples) {
   assert.ok(hasPage);
   copyModules(name);
   page(name);
+  preview(name.slice('example-'.length));
   copy(join(name, 'scene.wasm'));
   assert.ok(WebAssembly.validate(readFileSync(join(assets, name, 'scene.wasm'))), name);
   console.log(name);

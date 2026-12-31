@@ -38,6 +38,9 @@ const MIME_TYPES = {
  * @returns {string | null}
  */
 function resolveFile(requestPath) {
+  if (/^\/previews\/[a-z0-9-]+\.png$/.test(requestPath)) {
+    return join(examplesFolder, '..', 'docs', 'screenshots', requestPath.slice(10));
+  }
   const filePath = normalize(join(examplesFolder, requestPath));
   if (filePath !== examplesFolder && !filePath.startsWith(examplesFolder + sep)) {
     return null;
@@ -72,7 +75,7 @@ const server = createServer((request, response) => {
     return;
   }
   // A folder must be addressed with a trailing slash, or relative module paths break.
-  if (!requestPath.endsWith('/') && statSync(join(examplesFolder, requestPath)).isDirectory()) {
+  if (!requestPath.endsWith('/') && statSync(join(examplesFolder, requestPath), {throwIfNoEntry:false})?.isDirectory()) {
     send(302, { Location: `${url.pathname}/${url.search}` }, '');
     return;
   }
