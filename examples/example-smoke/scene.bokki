@@ -7,10 +7,20 @@ export f64* allocate(u32 length) {
     return d;
 }
 
+struct Emitter {
+    f64 width;
+    f64 x;
+    f64 y;
+    f64 z;
+    f64 buoyancy;
+    f64 decay;
+}
+
 // Two RGBA-like volumes [density, vx, vy, vz], divergence and pressure.
 // Backtrace through a one-cell halo. Trilinear advection keeps velocities bounded.
 export void step(u32 n) {
-    u32 w = cast(u32, d[0]);
+    Emitter* settings = cast(Emitter*, d);
+    u32 w = cast(u32, settings.width);
     u32 plane = w*w;
     u32 div = 8+8*n;
     u32 pressure = div+n;
@@ -24,13 +34,13 @@ export void step(u32 n) {
                 f64 a = cast(f64, x);
                 f64 b = cast(f64, y);
                 f64 c = cast(f64, z);
-                f64 dx = a-d[1]*d[0];
-                f64 dy = b-d[2]*d[0];
-                f64 dz = c-d[3]*d[0];
-                f64 source = f64.max(0.0,1.0-(dx*dx+dy*dy+dz*dz)/(0.012*d[0]*d[0]));
-                a = f64.max(0.0,f64.min(d[0]-1.001,a-d[p+1]));
-                b = f64.max(0.0,f64.min(d[0]-1.001,b-d[p+2]));
-                c = f64.max(0.0,f64.min(d[0]-1.001,c-d[p+3]));
+                f64 dx = a-settings.x*settings.width;
+                f64 dy = b-settings.y*settings.width;
+                f64 dz = c-settings.z*settings.width;
+                f64 source = f64.max(0.0,1.0-(dx*dx+dy*dy+dz*dz)/(0.012*settings.width*settings.width));
+                a = f64.max(0.0,f64.min(settings.width-1.001,a-d[p+1]));
+                b = f64.max(0.0,f64.min(settings.width-1.001,b-d[p+2]));
+                c = f64.max(0.0,f64.min(settings.width-1.001,c-d[p+3]));
                 u32 q = 8+4*(cast(u32, a)+w*cast(u32, b)+plane*cast(u32, c));
                 a -= f64.floor(a); b -= f64.floor(b); c -= f64.floor(c);
                 u32 t = p+4*n;
@@ -43,7 +53,7 @@ export void step(u32 n) {
                 f64* j = h+4;
                 f64* m = h+4*w;
                 f64* o = m+4;
-                f64 decay = d[5];
+                f64 decay = settings.decay;
                 u32 k = 0;
                 while (k < 4) {
                     f64 low = (l[k]*(1.0-a)+r[k]*a)*(1.0-b)+(u[k]*(1.0-a)+v[k]*a)*b;
@@ -53,7 +63,7 @@ export void step(u32 n) {
                 }
                 d[t] = f64.min(1.0,d[t]+source);
                 d[t+1] += source*dz*0.04;
-                d[t+2] -= d[4]*d[t]+0.09*source;
+                d[t+2] -= settings.buoyancy*d[t]+0.09*source;
                 d[t+3] -= source*dx*0.04;
                 x += 1;
             }

@@ -131,3 +131,17 @@ test('public READMEs report final mesh rates without revision comparisons', () =
     }
   }
 });
+
+test('image and moving light tables match the recorded samples', () => {
+  const image = JSON.parse(read('docs/image-benchmark.json'));
+  const light = JSON.parse(read('docs/lighting-motion.json'));
+  const ms = times => median(times).toFixed(3);
+  for (const [file, text] of readmes) {
+    for (const { count, js, scalar, simd } of image.measurements) {
+      const ratio = median(scalar.map((t, i) => t / simd[i])).toFixed(2);
+      const row = [ms(js), ms(scalar), ms(simd), ratio + '×'].join(' | ');
+      assert.ok(text.includes('| ' + row + ' |'), file + '/image/' + count);
+    }
+    assert.ok(text.includes('| SDFGI | ' + ms(light.wasm) + ' ms | ' + ms(light.js) + ' ms |'), file + '/sdfgi');
+  }
+});

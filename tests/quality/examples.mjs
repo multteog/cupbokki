@@ -13,6 +13,7 @@ import { measureGroup } from '../../examples/engine/status/benchmark.js';
 import { listBenchmarkNames, loadSceneDefinition, variantNamesOf } from '../../examples/tools/benchmark_runner.js';
 import { checkSceneOutputs } from './scene-outputs.mjs';
 
+import { checkRecordLayouts } from './record-layouts.mjs';
 import { trainScene } from './profile.mjs';
 
 const args = process.argv.slice(2);
@@ -68,6 +69,10 @@ try {
       const report = execFileSync(resolve(cli), [...input, ...args,
         '--opt-report', '--output', output], {encoding: 'utf8'});
       const loops = report.trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
+      if (key === 'after' && (name === 'example-crowd-2d' || name === 'example-hills-3d')) {
+        assert.ok(loops.some(loop => loop.function === 'movement2.advance' && loop.vectorized),
+          name + ': expected the position update to use SIMD in the gallery build');
+      }
       const bytes = readFileSync(output);
       assert.ok(WebAssembly.validate(bytes));
       programs[key] = bytes;
@@ -80,6 +85,7 @@ try {
       }
     }
     modules.push({name, sizes});
+    if (smoke) await checkRecordLayouts(name, scene, programs);
     for (const variant of variantNamesOf(scene)) {
       const def = resolveVariant(scene, variant);
       const counts = def.benchmarkCounts ?? def.counts;

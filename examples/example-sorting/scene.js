@@ -45,9 +45,9 @@ function step(d, n) {
     } else {
       while (i < n) {
         let a = i;
-        let b = i + size;
+        let b = Math.min(i + size, n);
         let mid = b;
-        let end = b + size;
+        let end = Math.min(b + size, n);
         while (i < end) {
           if (b == end || (a < mid && d[src + a] <= d[src + b])) {
             d[dst + i] = d[src + a];

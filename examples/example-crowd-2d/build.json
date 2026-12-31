@@ -1,1 +1,1 @@
-{ "flags": ["--inline-limit", "256"] }
+{ "flags": ["--inline-limit", "256", "--optimize", "2"] }

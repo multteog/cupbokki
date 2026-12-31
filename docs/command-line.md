@@ -85,7 +85,7 @@ These files can reveal source paths. See the [compatibility policy](compatibilit
 | `--optimize` | `0`, `1` (default), `2` | 0 disables size optimizations. 1 enables them. 2 adds [experimental loop optimizations](loop-benchmarks.md) and can emit SIMD. bokki only. |
 | `--jobs` | 1 to 1024; default: number of processors | Number of workers. A single input is also split up inside the file. 1 means no parallel work. The output is byte-for-byte the same for every count. |
 | `--help` | – | Print the usage to standard output and exit with 0. |
-| `--version` | – | Print `cupbokki 0.1.0-rc.7` (the version) to standard output and exit with 0. |
+| `--version` | – | Print `cupbokki 0.1.0-rc.8` (the version) to standard output and exit with 0. |
 
 ## Arguments
 
@@ -257,7 +257,7 @@ func main() {
 | `DefaultOptions() Options` | Options with every default: `EmitWasm` true, `StackSize` 65536, `InlineLimit` 64. Start from it. |
 | `CompileBokki(source []byte, options Options) Result` | Compiles bokki script. |
 | `AssembleWat(source []byte, options Options) Result` | Assembles WebAssembly text. |
-| `Version() string` | The version, `"0.1.0-rc.7"`. |
+| `Version() string` | The version, `"0.1.0-rc.8"`. |
 
 `Result`:
 

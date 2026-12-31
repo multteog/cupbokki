@@ -7,19 +7,31 @@ export f64* allocate(u32 length) {
     return d;
 }
 
+struct View {
+    f64 width;
+    f64 centerX;
+    f64 centerY;
+    f64 span;
+    f64 iterations;
+    f64 julia;
+    f64 real;
+    f64 imaginary;
+}
+
 export void step(u32 n) {
+    View* settings = cast(View*, d);
     // All supported widths are even. Each lane owns a pixel and stops
     // counting on escape, even if its neighbor continues to iterate.
-    f64 width = d[0];
+    f64 width = settings.width;
     u32 w = cast(u32, width);
-    f64 centerX = d[1];
-    f64 centerY = d[2];
-    f64 span = d[3];
-    f64x2 cap = f64x2.splat(d[4]);
-    u32 limit = cast(u32, d[4]);
-    f64 julia = d[5];
-    f64 real = d[6];
-    f64 imaginary = d[7];
+    f64 centerX = settings.centerX;
+    f64 centerY = settings.centerY;
+    f64 span = settings.span;
+    f64x2 cap = f64x2.splat(settings.iterations);
+    u32 limit = cast(u32, settings.iterations);
+    f64 julia = settings.julia;
+    f64 real = settings.real;
+    f64 imaginary = settings.imaginary;
     u32 height = n/w;
     u32 i = 0;
     u32 row = 0;

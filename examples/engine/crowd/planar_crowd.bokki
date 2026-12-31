@@ -75,6 +75,7 @@ const f32 WANDER_RADIUS = 1.0;
 const f32 WEAKEST_BLEND_SQUARED = 0.09;
 
 export u32 agentCount = 0;
+movement.Motion motion;
 export u32 capacity = 0;
 export u32 neighborLimit = 0;
 export u32 fieldCount = 0;
@@ -181,6 +182,11 @@ export void allocate(u32 count, f32 originX, f32 originY, f32 cellSize, u32 colu
     positionY = allocateFloats(capacity);
     velocityX = allocateFloats(capacity);
     velocityY = allocateFloats(capacity);
+    motion.positionX = positionX;
+    motion.positionY = positionY;
+    motion.velocityX = velocityX;
+    motion.velocityY = velocityY;
+    motion.count = capacity - neighbors.PADDING;
     goalX = allocateFloats(capacity);
     goalY = allocateFloats(capacity);
     homeX = allocateFloats(capacity);
@@ -469,7 +475,7 @@ export void step(f32 deltaSeconds) {
     } else {
         movement.approach(velocityX, velocityY, preferredX, preferredY, parameters[MAXIMUM_ACCELERATION] * deltaSeconds, capacity - neighbors.PADDING);
     }
-    movement.advance(positionX, positionY, velocityX, velocityY, deltaSeconds, capacity - neighbors.PADDING);
+    movement.advance(&motion, deltaSeconds);
     wallContacts = movement.collideWalls(layout, baseCosts, clearance, positionX, positionY, velocityX, velocityY, radii, agentCount);
 
     pairsExamined = examined;

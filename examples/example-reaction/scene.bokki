@@ -7,6 +7,12 @@ export f64* allocate(u32 length) {
     return d;
 }
 
+struct Chemistry {
+    f64 width;
+    f64 feed;
+    f64 removal;
+}
+
 // Keep the two concentrations of each cell together in both planes.
 struct Cell {
     f64 a;
@@ -14,11 +20,12 @@ struct Cell {
 }
 
 export void step(u32 n) {
-    u32 w = cast(u32, d[0]);
+    Chemistry* settings = cast(Chemistry*, d);
+    u32 w = cast(u32, settings.width);
     if (n == 0) { return; }
     if (w == 0) { unreachable(); }
-    f64 feed = d[1];
-    f64 loss = feed + d[2];
+    f64 feed = settings.feed;
+    f64 loss = feed + settings.removal;
     Cell* src = cast(Cell*, d + 4);
     Cell* dst = src + n;
     u32 pass = 0;

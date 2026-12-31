@@ -9,38 +9,45 @@ export f64* allocate(u32 length) {
     return arena;
 }
 
-u32 trace(f64* d, u32 base, f64 ox, f64 oy, f64 oz, f64 dx, f64 dy, f64 dz) {
+struct Voxel {
+    f64 distance;
+    f64 hit;
+}
+
+u32 trace(Voxel* grid, f64 ox, f64 oy, f64 oz, f64 dx, f64 dy, f64 dz) {
     f64 t = 1.7;
     while (t < 56.0) {
         f64 x = ox + dx * t;
         f64 y = oy + dy * t;
         f64 z = oz + dz * t;
         if (x < 0.0 || x >= 32.0 || z < 0.0 || z >= 32.0 || y < 0.0 || y >= 19.0) { return 0; }
-        u32 index = base + 2 * (cast(u32, x) + 32 * cast(u32, y) + 1024 * cast(u32, z));
-        f64 hit = d[index + 1];
+        u32 index = (cast(u32, x) + 32 * cast(u32, y) + 1024 * cast(u32, z));
+        f64 hit = grid[index].hit;
         if (hit != 0.0) { return cast(u32, hit); }
         // Subtract the half diagonal to account for sampling at voxel centers.
-        t += f64.max(0.5, d[index] - 0.866026);
+        t += f64.max(0.5, grid[index].distance - 0.866026);
     }
     return 0;
 }
 
 void solve(f64* d, u32 n) {
     if (n == 0) { return; }
-    f64 end = d[4];
+    u32 end = cast(u32,d[4]);
+    Voxel* grid = cast(Voxel*,d+end);
+    i32 traceRays = d[6] == 0.0;
     // Reuse hits on light moves. Geometry changes invalidate the entire field.
     f64 offset = d[5];
     u32 link = cast(u32, offset);
     u32 p = 128;
-    while (p < cast(u32, end)) {
-        f64 first = d[p + 9];
-        u32 r = cast(u32, first);
+    while (p < end) {
+        u32 r = cast(u32,d[p+9]);
+        u32 stop = r+15;
         f64 red = 0.0;
         f64 green = 0.0;
         f64 blue = 0.0;
-        while (r < cast(u32, first) + 15) {
-            if (d[6] == 0.0) {
-                u32 target = trace(d, cast(u32, end), d[p], d[p + 1], d[p + 2], d[r], d[r + 1], d[r + 2]);
+        while (r < stop) {
+            if (traceRays) {
+                u32 target = trace(grid, d[p], d[p + 1], d[p + 2], d[r], d[r + 1], d[r + 2]);
                 d[link] = cast(f64, target);
             }
             f64 address = d[link];

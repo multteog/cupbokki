@@ -7,11 +7,18 @@ export u32* allocate(u32 length) {
     return d;
 }
 
+struct Codec {
+    u32 useLZ;
+    u32 encodedWords;
+    u32 decodedWords;
+}
+
 // Byte values in word slots. RLE pairs or LZ tokens (0,literal) / (length,offsetLo,offsetHi).
 export void step(u32 n) {
+    Codec* settings = cast(Codec*, d);
     u32 end = 4+n;
     u32 outPos = end;
-    u32 lz = d[0];
+    u32 lz = settings.useLZ;
     u32 start = 4+3*n;
     u32* table = d+(start+n);
     if (lz != 0) {
@@ -54,7 +61,7 @@ export void step(u32 n) {
         outPos += 2;
         i += run;
     }
-    d[1] = outPos-end;
+    settings.encodedWords = outPos-end;
     i = end;
     u32 dest = start;
     while (i < outPos) {
@@ -83,5 +90,5 @@ export void step(u32 n) {
         }
         while (run > 0) { d[dest] = v; dest += 1; run -= 1; }
     }
-    d[2] = dest-start;
+    settings.decodedWords = dest-start;
 }

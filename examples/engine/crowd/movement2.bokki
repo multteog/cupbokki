@@ -1,6 +1,6 @@
 // movement2.bokki: moving agents in the plane — velocities approach their targets under an acceleration limit, positions advance, and circles are pushed out of the wall cells of a cost grid.
 //
-// approach and advance work on whole arrays four agents at a time; capacity is a multiple of four.
+// approach uses four lanes explicitly. Level 2 can vectorize advance from its column view.
 
 import flowField "crowd/flow_field.bokki";
 
@@ -26,14 +26,18 @@ export void approach(f32* velocityX, f32* velocityY, f32* targetX, f32* targetY,
     }
 }
 
-// position += velocity * deltaSeconds
-export void advance(f32* positionX, f32* positionY, f32* velocityX, f32* velocityY, f32 deltaSeconds, u32 capacity) {
-    f32x4 delta = f32x4.splat(deltaSeconds);
-    u32 index = 0;
-    while (index < capacity) {
-        f32x4.store(positionX + index, f32x4.load(positionX + index) + f32x4.load(velocityX + index) * delta);
-        f32x4.store(positionY + index, f32x4.load(positionY + index) + f32x4.load(velocityY + index) * delta);
-        index += 4;
+export struct Motion {
+    f32* positionX;
+    f32* positionY;
+    f32* velocityX;
+    f32* velocityY;
+    u32 count;
+}
+
+export void advance(Motion* b, f32 dt) {
+    for (u32 i = 0; i < b.count; i += 1) {
+        b.positionX[i] += b.velocityX[i] * dt;
+        b.positionY[i] += b.velocityY[i] * dt;
     }
 }
 

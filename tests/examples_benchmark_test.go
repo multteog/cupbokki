@@ -58,20 +58,25 @@ func benchmarkCompileExamples(b *testing.B, level2 bool, profiles string) {
 			if err := json.Unmarshal(settings, &build); err != nil {
 				b.Fatal(err)
 			}
-			switch {
-			case len(build.Flags) == 2 && build.Flags[0] == "--optimize" && build.Flags[1] == "2":
-				scene.OptimizeLoops = true
-			case len(build.Flags) == 1 && build.Flags[0] == "--shrink":
-				// Profile-guided inlining and size mode are mutually exclusive.
-				scene.Shrink = profiles == ""
-			case len(build.Flags) == 2 && build.Flags[0] == "--inline-limit":
-				limit, err := strconv.ParseUint(build.Flags[1], 10, 32)
-				if err != nil {
-					b.Fatal(err)
+			for flags := build.Flags; len(flags) > 0; {
+				switch {
+				case len(flags) >= 2 && flags[0] == "--optimize" && flags[1] == "2":
+					scene.OptimizeLoops = true
+					flags = flags[2:]
+				case flags[0] == "--shrink":
+					// Profile-guided inlining and size mode are mutually exclusive.
+					scene.Shrink = profiles == ""
+					flags = flags[1:]
+				case len(flags) >= 2 && flags[0] == "--inline-limit":
+					limit, err := strconv.ParseUint(flags[1], 10, 32)
+					if err != nil {
+						b.Fatal(err)
+					}
+					scene.InlineLimit = uint32(limit)
+					flags = flags[2:]
+				default:
+					b.Fatalf("%s: unsupported build settings %s", path, settings)
 				}
-				scene.InlineLimit = uint32(limit)
-			default:
-				b.Fatalf("%s: unsupported build settings %s", path, settings)
 			}
 		} else if !os.IsNotExist(err) {
 			b.Fatal(err)

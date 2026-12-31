@@ -7,54 +7,71 @@ export f64* allocate(u32 length) {
     return d;
 }
 
+struct Chunk {
+    f64 width;
+    f64 height;
+    f64 elevation;
+    f64 faceCount;
+}
+
 // Height field -> dense chunk -> packed face records (cell index * 8 + side).
 export void step(u32 n) {
-    u32 w = cast(u32, d[0]);
+    Chunk* settings = cast(Chunk*, d);
+    u32 w = cast(u32, settings.width);
     u32 plane = w*w;
     u32 base = 8+plane;
-    u32 outPos = base+n;
+    f64* grid = d+base;
+    f64* faces = grid+n;
+    u32 outPos = 0;
     u32 i = 0;
-    f64 elevation = d[2];
+    f64 elevation = settings.elevation;
     f64 h = 0.0;
     while (i < n) {
         u32 col = 0;
         u32 stop = plane;
         if (n-i < plane) { stop = n-i; }
         f64x2 level = f64x2.splat(h);
+        i64x2 occupied = i64x2.splat(cast(i64, 0));
         while (col+1 < stop) {
             f64x2 heights = f64x2.load(d + (8+col))*f64x2.splat(elevation);
             f64x2 cells = v128.bitselect(f64x2.splat(1.0), f64x2.splat(0.0), level < heights);
-            f64x2.store(d + (base+i), cells);
+            f64x2.store(grid+i, cells);
+            occupied |= i64x2.reinterpret(cells);
             i += 2;
             col += 2;
         }
         // An odd plane or a clipped slice leaves one scalar cell.
         if (col < stop) {
-            d[base+i] = cast(f64, h < d[8+col]*elevation);
+            grid[i] = cast(f64, h < d[8+col]*elevation);
             i += 1;
+        } else if (!v128.any_true(occupied)) {
+            // Every higher slice is empty too. Clear stale cells after a height change.
+            memory.fill(grid+i, 0, (n-i)*size(f64));
+            i -= stop;
+            break;
         }
         h += 1.0;
     }
     // Keep the original cell and face order, including a partial last slice.
+    u32 filled = i;
     i = 0;
     u32 y = 0;
     // Beyond these indices a neighbor would point into the face buffer.
     u32 top = n-plane;
     u32 edge = n-w;
-    while (i < n) {
+    while (i < filled) {
         u32 stop = i+w;
         if (stop > n) { stop = n; }
         u32 x = 0;
         while (i < stop) {
-            u32 p = base+i;
-            if (d[p] != 0.0) {
+            if (grid[i] != 0.0) {
                 f64 face = cast(f64, i)*8.0;
-                if (x == w-1 || i == n-1 || d[p+1] == 0.0) { d[outPos] = face; outPos += 1; }
-                if (y == w-1 || i >= edge || d[p+w] == 0.0) { d[outPos] = face+1.0; outPos += 1; }
-                if (i >= top || d[p+plane] == 0.0) { d[outPos] = face+2.0; outPos += 1; }
-                if (x == 0 || d[p-1] == 0.0) { d[outPos] = face+3.0; outPos += 1; }
-                if (y == 0 || d[p-w] == 0.0) { d[outPos] = face+4.0; outPos += 1; }
-                if (i < plane || d[p-plane] == 0.0) { d[outPos] = face+5.0; outPos += 1; }
+                if (x == w-1 || i == n-1 || grid[i+1] == 0.0) { faces[outPos] = face; outPos += 1; }
+                if (y == w-1 || i >= edge || grid[i+w] == 0.0) { faces[outPos] = face+1.0; outPos += 1; }
+                if (i >= top || grid[i+plane] == 0.0) { faces[outPos] = face+2.0; outPos += 1; }
+                if (x == 0 || grid[i-1] == 0.0) { faces[outPos] = face+3.0; outPos += 1; }
+                if (y == 0 || grid[i-w] == 0.0) { faces[outPos] = face+4.0; outPos += 1; }
+                if (i < plane || grid[i-plane] == 0.0) { faces[outPos] = face+5.0; outPos += 1; }
             }
             x += 1;
             i += 1;
@@ -62,5 +79,5 @@ export void step(u32 n) {
         y += 1;
         if (y == w) { y = 0; }
     }
-    d[3] = cast(f64, outPos-base-n);
+    settings.faceCount = cast(f64, outPos);
 }

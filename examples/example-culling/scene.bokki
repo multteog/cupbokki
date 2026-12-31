@@ -8,34 +8,70 @@ export f64* allocate(u32 length) {
     return arena;
 }
 
+struct Building {
+    f64 x;
+    f64 z;
+    f64 radius;
+    f64 nearDepth;
+    f64 first;
+    f64 limit;
+    f64 mask;
+    f64 visibility;
+}
+
+struct View {
+    f64 eyeX;
+    f64 eyeZ;
+    f64 sine;
+    f64 cosine;
+    f64 tangent;
+    f64 farPlane;
+    f64 frustum;
+    f64 occlusion;
+    f64 backface;
+    f64 outside;
+    f64 hidden;
+    f64 walls;
+}
+
 // The eye is halfway up equal-height buildings. A nearer silhouette covers
 // a farther one vertically. Store a conservative far depth per horizontal bin.
 void solve(f64* d, u32 n) {
-    f64 sn = d[2];
-    f64 cs = d[3];
-    f64 tangent = d[4];
+    View* settings = cast(View*, d);
+    f64 sn = settings.sine;
+    f64 cs = settings.cosine;
+    f64 tangent = settings.tangent;
+    f64 eyeX = settings.eyeX;
+    f64 eyeZ = settings.eyeZ;
+    f64 farPlane = settings.farPlane;
+    i32 clip = settings.frustum != 0.0;
+    i32 occlude = settings.occlusion != 0.0;
+    i32 backfaces = settings.backface != 0.0;
+    f64 scale = 256.0 / tangent;
     f64 extent = f64.abs(sn) + f64.abs(cs);
+    f64* bins = d+16;
     u32 i = 0;
     while (i < 512) {
-        d[16 + i] = 1.0e9;
+        bins[i] = 1.0e9;
         i += 1;
     }
     u32 outside = 0;
     u32 hidden = 0;
     u32 walls = 0;
-    u32 p = 528;
-    u32 end = p + n * 8;
-    while (p < end) {
-        f64 x = d[p] - d[0];
-        f64 z = d[p + 1] - d[1];
-        f64 r = d[p + 2];
+    Building* blocks = cast(Building*, d+528);
+    u32 p = 0;
+    while (p < n) {
+        Building* block = blocks+p;
+        f64 x = block.x - eyeX;
+        f64 z = block.z - eyeZ;
+        f64 r = block.radius;
         f64 depth = x * sn + z * cs;
         f64 side = x * cs - z * sn;
         f64 low = depth - r * extent;
         f64 high = depth + r * extent;
-        d[p + 3] = low;
-        d[p + 7] = 0.0;
-        if (d[6] != 0.0 && (high <= 0.1 || low > d[5] || f64.abs(side) - r * extent > high * tangent)) {
+        block.nearDepth = low;
+        block.visibility = 0.0;
+        if (clip && (high <= 0.1 || low > farPlane || f64.abs(side) - r * extent > high * tangent)) {
             outside += 1;
         } else {
             f64 left = 512.0;
@@ -47,7 +83,7 @@ void solve(f64* d, u32 n) {
                     f64 dz = r;
                     if ((corner & 1) == 0) { dx = -r; }
                     if ((corner & 2) == 0) { dz = -r; }
-                    f64 u = 256.0 + (256.0 / tangent) * (side + dx * cs - dz * sn) / (depth + dx * sn + dz * cs);
+                    f64 u = 256.0 + scale * (side + dx * cs - dz * sn) / (depth + dx * sn + dz * cs);
                     left = f64.min(left, u);
                     right = f64.max(right, u);
                     corner += 1;
@@ -58,44 +94,46 @@ void solve(f64* d, u32 n) {
             }
             left = f64.max(0.0, left);
             right = f64.min(512.0, right);
-            if (left >= right && d[6] != 0.0) {
+            if (left >= right && clip) {
                 outside += 1;
             } else {
-                d[p + 7] = 1.0;
-                d[p + 4] = f64.floor(left);
-                d[p + 5] = f64.ceil(right);
-                if (low > 0.1 && d[7] != 0.0) {
+                block.visibility = 1.0;
+                block.first = f64.floor(left);
+                block.limit = f64.ceil(right);
+                if (low > 0.1 && occlude) {
                     f64 a = f64.ceil(left);
-                    f64 b = f64.floor(right);
+                    u32 b = cast(u32, f64.floor(right));
                     i = cast(u32, a);
-                    while (i < cast(u32, b)) {
-                        d[16 + i] = f64.min(d[16 + i], high);
+                    while (i < b) {
+                        bins[i] = f64.min(bins[i], high);
                         i += 1;
                     }
                 }
             }
         }
-        p += 8;
+        p += 1;
     }
 
-    p = 528;
-    while (p < end) {
-        if (d[p + 7] != 0.0) {
-            f64 first = d[p + 4];
-            f64 limit = d[p + 5];
+    p = 0;
+    while (p < n) {
+        Building* block = blocks+p;
+        if (block.visibility != 0.0) {
+            f64 first = block.first;
+            f64 limit = block.limit;
+            u32 stop = cast(u32, limit);
             i = cast(u32, first);
-            if (d[7] != 0.0) {
-                while (i < cast(u32, limit) && d[16 + i] < d[p + 3]) { i += 1; }
+            if (occlude) {
+                while (i < stop && bins[i] < block.nearDepth) { i += 1; }
             }
-            if (first < limit && i == cast(u32, limit)) {
-                d[p + 7] = 2.0;
+            if (first < limit && i == stop) {
+                block.visibility = 2.0;
                 hidden += 1;
             } else {
-                f64 x = d[p] - d[0];
-                f64 z = d[p + 1] - d[1];
-                f64 r = d[p + 2];
+                f64 x = block.x - eyeX;
+                f64 z = block.z - eyeZ;
+                f64 r = block.radius;
                 u32 mask = 0;
-                if (d[8] == 0.0) {
+                if (backfaces == 0) {
                     mask = 15;
                     walls += 4;
                 } else {
@@ -104,14 +142,14 @@ void solve(f64* d, u32 n) {
                     if (z < -r) { mask |= 4; walls += 1; }
                     if (x > r) { mask |= 8; walls += 1; }
                 }
-                d[p + 6] = cast(f64, mask);
+                block.mask = cast(f64, mask);
             }
         }
-        p += 8;
+        p += 1;
     }
-    d[9] = cast(f64, outside);
-    d[10] = cast(f64, hidden);
-    d[11] = cast(f64, walls);
+    settings.outside = cast(f64, outside);
+    settings.hidden = cast(f64, hidden);
+    settings.walls = cast(f64, walls);
 }
 
 export void step(u32 n) {

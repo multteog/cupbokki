@@ -104,9 +104,17 @@ export void move(Columns* p, f32 dt) {
 }
 ```
 
-The [benchmark](../tests/quality/game-kernels.mjs) runs the same position update on both layouts. In current source builds, level 2 can cache the count, settings and array pointers after checking that writes cannot change them. For compatible pairs of fields in 16-byte records, two records are rearranged in SIMD registers and written back in the original order. This optimization is absent from rc.7. Both layouts work with the default compiler settings.
+The [benchmark](../tests/quality/game-kernels.mjs) runs the same position update on both layouts. Level 2 can cache the count, settings and array pointers after checking that writes cannot change them. For compatible pairs of fields in 16-byte records, two records are rearranged in SIMD registers and written back in the original order. Both layouts work with the default compiler settings.
 
 Refresh typed array views after an operation that can grow memory. A pointer is a byte offset. The loop count is in elements. Check capacity, overlap and the lifetime of each column before passing pointers to the module. Linear memory bounds alone cannot detect a write into an adjacent allocation.
+
+## Gallery layouts
+
+The [classifier](../examples/example-neural/scene.bokki) and its [JS host](../examples/example-neural/scene.js) share one buffer of doubles. The first 32 slots reserve space for settings and results. Each training sample occupies three slots. Each unit has 32 weights, a bias, an activation and a delta. Casting a pointer changes how the program addresses these slots without copying them. Keep the JS lengths and field order in sync.
+
+[Crowd navigation](../examples/engine/crowd/planar_crowd.bokki) binds the four position and velocity arrays to a [Motion](../examples/engine/crowd/movement2.bokki) record whenever it allocates them. The count includes lanes rounded up to four and excludes the neighbor search padding. Both the 2D and hillside scenes use level 2. Only the position loop is automatically vectorized in this movement module. Steering uses explicit SIMD.
+
+A struct names fields. Its effect on execution time depends on which fields the loop reads, whether it can reuse values, and how much of the step the loop accounts for.
 
 ## Choosing the layout
 
