@@ -2,29 +2,56 @@
 
 A host can change a simulation by passing different tables and settings to the same compiled module. It can also change how frequently each system runs. Keep parsing, schema validation, asset loading and version migration in the host. A change to a formula or the structure of the update usually requires a new build.
 
-## One call for a batch
+## One structure for settings and state
 
-Save this as `motion.bokki`. The host owns the input data. The module reserves four equally sized columns and returns their base byte offset. A call to `reserve` invalidates the previous batch.
+A particle is four consecutive numbers. A simulation holds the array pointer, its length and the settings that control motion. Changing gravity or damping between steps changes the behavior without recompiling. No entity registry or special language syntax is required.
+
+Save this as `motion.bokki`. The module owns one simulation. Each successful call to `reserve` replaces its particle buffer.
 
 ```bokki
 import heap "heap.bokki";
 
-export f32* reserve(u32 n) {
-    if (n > 1048576) { return null; }
-    heap.reset();
-    return cast(f32*, heap.allocate(n * 16, 16));
+struct Particle {
+    f32 x;
+    f32 y;
+    f32 vx;
+    f32 vy;
 }
 
-export void update(f32* x, f32* y, f32* vx, f32* vy, u32 n, f32 dt) {
-    u32 i = 0;
-    while (i < n) {
-        f32 dx = vx[i] * dt;
-        f32 dy = vy[i] * dt;
-        f32 px = x[i] + dx;
-        f32 py = y[i] + dy;
-        x[i] = px;
-        y[i] = py;
-        i += 1;
+struct Simulation {
+    Particle* particles;
+    u32 count;
+    f32 gravity;
+    f32 damping;
+}
+
+Simulation world;
+
+export Simulation* reserve(u32 n) {
+    if (n == 0 || n > 1048576) { return null; }
+    heap.reset();
+    world.count = 0;
+    world.particles = cast(Particle*, heap.allocate(n * size(Particle), 16));
+    if (world.particles == null) { return null; }
+    world.count = n;
+    return &world;
+}
+
+export Particle* data() { return world.particles; }
+
+export void configure(f32 gravity, f32 damping) {
+    world.gravity = gravity;
+    world.damping = damping;
+}
+
+export void update(Simulation* sim, f32 dt) {
+    for (u32 i = 0; i < sim.count; i += 1) {
+        Particle* p = sim.particles + i;
+        p.vy += sim.gravity * dt;
+        p.vx *= sim.damping;
+        p.vy *= sim.damping;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
     }
 }
 ```
@@ -35,24 +62,49 @@ Build with `cupbokki motion.bokki --optimize 2 --validate --opt-report`. Save th
 import { readFile } from 'node:fs/promises';
 
 const { instance } = await WebAssembly.instantiate(await readFile('motion.wasm'));
-const { memory, reserve, update } = instance.exports;
-const settings = { count: 1024, dt: 1 / 60, speed: 120 };
-const { count: n, dt, speed } = settings;
-if (!Number.isInteger(n) || n < 1 || n > 1048576 ||
-    !Number.isFinite(Math.fround(dt)) || !Number.isFinite(Math.fround(speed))) {
-  throw new RangeError('invalid motion settings');
+const { memory, reserve, data, configure, update } = instance.exports;
+const settings = { count: 1024, gravity: -8, damping: 0.5 };
+const { count, gravity, damping } = settings;
+if (!Number.isInteger(count) || count < 1 || count > 1048576 ||
+    !Number.isFinite(Math.fround(gravity)) || !(damping >= 0 && damping <= 1)) {
+  throw new RangeError('invalid simulation settings');
 }
-const base = reserve(n) >>> 0;
-if (!base || base + 16 * n > memory.buffer.byteLength) throw new RangeError('allocation');
-const offsets = [0, 1, 2, 3].map(i => base + 4 * n * i);
-const [x, y, vx, vy] = offsets.map(p => new Float32Array(memory.buffer, p, n));
-x.fill(0);
-y.fill(0);
-vx.fill(speed);
-vy.fill(-speed);
-update(...offsets, n, dt);
-console.log(x[0], y[0]); // 2 -2
+const sim = reserve(count) >>> 0;
+if (!sim) throw new RangeError('allocation failed');
+const particles = new Float32Array(memory.buffer, data() >>> 0, 4 * count);
+for (let i = 0; i < count; i++) particles.set([i, 0, 8, 0], 4 * i);
+configure(gravity, damping);
+update(sim, 0.25);
+console.log(...particles.slice(0, 4)); // 1 -0.25 4 -1
+configure(0, 1);
+update(sim, 0.25);
+console.log(...particles.slice(0, 4)); // 2 -0.5 4 -1
 ```
+
+Keep the simulation pointer returned by `reserve` and pass it back unchanged. JavaScript only needs the order of the four particle fields. `configure` updates the shared settings once per change. A step reads them for all particles.
+
+## Choosing a structure
+
+When each pass needs just a few properties, a structure can instead hold one pointer per property.
+
+```bokki
+struct Columns {
+    f32* x;
+    f32* y;
+    f32* vx;
+    f32* vy;
+    u32 count;
+}
+
+export void move(Columns* p, f32 dt) {
+    for (u32 i = 0; i < p.count; i += 1) {
+        p.x[i] += p.vx[i] * dt;
+        p.y[i] += p.vy[i] * dt;
+    }
+}
+```
+
+The [benchmark](../tests/quality/game-kernels.mjs) runs the same position update on both layouts. In current source builds, level 2 can cache the count, settings and array pointers after checking that writes cannot change them. For compatible pairs of fields in 16-byte records, two records are rearranged in SIMD registers and written back in the original order. This optimization is absent from rc.7. Both layouts work with the default compiler settings.
 
 Refresh typed array views after an operation that can grow memory. A pointer is a byte offset. The loop count is in elements. Check capacity, overlap and the lifetime of each column before passing pointers to the module. Linear memory bounds alone cannot detect a write into an adjacent allocation.
 

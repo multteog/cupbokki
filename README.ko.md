@@ -277,7 +277,7 @@ cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --va
 
 [레벨 2 반복문 최적화](docs/loop-benchmarks.md#inner-loops-branches-and-indexed-reads)는 조건부 저장과 간접 조회, 최대 네 개의 출력 배열을 지원합니다. 누적합은 독립적인 항을 병렬로 계산하고 원래 순서대로 더할 수 있습니다. 반복이 짧거나 버퍼가 겹치거나 앞선 결과가 필요한 경우 스칼라로 처리할 수 있습니다.
 
-**데이터 기반 처리**에서는 테이블과 속성별 배열을 선형 메모리에 두고 JavaScript에서 위치, 개수, 설정값을 전달해 한 번에 여러 항목을 처리합니다. [FFT](examples/example-fft/scene.bokki)는 계수를 연속으로 배치하고 레벨 2를 사용합니다. [3D 연기](examples/example-smoke/scene.bokki)는 내부 셀만 행 단위로 순회하며 압력 갱신 순서를 유지합니다. [메모리 배치와 호스트 연동](docs/data-oriented.md)
+**데이터 기반 처리** 기존 `struct`에 입자 배열과 설정값을 함께 담을 수 있습니다. [실행 예제](docs/data-oriented.md)에서는 재컴파일 없이 중력과 감쇠율을 바꿉니다. [FFT](examples/example-fft/scene.bokki)는 계수를 연속으로 배치하고 레벨 2를 사용합니다. [3D 연기](examples/example-smoke/scene.bokki)는 내부 셀만 행 단위로 순회하며 압력 갱신 순서를 유지합니다.
 
 레벨 2는 구조체의 필드를 SIMD 레지스터에서 분리하고(SoA), 독립된 두 연산을 별도 반복문으로 나누며, 행렬의 순회 순서를 바꿀 수 있습니다. 호스트에서 보는 메모리 배치는 유지됩니다. `--opt-report`에 각각 `soa`, `distributed`, `interchanged`로 표시됩니다. [적용 조건과 전용 시험](docs/loop-benchmarks.md#layout-and-iteration-order)
 

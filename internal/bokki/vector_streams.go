@@ -29,14 +29,21 @@ func privateTemps(before, after []byte, temps map[uint32]uint32) bool {
 	return true
 }
 
+// The caller has already matched the unsigned loop header with p[1]
+// as its counter. A continue, different step or exit is not a batch.
+func unitBackEdge(p []loopInstruction) bool {
+	step := p[len(p)-7:]
+	return hasOpcodes(step, wasm.OpLocalGet, wasm.OpI32Const, wasm.OpI32Add, wasm.OpLocalSet, wasm.OpBr, wasm.OpEnd, wasm.OpEnd) &&
+		step[0].Index == p[1].Index && step[3].Index == p[1].Index && step[1].I32 == 1 && step[4].Index == 1
+}
+
 // Match a straight-line batch of same-precision floating-point operations.
 // All reads precede the stores. Distinct stores retain program order.
 func (g *generator) vectorStreams(target *loopOutput, p []loopInstruction, before, after []byte) bool {
 	if len(p) < 29 || len(p) > 192 || g.patternGrowth >= patternBudget || p[1].Opcode != wasm.OpLocalGet || p[3].Opcode != wasm.OpI32LtU || p[4].Opcode != wasm.OpIf {
 		return false
 	}
-	step := p[len(p)-7:]
-	if !hasOpcodes(step, wasm.OpLocalGet, wasm.OpI32Const, wasm.OpI32Add, wasm.OpLocalSet, wasm.OpBr, wasm.OpEnd, wasm.OpEnd) || step[0].Index != p[1].Index || step[3].Index != p[1].Index || step[1].I32 != 1 || step[4].Index != 1 {
+	if !unitBackEdge(p) {
 		return false
 	}
 	v := vectorLoop{counter: p[1], limit: p[2]}
@@ -189,7 +196,7 @@ func (g *generator) vectorStreams(target *loopOutput, p []loopInstruction, befor
 	fast.Op(wasm.OpI32GeU)
 	fast.Op(wasm.OpI32And)
 	fast.OpBlock(wasm.OpIf, wasm.BlockType{})
-	v.streamGuards(&fast, next+uint32(len(temps)), writes[:stores])
+	v.streamGuards(&fast, next+uint32(len(temps)), writes[:stores], false)
 	fast.OpBlock(wasm.OpIf, wasm.BlockType{})
 	v.emitBatches(&fast, 0)
 	fast.Op(wasm.OpEnd)
@@ -206,7 +213,9 @@ func (g *generator) vectorStreams(target *loopOutput, p []loopInstruction, befor
 	return true
 }
 
-func (v *vectorLoop) streamGuards(out *wasm.Body, bound uint32, writes []int) {
+// Interleaved statements may read after a preceding vector store.
+// Guard both overlap directions for those streams.
+func (v *vectorLoop) streamGuards(out *wasm.Body, bound uint32, writes []int, interleaved bool) {
 	emitMemoryBytes(out)
 	emitByteCount(out, v.limit, v.shift)
 	out.Op(wasm.OpI64Sub)
@@ -240,7 +249,7 @@ func (v *vectorLoop) streamGuards(out *wasm.Body, bound uint32, writes []int) {
 			out.Raw(v.bases[a].read)
 			out.Raw(b.read)
 			out.Op(wasm.OpI32Sub)
-			if other {
+			if other || interleaved {
 				out.OpI32(wasm.OpI32Const, 15)
 				out.Op(wasm.OpI32Add)
 				out.OpI32(wasm.OpI32Const, 31)

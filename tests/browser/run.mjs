@@ -45,6 +45,17 @@ try {
   export void lookup(i32* a,i32* b,u32* indices,u32 n) {
     u32 i=0;while(i<n){a[i]=b[indices[i]&15]*3+2;i+=1;}
   }
+  struct Particle { f32 x; f32 y; f32 vx; f32 vy; }
+  struct Batch { Particle* items; u32 count; f32 damping; }
+  export void motion(Batch* b,f32 dt){
+    for(u32 i=0;i<b.count;i+=1){
+      Particle* p=b.items+i;
+      p.vx*=b.damping;
+      p.vy*=b.damping;
+      p.x+=p.vx*dt;
+      p.y+=p.vy*dt;
+    }
+  }
   export void pack(i32* d, u32 j, i32 m) {
     d[j]=d[j]*m+1;
     d[j+1]=d[j+1]*m+1;
@@ -64,7 +75,7 @@ try {
       assert.equal(decisions.find(x => x.function === name)?.vectorized,true,name);
     }
     if (!safe) {
-      for (const name of ['dot','offset','runFill','classify','rows','lookup']) assert.ok(decisions.some(d=>d.function===name && d.vectorized),name);
+      for (const name of ['dot','offset','runFill','classify','rows','lookup','motion']) assert.ok(decisions.some(d=>d.function===name && d.vectorized),name);
       assert.ok(decisions.some(d=>d.function==='reset' && d.reason==='memory.fill'));
     }
     probes.push([...readFileSync(join(folder,'probe.wasm'))]);
@@ -160,6 +171,17 @@ for (const engine of engines) {
         if (!table.every((v,j)=>x[j]===(v>0?v*2:1))) throw Error('conditional rows');
         instance.exports.lookup(2048,3072,4096,18);
         if (!indices.every((v,j)=>(x[j]|0)===table[v&15]*3+2)) throw Error('index stream');
+        const batch = new Uint32Array(memory.buffer,5120,2);
+        batch.set([6144,17]);
+        new Float32Array(memory.buffer,5128,1)[0] = 0.5;
+        const particles = new Float32Array(memory.buffer,6144,18*4);
+        for (let j=0;j<18;j++) particles.set([j,-j,8,-4],j*4);
+        instance.exports.motion(5120,0.25);
+        for (let j=0;j<17;j++) {
+          const expected = [j+1,-j-0.5,4,-2];
+          if (!expected.every((v,k)=>particles[j*4+k]===v)) throw Error('record update');
+        }
+        if (particles[68]!==17) throw Error('record tail');
         store(-4);
         if (splat(-4)!==6.25 || new Float32Array(memory.buffer)[2]!==6.25 ||
             (!i && fixed(-4)!==6.25)) throw Error('wrapping address');

@@ -79,6 +79,12 @@ Run `node tests/quality/game-kernels.mjs ./cupbokki` to compare level 1 and leve
 
 The compiler estimates code growth before emitting a vector path and charges its emitted length against a per-function budget. A short fixed trip count or too little arithmetic after an indexed load can keep the loop scalar. Test real inputs, including the locality of the table accesses.
 
+## Updating structures
+
+The [particle example](data-oriented.md) uses ordinary pointers and `struct`. With `--optimize 2`, the compiler recognizes either a local pointer to the current record or repeated `items[i].field` references. For 16-byte records, matching operations on adjacent f32 fields can run together. A single-field update preserves the neighboring bits. The transformation reports `soa` because the grouping exists only inside registers.
+
+For a structure of f32 array pointers, the compiler can also process up to four distinct output columns. Interleaved reads and writes require checks in both overlap directions. The compiler keeps the original loop for fewer than eight remaining items at entry, tails, failed memory checks and any output that could change cached settings. Pointers used after the loop can prevent the transformation. The extended paths are disabled with `--safe` or `--shrink`.
+
 ## Layout and iteration order
 
 Level 2 can change the order of independent work. These passes are disabled with `--safe` or `--shrink`. The host keeps the same field offsets and array strides.

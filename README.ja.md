@@ -277,7 +277,7 @@ cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --va
 
 [レベル 2 のループ最適化](docs/loop-benchmarks.md#inner-loops-branches-and-indexed-reads)は条件付き書き込み、間接参照、最大 4 本の出力配列に対応します。累積和では独立した項を並列に計算し、元の順番で加算できます。反復回数が少ない場合やメモリの重複や依存関係がある場合は、スカラー処理を使うことがあります。
 
-**データ駆動の処理**では、テーブルや属性別の配列を線形メモリに置き、JavaScript から位置、件数、設定値を渡してまとめて処理します。[FFT](examples/example-fft/scene.bokki) は係数を連続配置し、レベル 2 を使います。[3D の煙](examples/example-smoke/scene.bokki) は内部セルを行単位で走査し、圧力の更新順序を保ちます。[メモリ配置とホスト連携](docs/data-oriented.md)
+**データ駆動の処理** 通常の `struct` に粒子配列と設定値をまとめられます。[実行例](docs/data-oriented.md)では、再コンパイルせずに重力と減衰率を変更します。 [FFT](examples/example-fft/scene.bokki) は係数を連続配置し、レベル 2 を使います。[3D の煙](examples/example-smoke/scene.bokki) は内部セルを行単位で走査し、圧力の更新順序を保ちます。
 
 レベル 2 では構造体の各フィールドを SIMD レジスターに分けて処理し（SoA）、独立した二つの更新を別のループに分割したり、行列の走査順を入れ替えたりできます。ホスト側のメモリ配置は維持されます。`--opt-report` ではそれぞれ `soa`、`distributed`、`interchanged` と表示されます。[適用条件とテスト](docs/loop-benchmarks.md#layout-and-iteration-order)
 

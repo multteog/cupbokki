@@ -17,7 +17,37 @@ const base = 65536;
 // A non-power-of-two width and complete four-lane batches.
 const width = check ? 17 : 257, height = check ? 8 : 256;
 const cells = width*height;
+// Both layouts update the same two position components. The header
+// lives below the arrays and is part of the full-memory comparison.
+function particleBatch(e, columns) {
+  const header = 1024;
+  const words = new Uint32Array(e.memory.buffer, header, 5);
+  words.set(columns ? [base,base+4*n,base+8*n,base+12*n,n] : [base,n]);
+  const data = new Float32Array(e.memory.buffer, base, 4*n);
+  for (let i=0; i<n; i++) for (let j=0; j<4; j++)
+    data[columns ? j*n+i : 4*i+j] = ((i*31+j)%997-498)/97;
+  return () => e.move(header, 1/60);
+}
+
 const cases = [
+  ['records', `
+    struct Particle { f32 x; f32 y; f32 vx; f32 vy; }
+    struct Batch { Particle* items; u32 count; }
+    export void move(Batch* b, f32 dt) {
+      for (u32 i=0; i<b.count; i+=1) {
+        Particle* p = b.items+i;
+        p.x += p.vx*dt;
+        p.y += p.vy*dt;
+      }
+    }`, e => particleBatch(e, false)],
+  ['columns', `
+    struct Batch { f32* x; f32* y; f32* vx; f32* vy; u32 count; }
+    export void move(Batch* b, f32 dt) {
+      for (u32 i=0; i<b.count; i+=1) {
+        b.x[i] += b.vx[i]*dt;
+        b.y[i] += b.vy[i]*dt;
+      }
+    }`, e => particleBatch(e, true)],
   ['energy', `
     export f32 energy(f32* a,f32* b,u32 n,f32 sum){
       u32 i=0;
@@ -156,7 +186,8 @@ function build(key, index, makeRun) {
     '--memory-pages', String(pages), '--output', output], {encoding:'utf8'});
   const loops = report.trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
   if (index) assert.ok(loops.some(d => {
-    if (['energy', 'streams', 'interpolate', 'rows', 'conditional', 'indexed'].includes(key)) return d.vectorized;
+    if (key === 'records') return d.soa && d.vectorized;
+    if (['columns', 'energy', 'streams', 'interpolate', 'rows', 'conditional', 'indexed'].includes(key)) return d.vectorized;
     if (plane(key)) return d.interchanged && d.vectorized;
     if (key === 'paired') return d.vectorized && !d.distributed;
     return d[key];

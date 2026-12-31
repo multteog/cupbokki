@@ -277,7 +277,7 @@ Level 1 is the default. Level 2 tracks value definitions across branches (SSA), 
 
 [Level 2 loop optimizations](docs/loop-benchmarks.md#inner-loops-branches-and-indexed-reads) include conditional stores, indexed reads and up to four output streams. For an ordered sum, the compiler can evaluate independent terms in parallel and add them in their original order. Short loops, overlapping buffers or dependencies can keep a loop scalar.
 
-**Data-driven workloads.** Keep tables and component arrays in linear memory. Pass offsets, counts and settings from JavaScript and process a batch per call. The [FFT](examples/example-fft/scene.bokki) packs coefficients for contiguous access and uses level 2. The [smoke solver](examples/example-smoke/scene.bokki) traverses interior rows and preserves the order of pressure updates. [Memory layout and host integration](docs/data-oriented.md)
+**Data-driven workloads.** An ordinary `struct` can hold both a particle array and its settings. The [runnable example](docs/data-oriented.md) changes gravity and damping between calls without recompiling. [FFT](examples/example-fft/scene.bokki) packs coefficients for contiguous access and uses level 2. The [smoke solver](examples/example-smoke/scene.bokki) traverses interior rows and preserves the order of pressure updates.
 
 Level 2 can transpose packed fields into separate SIMD registers (SoA), distribute two independent updates into separate loops and change the traversal order of a matrix. The host memory layout stays the same. `--opt-report` marks these with `soa`, `distributed` and `interchanged`. [Conditions and test kernels](docs/loop-benchmarks.md#layout-and-iteration-order)
 

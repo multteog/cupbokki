@@ -277,7 +277,7 @@ cupbokki examples/example-compression/scene.bokki --optimize 2 --opt-report --va
 
 [级别 2 的循环优化](docs/loop-benchmarks.md#inner-loops-branches-and-indexed-reads)支持条件写入、间接读取和最多四个输出数组。累加时，编译器可以并行计算相互独立的项，再按原始顺序相加。循环较短、缓冲区重叠或存在数据依赖时，可能采用标量处理。
 
-**数据驱动的处理**可以将表和按属性分组的数组放在线性内存中，由 JavaScript 传入偏移量、数量和配置参数，批量处理数据。[FFT](examples/example-fft/scene.bokki) 连续存放系数并采用级别 2。[3D 烟雾](examples/example-smoke/scene.bokki) 逐行遍历内部单元，保留压力更新顺序。[内存布局和宿主集成](docs/data-oriented.md)
+**数据驱动的处理** 使用普通的 `struct` 就能将粒子数组与配置放在一起。[可运行示例](docs/data-oriented.md)展示了如何在不重新编译的情况下修改重力和阻尼。 [FFT](examples/example-fft/scene.bokki) 连续存放系数并采用级别 2。[3D 烟雾](examples/example-smoke/scene.bokki) 逐行遍历内部单元，保留压力更新顺序。
 
 级别 2 可在 SIMD 寄存器中按字段重排结构体数据（SoA），将两个独立的更新操作分成两个循环，并调整矩阵遍历顺序。宿主可见的内存布局保持不变。`--opt-report` 分别使用 `soa`、`distributed` 和 `interchanged` 标记这些优化。[适用条件和专项测试](docs/loop-benchmarks.md#layout-and-iteration-order)
 
