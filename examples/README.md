@@ -7,11 +7,23 @@ A `lang` query parameter takes priority over the browser language. Changing
 language reloads the page, keeping URL options such as `variant` and `seed`.
 Live simulation state resets on reload.
 
-Every example runs one algorithm twice — bokki script compiled to WebAssembly, and
-JavaScript — and switches between the two while it runs. The status panel shows the
+Each benchmark lets you switch between bokki script compiled to WebAssembly and
+JavaScript. The status panel shows the
 time one simulation step takes, so the difference is visible on the same screen.
 
 The examples use native ES modules with Canvas 2D or WebGL2. JavaScript runs directly in the browser.
+
+## Publishing the gallery
+
+The [project site](https://github.com/multteog/multteog.github.io) checks this
+repository every ten minutes. When [Verify CUPBOKKI](https://github.com/multteog/cupbokki/actions/workflows/verify.yml)
+succeeds for the current push to `main`, the site builds that exact revision and
+publishes it at [`/cupbokki/`](https://multteog.github.io/cupbokki/).
+Scheduled checks can be delayed. No second commit or release tag is needed.
+The separate macOS release checks do not block the gallery.
+
+Keep preview images in `docs/screenshots/` and update benchmark results when
+the generated Wasm changes. CI checks the recorded hashes against the binaries.
 
 ## Dynamic mesh voxelization
 
