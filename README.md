@@ -22,11 +22,11 @@ The standard modules are built in. You can generate Wasm without installing Go, 
 
 | Platform | Executable |
 | --- | --- |
-| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.8/cupbokki.exe) |
-| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.8/cupbokki) |
-| Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.8/cupbokki-linux-arm64) |
+| Windows x64 | [cupbokki.exe](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.9/cupbokki.exe) |
+| Linux x64 | [cupbokki](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.9/cupbokki) |
+| Linux ARM64 | [cupbokki-linux-arm64](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.9/cupbokki-linux-arm64) |
 
-[v0.1.0-rc.8](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.8) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.8/SHA256SUMS)
+[v0.1.0-rc.9](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.9) · [SHA-256](https://github.com/multteog/cupbokki/releases/download/v0.1.0-rc.9/SHA256SUMS)
 
 ## First Wasm module
 
@@ -243,7 +243,7 @@ The table measures repeated builds within a process. For a single CLI invocation
 
 ## Safety checks and optimization options
 
-Check the compiler version with `cupbokki --version`. These commands use **v0.1.0-rc.8**.
+Check the compiler version with `cupbokki --version`. These commands use **v0.1.0-rc.9**.
 
 `--safe` checks array and slice bounds, null memory operands and indexed address overflow at runtime. A failed check traps. Raw pointers carry no length. Use slices for externally supplied buffers and verify their lengths in the host.
 
@@ -277,9 +277,9 @@ Level 2 can transpose packed fields into separate SIMD registers (SoA), distribu
 <details>
 <summary>Build from source</summary>
 
-Build from `v0.1.0-rc.8` with Go 1.27 or later to reproduce the gallery.
+Build from `v0.1.0-rc.9` with Go 1.27 or later to reproduce the gallery.
 
-[CI](.github/workflows/verify.yml) tests Linux and Windows with `CGO_ENABLED=0`. [macOS](.github/workflows/macos.yml) runs separately. Only builds tested on their target architecture are added to the [release](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.8).
+[CI](.github/workflows/verify.yml) tests Linux and Windows with `CGO_ENABLED=0`. [macOS](.github/workflows/macos.yml) runs separately. Only builds tested on their target architecture are added to the [release](https://github.com/multteog/cupbokki/releases/tag/v0.1.0-rc.9).
 
 ```sh
 go build ./command/cupbokki
@@ -288,7 +288,7 @@ go build ./command/cupbokki
 To install the tagged pre-release with Go instead, run
 
 ```sh
-go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.8
+go install github.com/multteog/cupbokki/command/cupbokki@v0.1.0-rc.9
 ```
 
 </details>
@@ -305,4 +305,4 @@ go test -count=1 ./...
 
 [Standard library](docs/standard-library.md) · [JavaScript host](docs/javascript-host.md) · [Porting from C](docs/porting-from-c.md) · [Diagnostics](docs/diagnostics.md)
 
-**0.1.0-rc.8 · Pre-release** · [MIT](LICENSE) © 2026 multteog · [Third-party notices](THIRD_PARTY_NOTICES.md) · [All projects](https://multteog.github.io/?lang=en) · [Site source](https://github.com/multteog/multteog.github.io)
+**0.1.0-rc.9 · Pre-release** · [MIT](LICENSE) © 2026 multteog · [Third-party notices](THIRD_PARTY_NOTICES.md) · [All projects](https://multteog.github.io/?lang=en) · [Site source](https://github.com/multteog/multteog.github.io)
