@@ -14,8 +14,8 @@ self.onmessage = async ({ data: { sceneUrl, options } }) => {
       wasmBytes = bytes.byteLength;
       return loadWasmModule(bytes);
     });
-    // Limit the default interactive wait on large images. Explicit URL options always win.
-    if (sceneDefinition.name === 'example-image') {
+    // Limit the default interactive wait on costly image and lighting passes. Explicit URL options always win.
+    if (sceneDefinition.name === 'example-image' || sceneDefinition.name === 'example-rasterizer') {
       options.steps ??= 12;
       options.warmup ??= 3;
     }

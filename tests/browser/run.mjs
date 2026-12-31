@@ -231,6 +231,31 @@ for (const engine of engines) {
       await waitForComparison();
       assert.deepEqual(await position(), moved);
     }
+    await page.goto('http://localhost/example-rasterizer/index.html?lang=ko&paused=1&count=16384');
+    await page.waitForFunction(() => /[0-9] ms · [0-9.]+×/.test(document.body.innerText));
+    await page.keyboard.press('h');
+    const area = await page.locator('canvas.scene').boundingBox();
+    const side = Math.min(area.width, area.height);
+    const cx = area.x + area.width/2, cy = area.y + area.height/2;
+    const controls = () => page.evaluate(() => [...window.example.backend.buffers.data.slice(0, 25)]);
+    const initial = await controls();
+    assert.ok(initial[23] > 0 && initial[24] > 0);
+    await page.mouse.move(cx - side*0.14, cy - side*0.05);
+    await page.mouse.down();
+    await page.mouse.move(cx - side*0.24, cy - side*0.05);
+    await page.mouse.up();
+    const dragged = await controls();
+    assert.ok(dragged[21] < initial[21]);
+    await page.mouse.move(cx + side*0.4, cy - side*0.4);
+    await page.mouse.down();
+    await page.mouse.move(cx + side*0.28, cy - side*0.37);
+    await page.mouse.up();
+    const orbited = await controls();
+    assert.notEqual(orbited[1], dragged[1]);
+    await page.keyboard.press('h');
+    await page.keyboard.press('b');
+    await waitForComparison();
+    assert.deepEqual((await controls()).slice(17, 23), orbited.slice(17, 23));
     await checkGallery(page);
     console.log(engine.name(),browser.version(),names.length,'scenes',checked,'agreements, SIMD and safety probes passed');
   } finally {

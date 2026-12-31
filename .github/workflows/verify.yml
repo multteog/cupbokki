@@ -55,7 +55,8 @@ jobs:
       - name: Compare scene state, counts and output buffers at both benchmark sizes
         run: |
           (cd previous && go build -trimpath -buildvcs=false -o "$RUNNER_TEMP/previous" ./command/cupbokki)
-          node tests/quality/examples.mjs "$RUNNER_TEMP/previous" ./cupbokki previous --smoke > scenes.json
+          # Both compilers must use the current scene layout and lighting passes.
+          node tests/quality/examples.mjs "$RUNNER_TEMP/previous" ./cupbokki --smoke > scenes.json
       - uses: actions/upload-artifact@v7
         if: always()
         with:

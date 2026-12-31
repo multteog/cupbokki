@@ -25,6 +25,32 @@ separate macOS checks do not trigger gallery updates.
 Keep preview images in `docs/screenshots/` and update benchmark results when
 the generated Wasm changes. CI checks the recorded hashes against the binaries.
 
+## CPU lighting and reflections
+
+[Open the software rasterizer](example-rasterizer/). Drag the coral wax sphere
+or drag the background to orbit. The light angle and four effect controls work
+while paused. Set any effect to zero to disable it. The same CPU pipeline in
+JS and Wasm renders 5,122 triangles and builds camera and light depth maps.
+
+- **Volumetric fog** integrates height-dependent density and shadow-map visibility
+  at 12 points between the camera and each visible surface.
+- **Multi-bounce reflections** trace up to six bounces between two mirrors.
+  Two bounding spheres group four analytic sphere proxies. Misses sample a
+  sky gradient, so the mirrors do not reproduce the entire rasterized scene.
+- **Screen-space reflections (SSR)** march reflected floor rays through camera
+  depth, refine the first crossing and sample the shaded object. Hidden and
+  off-screen surfaces are unavailable.
+- **Subsurface scattering** approximates wax using analytic thickness and two
+  depth-aware diffusion passes. Red diffuses farther than blue.
+
+Live comparison sends a snapshot of the controls to a separate worker. It
+alternates engine order, times three steps per engine and displays the two
+medians in milliseconds and their ratio. An ≈ marks a completed sample whose
+view has already changed. Turn live comparison off to remove this extra CPU
+load. B switches engines and runs the separate default-scene check. The
+published timings use the default camera, all effects enabled and three mirror
+bounces. They exclude canvas presentation and the live comparison worker.
+
 ## Voxel-accelerated ambient occlusion
 
 [Open the scene](example-voxel-ao/). Drag the coral sphere to stop its automatic

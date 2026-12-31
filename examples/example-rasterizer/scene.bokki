@@ -7,7 +7,295 @@ export f64* allocate(u32 length) {
     return d;
 }
 
-// Layout: 32 controls/temporary values, light depth, camera depth, RGB, xyz + normal triangles.
+// Integrate in-scattered light from the eye to the visible surface.
+// The light projection is affine, so march directly in shadow-map space.
+void fog(u32 n) {
+    if (d[17] <= 0.0) { return; }
+    f64 w = d[0];
+    u32 stride = cast(u32, w);
+    f64 lx = d[5];
+    f64 lz = d[6];
+    f64 ex = 5.0*d[1]*d[4];
+    f64 ey = 5.0*d[3];
+    f64 ez = 5.0*d[2]*d[4];
+    f64 h = ex*lx + ez*lz;
+    f64 ox = w*(0.5 + 0.16*(ex*lz-ez*lx));
+    f64 oy = w*(0.5 + 0.16*(h*0.8-ey*0.6));
+    f64 oz = -0.6*h - 0.8*ey;
+    u32 i = 0;
+    while (i < n) {
+        f64 u = ((cast(f64, i%stride)+0.5)/w-0.5)/1.27;
+        f64 v = ((cast(f64, i/stride)+0.5)/w-0.385)/1.27;
+        f64 forward = v*d[3]-d[4];
+        f64 dx = u*d[2]+forward*d[1];
+        f64 dy = -v*d[4]-d[3];
+        f64 dz = forward*d[2]-u*d[1];
+        f64 dh = dx*lx + dz*lz;
+        f64 dt = f64.min(7.0,d[32+n+i])/12.0;
+        f64 sx = w*0.16*(dx*lz-dz*lx)*dt;
+        f64 sy = w*0.16*(dh*0.8-dy*0.6)*dt;
+        f64 sz = (-0.6*dh-0.8*dy)*dt;
+        f64 x = ox+sx*0.5;
+        f64 y = oy+sy*0.5;
+        f64 z = oz+sz*0.5;
+        f64 height = ey+dy*dt*0.5;
+        f64 transmission = 1.0;
+        f64 scatter = 0.0;
+        u32 j = 0;
+        while (j < 12) {
+            f64 density = d[17]*dt*f64.max(0.0,f64.min(1.0,0.72-height*0.38));
+            f64 weight = transmission*density/(1.0+density);
+            if (x < 0.0 || x >= w || y < 0.0 || y >= w ||
+                z <= d[32+cast(u32, y)*stride+cast(u32, x)]+0.012) {
+                scatter += weight;
+            }
+            transmission -= weight;
+            x += sx;
+            y += sy;
+            z += sz;
+            height += dy*dt;
+            j += 1;
+        }
+        u32 p = 32+2*n+3*i;
+        f64 veil = 1.0-transmission;
+        d[p] = transmission*d[p]+110.0*veil+145.0*scatter;
+        d[p+1] = transmission*d[p+1]+125.0*veil+113.0*scatter;
+        d[p+2] = transmission*d[p+2]+165.0*veil+62.0*scatter;
+        i += 1;
+    }
+}
+
+
+// Four sphere proxies in two bounding spheres. Refit both branches on motion.
+// Sphere records are xyz, radius, RGB. The two silver spheres reflect recursively.
+void mirrors(u32 n, u32 objects, u32 ids) {
+    u32 limit = cast(u32, d[18]);
+    if (limit == 0) { return; }
+    u32 branch = 0;
+    while (branch < 2) {
+        u32 a = objects+14*branch;
+        u32 box = objects+28+4*branch;
+        f64 span = 0.0;
+        u32 channel = 0;
+        while (channel < 3) {
+            f64 delta = (d[a+7+channel]-d[a+channel])*0.5;
+            span += delta*delta;
+            d[box+channel] = d[a+channel]+delta;
+            channel += 1;
+        }
+        d[box+3] = f64.sqrt(span)+f64.max(d[a+3],d[a+10]);
+        branch += 1;
+    }
+    u32 stride = cast(u32, d[0]);
+    u32 i = 0;
+    while (i < n) {
+        u32 id = i;
+        i += 1;
+        if (d[ids+id] < 4.0) { continue; }
+        f64 u = ((cast(f64, id%stride)+0.5)/d[0]-0.5)/1.27;
+        f64 v = ((cast(f64, id/stride)+0.5)/d[0]-0.385)/1.27;
+        f64 forward = v*d[3]-d[4];
+        f64 dx = u*d[2]+forward*d[1];
+        f64 dy = -v*d[4]-d[3];
+        f64 dz = forward*d[2]-u*d[1];
+        f64 depth = d[32+n+id];
+        f64 x = 5.0*d[1]*d[4]+depth*dx;
+        f64 y = 5.0*d[3]+depth*dy;
+        f64 z = 5.0*d[2]*d[4]+depth*dz;
+        f64 inv = 1.0/f64.sqrt(dx*dx+dy*dy+dz*dz);
+        dx *= inv;
+        dy *= inv;
+        dz *= inv;
+        u32 surface = objects+7*(cast(u32, d[ids+id])-2);
+        u32 p = 32+2*n+3*id;
+        f64 energy = 0.78;
+        d[p] *= 0.22;
+        d[p+1] *= 0.22;
+        d[p+2] *= 0.22;
+        u32 bounce = 0;
+        while (bounce < limit) {
+            f64 nx = x-d[surface];
+            f64 ny = y-d[surface+1];
+            f64 nz = z-d[surface+2];
+            f64 k = 2.0*(nx*dx+ny*dy+nz*dz)/(nx*nx+ny*ny+nz*nz);
+            dx -= k*nx;
+            dy -= k*ny;
+            dz -= k*nz;
+            f64 nearest = 100.0;
+            u32 hit = 0;
+            branch = 0;
+            while (branch < 2) {
+                u32 bound = objects+28+4*branch;
+                u32 j = objects+14*branch;
+                branch += 1;
+                f64 bx = d[bound]-x;
+                f64 by = d[bound+1]-y;
+                f64 bz = d[bound+2]-z;
+                f64 dot = bx*dx+by*dy+bz*dz;
+                if (dot*dot+d[bound+3]*d[bound+3] < bx*bx+by*by+bz*bz) { continue; }
+                u32 end = j+14;
+                while (j < end) {
+                    if (j != surface) {
+                        f64 rx = d[j]-x;
+                        f64 ry = d[j+1]-y;
+                        f64 rz = d[j+2]-z;
+                        f64 t = rx*dx+ry*dy+rz*dz;
+                        f64 disc = t*t+d[j+3]*d[j+3]-rx*rx-ry*ry-rz*rz;
+                        if (disc > 0.0) {
+                            f64 distance = t-f64.sqrt(disc);
+                            if (distance > 0.001 && distance < nearest) {
+                                hit = j;
+                                nearest = distance;
+                            }
+                        }
+                    }
+                    j += 7;
+                }
+            }
+            bounce += 1;
+            if (bounce > 1) { d[23] += 1.0; }
+            if (hit == 0) {
+                f64 sky = 0.5+0.5*dy;
+                d[p] += energy*(126.0+118.0*sky);
+                d[p+1] += energy*(142.0+102.0*sky);
+                d[p+2] += energy*(168.0+84.0*sky);
+                break;
+            }
+            x += dx*nearest;
+            y += dy*nearest;
+            z += dz*nearest;
+            surface = hit;
+            f64 light = (0.6*((x-d[hit])*d[5]+(z-d[hit+2])*d[6])+0.8*(y-d[hit+1]))/d[hit+3];
+            f64 share = 1.0;
+            if (hit >= objects+14 && bounce < limit) { share = 0.22; }
+            f64 shade = energy*share*(0.45+0.60*f64.max(0.0,light));
+            d[p] += shade*d[hit+4];
+            d[p+1] += shade*d[hit+5];
+            d[p+2] += shade*d[hit+6];
+            if (share == 1.0) { break; }
+            energy *= 0.78;
+        }
+    }
+}
+
+
+// Reflect the camera ray about the floor normal in view space. March
+// against camera depth, rejecting off-screen points and large depth gaps.
+// Only read object pixels, never previously composited floor pixels.
+void floorReflection(u32 n, u32 ids) {
+    if (d[19] <= 0.0) { return; }
+    f64 w = d[0];
+    u32 stride = cast(u32, w);
+    u32 i = 0;
+    while (i < n) {
+        u32 id = i;
+        i += 1;
+        if (d[ids+id] != 1.0) { continue; }
+        f64 u = ((cast(f64, id%stride)+0.5)/w-0.5)/1.27;
+        f64 v = ((cast(f64, id/stride)+0.5)/w-0.385)/1.27;
+        f64 depth = d[32+n+id];
+        f64 dot = v*d[4]+d[3];
+        f64 ry = v-2.0*dot*d[4];
+        f64 rz = 1.0-2.0*dot*d[3];
+        f64 distance = 0.025;
+        f64 previous = 0.0;
+        while (distance < 3.5) {
+            f64 z = depth+distance*rz;
+            if (z <= 0.1) { break; }
+            f64 sx = w*(0.5+1.27*u*(depth+distance)/z);
+            f64 sy = w*(0.385+1.27*(v*depth+ry*distance)/z);
+            if (sx < 0.0 || sy < 0.0 || sx >= w || sy >= w) { break; }
+            u32 sample = cast(u32, sy)*stride+cast(u32, sx);
+            f64 gap = z-d[32+n+sample];
+            if (d[ids+sample] > 1.0 && gap >= -0.015 && gap < 1.5) {
+                // Refine the first crossing to avoid bands on a glossy floor.
+                f64 lo = previous;
+                f64 hi = distance;
+                u32 k = 0;
+                while (k < 4) {
+                    f64 mid = (lo+hi)*0.5;
+                    f64 mz = depth+mid*rz;
+                    f64 mx = w*(0.5+1.27*u*(depth+mid)/mz);
+                    f64 my = w*(0.385+1.27*(v*depth+ry*mid)/mz);
+                    u32 probe = cast(u32, my)*stride+cast(u32, mx);
+                    if (d[ids+probe] > 1.0 && mz >= d[32+n+probe]-0.015) {
+                        sample = probe;
+                        hi = mid;
+                    } else { lo = mid; }
+                    k += 1;
+                }
+                distance = hi;
+                f64 strength = d[19]*(1.0-distance/3.5);
+                u32 p = 32+2*n+3*id;
+                u32 q = 32+2*n+3*sample;
+                d[p] += strength*(d[q]-d[p]);
+                d[p+1] += strength*(d[q+1]-d[p+1]);
+                d[p+2] += strength*(d[q+2]-d[p+2]);
+                d[24] += 1.0;
+                break;
+            }
+            previous = distance;
+            distance += 0.04+0.045*distance;
+        }
+    }
+}
+
+
+// Screen-space approximation of subsurface scattering on the wax sphere.
+// Diffuse red farther than blue, renormalizing at silhouettes and depth edges.
+void diffuse(u32 n, u32 ids) {
+    if (d[20] <= 0.0) { return; }
+    u32 scratch = ids+n;
+    u32 stride = cast(u32, d[0]);
+    u32 axis = 0;
+    while (axis < 2) {
+        u32 from = 32+2*n;
+        u32 to = scratch;
+        u32 delta = 1;
+        if (axis == 1) { from = scratch; to = 32+2*n; delta = stride; }
+        u32 i = 0;
+        while (i < n) {
+            u32 id = i;
+            i += 1;
+            if (d[ids+id] != 2.0) { continue; }
+            u32 pos = id%stride;
+            if (axis == 1) { pos = id/stride; }
+            u32 k = 0;
+            while (k < 3) {
+                u32 p = from+3*id+k;
+                f64 sum = d[p];
+                f64 weight = 1.0;
+                f64 radius = d[20]*d[0]*0.012*(3.0-cast(f64, k));
+                u32 j = 1;
+                while (j <= 5) {
+                    u32 offset = cast(u32, 0.5+radius*cast(f64, j)/5.0);
+                    f64 w = 1.0-cast(f64, j)/6.0;
+                    if (offset <= pos) {
+                        u32 left = id-offset*delta;
+                        if (d[ids+left] == 2.0 && f64.abs(d[32+n+left]-d[32+n+id]) < 0.30) {
+                            sum += w*d[from+3*left+k];
+                            weight += w;
+                        }
+                    }
+                    if (pos+offset < stride) {
+                        u32 right = id+offset*delta;
+                        if (d[ids+right] == 2.0 && f64.abs(d[32+n+right]-d[32+n+id]) < 0.30) {
+                            sum += w*d[from+3*right+k];
+                            weight += w;
+                        }
+                    }
+                    j += 1;
+                }
+                d[to+3*id+k] = sum/weight;
+                k += 1;
+            }
+        }
+        axis += 1;
+    }
+}
+
+
+// Layout: 32 controls/temporary values, light depth, camera depth, RGB, xyz + normal triangles, sphere records, material IDs, diffusion scratch.
 // Pass zero rasterizes an orthographic light view. Pass one uses reciprocal depth.
 export void step(u32 n) {
     f64 width = d[0];
@@ -23,8 +311,15 @@ export void step(u32 n) {
     f64* colors = cameraDepth + n;
     u32 firstTriangle = 32 + 5 * n;
     u32 end = firstTriangle + 18 * cast(u32, d[7]);
+    u32 objects = end;
+    u32 ids = objects+64;
+    d[23] = 0.0;
+    d[24] = 0.0;
+    d[objects] = d[21];
+    d[objects+2] = d[22];
     u32 i = 0;
     while (i < n) {
+        d[ids+i] = 0.0;
         shadowDepth[i] = 99.0;
         cameraDepth[i] = 99.0;
         f64* pixel = colors + i * 3;
@@ -40,6 +335,11 @@ export void step(u32 n) {
         u32 base = firstTriangle;
         while (base < end) {
             f64* triangle = d + base;
+            u32 material = 1;
+            if (base >= firstTriangle+36) { material = 2+(base-firstTriangle-36)/23040; }
+            f64 moveX = 0.0;
+            f64 moveZ = 0.0;
+            if (material == 2) { moveX = d[21]; moveZ = d[22]; }
             f64 minX = width;
             f64 minY = width;
             f64 maxX = 0.0;
@@ -47,9 +347,9 @@ export void step(u32 n) {
             u32 j = 0;
             while (j < 3) {
                 u32 p = 6 * j;
-                f64 x = triangle[p];
+                f64 x = triangle[p]+moveX;
                 f64 y = triangle[p + 1];
-                f64 z = triangle[p + 2];
+                f64 z = triangle[p + 2]+moveZ;
                 f64 u = 0.0;
                 f64 v = 0.0;
                 f64 q = 1.0;
@@ -60,10 +360,11 @@ export void step(u32 n) {
                 } else {
                     f64 h = x * sinYaw + z * cosYaw;
                     q = 1.0 / (5.0 - h * cosPitch - y * sinPitch);
-                    u = (x * cosYaw - z * sinYaw) * q * 1.68;
-                    v = (h * sinPitch - y * cosPitch) * q * 1.68;
+                    u = (x * cosYaw - z * sinYaw) * q * 1.27;
+                    v = (h * sinPitch - y * cosPitch) * q * 1.27;
                 }
                 u = (u + 0.5) * width;
+                if (pass == 1) { v -= 0.115; }
                 v = (v + 0.5) * width;
                 minX = f64.min(minX, u);
                 maxX = f64.max(maxX, u);
@@ -108,9 +409,9 @@ export void step(u32 n) {
                     f64 depth = 1.0 / (a + b + c);
                     if (pass == 1 && depth >= cameraDepth[id]) { continue; }
                     a *= depth; b *= depth; c *= depth;
-                    f64 x = a * triangle[0] + b * triangle[6] + c * triangle[12];
+                    f64 x = a * triangle[0] + b * triangle[6] + c * triangle[12]+moveX;
                     f64 y = a * triangle[1] + b * triangle[7] + c * triangle[13];
-                    f64 z = a * triangle[2] + b * triangle[8] + c * triangle[14];
+                    f64 z = a * triangle[2] + b * triangle[8] + c * triangle[14]+moveZ;
                     f64 h = x * lightX + z * lightZ;
                     f64 ld = -0.6 * h - 0.8 * y;
                     if (pass == 0) { shadowDepth[id] = f64.min(ld, shadowDepth[id]); continue; }
@@ -133,11 +434,32 @@ export void step(u32 n) {
                         spec *= spec; spec *= spec; spec *= spec; spec *= spec;
                     }
                     f64 shade = 0.52 + 0.53 * f64.max(light, 0.0);
-                    f64 red = 245.0;
-                    f64 green = 163.0;
-                    f64 blue = 130.0;
-                    if (base < firstTriangle + 36) { red = 209.0; green = 224.0; blue = 240.0; }
-                    else if (cast(u32, (y + 1.0) * 8.0) % 2 == 0) { red = 247.0; green = 226.0; blue = 191.0; }
+                    if (material == 1 && sx >= 1.0 && sy >= 1.0 && sx < width-1.0 && sy < width-1.0) {
+                        f64 visibility = 0.0;
+                        u32 tap = 0;
+                        while (tap < 9) {
+                            u32 line = cast(u32, sy)+tap/3-1;
+                            u32 column = cast(u32, sx)+tap%3-1;
+                            f64 receiver = ld-(cast(f64, line)+0.5-sy)*4.6875/width;
+                            if (receiver <= d[32+line*stride+column]+0.015) { visibility += 1.0; }
+                            tap += 1;
+                        }
+                        shade = 0.52+0.424*visibility/9.0;
+                    }
+                    d[ids+id] = cast(f64, material);
+                    f64 red = 176.0;
+                    f64 green = 193.0;
+                    f64 blue = 215.0;
+                    if (material > 1) {
+                        u32 albedo = objects+7*(material-2)+4;
+                        red = d[albedo]; green = d[albedo+1]; blue = d[albedo+2];
+                    }
+                    if (material == 2 && d[20] > 0.0) {
+                        f64 thickness = f64.max(0.0, -2.0*(0.6*((x-moveX)*lightX+(z-moveZ)*lightZ)+0.8*(y+0.24)));
+                        f64 transmitted = d[20]*0.11*thickness/(0.08+thickness*thickness);
+                        red += 140.0*transmitted;
+                        green += 32.0*transmitted;
+                    }
                     f64* pixel = colors + id * 3;
                     pixel[0] = red * shade + 90.0 * spec;
                     pixel[1] = green * shade + 90.0 * spec;
@@ -149,4 +471,8 @@ export void step(u32 n) {
         }
         pass += 1;
     }
+    diffuse(n, ids);
+    mirrors(n, objects, ids);
+    floorReflection(n, ids);
+    fog(n);
 }

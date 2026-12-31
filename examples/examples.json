@@ -217,12 +217,12 @@
   },
   {
     "name": "example-rasterizer",
-    "title": "Software rasterizer",
-    "description": "Drag to orbit a textured mesh with a CPU shadow map.",
-    "computation": "Rasterize depth and color in two passes.",
+    "title": "CPU lighting and reflections",
+    "description": "Move the wax sphere and orbit the mirrors over a reflective floor.",
+    "computation": "Combine volumetric fog, multi-bounce reflections, screen-space reflections and subsurface diffusion.",
     "hasPage": true,
     "entityLabel": "pixels",
-    "defaultCount": 262144,
+    "defaultCount": 65536,
     "variantLabel": "variant",
     "defaultVariant": null,
     "variants": []
